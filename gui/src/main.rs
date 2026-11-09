@@ -1669,7 +1669,7 @@ fn confirm_pending() {
                                 .map(|package| package.name.clone())
                                 .collect::<Vec<_>>()
                                 .join(", ");
-                            Ok((names, run.summary(Instant::now())))
+                            Ok((names, run.summary(Instant::now(), i18n::get)))
                         }
                     }
                 }
@@ -1707,7 +1707,7 @@ fn confirm_pending() {
                 }
                 match error {
                     Some(error) => Err(error),
-                    None => Ok((String::new(), run.summary(Instant::now()))),
+                    None => Ok((String::new(), run.summary(Instant::now(), i18n::get))),
                 }
             }
         };

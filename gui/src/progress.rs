@@ -111,15 +111,22 @@ impl Run {
     }
 
     /// The steps already done, the one running, and the whole time.
-    pub fn summary(&self, now: Instant) -> String {
+    ///
+    /// `name` turns the key of a step into the text of the language: the
+    /// status bar must not show the keys themselves.
+    pub fn summary<F>(&self, now: Instant, name: F) -> String
+    where
+        F: Fn(&'static str) -> &'static str,
+    {
         let mut parts: Vec<String> = self
             .done
             .iter()
-            .map(|(key, duration)| format!("{key} {}", format_duration(*duration)))
+            .map(|(key, duration)| format!("{} {}", name(key), format_duration(*duration)))
             .collect();
         if let Some(running) = self.running {
             parts.push(format!(
-                "{running} {}",
+                "{} {}",
+                name(running),
                 format_duration(now.saturating_duration_since(self.step_started))
             ));
         }
@@ -206,7 +213,7 @@ mod tests {
         run.step(start + Duration::from_millis(100), "progress.select", 0.45);
         run.step(start + Duration::from_millis(300), "progress.remove", 0.70);
 
-        let summary = run.summary(start + Duration::from_millis(500));
+        let summary = run.summary(start + Duration::from_millis(500), |key| key);
         assert!(summary.contains("progress.resolve 0.1s"), "{summary}");
         assert!(summary.contains("progress.select 0.2s"), "{summary}");
         assert!(summary.contains("total 0.5s"), "{summary}");
@@ -222,7 +229,7 @@ mod tests {
         run.step(start + Duration::from_secs(5), "progress.resolve", 0.25);
         assert_eq!(run.done.len(), 0);
         assert_eq!(
-            run.summary(start + Duration::from_secs(6)),
+            run.summary(start + Duration::from_secs(6), |key| key),
             "progress.resolve 6.0s (total 6.0s)"
         );
         // The step keeps running until another one begins.
