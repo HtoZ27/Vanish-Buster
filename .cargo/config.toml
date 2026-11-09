@@ -1,0 +1,9 @@
+# The Raven C library is built from source (see the build script of the
+# vendored binding) and linked statically, so the program is a single binary
+# with no shared Raven library to install.
+#
+# The path is relative to the folder that holds the workspace, which is where
+# the archive is built: target/raven/lib.
+[env]
+RAVEN_STATIC = "1"
+RAVEN_LIB_DIR = { value = "target/raven/lib", relative = true }

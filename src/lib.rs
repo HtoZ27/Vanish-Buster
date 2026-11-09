@@ -1,0 +1,22 @@
+//! uninst-core — the engine behind the graphical uninstaller.
+//!
+//! The crate is deliberately free of any user interface dependency: it only
+//! knows how to discover package managers, read the inventory they keep and
+//! remove packages through their native tools. The GUI and the command line
+//! are thin layers on top of it.
+
+pub mod backends;
+pub mod cli;
+pub mod disk;
+pub mod json;
+pub mod kernels;
+pub mod leftovers;
+pub mod picker;
+pub mod pkg;
+pub mod proc;
+pub mod safety;
+pub mod term;
+pub mod ui;
+
+/// Version of the program.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

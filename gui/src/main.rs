@@ -1,0 +1,2397 @@
+//! The graphical interface of the uninstaller.
+//!
+//! The window is built from XML (see `layout.rs`), the texts of the two
+//! languages are registered in Raven (see `i18n.rs`), and everything the
+//! program knows lives in `state.rs`. The package managers are asked in
+//! worker threads; the results come back to the thread that draws the
+//! window.
+
+mod i18n;
+mod icons;
+mod layout;
+mod progress;
+mod state;
+mod theme;
+#[cfg(test)]
+mod uitest;
+
+use std::os::raw::c_void;
+use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
+
+use raven::*;
+use uninst_core::backends;
+use uninst_core::pkg::{Package, RemoveOpts};
+
+use progress::{phase_of, Run};
+use state::{Job, Pending, Ui};
+
+/// True when the packages are loaded; used by the test mode.
+static LOADED: AtomicBool = AtomicBool::new(false);
+
+/// The number of the current question of a removal.
+///
+/// Every tick of a box starts another question in the background. Its answer
+/// can arrive after the answer of a newer question; the number says which
+/// question owns the dialog, so an older answer is dropped.
+static REMOVAL_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// What the command line asks for.
+struct Options {
+    lang: Option<String>,
+    headless: bool,
+    selftest: bool,
+}
+
+impl Options {
+    fn parse(args: &[String]) -> Result<Options, String> {
+        let mut options = Options {
+            lang: None,
+            headless: false,
+            selftest: false,
+        };
+        let mut i = 0;
+        while i < args.len() {
+            match args[i].as_str() {
+                "--lang" => {
+                    i += 1;
+                    let value = args
+                        .get(i)
+                        .ok_or_else(|| "--lang needs a value (ar or en)".to_string())?;
+                    options.lang = Some(value.clone());
+                }
+                "--headless" => options.headless = true,
+                "--selftest" => {
+                    // A real window (on a display, or under Xvfb) so that the
+                    // layout is done: it loads the packages, prints what it
+                    // found and where the buttons are, and leaves.
+                    options.selftest = true;
+                }
+                "--help" | "-h" => {
+                    println!(
+                        "uninst-gui — the graphical interface of the uninstaller\n\n\
+                         Usage: uninst-gui [options]\n\n\
+                         Options:\n  \
+                         --lang <ar|en>  the language of the interface\n  \
+                         --headless       run without a window (for the tests)\n  \
+                         --selftest       load the packages, print a summary and leave\n  \
+                         -h, --help       show this help"
+                    );
+                    std::process::exit(0);
+                }
+                "--version" | "-V" => {
+                    println!("uninst-gui {}", env!("CARGO_PKG_VERSION"));
+                    std::process::exit(0);
+                }
+                other => return Err(format!("unknown option '{other}'")),
+            }
+            i += 1;
+        }
+        Ok(options)
+    }
+}
+
+/// When `UNINST_STATS` is asked for, a small thread prints the price of a
+/// frame every half a second: how many frames passed since the last line,
+/// how long the layout, the paint and the render of the last one took, and
+/// how many backdrops of glass (the copies and blurs behind the parts that
+/// stand over them) that frame asked for. A diagnostic of the look, quiet
+/// unless the variable is set.
+/// A sample of the frame statistics, kept on the heap for the whole run:
+/// the thread posts a read of it to the UI thread every half second.
+struct SampleState {
+    window: Rid,
+    last_frame: u64,
+    armed: bool,
+}
+
+/// Reads the frame statistics on the UI thread and tells them apart.
+unsafe extern "C" fn read_stats(user_data: *mut c_void) {
+    let state = unsafe { &mut *(user_data as *mut SampleState) };
+    let mut stats: RFrameStats = unsafe { std::mem::zeroed() };
+    unsafe { Rwindow_get_frame_stats(state.window, &mut stats) };
+    if !state.armed {
+        // The first read tells whether the thread and the id are alive.
+        state.armed = true;
+        state.last_frame = stats.frame_index;
+        eprintln!(
+            "uninst-gui: stats armed, window {}, frames {}",
+            state.window, state.last_frame,
+        );
+        return;
+    }
+    if stats.frame_index == state.last_frame {
+        return;
+    }
+    let frames = stats.frame_index - state.last_frame;
+    state.last_frame = stats.frame_index;
+    eprintln!(
+        "uninst-gui: stats {:.0} f/s paint {:.1} ms render {:.1} ms \
+         layout {:.1} ms backdrops {} drawcalls {} instances {}",
+        frames as f64 / 0.5,
+        stats.paint_ms,
+        stats.render_ms,
+        stats.layout_ms,
+        stats.backdrop_count,
+        stats.draw_call_count,
+        stats.instance_count,
+    );
+}
+
+/// Numbers of the paint, only when UNINST_STATS is set. The reads happen on
+/// the UI thread (the window API of Raven refuses other threads with
+/// R_ERROR_WRONG_THREAD): a plain thread sleeps and drops a task that reads.
+fn start_stats_sampler(window: Rid) {
+    use std::time::Duration;
+    if std::env::var_os("UNINST_STATS").is_none() {
+        return;
+    }
+    // The state is passed as a plain number so that it crosses the thread
+    // boundary: it is dereferenced on the UI thread alone, and lives as long
+    // as the run does (the thread never ends).
+    let state = Box::into_raw(Box::new(SampleState {
+        window,
+        last_frame: 0,
+        armed: false,
+    })) as usize;
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(500));
+        unsafe { Rtask_post(Some(read_stats), state as *mut c_void) };
+    });
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let options = match Options::parse(&args) {
+        Ok(options) => options,
+        Err(message) => {
+            eprintln!("uninst-gui: {message}");
+            return ExitCode::from(1);
+        }
+    };
+
+    // A window has no terminal where sudo could ask for the password: the
+    // dialog of polkit is the way to get administrator rights.
+    uninst_core::proc::set_prefer_pkexec(true);
+
+    // Start Raven.
+    let app_name = cstr("uninst");
+    let mut desc: RInitDesc = unsafe { std::mem::zeroed() };
+    desc.backend = if options.headless {
+        R_BACKEND_NULL
+    } else {
+        R_BACKEND_VULKAN
+    };
+    desc.headless = options.headless as i32;
+    desc.app_name = app_name.as_ptr();
+    if unsafe { Rinit_ex(&desc) } == 0 {
+        eprintln!("uninst-gui: the graphical library could not start");
+        return ExitCode::from(1);
+    }
+
+    // The look of the program, then the texts of the two languages.
+    theme::apply();
+    i18n::register();
+    unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+    let language = match options.lang.clone() {
+        Some(code) => code,
+        None => {
+            let code = unsafe { text(Rlocale_get_system_language()) };
+            if code.is_empty() {
+                "en".to_string()
+            } else {
+                code
+            }
+        }
+    };
+    uninst_core::ui::init_lang(Some(&language));
+    unsafe { Rlocale_set_language(cstr(&language).as_ptr()) };
+
+    // The window.
+    let window = build_app_window();
+    if window == R_INVALID_ID {
+        eprintln!("uninst-gui: the window could not be built");
+        unsafe { Rshutdown() };
+        return ExitCode::from(1);
+    }
+    // The window wants the color that the theme gives to the background:
+    // the look is laid once over it, with its color of the window. The
+    // program opens on the dark glass of Raven, the look of the program.
+    theme::use_look(R_LOOK_RAVEN_GLASS_DARK, state::ui().window);
+    start_stats_sampler(state::ui().window);
+
+    // The package managers of this machine.
+    {
+        let mut guard = state::backends().lock().unwrap();
+        *guard = backends::detected();
+    }
+    build_sources();
+
+    refresh_columns();
+    refresh_title();
+    refresh_language_button();
+    refresh_details();
+    load_packages();
+
+    // The loop of the window.
+    loop {
+        // While work is in progress the window wakes a few times a second,
+        // even if the wake-up of a worker was lost: the answer of a package
+        // manager can then never leave the list on "Loading" forever. When
+        // nothing is running the window sleeps until an event comes, so an
+        // idle window costs nothing.
+        let timeout = if options.selftest {
+            0.05
+        } else {
+            let busy = state::state().lock().unwrap().job != Job::Idle;
+            if busy {
+                0.1
+            } else {
+                -1.0
+            }
+        };
+        if unsafe { Rwait_frame(timeout) } == 0 {
+            break;
+        }
+        if !options.selftest {
+            continue;
+        }
+        // The window is laid out from the second frame on.
+        if LOADED.load(Ordering::Relaxed) && unsafe { Rget_time() } > 0.2 {
+            break;
+        }
+    }
+
+    // The test of the program runs while the library is still alive: the
+    // actions it fires need it.
+    if options.selftest {
+        selftest();
+    }
+
+    unsafe { Rshutdown() };
+    ExitCode::SUCCESS
+}
+
+/// Build the window of the program and prepare it.
+///
+/// The window comes from the XML of `layout.rs`, the texts of the two
+/// languages are registered before, and every action and every callback is
+/// bound here. The tests call this too, with the empty backend of the
+/// library: the window is the same, without a screen.
+fn build_app_window() -> Rid {
+    let window = window_from_xml(layout::WINDOW_XML);
+    if window == R_INVALID_ID {
+        return R_INVALID_ID;
+    }
+
+    let ui = Ui {
+        window,
+        main: widget_find(window, "main"),
+        table: widget_find(window, "table"),
+        search: widget_find(window, "search"),
+        status: widget_find(window, "status"),
+        counts: widget_find(window, "counts"),
+        progress: widget_find(window, "progress"),
+        lang: widget_find(window, "lang"),
+        theme: widget_find(window, "theme"),
+        select_all: widget_find(window, "select_all"),
+        remove: widget_find(window, "remove"),
+        old_kernels: widget_find(window, "old_kernels"),
+        kind_any: widget_find(window, "kind_any"),
+        kind_application: widget_find(window, "kind_application"),
+        kind_driver: widget_find(window, "kind_driver"),
+        kind_library: widget_find(window, "kind_library"),
+        kind_dependency: widget_find(window, "kind_dependency"),
+        kind_essential: widget_find(window, "kind_essential"),
+        confirm_root: widget_find(window, "confirm_root"),
+        confirm_title: widget_find(window, "confirm_title"),
+        confirm_body: widget_find(window, "confirm_body"),
+        confirm_cmd: widget_find(window, "confirm_cmd"),
+        confirm_sim: widget_find(window, "confirm_sim"),
+        confirm_badge: widget_find(window, "confirm_badge"),
+        confirm_purge: widget_find(window, "confirm_purge"),
+        confirm_deps: widget_find(window, "confirm_deps"),
+        confirm_cleanup: widget_find(window, "confirm_cleanup"),
+        confirm_note: widget_find(window, "confirm_note"),
+        confirm_freed: widget_find(window, "confirm_freed"),
+        confirm_warn: widget_find(window, "confirm_warn"),
+        confirm_ok: widget_find(window, "confirm_ok"),
+        sources: widget_find(window, "sources"),
+        d_none: widget_find(window, "d_none"),
+        d_body: widget_find(window, "d_body"),
+        d_name: widget_find(window, "d_name"),
+        d_kind: widget_find(window, "d_kind"),
+        d_initial: widget_find(window, "d_initial"),
+        d_icon: widget_find(window, "d_icon"),
+        d_version: widget_find(window, "d_version"),
+        d_backend: widget_find(window, "d_backend"),
+        d_scope: widget_find(window, "d_scope"),
+        d_size: widget_find(window, "d_size"),
+        d_summary: widget_find(window, "d_summary"),
+        d_origin: widget_find(window, "d_origin"),
+        d_disk: widget_find(window, "d_disk"),
+        d_checked: widget_find(window, "d_checked"),
+        d_path: widget_find(window, "d_path"),
+        d_flag: widget_find(window, "d_flag"),
+    };
+    state::set_ui(ui);
+
+    // The mark of the question warns of a removal: it is red.
+    let badge = cstr("danger-badge");
+    unsafe { Rwidget_add_class(ui.confirm_badge, badge.as_ptr()) };
+
+    bind_actions();
+    bind_callbacks();
+    // The list of the themes also answers Ctrl+T, in case no mouse stands
+    // for the circle in the bar of the title.
+    let action = cstr("app.theme");
+    unsafe { Rwindow_register_shortcut(ui.window, R_KEY_T, R_MOD_CTRL as u32, action.as_ptr()) };
+    window
+}
+
+/// The run that checks the program without a user behind the mouse.
+///
+/// It prints what it found, follows the steps of a removal on the lines a
+/// package manager prints, and fires every filter the way the buttons and the
+/// keyboard shortcuts fire it.
+fn selftest() {
+    {
+        let guard = state::state().lock().unwrap();
+        println!("packages: {}", guard.packages.len());
+        println!("rows: {}", guard.rows.len());
+        println!("source filter: {:?}", guard.source);
+        println!("kind filter: {:?}", guard.kind);
+        println!("right to left: {}", state::is_rtl());
+        // The kinds of the packages: how many of each there are.
+        for kind in [
+            uninst_core::safety::Kind::Application,
+            uninst_core::safety::Kind::Driver,
+            uninst_core::safety::Kind::Library,
+            uninst_core::safety::Kind::Dependency,
+            uninst_core::safety::Kind::Essential,
+        ] {
+            println!(
+                "kind {:>11}: {} packages",
+                format!("{:?}", kind).to_lowercase(),
+                guard
+                    .packages
+                    .iter()
+                    .filter(|p| state::package_kind(p) == kind)
+                    .count()
+            );
+        }
+        // The steps of a removal, on the lines a package manager prints.
+        for line in [
+            "Reading package lists...",
+            "Building dependency tree",
+            "Reading state information...",
+            "The following packages will be REMOVED:",
+            "Removing 7zip (23.01+dfsg-11) ...",
+            "Processing triggers for man-db (2.12.1-2) ...",
+        ] {
+            match phase_of(line) {
+                Some((fraction, key)) => {
+                    println!("{:>5.2} {} <- {}", fraction, i18n::get(key), line)
+                }
+                None => println!("  --   (no step) <- {line}"),
+            }
+        }
+        // The categories the bar of the sources knows.
+        let sources = state::sources().lock().unwrap();
+        for source in sources.iter() {
+            println!(
+                "source {}: {} packages",
+                source.id,
+                guard
+                    .packages
+                    .iter()
+                    .filter(|p| p.backend == source.id.as_str())
+                    .count()
+            );
+        }
+        // Every filter is fired the way a button and a keyboard shortcut
+        // fire it, and the answer of the program is checked.
+        let ids: Vec<String> = sources.iter().map(|source| source.id.clone()).collect();
+        drop(sources);
+        drop(guard);
+        for id in ids {
+            let action = action_name(&id);
+            let action = cstr(&action);
+            unsafe { Raction_fire(action.as_ptr(), R_INVALID_ID) };
+            let shown = state::state().lock().unwrap();
+            let wanted = if id.is_empty() {
+                None
+            } else {
+                Some(id.clone())
+            };
+            let wanted_source = wanted.clone();
+            let ok = shown.source == wanted
+                && shown.rows.len()
+                    == shown
+                        .packages
+                        .iter()
+                        .filter(|p| match wanted_source.as_deref() {
+                            Some(source) => p.backend == source,
+                            None => true,
+                        })
+                        .count();
+            println!(
+                "filter {:>8}: {} rows, source {:?}{}",
+                if id.is_empty() { "all" } else { &id },
+                shown.rows.len(),
+                shown.source,
+                if ok { " (ok)" } else { " (WRONG)" }
+            );
+            assert!(ok, "the filter of {id} did not give the rows of {id}");
+        }
+    }
+}
+
+// ------------------------------------------------------------------ actions
+
+fn bind_actions() {
+    action_bind("app.reload", |_, _| load_packages());
+    action_bind("app.clean", |_, _| request_clean());
+    action_bind("app.clean.kernels", |_, _| request_clean_kernels());
+    action_bind("app.kind", |sender, _| toggle_kind(sender));
+    action_bind("app.lang", |_, _| toggle_language());
+    action_bind("app.theme", |_, _| open_theme_menu());
+    action_bind("app.quit", |_, _| unsafe { Rquit(0) });
+    action_bind("app.select.all", |_, _| toggle_select_all());
+    action_bind("app.remove", |_, _| request_remove());
+    action_bind("app.confirm.purge", |sender, _| change_purge(sender));
+    action_bind("app.confirm.deps", |sender, _| change_deps(sender));
+    action_bind("app.confirm.ok", |_, _| confirm_pending());
+    action_bind("app.confirm.cancel", |_, _| cancel_pending());
+    action_bind("app.escape", |_, _| escape());
+}
+
+fn bind_callbacks() {
+    let ui = state::ui();
+    let handle = state::handle();
+    unsafe {
+        Rtable_set_virtual_rows(ui.table, 0, Some(state::cell_text), handle);
+        Rtable_set_selection_changed_callback(ui.table, Some(on_selection_changed), handle);
+        Rtable_set_activated_callback(ui.table, Some(on_activated), handle);
+        Rtable_set_sort_callback(ui.table, Some(on_sort), handle);
+        Rtable_set_cell_clicked_callback(ui.table, Some(on_cell_clicked), handle);
+        Rtable_set_cell_color_callback(ui.table, Some(on_cell_color), handle);
+        Rlist_view_set_selection_changed_callback(ui.sources, Some(on_source_selected), handle);
+        Rlist_view_set_item_color_callback(ui.sources, Some(on_source_color), handle);
+        Rtext_input_set_changed_callback(ui.search, Some(on_search_changed), handle);
+        Rlocale_set_changed_callback(Some(on_language_changed), handle);
+    }
+}
+
+/// The color of a cell of the table.
+///
+/// The column of the source is drawn in the color of the source, so that the
+/// origin of every package is seen without reading it.
+unsafe extern "C" fn on_cell_color(
+    _table: Rid,
+    row: i32,
+    column: i32,
+    rgba: *mut f32,
+    user_data: *mut c_void,
+) {
+    if column < 0 || row < 0 || rgba.is_null() {
+        return;
+    }
+    let model = state::visual_to_model(column as usize);
+    if model != state::SOURCE_COLUMN && model != state::KIND_COLUMN {
+        return;
+    }
+    let state = state::state_from(user_data);
+    let color = {
+        let guard = state.lock().unwrap();
+        let Some(index) = guard.rows.get(row as usize).copied() else {
+            return;
+        };
+        let Some(package) = guard.packages.get(index) else {
+            return;
+        };
+        if model == state::SOURCE_COLUMN {
+            // The words rest on a mix: the mark carries the color.
+            state::softened(state::source_style(package.backend).color)
+        } else {
+            // The kind of the package: the ones the system needs keep the
+            // color of a warning at its full, the rest calm it down.
+            let color = state::kind_style(state::package_kind(package)).color;
+            if package.is_protected() {
+                color
+            } else {
+                state::softened(color)
+            }
+        }
+    };
+    unsafe { std::ptr::copy_nonoverlapping(color.as_ptr(), rgba, 4) };
+}
+
+/// The color of a line of the list of the sources.
+///
+/// Every source has its own color: the list reads like a legend.
+unsafe extern "C" fn on_source_color(
+    _list: Rid,
+    index: i32,
+    rgba: *mut f32,
+    _user_data: *mut c_void,
+) {
+    if index < 0 || rgba.is_null() {
+        return;
+    }
+    let color = {
+        let sources = state::sources().lock().unwrap();
+        let Some(source) = sources.get(index as usize) else {
+            return;
+        };
+        state::source_style(&source.id).color
+    };
+    unsafe { std::ptr::copy_nonoverlapping(color.as_ptr(), rgba, 4) };
+}
+
+/// The user chose a source in the list of the sources.
+///
+/// The line that is chosen is the filter: the packages of the other sources
+/// are hidden.
+unsafe extern "C" fn on_source_selected(_list: Rid, index: i32, user_data: *mut c_void) {
+    if index < 0 {
+        return;
+    }
+    let id = {
+        let sources = state::sources().lock().unwrap();
+        sources.get(index as usize).map(|source| source.id.clone())
+    };
+    let Some(id) = id else {
+        return;
+    };
+    let state = state::state_from(user_data);
+    {
+        let guard = state.lock().unwrap();
+        let wanted = if id.is_empty() {
+            None
+        } else {
+            Some(id.clone())
+        };
+        if guard.source == wanted {
+            return;
+        }
+    }
+    set_source_filter(&id);
+}
+
+/// The user clicked a cell of the table.
+///
+/// The first column holds the box that is ticked: clicking it ticks the box
+/// of the row, or unticks it.
+unsafe extern "C" fn on_cell_clicked(_table: Rid, row: i32, column: i32, user_data: *mut c_void) {
+    if column < 0 || row < 0 {
+        return;
+    }
+    // The table draws its columns from the left: the box is the column of the
+    // data, not the one that is seen.
+    if state::visual_to_model(column as usize) != state::SELECT_COLUMN {
+        return;
+    }
+    let state = state::state_from(user_data);
+    {
+        let mut guard = state.lock().unwrap();
+        let Some(index) = guard.rows.get(row as usize).copied() else {
+            return;
+        };
+        let Some(package) = guard.packages.get(index).cloned() else {
+            return;
+        };
+        // The packages the system needs are never removed: their box cannot
+        // be ticked, and the program says why.
+        if package.is_protected() {
+            let message = refusal_message(&package);
+            drop(guard);
+            set_status(message);
+            return;
+        }
+        // A message about a refusal of another row is not about this row.
+        guard.status.clear();
+        guard.toggle_checked(&package);
+        // The box of the row changed: the table is drawn again.
+        state::rebuild(&mut guard);
+    }
+    refresh_table();
+    refresh_details();
+    refresh_status();
+}
+
+/// The row of the table that is selected changed.
+unsafe extern "C" fn on_selection_changed(_table: Rid, row: i32, user_data: *mut c_void) {
+    let state = state::state_from(user_data);
+    {
+        let mut guard = state.lock().unwrap();
+        guard.selected = if row < 0 {
+            None
+        } else {
+            guard.rows.get(row as usize).copied()
+        };
+        // The message of a package that is not the one chosen now is not
+        // about anything on the screen any more.
+        guard.status.clear();
+    }
+    refresh_details();
+    refresh_status();
+}
+
+/// A row of the table was activated: it is the same as asking for the removal.
+unsafe extern "C" fn on_activated(_table: Rid, row: i32, user_data: *mut c_void) {
+    let state = state::state_from(user_data);
+    {
+        let mut guard = state.lock().unwrap();
+        guard.selected = if row < 0 {
+            None
+        } else {
+            guard.rows.get(row as usize).copied()
+        };
+    }
+    refresh_details();
+    request_remove();
+}
+
+/// The user asked for another order.
+unsafe extern "C" fn on_sort(_table: Rid, column: i32, descending: i32, user_data: *mut c_void) {
+    let state = state::state_from(user_data);
+    {
+        let mut guard = state.lock().unwrap();
+        guard.sort = if column < 0 {
+            None
+        } else {
+            Some((state::visual_to_model(column as usize), descending != 0))
+        };
+        state::rebuild(&mut guard);
+    }
+    refresh_table();
+}
+
+/// The user is looking for something.
+unsafe extern "C" fn on_search_changed(
+    _input: Rid,
+    value: *const std::os::raw::c_char,
+    user_data: *mut c_void,
+) {
+    let query = unsafe { text(value) };
+    let state = state::state_from(user_data);
+    {
+        let mut guard = state.lock().unwrap();
+        guard.query = query;
+        // A message about a package of the list that was there a moment ago
+        // is not about the list of the moment any more.
+        guard.status.clear();
+        state::rebuild(&mut guard);
+    }
+    unsafe { Rtable_set_selected(state::ui().table, -1) };
+    refresh_sources();
+    refresh_table();
+    refresh_details();
+    refresh_status();
+}
+
+/// The language of the interface changed.
+unsafe extern "C" fn on_language_changed(
+    language: *const std::os::raw::c_char,
+    _user_data: *mut c_void,
+) {
+    let code = unsafe { text(language) };
+    uninst_core::ui::init_lang(Some(&code));
+    // The texts are the texts of the cells: the list is built again, or it
+    // keeps the words of the language that was left behind.
+    {
+        let mut guard = state::state().lock().unwrap();
+        // A message that was written in the language that was left behind
+        // cannot be read with the new one.
+        guard.status.clear();
+        state::rebuild(&mut guard);
+    }
+    refresh_columns();
+    refresh_table();
+    refresh_title();
+    refresh_sources();
+    refresh_language_button();
+    refresh_details();
+    refresh_status();
+    refresh_counts();
+}
+
+// ------------------------------------------------------------------- work
+
+/// Run something in a thread of its own.
+fn in_background<F: FnOnce() + Send + 'static>(work: F) {
+    std::thread::spawn(move || {
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).is_err() {
+            post_to_ui(|| {
+                set_busy(false);
+                set_status(i18n::get("error.failed").to_string());
+            });
+        }
+    });
+}
+
+/// Run something in the thread that draws the window.
+fn post_to_ui<F: FnOnce() + Send + 'static>(task: F) {
+    let task: Box<Box<dyn FnOnce() + Send>> = Box::new(Box::new(task));
+    unsafe { Rtask_post(Some(ui_task), Box::into_raw(task) as *mut c_void) };
+}
+
+unsafe extern "C" fn ui_task(user_data: *mut c_void) {
+    let task = Box::from_raw(user_data as *mut Box<dyn FnOnce() + Send>);
+    task();
+}
+
+/// Ask every package manager for the packages it installed.
+///
+/// One thread per package manager: they work at the same time, so the wait is
+/// the time of the slowest one and not the time of all of them together.
+fn load_packages() {
+    reload_packages(true);
+}
+
+/// Read the packages again without putting a message of loading over what
+/// the bar is already saying: the message of a removal stays on the screen
+/// while the list is put back.
+fn load_packages_quietly() {
+    reload_packages(false);
+}
+
+fn reload_packages(announce: bool) {
+    // One load at a time: two of them at the same time would ask the package
+    // managers for nothing the second time.
+    {
+        let mut guard = state::state().lock().unwrap();
+        if guard.job != Job::Idle {
+            return;
+        }
+        guard.job = Job::Loading;
+    }
+    set_busy(true);
+    if announce {
+        set_status(i18n::get("status.loading").to_string());
+    }
+
+    let backends = state::backends().clone();
+    in_background(move || {
+        // Each backend is taken by its own thread. The list is written as
+        // each one answers, so a slow scan (a cold disk, a slow package
+        // manager) never hides the packages that are already known.
+        let taken = {
+            let mut guard = backends.lock().unwrap();
+            std::mem::take(&mut *guard)
+        };
+        let total = taken.len();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        for backend in taken {
+            let sender = sender.clone();
+            std::thread::spawn(move || {
+                let id = backend.id().to_string();
+                let label = backend.label().to_string();
+                let found = backend.list();
+                let _ = sender.send((backend, id, label, found));
+            });
+        }
+        drop(sender);
+
+        let mut packages: Vec<Package> = Vec::new();
+        let mut warnings: Vec<String> = Vec::new();
+        let mut returned: Vec<Box<dyn uninst_core::backends::Backend>> = Vec::new();
+        let mut answered = 0usize;
+        while answered < total {
+            let message = match receiver.recv() {
+                Ok(message) => message,
+                Err(_) => {
+                    warnings.push("a package manager did not answer".to_string());
+                    break;
+                }
+            };
+            answered += 1;
+            let (backend, _id, label, found) = message;
+            returned.push(backend);
+            match found {
+                Ok(list) => packages.extend(list),
+                Err(error) => warnings.push(format!("{label}: {error}")),
+            }
+            packages.sort_by(|a, b| a.name.cmp(&b.name));
+
+            // The boxes that are ticked survive the partial lists: the
+            // packages of a backend that has not answered yet are not gone,
+            // they are only not read yet. They are checked again at the end.
+            let partial = packages.clone();
+            post_to_ui(move || {
+                {
+                    let mut guard = state::state().lock().unwrap();
+                    let checked = guard.checked.clone();
+                    guard.packages = partial;
+                    guard.selected = None;
+                    state::rebuild(&mut guard);
+                    guard.checked = checked;
+                }
+                refresh_table();
+                refresh_details();
+                refresh_sources();
+            });
+        }
+
+        {
+            let mut guard = backends.lock().unwrap();
+            *guard = returned;
+        }
+
+        post_to_ui(move || {
+            {
+                let mut guard = state::state().lock().unwrap();
+                if announce {
+                    guard.status = String::new();
+                }
+                state::rebuild(&mut guard);
+                // A package that was removed outside the program, or by it a
+                // moment ago, has no box left to tick.
+                guard.reconcile();
+            }
+            refresh_table();
+            refresh_details();
+            refresh_status();
+            refresh_sources();
+            set_busy(false);
+            if let Some(warning) = warnings.first() {
+                set_status(warning.clone());
+            }
+            LOADED.store(true, Ordering::Relaxed);
+        });
+    });
+}
+
+/// The message that says why a package cannot be removed.
+///
+/// Only the packages the system cannot work without are refused. A library, a
+/// driver or a dependency is the user's decision: the confirmation card
+/// carries the warning instead.
+fn refusal_message(package: &Package) -> String {
+    match package.protection {
+        Some(uninst_core::pkg::Protection::Critical) => {
+            i18n::get("error.essential").replace("{}", &package.name)
+        }
+        _ => i18n::get("status.protected").to_string(),
+    }
+}
+
+/// Ask the user to confirm the removal.
+///
+/// Every package whose box is ticked is removed; when no box is ticked, the
+/// package that is selected is the one that is removed.
+fn request_remove() {
+    let state = state::state().clone();
+    let packages = {
+        let guard = state.lock().unwrap();
+        let mut packages = guard.checked_packages();
+        if packages.is_empty() {
+            packages.extend(guard.selected_package().cloned());
+        }
+        packages
+    };
+    if packages.is_empty() {
+        // The button always answers: a click with no box ticked says what is
+        // missing instead of doing nothing at all.
+        set_status(i18n::get("status.select_first").to_string());
+        return;
+    }
+
+    // A package the system needs is never removed, not even with others.
+    if let Some(package) = packages.iter().find(|package| package.is_protected()) {
+        set_status(refusal_message(package));
+        return;
+    }
+
+    // The settings are kept unless the user asks otherwise. The dependencies
+    // are not touched by default: the removal takes the chosen packages and
+    // the programs that depend on them, and nothing else. The user ticks the
+    // box of the cleanup to ask for the packages that the removal leaves
+    // unused.
+    let ui = state::ui();
+    unsafe {
+        Rcheckbox_set_checked(ui.confirm_purge, 0);
+        Rcheckbox_set_checked(ui.confirm_deps, 0);
+    }
+    show_removal(packages, false, false);
+}
+
+/// The user ticked the box of the settings: the question is asked again with
+/// the commands that will really run.
+fn change_purge(sender: Rid) {
+    let purge = unsafe { Rcheckbox_is_checked(sender) } != 0;
+    let (packages, deps) = {
+        let guard = state::state().lock().unwrap();
+        match &guard.pending {
+            Some(Pending::Remove { packages, deps, .. }) => (packages.clone(), *deps),
+            _ => return,
+        }
+    };
+    show_removal(packages, purge, deps);
+}
+
+/// The user ticked the box of the cleanup: the question is asked again with
+/// the commands that will really run.
+fn change_deps(sender: Rid) {
+    let deps = unsafe { Rcheckbox_is_checked(sender) } != 0;
+    let (packages, purge) = {
+        let guard = state::state().lock().unwrap();
+        match &guard.pending {
+            Some(Pending::Remove {
+                packages, purge, ..
+            }) => (packages.clone(), *purge),
+            _ => return,
+        }
+    };
+    show_removal(packages, purge, deps);
+}
+
+/// Write the question: the commands that will run and what the removal
+/// affects.
+///
+/// The state of the question is written before the package managers are
+/// asked. A second tick of a box then reads what the first one chose, and
+/// the number of the question lets an older answer be dropped when a newer
+/// one is on its way.
+fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
+    let backends = state::backends().clone();
+    // The cleanup options belong to the package managers that really have
+    // them. Snap always removes the data of a snap and has no autoremove;
+    // dnf, yum and zypper own only the files they installed. A checkbox that
+    // promised more would describe the default as an option.
+    let (purge_supported, deps_supported) = {
+        let guard = backends.lock().unwrap();
+        let mut purge_supported = true;
+        let mut deps_supported = true;
+        for package in &packages {
+            if let Some(backend) = guard.iter().find(|backend| backend.id() == package.backend) {
+                purge_supported &= backend.supports_purge();
+                deps_supported &= backend.supports_clean_deps();
+            }
+        }
+        (purge_supported, deps_supported)
+    };
+    let purge = purge && purge_supported;
+    let deps = deps && deps_supported;
+
+    let seq = REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
+    state::state().lock().unwrap().pending = Some(Pending::Remove {
+        packages: packages.clone(),
+        purge,
+        deps,
+    });
+    // The command line is written from the answer that is being prepared: the
+    // removal cannot be started until the line says what will really run.
+    unsafe { Rwidget_set_enabled(state::ui().confirm_ok, 0) };
+    set_busy(true);
+    let count = packages.len();
+    // The size the package manager reports is the size of the files it knows
+    // about. It is used here because it is already in the list; a package
+    // whose size is unknown is measured from what is on the disk.
+    let freed_kb: u64 = packages.iter().map(estimate_freed_kb).sum();
+    in_background(move || {
+        let (commands, affected, cleanup, errors, purge_changes, deps_changes, complete) = {
+            let guard = backends.lock().unwrap();
+            let mut commands: Vec<String> = Vec::new();
+            // The dependencies that go with the removal, without the
+            // packages that were asked for: those are already named by the
+            // question. A different program that depends on the choice is
+            // not a dependency of it and is never listed here.
+            let mut affected: Vec<String> = Vec::new();
+            // The unused dependencies are told apart from the packages the
+            // package manager has to remove with the choice: one is a
+            // consequence, the other is the optional cleanup.
+            let mut cleanup: Vec<String> = Vec::new();
+            let mut errors: Vec<String> = Vec::new();
+            let mut complete = true;
+            let opts = RemoveOpts {
+                purge,
+                deps,
+                assume_yes: true,
+            };
+            let purge_changes = purge_supported;
+            let deps_changes = deps_supported;
+
+            // The packages of one package manager are simulated together:
+            // the confirmation of eighteen kernels asks apt once, not
+            // eighteen times.
+            let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
+            for package in &packages {
+                if !guard.iter().any(|backend| backend.id() == package.backend) {
+                    errors.push(i18n::get("error.no_backend").to_string());
+                    continue;
+                }
+                match groups.iter_mut().find(|(id, _)| *id == package.backend) {
+                    Some((_, list)) => list.push(package.clone()),
+                    None => groups.push((package.backend, vec![package.clone()])),
+                }
+            }
+
+            for (id, group) in &groups {
+                let Some(backend) = guard.iter().find(|backend| backend.id() == *id) else {
+                    errors.push(i18n::get("error.no_backend").to_string());
+                    continue;
+                };
+                let chosen = match backend.removal_preview(group, opts) {
+                    Ok(preview) => preview,
+                    Err(error) => {
+                        errors.push(error);
+                        continue;
+                    }
+                };
+                complete &= chosen.complete;
+                commands.extend(chosen.commands);
+                let requested: Vec<&str> = group
+                    .iter()
+                    .flat_map(|pkg| [pkg.name.as_str(), pkg.display.as_str(), pkg.removal_spec()])
+                    .collect();
+                let paths: Vec<&str> = group.iter().filter_map(|pkg| pkg.path.as_deref()).collect();
+                for name in chosen.affected {
+                    // The chosen packages are already named by the question.
+                    // A backend that describes the removal of a program by
+                    // its own path, its folder or its launcher must not put
+                    // that description under "also removed": it is the same
+                    // program, not another one.
+                    if requested.iter().any(|wanted| *wanted == name)
+                        || paths.iter().any(|wanted| *wanted == name)
+                        || name.starts_with("everything inside ")
+                        || name.starts_with("the launcher ")
+                        || name == "unknown"
+                    {
+                        continue;
+                    }
+                    if !affected.contains(&name) && !cleanup.contains(&name) {
+                        affected.push(name);
+                    }
+                }
+                for name in chosen.cleanup {
+                    if requested.iter().any(|wanted| *wanted == name)
+                        || paths.iter().any(|wanted| *wanted == name)
+                    {
+                        continue;
+                    }
+                    if !cleanup.contains(&name) {
+                        cleanup.push(name);
+                    }
+                }
+            }
+            (
+                commands,
+                affected,
+                cleanup,
+                errors,
+                purge_changes,
+                deps_changes,
+                complete,
+            )
+        };
+
+        post_to_ui(move || {
+            // A newer question is being prepared, and it owns the dialog now.
+            if REMOVAL_SEQ.load(Ordering::SeqCst) != seq {
+                return;
+            }
+            set_busy(false);
+
+            let ui = state::ui();
+            state::set_text(ui.confirm_title, i18n::get("confirm.title"));
+            let body = match (count > 1, purge) {
+                (false, false) => i18n::get("confirm.body.remove").to_string(),
+                (false, true) => i18n::get("confirm.body.purge").to_string(),
+                (true, false) => {
+                    i18n::get("confirm.body.many").replace("{count}", &count.to_string())
+                }
+                (true, true) => {
+                    i18n::get("confirm.body.many.purge").replace("{count}", &count.to_string())
+                }
+            };
+            state::set_text(ui.confirm_body, &body);
+            let freed_text = if freed_kb > 0 {
+                i18n::get("confirm.frees").replace("{size}", &uninst_core::ui::human_size(freed_kb))
+            } else {
+                String::new()
+            };
+            state::set_text(ui.confirm_freed, &freed_text);
+            // Every command is written: the list scrolls when it is longer
+            // than the dialog, so no chosen package is left out of the line.
+            let commands_text = if commands.is_empty() {
+                i18n::get("confirm.none").to_string()
+            } else {
+                commands.join("\n")
+            };
+            state::set_text(ui.confirm_cmd, &commands_text);
+
+            // What goes with the removal, in the words of the language of
+            // the moment. Every chosen program is named here: the names are
+            // written as one wrapped line, so a long selection stays whole
+            // instead of hiding its last rows under the edge of a box.
+            let mut lines: Vec<String> = Vec::new();
+            // Every chosen package is named with its display name and its
+            // version: two installed kernels must be told apart here, not
+            // only in the list.
+            let selected = packages
+                .iter()
+                .map(|package| package.label())
+                .collect::<Vec<_>>()
+                .join("   \u{2022} ");
+            lines.push(format!("  \u{2022} {selected}"));
+            if !affected.is_empty() {
+                lines.push(String::new());
+                lines.push(i18n::get("confirm.also").to_string());
+                for name in &affected {
+                    lines.push(format!("  \u{2022} {name}"));
+                }
+            }
+            if !cleanup.is_empty() {
+                lines.push(String::new());
+                lines.push(i18n::get("confirm.cleanup.list").to_string());
+                for name in &cleanup {
+                    lines.push(format!("  \u{2022} {name}"));
+                }
+            }
+            if affected.is_empty() && cleanup.is_empty() && complete {
+                // Only when the package manager could show the whole
+                // transaction: the promise "nothing else" must not be made
+                // when the manager could not answer.
+                lines.push(String::new());
+                lines.push(i18n::get("confirm.only").to_string());
+            }
+            state::set_text(ui.confirm_sim, &lines.join("\n"));
+
+            let mut warning = String::new();
+            if !complete {
+                // The manager could not list everything it would do. The
+                // card says so instead of promising that nothing else
+                // changes.
+                warning.push_str(i18n::get("confirm.incomplete"));
+            }
+            if !errors.is_empty() {
+                if !warning.is_empty() {
+                    warning.push('\n');
+                }
+                warning.push_str(i18n::get("confirm.refused"));
+                for error in &errors {
+                    warning.push('\n');
+                    warning.push_str(error);
+                }
+            }
+            // A library, a driver or a dependency is not blocked: the user
+            // takes the decision, and the card says what it may cost.
+            let risky = packages
+                .iter()
+                .filter(|package| uninst_core::safety::removal_warning(package).is_some())
+                .count();
+            if risky > 0 {
+                if !warning.is_empty() {
+                    warning.push('\n');
+                }
+                warning.push_str(
+                    &i18n::get("confirm.warning.risky").replace("{count}", &risky.to_string()),
+                );
+            }
+            if !affected.is_empty() {
+                if !warning.is_empty() {
+                    warning.push('\n');
+                }
+                warning.push_str(i18n::get("confirm.warning.affected"));
+            }
+            state::set_text(ui.confirm_warn, &warning);
+            let refused = !errors.is_empty() || commands.is_empty();
+
+            // The cleanup options stay where they are: a box is never taken
+            // away under the pointer of the user. The command line says what
+            // the chosen options really do.
+            let cleanup = purge_changes || deps_changes;
+            // The note tells what the options really do: a backend without a
+            // purge option must not be told that settings and data would be
+            // removed.
+            let note = match (purge_changes, deps_changes) {
+                (true, true) => i18n::get("confirm.note").to_string(),
+                (true, false) => i18n::get("confirm.note.purge").to_string(),
+                (false, true) => i18n::get("confirm.note.deps").to_string(),
+                (false, false) => String::new(),
+            };
+            state::set_text(ui.confirm_note, &note);
+            unsafe {
+                Rwidget_set_visibility(
+                    ui.confirm_cleanup,
+                    if cleanup { R_VISIBLE } else { R_COLLAPSED },
+                );
+                Rwidget_set_visibility(
+                    ui.confirm_note,
+                    if !note.is_empty() {
+                        R_VISIBLE
+                    } else {
+                        R_COLLAPSED
+                    },
+                );
+                Rwidget_set_visibility(
+                    ui.confirm_purge,
+                    if purge_changes {
+                        R_VISIBLE
+                    } else {
+                        R_COLLAPSED
+                    },
+                );
+                Rwidget_set_visibility(
+                    ui.confirm_deps,
+                    if deps_changes { R_VISIBLE } else { R_COLLAPSED },
+                );
+                Rwidget_set_visibility(
+                    ui.confirm_warn,
+                    if warning.is_empty() {
+                        R_COLLAPSED
+                    } else {
+                        R_VISIBLE
+                    },
+                );
+                Rwidget_set_enabled(ui.confirm_ok, if refused { 0 } else { 1 });
+                Rcheckbox_set_checked(ui.confirm_purge, if purge_changes && purge { 1 } else { 0 });
+                Rcheckbox_set_checked(ui.confirm_deps, if deps_changes && deps { 1 } else { 0 });
+            }
+            show_confirm();
+        });
+    });
+}
+
+/// The size that the removal is expected to free, in KiB.
+///
+/// The package managers report the size of the files they know about, which
+/// is what the list already holds. A program outside a package manager has no
+/// such number: its folder is measured from the blocks it really takes.
+fn estimate_freed_kb(package: &Package) -> u64 {
+    if package.size_kb > 0 {
+        package.size_kb
+    } else {
+        uninst_core::disk::usage_kb(package).unwrap_or(0)
+    }
+}
+
+/// The user wants every box of the list ticked, or every box empty.
+fn toggle_select_all() {
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.status.clear();
+        guard.toggle_all_checked();
+        state::rebuild(&mut guard);
+    }
+    refresh_table();
+    refresh_details();
+    refresh_status();
+}
+
+/// The user asked for one kind of package, or for all of them.
+///
+/// The packages the system needs are a kind of their own: they are shown
+/// apart, and they are never removed.
+fn toggle_kind(sender: Rid) {
+    if unsafe { Rcheckbox_is_checked(sender) } == 0 {
+        return;
+    }
+    let ui = state::ui();
+    let kind = if sender == ui.kind_application {
+        state::KindFilter::Application
+    } else if sender == ui.kind_driver {
+        state::KindFilter::Driver
+    } else if sender == ui.kind_library {
+        state::KindFilter::Library
+    } else if sender == ui.kind_dependency {
+        state::KindFilter::Dependency
+    } else if sender == ui.kind_essential {
+        state::KindFilter::Essential
+    } else if sender == ui.kind_any {
+        state::KindFilter::Any
+    } else {
+        return;
+    };
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.kind = kind;
+        guard.status.clear();
+        state::rebuild(&mut guard);
+    }
+    unsafe { Rtable_set_selected(state::ui().table, -1) };
+    refresh_sources();
+    refresh_table();
+    refresh_details();
+    refresh_status();
+}
+
+/// Show only the packages of one package manager, or of all of them.
+fn set_source_filter(id: &str) {
+    let source = if id.is_empty() {
+        None
+    } else {
+        Some(id.to_string())
+    };
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.source = source;
+        guard.status.clear();
+        state::rebuild(&mut guard);
+    }
+    unsafe { Rtable_set_selected(state::ui().table, -1) };
+    // The line of the source that is chosen is the one that is picked in the
+    // list: the list shows the filter that is in use.
+    let wanted = {
+        let sources = state::sources().lock().unwrap();
+        sources
+            .iter()
+            .find(|source| source.id == id)
+            .map(|source| source.index)
+            .unwrap_or(-1)
+    };
+    unsafe { Rlist_view_set_selected(state::ui().sources, wanted) };
+    refresh_sources();
+    refresh_table();
+    refresh_details();
+    refresh_status();
+}
+
+/// Fill the list of the sources: one line per package manager found on the
+/// machine, plus a line that shows all of them.
+///
+/// Every line carries the mark and the color of its source, and the number
+/// of packages it holds, so the list reads as a legend of what is installed.
+fn build_sources() {
+    let ui = state::ui();
+
+    // "All" first.
+    let mut entries: Vec<String> = vec![String::new()];
+    {
+        let guard = state::backends().lock().unwrap();
+        for backend in guard.iter() {
+            entries.push(backend.id().to_string());
+        }
+    }
+
+    // The list is emptied before it is filled again: the program may be
+    // started again with other package managers.
+    unsafe { Rlist_view_clear_items(ui.sources) };
+    let mut lines: Vec<state::Source> = Vec::new();
+    for (index, id) in entries.iter().enumerate() {
+        let style = state::source_style(id);
+        let shown = format!("{} {}", style.symbol, state::source_label(id));
+        let text = cstr(&shown);
+        unsafe { Rlist_view_add_item(ui.sources, text.as_ptr()) };
+        lines.push(state::Source {
+            id: id.clone(),
+            index: index as i32,
+        });
+    }
+    *state::sources().lock().unwrap() = lines;
+    refresh_sources();
+
+    // Every source has an action of its own: the shortcuts of the keyboard
+    // and the check of the program fire it.
+    let sources = state::sources().lock().unwrap();
+    for source in sources.iter() {
+        let filter = source.id.clone();
+        let action = action_name(&filter);
+        action_bind(action.as_str(), move |_, _| set_source_filter(&filter));
+    }
+    drop(sources);
+
+    // The keyboard shortcuts of the filters: Ctrl and a number. They let the
+    // sources be reached without the mouse, and they say which line they
+    // belong to.
+    let sources = state::sources().lock().unwrap();
+    for (position, source) in sources.iter().enumerate() {
+        // The keys of the digits are numbered from 48: R_KEY_0 is 48.
+        let key = (48 + position) as i32;
+        let action = cstr(&action_name(&source.id));
+        unsafe { Rwindow_register_shortcut(ui.window, key, R_MOD_CTRL as u32, action.as_ptr()) };
+    }
+}
+
+/// The action fired by the line of a source.
+fn action_name(id: &str) -> String {
+    if id.is_empty() {
+        "app.source.all".to_string()
+    } else {
+        format!("app.source.{id}")
+    }
+}
+
+/// Write the text of the lines of the sources: the mark of the source, its
+/// name and the number of packages it holds.
+///
+/// The number is the one the list shows when that source is chosen: the
+/// filters of the program are taken into account, the choice of the source
+/// is not. The two numbers never disagree.
+fn refresh_sources() {
+    let (total, counts, kinds, old_count, old_kb) = {
+        let guard = state::state().lock().unwrap();
+        let (total, counts) = state::counts_by_source(&guard);
+        let old = uninst_core::kernels::old_packages(&guard.packages);
+        (
+            total,
+            counts,
+            state::counts_by_kind(&guard),
+            old.len(),
+            old.iter().map(|package| package.size_kb).sum::<u64>(),
+        )
+    };
+
+    let ui = state::ui();
+    let sources = state::sources().lock().unwrap();
+    for source in sources.iter() {
+        let style = state::source_style(&source.id);
+        let count = if source.id.is_empty() {
+            total
+        } else {
+            counts.get(&source.id).copied().unwrap_or(0)
+        };
+        let text = cstr(&format!(
+            "{} {}   {}",
+            style.symbol,
+            state::source_label(&source.id),
+            count,
+        ));
+        unsafe { Rlist_view_set_item_text(ui.sources, source.index, text.as_ptr()) };
+    }
+    drop(sources);
+
+    // The numbers of the kinds and of the places are written next to them:
+    // the list says what choosing a line shows before the line is chosen.
+    let kind_text = |key: &str, count: usize| cstr(&format!("{}   {}", i18n::get(key), count));
+    let labels = [
+        (ui.kind_any, "kind.filter.any", kinds.iter().sum::<usize>()),
+        (ui.kind_application, "kind.filter.application", kinds[0]),
+        (ui.kind_driver, "kind.filter.driver", kinds[1]),
+        (ui.kind_library, "kind.filter.library", kinds[2]),
+        (ui.kind_dependency, "kind.filter.dependency", kinds[3]),
+        (ui.kind_essential, "kind.filter.essential", kinds[4]),
+    ];
+    for (checkbox, key, count) in labels {
+        let text = kind_text(key, count);
+        unsafe { Rcheckbox_set_text(checkbox, text.as_ptr()) };
+    }
+
+    // The maintenance line says how many kernels can go and how much space
+    // they give back; it is only offered when there is one to remove.
+    let text = if old_count > 0 {
+        format!(
+            "{}   {} \u{00B7} \u{2066}{}\u{2069}",
+            i18n::get("action.old_kernels"),
+            old_count,
+            uninst_core::ui::human_size(old_kb)
+        )
+    } else {
+        i18n::get("action.old_kernels").to_string()
+    };
+    let text = cstr(&text);
+    unsafe {
+        Rbutton_set_text(ui.old_kernels, text.as_ptr());
+        Rwidget_set_enabled(ui.old_kernels, if old_count > 0 { 1 } else { 0 });
+    }
+}
+
+/// Ask the user to confirm the removal of the kernels that are not needed
+/// any more.
+///
+/// The running kernel and the newest one are never in the list: the machine
+/// keeps the one it starts with now and the one it will start with after the
+/// next restart.
+fn request_clean_kernels() {
+    let packages = {
+        let guard = state::state().lock().unwrap();
+        uninst_core::kernels::old_packages(&guard.packages)
+    };
+    if packages.is_empty() {
+        set_status(i18n::get("status.no_kernels").to_string());
+        return;
+    }
+    show_removal(packages, false, true);
+}
+
+/// Ask the user to confirm the cleanup of the orphaned packages.
+fn request_clean() {
+    let seq = REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
+    set_busy(true);
+    let backends = state::backends().clone();
+    in_background(move || {
+        let mut commands: Vec<String> = Vec::new();
+        {
+            let guard = backends.lock().unwrap();
+            for backend in guard.iter() {
+                for command in backend.cleanup_cmds() {
+                    commands.push(command.display_full());
+                }
+            }
+        }
+
+        post_to_ui(move || {
+            // A newer question owns the dialog.
+            if REMOVAL_SEQ.load(Ordering::SeqCst) != seq {
+                return;
+            }
+            set_busy(false);
+            if commands.is_empty() {
+                set_status(i18n::get("status.nothing").to_string());
+                return;
+            }
+            state::state().lock().unwrap().pending = Some(Pending::Clean);
+
+            let ui = state::ui();
+            state::set_text(ui.confirm_title, i18n::get("confirm.clean.title"));
+            state::set_text(ui.confirm_body, i18n::get("clean.body"));
+            state::set_text(ui.confirm_cmd, &commands.join("\n"));
+            state::set_text(ui.confirm_sim, i18n::get("clean.note"));
+            state::set_text(ui.confirm_freed, "");
+            state::set_text(ui.confirm_warn, "");
+            // A cleanup has no settings of its own to keep: the options of a
+            // removal are not offered, and a cleanup is not refused by a
+            // dependency of a removal.
+            unsafe {
+                Rwidget_set_visibility(ui.confirm_cleanup, R_COLLAPSED);
+                Rwidget_set_visibility(ui.confirm_note, R_COLLAPSED);
+                Rwidget_set_visibility(ui.confirm_purge, R_COLLAPSED);
+                Rwidget_set_visibility(ui.confirm_deps, R_COLLAPSED);
+                Rwidget_set_visibility(ui.confirm_warn, R_COLLAPSED);
+                Rwidget_set_enabled(ui.confirm_ok, 1);
+                Rcheckbox_set_checked(ui.confirm_purge, 0);
+                Rcheckbox_set_checked(ui.confirm_deps, 0);
+            }
+            show_confirm();
+        });
+    });
+}
+
+/// Do what the user confirmed.
+fn confirm_pending() {
+    let pending = state::state().lock().unwrap().pending.take();
+    let Some(pending) = pending else {
+        return;
+    };
+    // A question that is still being prepared must not write its answer over
+    // the operation that now runs.
+    REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst);
+    hide_confirm();
+    set_busy(true);
+
+    let backends = state::backends().clone();
+    in_background(move || {
+        let result = match pending {
+            Pending::Remove {
+                packages,
+                purge,
+                deps,
+            } => {
+                // Last check before the command runs: the rules are enforced
+                // here, not only in the interface, so that a removal that
+                // would break the system is refused whatever happened in
+                // between. Only the essential packages are refused; a library
+                // or a dependency was already confirmed with a warning.
+                let mut refused = None;
+                for package in &packages {
+                    if package.is_protected() {
+                        let reason = package
+                            .protected_reason
+                            .clone()
+                            .unwrap_or_else(|| i18n::get("details.essential").to_string());
+                        refused = Some(format!(
+                            "{} ({})",
+                            i18n::get("error.refused").replace("{}", &package.name),
+                            reason
+                        ));
+                        break;
+                    }
+                }
+                if let Some(error) = refused {
+                    Err(error)
+                } else {
+                    // One transaction per package manager, with all of its
+                    // packages: the dependencies that apt may clean are
+                    // worked out over the whole group, not one by one.
+                    let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
+                    for package in &packages {
+                        match groups.iter_mut().find(|(id, _)| *id == package.backend) {
+                            Some((_, list)) => list.push(package.clone()),
+                            None => groups.push((package.backend, vec![package.clone()])),
+                        }
+                    }
+                    let guard = backends.lock().unwrap();
+                    let mut run = Run::new();
+                    let mut error = None;
+                    let total = groups.len().max(1);
+                    for (position, (id, group)) in groups.iter().enumerate() {
+                        let Some(backend) = guard.iter().find(|b| b.id() == *id) else {
+                            error = Some(i18n::get("error.no_backend").to_string());
+                            break;
+                        };
+                        let opts = RemoveOpts {
+                            purge,
+                            deps,
+                            assume_yes: true,
+                        };
+                        let mut last = 0.0f32;
+                        // The command is followed line by line: each phase
+                        // moves the progress bar and the status bar says which
+                        // step is running and for how long. With several
+                        // package managers, every one of them has its own
+                        // share of the bar.
+                        let done = position as f32;
+                        let outcome = backends::execute_removal_streaming(
+                            backend.as_ref(),
+                            group,
+                            opts,
+                            |line| {
+                                if let Some((fraction, key)) = progress::phase_of(line) {
+                                    if fraction <= last {
+                                        return;
+                                    }
+                                    last = fraction;
+                                    let now = Instant::now();
+                                    run.step(now, key, fraction);
+                                    let step = i18n::get(key).to_string();
+                                    let time = progress::format_duration(run.elapsed(now));
+                                    let overall = (done + fraction) / total as f32;
+                                    post_to_ui(move || {
+                                        set_progress(overall, &step, &time);
+                                    });
+                                }
+                            },
+                        );
+                        if let Err(e) = outcome {
+                            error = Some(e);
+                            break;
+                        }
+                    }
+                    match error {
+                        Some(error) => Err(error),
+                        None => {
+                            let names = packages
+                                .iter()
+                                .map(|package| package.name.clone())
+                                .collect::<Vec<_>>()
+                                .join(", ");
+                            Ok((names, run.summary(Instant::now())))
+                        }
+                    }
+                }
+            }
+            Pending::Clean => {
+                let guard = backends.lock().unwrap();
+                let mut run = Run::new();
+                let mut last = 0.0f32;
+                let mut error = None;
+                for backend in guard.iter() {
+                    for command in backend.cleanup_cmds() {
+                        let outcome = command.run_streaming(|line| {
+                            if let Some((fraction, key)) = phase_of(line) {
+                                if fraction <= last {
+                                    return;
+                                }
+                                last = fraction;
+                                let now = Instant::now();
+                                run.step(now, key, fraction);
+                                let step = i18n::get(key).to_string();
+                                let time = progress::format_duration(run.elapsed(now));
+                                post_to_ui(move || {
+                                    set_progress(fraction, &step, &time);
+                                });
+                            }
+                        });
+                        if let Err(e) = outcome {
+                            error = Some(e);
+                            break;
+                        }
+                    }
+                    if error.is_some() {
+                        break;
+                    }
+                }
+                match error {
+                    Some(error) => Err(error),
+                    None => Ok((String::new(), run.summary(Instant::now()))),
+                }
+            }
+        };
+
+        post_to_ui(move || {
+            set_busy(false);
+            match result {
+                Ok((name, timing)) => {
+                    set_progress(1.0, i18n::get("progress.done"), &timing);
+                    if name.is_empty() {
+                        set_status(format!("{} {}", i18n::get("status.cleaned"), timing));
+                    } else {
+                        set_status(format!(
+                            "{} {}",
+                            i18n::get("status.removed").replace("{}", &name),
+                            timing
+                        ));
+                    }
+                }
+                Err(error) => {
+                    set_progress(0.0, i18n::get("error.failed"), "");
+                    set_status(error);
+                }
+            }
+            load_packages_quietly();
+        });
+    });
+}
+
+/// The user changed their mind.
+fn cancel_pending() {
+    // An answer that is still being prepared belongs to a question that the
+    // user has just closed.
+    REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst);
+    state::state().lock().unwrap().pending = None;
+    hide_confirm();
+    // The question may still have been checking the removal: that work is
+    // not the work of the window any more.
+    set_busy(false);
+}
+
+/// The Escape key: close the question of a removal, or empty the search.
+///
+/// Nothing dangerous is ever behind the key: it only takes the program a
+/// step back.
+fn escape() {
+    let pending = state::state().lock().unwrap().pending.is_some();
+    if pending {
+        cancel_pending();
+        return;
+    }
+    let ui = state::ui();
+    let text = unsafe { text(Rtext_input_get_text(ui.search)) };
+    if text.is_empty() {
+        return;
+    }
+    let empty = cstr("");
+    unsafe { Rtext_input_set_text(ui.search, empty.as_ptr()) };
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.query.clear();
+        state::rebuild(&mut guard);
+    }
+    unsafe { Rtable_set_selected(ui.table, -1) };
+    refresh_sources();
+    refresh_table();
+    refresh_details();
+    refresh_status();
+}
+
+// ------------------------------------------------------------------- themes
+
+/// The menu of the looks of Raven, built the first time it opens.
+///
+/// Every item carries its place in the list as its user data, so one
+/// callback serves them all.
+static THEME_MENU: OnceLock<ThemeMenuData> = OnceLock::new();
+
+/// The free menu with the looks, and the handles of its items, in the order
+/// of `theme::LOOKS`.
+struct ThemeMenuData {
+    menu: Rid,
+    items: Vec<Rid>,
+}
+
+/// Open the list of the themes under the circle in the bar of the title.
+///
+/// The button is read from the state of the program, not from the sender:
+/// an action can be fired with no widget behind it (a shortcut does).
+fn open_theme_menu() {
+    let data = THEME_MENU.get_or_init(build_theme_menu);
+    let window = state::ui().window;
+    let button = state::ui().theme;
+    let (mut x, mut y, mut width, mut height) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    unsafe {
+        refresh_theme_menu(data);
+        Rwidget_get_rect(button, &mut x, &mut y, &mut width, &mut height);
+        Rmenu_open(data.menu, window, x, y + height + 8.0);
+    }
+}
+
+/// Build the menu once: items with their texts empty (they are written at
+/// every open, from the table of the texts) and one callback for all.
+fn build_theme_menu() -> ThemeMenuData {
+    let menu = unsafe { Rwidget_create(R_WIDGET_MENU) };
+    let mut items = Vec::new();
+    for (i, _) in theme::LOOKS.iter().enumerate() {
+        // Two pauses in the list: after the own looks of Raven (the first
+        // four), and after the high contrast (the first six).
+        if i == 4 || i == 6 {
+            unsafe { Rmenu_add_separator(menu) };
+        }
+        let name = cstr("");
+        let item = unsafe { Rmenu_add_item(menu, name.as_ptr()) };
+        unsafe {
+            Rmenu_item_set_checkable(item, 1);
+            Rmenu_item_set_clicked_callback(
+                item,
+                Some(theme_menu_clicked),
+                i as usize as *mut c_void,
+            );
+        }
+        items.push(item);
+    }
+    ThemeMenuData { menu, items }
+}
+
+/// One look was chosen: our theme is laid over it.
+unsafe extern "C" fn theme_menu_clicked(_item: Rid, user_data: *mut c_void) {
+    if let Some(entry) = theme::LOOKS.get(user_data as usize) {
+        theme::use_look(entry.look, state::ui().window);
+    }
+}
+
+/// Read the texts and the marks of the items again.
+///
+/// Called at every open, and when the language changes: a free menu does
+/// not follow the table of the texts alone.
+fn refresh_theme_menu(data: &ThemeMenuData) {
+    let look = unsafe { Rlook_get() };
+    for (item, entry) in data.items.iter().zip(theme::LOOKS) {
+        let name = cstr(i18n::get(entry.key));
+        unsafe {
+            Rmenu_item_set_text(*item, name.as_ptr());
+            Rmenu_item_set_checked(*item, if look == entry.look { 1 } else { 0 });
+        }
+    }
+}
+
+/// Change the language of the interface.
+fn toggle_language() {
+    let arabic = uninst_core::ui::is_arabic();
+    let code = if arabic { "en" } else { "ar" };
+    uninst_core::ui::init_lang(Some(code));
+    unsafe { Rlocale_set_language(cstr(code).as_ptr()) };
+    // The texts of the menu of the themes live in this table too.
+    if let Some(data) = THEME_MENU.get() {
+        refresh_theme_menu(data);
+    }
+}
+
+// ---------------------------------------------------------------- painting
+
+/// Show the panel that asks for a confirmation.
+fn show_confirm() {
+    let ui = state::ui();
+    unsafe {
+        Rwidget_set_visibility(ui.confirm_root, R_VISIBLE);
+        Rwidget_set_enabled(ui.main, 0);
+    }
+}
+
+/// Hide the panel that asks for a confirmation.
+fn hide_confirm() {
+    let ui = state::ui();
+    unsafe {
+        Rwidget_set_visibility(ui.confirm_root, R_COLLAPSED);
+        Rwidget_set_enabled(ui.main, 1);
+    }
+}
+
+/// Put the rows of the table in the table.
+///
+/// The numbers of the list change with the rows, so they are written again
+/// with them.
+fn refresh_table() {
+    let ui = state::ui();
+    let (count, selected) = {
+        let guard = state::state().lock().unwrap();
+        let count = guard.rows.len() as i32;
+        let selected = guard.selected.and_then(|package| {
+            guard
+                .rows
+                .iter()
+                .position(|&index| index == package)
+                .map(|row| row as i32)
+        });
+        (count, selected)
+    };
+    unsafe {
+        Rtable_set_virtual_rows(ui.table, count, Some(state::cell_text), state::handle());
+        Rtable_set_selected(ui.table, selected.unwrap_or(-1));
+    }
+    refresh_counts();
+}
+
+/// Write the headers of the columns: the table reads them itself, so they are
+/// not translated by the XML.
+///
+/// The widths and the order of the columns follow the language: a table lays
+/// its columns out from the left whatever the language, so a right-to-left
+/// interface needs the widths of the other way round.
+fn refresh_columns() {
+    let ui = state::ui();
+    let rtl = state::is_rtl();
+    let headers = [
+        i18n::get("column.name"),
+        i18n::get("column.version"),
+        i18n::get("column.source"),
+        i18n::get("column.kind"),
+        i18n::get("column.size"),
+        i18n::get("column.summary"),
+    ];
+    for (model, header) in headers.iter().enumerate() {
+        // A table draws its columns from the left: the columns are put the
+        // other way round when the language is read from right to left.
+        let visual = state::model_to_visual(model + 1);
+        let text = cstr(header);
+        unsafe {
+            Rtable_set_column_header(ui.table, visual as i32, text.as_ptr());
+            Rtable_set_column_align(ui.table, visual as i32, if rtl { 1.0 } else { 0.0 });
+        }
+    }
+    // The column of the boxes to tick has no name: it is a mark, not a text.
+    let visual = state::model_to_visual(state::SELECT_COLUMN);
+    unsafe {
+        Rtable_set_column_header(ui.table, visual as i32, cstr("").as_ptr());
+        Rtable_set_column_align(ui.table, visual as i32, 0.5);
+    }
+    // The width of every column, its share of the space that is left, and
+    // whether the rows can be ordered by it.
+    for (model, (width, fill, sortable)) in state::COLUMN_LAYOUT.iter().enumerate() {
+        let visual = state::model_to_visual(model);
+        unsafe {
+            Rtable_set_column_width(ui.table, visual as i32, *width);
+            Rtable_set_column_fill(ui.table, visual as i32, *fill);
+            Rtable_set_column_sortable(ui.table, visual as i32, if *sortable { 1 } else { 0 });
+        }
+    }
+}
+
+/// Write the title of the window: the title of a window is read by the
+/// window itself, so it is not translated by the XML.
+fn refresh_title() {
+    let ui = state::ui();
+    let title = cstr(i18n::get("app.title"));
+    unsafe { Rwindow_set_title(ui.window, title.as_ptr()) };
+}
+
+/// The button of the language shows the other language.
+fn refresh_language_button() {
+    let ui = state::ui();
+    let text = if uninst_core::ui::is_arabic() {
+        i18n::get("lang.en")
+    } else {
+        i18n::get("lang.ar")
+    };
+    // The button of the language shows the other language. A button keeps its
+    // text itself: `Rlabel_set_text` would leave the old word in place.
+    let text = cstr(text);
+    unsafe { Rbutton_set_text(ui.lang, text.as_ptr()) };
+}
+
+/// Write the details of the selected package.
+fn refresh_details() {
+    let ui = state::ui();
+    let (package, busy, checked, tickable) = {
+        let guard = state::state().lock().unwrap();
+        let tickable = guard.rows.iter().any(|&index| {
+            guard
+                .packages
+                .get(index)
+                .map(|package| !package.is_protected())
+                .unwrap_or(false)
+        });
+        (
+            guard.selected_package().cloned(),
+            guard.job != Job::Idle,
+            guard.checked.len(),
+            tickable,
+        )
+    };
+
+    // The button of the removal is only for something that can go: a box
+    // that is ticked, or a package that is selected and not protected.
+    let selected_removable = package
+        .as_ref()
+        .map(|package| !package.is_protected())
+        .unwrap_or(false);
+    let can_remove = !busy && (checked > 0 || selected_removable);
+    unsafe {
+        Rwidget_set_enabled(ui.remove, if can_remove { 1 } else { 0 });
+        Rwidget_set_enabled(ui.select_all, if !busy && tickable { 1 } else { 0 });
+    }
+    // The button says what pressing it will do to the boxes of the list.
+    let all_checked = state::state().lock().unwrap().all_checked();
+    let text = cstr(i18n::get(if all_checked {
+        "action.clear_all"
+    } else {
+        "action.select_all"
+    }));
+    unsafe { Rbutton_set_text(ui.select_all, text.as_ptr()) };
+
+    let Some(package) = package else {
+        state::set_text(ui.d_none, i18n::get("details.none"));
+        state::set_text(ui.d_disk, "");
+        state::set_text(ui.d_checked, "");
+        unsafe { Rwidget_set_visibility(ui.d_body, R_COLLAPSED) };
+        return;
+    };
+
+    state::set_text(ui.d_none, "");
+    unsafe { Rwidget_set_visibility(ui.d_body, R_VISIBLE) };
+    // The display name tells the versions and the architectures apart when
+    // two installed packages share the same plain name.
+    state::set_text(ui.d_name, &package.display);
+    // The mark of the package: the first letter of its name, or its icon.
+    state::set_text(ui.d_initial, &initial_of(&package.name));
+    show_icon(&package);
+    state::set_text(
+        ui.d_version,
+        &if package.version.is_empty() {
+            "-".to_string()
+        } else {
+            package.version.clone()
+        },
+    );
+    let style = state::source_style(package.backend);
+    state::set_text(
+        ui.d_backend,
+        &format!("{} {}", style.symbol, state::source_label(package.backend)),
+    );
+    // The kind of the package, in the color of its kind: the packages the
+    // system needs are never mistaken for the programs.
+    let kind = state::package_kind(&package);
+    let kind_style = state::kind_style(kind);
+    state::set_text(
+        ui.d_kind,
+        &format!("{} {}", kind_style.symbol, state::kind_label(kind)),
+    );
+    unsafe {
+        Rwidget_set_color(
+            ui.d_kind,
+            R_COLOR_TEXT,
+            kind_style.color[0],
+            kind_style.color[1],
+            kind_style.color[2],
+            kind_style.color[3],
+        );
+    }
+    state::set_text(
+        ui.d_scope,
+        &if state::is_user_scope(&package) {
+            i18n::get("scope.user.short")
+        } else {
+            i18n::get("scope.system.short")
+        },
+    );
+    state::set_text(
+        ui.d_size,
+        &format!(
+            "{}: {}",
+            i18n::get("details.size"),
+            uninst_core::ui::human_size(package.size_kb)
+        ),
+    );
+    state::set_text(
+        ui.d_summary,
+        &if package.description.is_empty() {
+            "-".to_string()
+        } else {
+            package.description.clone()
+        },
+    );
+    state::set_text(
+        ui.d_checked,
+        &if checked > 0 {
+            i18n::get("details.checked").replace("{}", &checked.to_string())
+        } else {
+            String::new()
+        },
+    );
+    show_disk_usage(&package);
+    let path_text = match &package.path {
+        Some(path) => format!("{}: {path}", i18n::get("details.path")),
+        None => String::new(),
+    };
+    state::set_text(ui.d_path, &path_text);
+    let origin_text = if package.origin.is_empty() {
+        String::new()
+    } else {
+        format!("{}: {}", i18n::get("details.origin"), package.origin)
+    };
+    state::set_text(ui.d_origin, &origin_text);
+
+    let flag = match package.protection {
+        Some(uninst_core::pkg::Protection::Critical) => i18n::get("details.essential"),
+        Some(uninst_core::pkg::Protection::Library) => i18n::get("details.library"),
+        Some(uninst_core::pkg::Protection::Other) => i18n::get("details.running"),
+        None if package.auto => i18n::get("details.dependency"),
+        None => i18n::get("details.application"),
+    };
+    state::set_text(ui.d_flag, flag);
+}
+
+/// The first letter of a name, for the mark of the package.
+///
+/// A name that begins with a sign or a space keeps its first letter; a name
+/// that begins with a number keeps the number, which says more than a letter
+/// taken from the middle of the name.
+fn initial_of(name: &str) -> String {
+    name.chars()
+        .find(|character| character.is_alphanumeric())
+        .map(|character| character.to_uppercase().to_string())
+        .unwrap_or_default()
+}
+
+/// The mark of the package in the details: its icon, or the first letter.
+///
+/// Most packages hold no icon, so the letter is the mark that always works.
+/// The icon is looked for in a thread of its own, because it asks the package
+/// manager and reads the disk; the picture is made on the thread that draws
+/// the window, which is the only one the library accepts it from.
+fn show_icon(package: &Package) {
+    let ui = state::ui();
+    unsafe {
+        Rwidget_set_visibility(ui.d_icon, R_COLLAPSED);
+        Rwidget_set_visibility(ui.d_initial, R_VISIBLE);
+    }
+    let wanted = state::AppState::key(package);
+    let package = package.clone();
+    in_background(move || {
+        if let Some(path) = icons::icon_of(&package) {
+            post_to_ui(move || {
+                // The user may have chosen another package while the icon was
+                // being looked for: the icon is only for the one that is
+                // shown.
+                let shown = {
+                    let guard = state::state().lock().unwrap();
+                    guard
+                        .selected_package()
+                        .map(state::AppState::key)
+                        .unwrap_or_default()
+                };
+                if shown != wanted {
+                    return;
+                }
+                let ui = state::ui();
+                let Some(texture) = texture_of(&path) else {
+                    return;
+                };
+                unsafe {
+                    Rwidget_set_visibility(ui.d_initial, R_COLLAPSED);
+                    Rimage_set_texture(ui.d_icon, texture);
+                    Rwidget_set_visibility(ui.d_icon, R_VISIBLE);
+                }
+            });
+        }
+    });
+}
+
+/// The place the package takes on the disk, measured when it is selected.
+///
+/// The size of the table is the number the package manager reports; this is
+/// what the files really take, blocks and folders included. The measuring is
+/// done in a thread of its own, because a package can hold thousands of
+/// files, and it is only written when the same package is still selected.
+fn show_disk_usage(package: &Package) {
+    static MEASURED: OnceLock<Mutex<Option<(String, u64)>>> = OnceLock::new();
+    let ui = state::ui();
+    let wanted = state::AppState::key(package);
+
+    // A package that was measured a moment ago keeps its number: walking a
+    // big package again on every tick of a box would be wasted work. Only
+    // the number is kept, never the written line: the line is written again
+    // in the language of the moment.
+    let measured = MEASURED.get_or_init(|| Mutex::new(None));
+    {
+        let guard = measured.lock().unwrap();
+        if let Some((key, size)) = guard.as_ref() {
+            if key == &wanted {
+                let text = disk_text(*size);
+                drop(guard);
+                state::set_text(ui.d_disk, &text);
+                return;
+            }
+        }
+    }
+    state::set_text(ui.d_disk, "");
+
+    let package = package.clone();
+    in_background(move || {
+        if !still_selected(&wanted) {
+            return;
+        }
+        let Some(size) = uninst_core::disk::usage_kb(&package) else {
+            return;
+        };
+        if size == 0 {
+            return;
+        }
+        *measured.lock().unwrap() = Some((wanted.clone(), size));
+        post_to_ui(move || {
+            if !still_selected(&wanted) {
+                return;
+            }
+            state::set_text(state::ui().d_disk, &disk_text(size));
+        });
+    });
+}
+
+/// The line that says how much room the files of a package take.
+fn disk_text(size: u64) -> String {
+    format!(
+        "{}: {}",
+        i18n::get("details.disk"),
+        uninst_core::ui::human_size(size)
+    )
+}
+
+/// True when the package is the one whose details are on the screen.
+fn still_selected(wanted: &str) -> bool {
+    let guard = state::state().lock().unwrap();
+    guard
+        .selected_package()
+        .map(state::AppState::key)
+        .is_some_and(|key| key == wanted)
+}
+
+/// The picture of a file, made once and kept.
+///
+/// The icons are visited one after the other when the rows are chosen: the
+/// texture of an icon that was already read is kept, so that the same file is
+/// never decoded twice. The cache is small, and the texture it drops is
+/// destroyed, so that walking through a long list of packages does not grow
+/// the memory of the program.
+///
+/// It returns nothing when the library cannot read the file: the card keeps
+/// the first letter, which always works.
+fn texture_of(path: &str) -> Option<Rid> {
+    static CACHE: OnceLock<Mutex<Vec<(String, Rid)>>> = OnceLock::new();
+    const KEPT: usize = 24;
+    let cache = CACHE.get_or_init(|| Mutex::new(Vec::new()));
+    let mut cache = cache.lock().unwrap();
+
+    // A picture that was read a moment ago is the first one to be used.
+    if let Some(position) = cache.iter().position(|(kept, _)| kept == path) {
+        let entry = cache.remove(position);
+        let texture = entry.1;
+        cache.push(entry);
+        if unsafe { Rtexture_is_valid(texture) } != 0 {
+            return Some(texture);
+        }
+        unsafe { Rtexture_destroy(texture) };
+    }
+
+    let file = cstr(path);
+    let texture = unsafe { Rtexture_create_from_file(file.as_ptr()) };
+    if texture == R_INVALID_ID || unsafe { Rtexture_is_valid(texture) } == 0 {
+        return None;
+    }
+    if cache.len() >= KEPT {
+        let (_, oldest) = cache.remove(0);
+        unsafe { Rtexture_destroy(oldest) };
+    }
+    cache.push((path.to_string(), texture));
+    Some(texture)
+}
+
+/// Write the numbers of the list: how many rows are shown, how many packages
+/// the machine holds, and how many boxes are ticked.
+///
+/// Every number is written once: the list of the sources says how many
+/// packages each package manager holds, and the details of the package say
+/// what is ticked.
+fn refresh_counts() {
+    let ui = state::ui();
+    let (shown, total, ticked) = {
+        let guard = state::state().lock().unwrap();
+        (guard.rows.len(), guard.packages.len(), guard.checked.len())
+    };
+    let mut text = if shown == total {
+        // Every package is shown: the total is the number of the list.
+        i18n::get("count.all").replace("{total}", &total.to_string())
+    } else {
+        i18n::get("count.shown")
+            .replace("{shown}", &shown.to_string())
+            .replace("{total}", &total.to_string())
+    };
+    if ticked > 0 {
+        text.push_str(" \u{00B7} ");
+        text.push_str(&i18n::get("count.ticked").replace("{count}", &ticked.to_string()));
+    }
+    state::set_text(ui.counts, &text);
+}
+
+/// Write the status bar.
+///
+/// The bar says what the program is doing; when it has nothing to say, it
+/// stays empty: the numbers of the list are written in their own place.
+fn refresh_status() {
+    let ui = state::ui();
+    let text = {
+        let guard = state::state().lock().unwrap();
+        if !guard.status.is_empty() {
+            guard.status.clone()
+        } else if guard.rows.is_empty() && !guard.query.is_empty() {
+            i18n::get("status.empty").to_string()
+        } else {
+            String::new()
+        }
+    };
+    state::set_text(ui.status, &text);
+}
+
+/// Write a message in the status bar.
+fn set_status(message: String) {
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.status = message;
+    }
+    refresh_status();
+}
+
+/// Show that the program is working, and how far it has got.
+///
+/// The progress bar follows the steps of the removal and the status bar names
+/// the step with the time it took, so that a long removal says what it is
+/// doing instead of looking stuck.
+fn set_progress(fraction: f32, step: &str, time: &str) {
+    let ui = state::ui();
+    let fraction = fraction.clamp(0.0, 1.0);
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.job = if fraction >= 1.0 {
+            Job::Idle
+        } else {
+            Job::Busy
+        };
+    }
+    unsafe {
+        Rprogress_bar_set_value(ui.progress, fraction);
+        Rwidget_set_visibility(
+            ui.progress,
+            if fraction > 0.0 && fraction < 1.0 {
+                R_VISIBLE
+            } else {
+                R_COLLAPSED
+            },
+        );
+    }
+    if fraction <= 0.0 || fraction >= 1.0 {
+        set_status(String::new());
+    } else if time.is_empty() {
+        set_status(step.to_string());
+    } else {
+        set_status(format!("{step} — {time}"));
+    }
+    refresh_details();
+}
+
+/// Show that the program is working.
+fn set_busy(busy: bool) {
+    let ui = state::ui();
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.job = if busy { Job::Busy } else { Job::Idle };
+    }
+    unsafe {
+        // A busy job has no fraction to show yet. The bar stays out of the
+        // window until `set_progress` brings a real number: a full green bar
+        // would say that the work is finished while it has not begun.
+        Rprogress_bar_set_value(ui.progress, 0.0);
+        Rwidget_set_visibility(ui.progress, R_COLLAPSED);
+    }
+    refresh_details();
+}

@@ -1,0 +1,8 @@
+# Build output of the Rust workspace. Raven's CMake build is compiled into
+# target/raven by the binding, so nothing here belongs in the repository.
+/target/
+
+# Reference projects kept in the workspace while developing the interface.
+# They are not part of the uninstaller and have their own sources.
+/arjax-main/
+/hamonikr-stacer-1.2.0/

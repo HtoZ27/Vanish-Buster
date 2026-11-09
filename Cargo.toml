@@ -1,0 +1,34 @@
+[package]
+name = "uninst-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "A lightweight unified uninstaller for Linux package ecosystems"
+license = "MIT"
+
+[lib]
+name = "uninst_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "uninst"
+path = "src/main.rs"
+
+# Zero dependencies on purpose: the engine must stay self-contained,
+# tiny and instantly startable with no runtime installed.
+[dependencies]
+
+# The graphical interface is a separate crate: it links the Raven library,
+# the engine above knows nothing about it.
+[workspace]
+members = ["gui"]
+default-members = [".", "gui"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+# No "panic = abort": the graphical interface runs the package managers in
+# worker threads and catches what they may panic with, so that the window
+# stays alive.
+strip = true

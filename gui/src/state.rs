@@ -1,0 +1,789 @@
+//! What the program knows, and the handles of the widgets of the window.
+//!
+//! The state is shared between the thread that draws the window and the
+//! threads that work in the background: it lives behind a mutex, and it is
+//! only held for the time of a short operation, never while a package
+//! manager runs.
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::ffi::{c_void, CString};
+use std::os::raw::c_char;
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
+
+use raven::{cstr, Rget_layout_direction, Rid, Rlabel_set_text, R_DIRECTION_RTL};
+use uninst_core::backends::Backend;
+use uninst_core::pkg::Package;
+
+/// What the program is doing at the moment.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Job {
+    Idle,
+    /// Asking the package managers what they hold.
+    Loading,
+    Busy,
+}
+
+/// The operation that waits for the confirmation of the user.
+pub enum Pending {
+    /// Remove one package or several at once.
+    Remove {
+        packages: Vec<Package>,
+        /// Remove the settings and the data as well.
+        purge: bool,
+        /// Remove the dependencies that become unused.
+        deps: bool,
+    },
+    /// Remove the packages that nothing needs any more.
+    Clean,
+}
+
+/// The box that is ticked in the first column of a row.
+pub const CHECKED: &str = "\u{2611}";
+/// The box that is empty in the first column of a row.
+pub const UNCHECKED: &str = "\u{25A2}";
+/// The mark of a package the system needs: it cannot be ticked.
+pub const LOCKED: &str = "\u{2716}";
+
+/// What the list shows: every kind of package, or only one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum KindFilter {
+    /// Every package.
+    Any,
+    /// The programs the user asked for.
+    Application,
+    /// The drivers of the hardware.
+    Driver,
+    /// The libraries that the other programs need.
+    Library,
+    /// The packages that were pulled in automatically.
+    Dependency,
+    /// The packages the system needs: they are never removed.
+    Essential,
+}
+
+/// The kind of a package, as the core tells it.
+pub fn package_kind(package: &Package) -> uninst_core::safety::Kind {
+    uninst_core::safety::kind(package)
+}
+
+/// True when the package is installed for the user alone.
+///
+/// Flatpak says it itself; for the others, a path in the home of the user
+/// means that the package belongs to the user.
+pub fn is_user_scope(package: &Package) -> bool {
+    if let Some(meta) = &package.meta {
+        if meta.eq_ignore_ascii_case("user") {
+            return true;
+        }
+    }
+    let home = match std::env::var("HOME") {
+        Ok(home) if !home.is_empty() => home,
+        _ => return false,
+    };
+    let in_home = |path: &str| path == &home || path.starts_with(&format!("{home}/"));
+    package.path.as_deref().map(in_home).unwrap_or(false) || in_home(&package.origin)
+}
+
+/// Everything the program knows.
+pub struct AppState {
+    /// Every package found on the machine.
+    pub packages: Vec<Package>,
+    /// The rows shown by the table: indexes in `packages`.
+    pub rows: Vec<usize>,
+    /// The text of every cell, ready to be drawn.
+    pub cells: Vec<Vec<String>>,
+    /// What the user is looking for.
+    pub query: String,
+    /// The package manager the rows are limited to; nothing means all of them.
+    pub source: Option<String>,
+    /// The kind of package the rows are limited to.
+    pub kind: KindFilter,
+    /// The package that is selected: its place in `packages`.
+    pub selected: Option<usize>,
+    /// The packages whose box is ticked, by their key.
+    ///
+    /// The key is the exact identity of the installed package: its program,
+    /// its architecture and its removal identifier. It does not change when
+    /// the list is loaded again, so a box that is ticked stays ticked when the
+    /// packages are read once more.
+    pub checked: HashSet<String>,
+    /// What the program is doing.
+    pub job: Job,
+    /// The text of the status bar.
+    pub status: String,
+    /// The operation waiting for a confirmation.
+    pub pending: Option<Pending>,
+    /// The column the rows are sorted by, and the way.
+    pub sort: Option<(usize, bool)>,
+}
+
+impl AppState {
+    fn new() -> Self {
+        AppState {
+            packages: Vec::new(),
+            rows: Vec::new(),
+            cells: Vec::new(),
+            query: String::new(),
+            source: None,
+            kind: KindFilter::Any,
+            selected: None,
+            checked: HashSet::new(),
+            job: Job::Idle,
+            status: String::new(),
+            pending: None,
+            sort: None,
+        }
+    }
+
+    /// The package that is selected.
+    pub fn selected_package(&self) -> Option<&Package> {
+        self.selected.and_then(|index| self.packages.get(index))
+    }
+
+    /// The name that tells a package from another one, whatever the order of
+    /// the list.
+    ///
+    /// The removal identifier is used, not the plain name: two installed
+    /// kernels or two architecture variants of one library share the name and
+    /// must be ticked apart. The identifier is stable while the package is
+    /// installed, so a box stays ticked when the list is read again.
+    pub fn key(package: &Package) -> String {
+        format!(
+            "{}\u{1f}{}\u{1f}{}\u{1f}{}",
+            package.backend,
+            package.name,
+            package.arch,
+            package.removal_spec()
+        )
+    }
+
+    /// True when the box of the package is ticked.
+    pub fn is_checked(&self, package: &Package) -> bool {
+        self.checked.contains(&Self::key(package))
+    }
+
+    /// Tick the box of the package, or untick it.
+    ///
+    /// It says whether the box is ticked now.
+    pub fn toggle_checked(&mut self, package: &Package) -> bool {
+        let key = Self::key(package);
+        if self.checked.contains(&key) {
+            self.checked.remove(&key);
+            false
+        } else {
+            self.checked.insert(key);
+            true
+        }
+    }
+
+    /// The packages whose box is ticked, in the order of the list.
+    pub fn checked_packages(&self) -> Vec<Package> {
+        self.packages
+            .iter()
+            .filter(|package| self.is_checked(package))
+            .cloned()
+            .collect()
+    }
+
+    /// Tick every box of the rows that are shown, or untick them all when
+    /// they are all ticked already.
+    ///
+    /// The packages the system needs have no box to tick: they are left out,
+    /// so that one press cannot put the machine in danger.
+    ///
+    /// It says how many boxes are ticked now.
+    pub fn toggle_all_checked(&mut self) -> usize {
+        let shown: Vec<String> = self
+            .rows
+            .iter()
+            .filter_map(|&index| self.packages.get(index))
+            .filter(|package| !package.is_protected())
+            .map(Self::key)
+            .collect();
+        let all_ticked = !shown.is_empty() && shown.iter().all(|key| self.checked.contains(key));
+        for key in shown {
+            if all_ticked {
+                self.checked.remove(&key);
+            } else {
+                self.checked.insert(key);
+            }
+        }
+        self.checked.len()
+    }
+
+    /// True when every box of the rows that are shown is ticked already.
+    ///
+    /// An empty list, or a list made only of packages that cannot be ticked,
+    /// is not "all ticked": the button that ticks the boxes has work to do.
+    pub fn all_checked(&self) -> bool {
+        let mut tickable = 0usize;
+        for &index in &self.rows {
+            let Some(package) = self.packages.get(index) else {
+                continue;
+            };
+            if package.is_protected() {
+                continue;
+            }
+            tickable += 1;
+            if !self.is_checked(package) {
+                return false;
+            }
+        }
+        tickable > 0
+    }
+
+    /// Drop the boxes that belong to packages that are not installed any
+    /// more, and the selection that is no longer in the list.
+    ///
+    /// The packages are read again after a removal, and a box that stayed
+    /// ticked for a package that is gone would remove it a second time.
+    pub fn reconcile(&mut self) {
+        let installed: HashSet<String> = self.packages.iter().map(Self::key).collect();
+        self.checked.retain(|key| installed.contains(key));
+        if let Some(selected) = self.selected {
+            if !self.rows.contains(&selected) {
+                self.selected = None;
+            }
+        }
+    }
+}
+
+/// The handles of the widgets of the window.
+///
+/// The handles are only numbers, so they are copied wherever they are needed:
+/// the tests build a window of their own and the program builds another one.
+#[derive(Clone, Copy)]
+pub struct Ui {
+    pub window: Rid,
+    pub main: Rid,
+    pub table: Rid,
+    pub search: Rid,
+    pub status: Rid,
+    pub counts: Rid,
+    pub progress: Rid,
+    pub lang: Rid,
+    pub theme: Rid,
+    pub select_all: Rid,
+    pub remove: Rid,
+    pub old_kernels: Rid,
+    pub kind_any: Rid,
+    pub kind_application: Rid,
+    pub kind_driver: Rid,
+    pub kind_library: Rid,
+    pub kind_dependency: Rid,
+    pub kind_essential: Rid,
+    pub confirm_root: Rid,
+    pub confirm_title: Rid,
+    pub confirm_body: Rid,
+    pub confirm_cmd: Rid,
+    pub confirm_sim: Rid,
+    pub confirm_badge: Rid,
+    pub confirm_purge: Rid,
+    pub confirm_deps: Rid,
+    pub confirm_cleanup: Rid,
+    pub confirm_note: Rid,
+    pub confirm_freed: Rid,
+    pub confirm_warn: Rid,
+    pub confirm_ok: Rid,
+    pub sources: Rid,
+    pub d_none: Rid,
+    pub d_body: Rid,
+    pub d_name: Rid,
+    pub d_kind: Rid,
+    pub d_initial: Rid,
+    pub d_icon: Rid,
+    pub d_version: Rid,
+    pub d_backend: Rid,
+    pub d_scope: Rid,
+    pub d_size: Rid,
+    pub d_summary: Rid,
+    pub d_origin: Rid,
+    pub d_disk: Rid,
+    pub d_checked: Rid,
+    pub d_path: Rid,
+    pub d_flag: Rid,
+}
+
+static STATE: OnceLock<Arc<Mutex<AppState>>> = OnceLock::new();
+static UI: OnceLock<RwLock<Option<Ui>>> = OnceLock::new();
+static BACKENDS: OnceLock<Arc<Mutex<Vec<Box<dyn Backend>>>>> = OnceLock::new();
+static SOURCES: OnceLock<Mutex<Vec<Source>>> = OnceLock::new();
+static HANDLE: OnceLock<usize> = OnceLock::new();
+
+/// One line of the list of the sources.
+pub struct Source {
+    /// Identifier of the package manager; nothing for "all".
+    pub id: String,
+    /// The place of the line in the list.
+    pub index: i32,
+}
+
+/// The buttons of the bar of the sources.
+pub fn sources() -> &'static Mutex<Vec<Source>> {
+    SOURCES.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Number of columns of the table.
+pub const COLUMNS: usize = 7;
+
+/// The column of the box to tick, in the order of the data.
+pub const SELECT_COLUMN: usize = 0;
+/// The column of the source of the package.
+pub const SOURCE_COLUMN: usize = 3;
+/// The column of the kind of the package.
+pub const KIND_COLUMN: usize = 4;
+
+/// The width, the share and the order of every column, in the order of the
+/// data.
+///
+/// A table lays its columns out from the left whatever the language, so a
+/// right-to-left interface needs the widths of the other way round: they are
+/// given to the table from the code, with the headers.
+pub const COLUMN_LAYOUT: [(f32, f32, bool); COLUMNS] = [
+    (34.0, 0.0, false),  // the box to tick
+    (150.0, 2.0, true),  // the name
+    (94.0, 1.0, true),   // the version
+    (76.0, 1.0, true),   // the source
+    (92.0, 1.0, true),   // the kind
+    (60.0, 0.0, true),   // the size
+    (120.0, 3.0, false), // the summary
+];
+
+/// The mark and the color of a kind of package.
+///
+/// Every kind has its own mark and its own color, so that the packages the
+/// system needs are never mistaken for the programs that can be removed.
+pub struct KindStyle {
+    /// The mark that shows the kind.
+    pub symbol: &'static str,
+    /// The key of the name of the kind in the table of the texts.
+    pub key: &'static str,
+    /// The color of the mark, in the four floats Raven wants.
+    pub color: [f32; 4],
+}
+
+/// The mark, the name and the color of a kind of package.
+pub fn kind_style(kind: uninst_core::safety::Kind) -> KindStyle {
+    use uninst_core::safety::Kind;
+    let (symbol, key, color): (&'static str, &'static str, [f32; 4]) = match kind {
+        Kind::Essential => ("\u{2716}", "kind.essential", hex_color(0xE8636F)),
+        Kind::Application => ("\u{2605}", "kind.application", hex_color(0x3E9E6C)),
+        Kind::Driver => ("\u{2699}", "kind.driver", hex_color(0xF2A65A)),
+        Kind::Library => ("\u{25AA}", "kind.library", hex_color(0x5FB3F2)),
+        Kind::Dependency => ("\u{25CB}", "kind.dependency", hex_color(0xA4B2C0)),
+    };
+    KindStyle { symbol, key, color }
+}
+
+/// The name of a kind of package, in the language of the interface.
+pub fn kind_label(kind: uninst_core::safety::Kind) -> &'static str {
+    crate::i18n::get(kind_style(kind).key)
+}
+
+/// The mark and the color of a source.
+///
+/// Every package manager has its own mark and its own color, so that the
+/// origin of a package is read at a glance instead of being read.
+pub struct SourceStyle {
+    /// The mark that shows the source.
+    pub symbol: &'static str,
+    /// The key of the name of the source in the table of the texts.
+    pub key: &'static str,
+    /// The color of the mark, in the four floats Raven wants.
+    pub color: [f32; 4],
+}
+
+/// A color written as `#RRGGBB`, in the four floats Raven wants.
+pub fn hex_color(hex: u32) -> [f32; 4] {
+    [
+        ((hex >> 16) & 0xff) as f32 / 255.0,
+        ((hex >> 8) & 0xff) as f32 / 255.0,
+        (hex & 0xff) as f32 / 255.0,
+        1.0,
+    ]
+}
+
+/// A color made quiet: mixed toward the grey of the words.
+///
+/// The columns of the table carry their marks in color, but whole columns
+/// of colored words read as walls, one crowding the others. Mark keeps its
+/// full color where it is alone (the legend of the sources at the side),
+/// while the words of the table take a mix, and the eye rests.
+pub fn softened(color: [f32; 4]) -> [f32; 4] {
+    const CALM: [f32; 3] = [0.667, 0.714, 0.769];
+    const MIX: f32 = 0.42;
+    let mut out = color;
+    for i in 0..3 {
+        out[i] = MIX * color[i] + (1.0 - MIX) * CALM[i];
+    }
+    out
+}
+
+/// The mark, the name and the color of a package manager.
+///
+/// A source that is not known gets a mark and a color of its own, so that it
+/// is never confused with another one.
+pub fn source_style(backend: &str) -> SourceStyle {
+    let (symbol, key, color): (&'static str, &'static str, [f32; 4]) = match backend {
+        "" => ("\u{25CF}", "source.all", hex_color(0x9AA3B5)),
+        "apt" => ("\u{25C6}", "source.apt", hex_color(0xFF8A5B)),
+        "flatpak" => ("\u{25B2}", "source.flatpak", hex_color(0x4FC3F7)),
+        "appimage" => ("\u{25A0}", "source.appimage", hex_color(0x36A275)),
+        "manual" => ("\u{270E}", "source.manual", hex_color(0xE0C070)),
+        "snap" => ("\u{25C8}", "source.snap", hex_color(0xB388FF)),
+        "rpm" => ("\u{25C9}", "source.rpm", hex_color(0xFF6B8A)),
+        "pacman" => ("\u{25D0}", "source.pacman", hex_color(0x5CDBD3)),
+        "zypper" => ("\u{25BD}", "source.zypper", hex_color(0x9CCC65)),
+        "apk" => ("\u{25CA}", "source.apk", hex_color(0x64B5F6)),
+        _ => ("\u{25CB}", "source.other", hex_color(0x8A93A8)),
+    };
+    SourceStyle { symbol, key, color }
+}
+
+/// The name of a source, in the language of the interface.
+pub fn source_label(backend: &str) -> &'static str {
+    crate::i18n::get(source_style(backend).key)
+}
+
+/// True when the interface is read from right to left.
+pub fn is_rtl() -> bool {
+    unsafe { Rget_layout_direction() == R_DIRECTION_RTL }
+}
+
+/// The column of the data shown by the number `visual` of the table.
+///
+/// A table lays its columns out from the left whatever the language, so a
+/// right-to-left interface has the columns in the other way round: the name
+/// of the package ends up on the right and its description on the left.
+pub fn visual_to_model(visual: usize) -> usize {
+    let visual = visual.min(COLUMNS - 1);
+    if is_rtl() {
+        COLUMNS - 1 - visual
+    } else {
+        visual
+    }
+}
+
+/// The number of the table that shows the column of the data `model`.
+pub fn model_to_visual(model: usize) -> usize {
+    let model = model.min(COLUMNS - 1);
+    if is_rtl() {
+        COLUMNS - 1 - model
+    } else {
+        model
+    }
+}
+
+/// The shared state.
+pub fn state() -> &'static Arc<Mutex<AppState>> {
+    STATE.get_or_init(|| Arc::new(Mutex::new(AppState::new())))
+}
+
+/// The package managers of this machine.
+///
+/// They live apart from the state because a worker thread holds them while it
+/// asks them for the packages; the window never waits for them.
+pub fn backends() -> &'static Arc<Mutex<Vec<Box<dyn Backend>>>> {
+    BACKENDS.get_or_init(|| Arc::new(Mutex::new(Vec::new())))
+}
+
+/// The handles of the widgets.
+pub fn ui() -> Ui {
+    UI.get()
+        .expect("the window is not built yet")
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .expect("the window is not built yet")
+}
+
+/// Put the handles of the widgets in place.
+pub fn set_ui(ui: Ui) {
+    let mut slot = UI
+        .get_or_init(|| RwLock::new(None))
+        .write()
+        .unwrap_or_else(|e| e.into_inner());
+    *slot = Some(ui);
+}
+
+/// A pointer to the state that a callback of Raven can use.
+///
+/// The count of the references is raised by one, so the state stays alive as
+/// long as the window does.
+pub fn handle() -> *mut c_void {
+    let pointer = *HANDLE.get_or_init(|| Arc::into_raw(state().clone()) as usize);
+    pointer as *mut c_void
+}
+
+/// Get the state back from a pointer given to a callback.
+pub unsafe fn state_from(data: *mut c_void) -> Arc<Mutex<AppState>> {
+    let pointer = data as *const Mutex<AppState>;
+    Arc::increment_strong_count(pointer);
+    Arc::from_raw(pointer)
+}
+
+/// Set the text of a label.
+pub fn set_text(label: Rid, text: &str) {
+    let text = cstr(text);
+    unsafe { Rlabel_set_text(label, text.as_ptr()) };
+}
+
+/// The filters of the list, without the choice of the package manager.
+///
+/// The numbers of the sources are counted with these filters but without the
+/// choice of the source: the number written next to a source is what the
+/// list shows when that source is chosen.
+#[derive(Clone, Copy)]
+pub struct Filters {
+    /// The kind of package the rows are limited to.
+    pub kind: KindFilter,
+}
+
+impl Filters {
+    /// The filters of the program.
+    pub fn of(state: &AppState) -> Filters {
+        Filters { kind: state.kind }
+    }
+
+    /// True when the package passes the filters.
+    ///
+    /// `source` is the package manager the rows are limited to; nothing means
+    /// that every package manager is allowed. `needle` is the text the user
+    /// is looking for.
+    pub fn matches(&self, package: &Package, source: Option<&str>, needle: &str) -> bool {
+        // The kind of package the user asked for.
+        match self.kind {
+            KindFilter::Any => {}
+            KindFilter::Application => {
+                if package_kind(package) != uninst_core::safety::Kind::Application {
+                    return false;
+                }
+            }
+            KindFilter::Driver => {
+                if package_kind(package) != uninst_core::safety::Kind::Driver {
+                    return false;
+                }
+            }
+            KindFilter::Library => {
+                if package_kind(package) != uninst_core::safety::Kind::Library {
+                    return false;
+                }
+            }
+            KindFilter::Dependency => {
+                if package_kind(package) != uninst_core::safety::Kind::Dependency {
+                    return false;
+                }
+            }
+            KindFilter::Essential => {
+                if package_kind(package) != uninst_core::safety::Kind::Essential {
+                    return false;
+                }
+            }
+        }
+        if let Some(source) = source {
+            if package.backend != source {
+                return false;
+            }
+        }
+        if needle.is_empty() {
+            return true;
+        }
+        package.name.to_lowercase().contains(needle)
+            || package.display.to_lowercase().contains(needle)
+            || package.removal_spec().to_lowercase().contains(needle)
+            || package.description.to_lowercase().contains(needle)
+    }
+}
+
+/// The number of packages of every source, and the number of all of them.
+///
+/// The filters of the program are taken into account, the choice of the
+/// source is not: the number written next to a source is exactly the number
+/// of rows the list shows when that source is chosen.
+pub fn counts_by_source(state: &AppState) -> (usize, HashMap<String, usize>) {
+    let filters = Filters::of(state);
+    let needle = state.query.to_lowercase();
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    let mut total = 0;
+    for package in &state.packages {
+        if !filters.matches(package, None, &needle) {
+            continue;
+        }
+        total += 1;
+        *counts.entry(package.backend.to_string()).or_insert(0) += 1;
+    }
+    (total, counts)
+}
+
+/// The number of packages of every kind, with the filters of the program
+/// except the kind itself.
+///
+/// The number written next to a kind is exactly the number of rows the list
+/// shows when that kind is chosen, so the two never disagree.
+///
+/// The counts are in the order application, driver, library, dependency,
+/// essential.
+pub fn counts_by_kind(state: &AppState) -> [usize; 5] {
+    let needle = state.query.to_lowercase();
+    let filters = Filters {
+        kind: KindFilter::Any,
+    };
+    let mut counts = [0usize; 5];
+    for package in &state.packages {
+        if !filters.matches(package, state.source.as_deref(), &needle) {
+            continue;
+        }
+        let place = match package_kind(package) {
+            uninst_core::safety::Kind::Application => 0,
+            uninst_core::safety::Kind::Driver => 1,
+            uninst_core::safety::Kind::Library => 2,
+            uninst_core::safety::Kind::Dependency => 3,
+            uninst_core::safety::Kind::Essential => 4,
+        };
+        counts[place] += 1;
+    }
+    counts
+}
+
+/// Compute the rows shown by the table: the packages that match the search,
+/// in the order the user asked for.
+pub fn rebuild(state: &mut AppState) {
+    let filters = Filters::of(state);
+    let needle = state.query.to_lowercase();
+    let source = state.source.clone();
+    let mut rows: Vec<usize> = state
+        .packages
+        .iter()
+        .enumerate()
+        .filter(|(_, package)| filters.matches(package, source.as_deref(), &needle))
+        .map(|(index, _)| index)
+        .collect();
+
+    if let Some((column, descending)) = state.sort {
+        rows.sort_by(|&a, &b| {
+            let left = &state.packages[a];
+            let right = &state.packages[b];
+            let order = match column {
+                1 => left
+                    .display
+                    .to_lowercase()
+                    .cmp(&right.display.to_lowercase()),
+                2 => left.version.cmp(&right.version),
+                3 => left.backend.cmp(right.backend),
+                4 => kind_rank(left).cmp(&kind_rank(right)),
+                5 => left.size_kb.cmp(&right.size_kb),
+                _ => left
+                    .description
+                    .to_lowercase()
+                    .cmp(&right.description.to_lowercase()),
+            };
+            if descending {
+                order.reverse()
+            } else {
+                order
+            }
+        });
+    }
+
+    state.rows = rows;
+    // The selected package may have left the list with the new filters: the
+    // details then show nothing, so that the button of the removal can never
+    // remove a package that is not seen.
+    if let Some(selected) = state.selected {
+        if !state.rows.contains(&selected) {
+            state.selected = None;
+        }
+    }
+    // The boxes follow the same rule as the selection: a package that the
+    // list no longer shows is not removed by a list that cannot show it.
+    // Otherwise a box ticked under one filter would stay ticked under the
+    // next, hidden, counted in the bar, and taken away by "Remove" without
+    // ever being seen again.
+    {
+        let visible: HashSet<String> = state
+            .rows
+            .iter()
+            .filter_map(|&index| state.packages.get(index))
+            .map(AppState::key)
+            .collect();
+        state.checked.retain(|key| visible.contains(key));
+    }
+    state.cells = state
+        .rows
+        .iter()
+        .map(|&index| {
+            let package = &state.packages[index];
+            let style = source_style(package.backend);
+            let kind = package_kind(package);
+            let kind_style = kind_style(kind);
+            vec![
+                if state.is_checked(package) {
+                    CHECKED.to_string()
+                } else if package.is_protected() {
+                    // The packages the system needs, and the libraries the
+                    // machine needs, cannot be ticked: the mark says it at a
+                    // glance.
+                    LOCKED.to_string()
+                } else {
+                    UNCHECKED.to_string()
+                },
+                package.display.clone(),
+                package.version.clone(),
+                // The mark of the source, so that the origin of the package
+                // is read without reading its name.
+                format!("{} {}", style.symbol, source_label(package.backend)),
+                // The kind of the package: the system, the libraries, the
+                // dependencies, or the programs.
+                format!("{} {}", kind_style.symbol, kind_label(kind)),
+                uninst_core::ui::human_size(package.size_kb),
+                package.description.clone(),
+            ]
+        })
+        .collect();
+}
+
+/// The order of the kinds when the rows are sorted by them: the packages the
+/// system needs come first, so that they are never lost in the list.
+fn kind_rank(package: &Package) -> u8 {
+    match package_kind(package) {
+        uninst_core::safety::Kind::Essential => 0,
+        uninst_core::safety::Kind::Application => 1,
+        uninst_core::safety::Kind::Driver => 2,
+        uninst_core::safety::Kind::Library => 3,
+        uninst_core::safety::Kind::Dependency => 4,
+    }
+}
+
+/// The text of a cell of the table, as the table asks for it.
+///
+/// The table draws the rows it needs and asks the program for the text of
+/// each cell; the returned text must stay valid until the next call, which
+/// is why it is kept in a buffer of the thread.
+pub unsafe extern "C" fn cell_text(
+    _table: Rid,
+    row: i32,
+    column: i32,
+    user_data: *mut c_void,
+) -> *const c_char {
+    thread_local! {
+        static BUFFER: RefCell<CString> = RefCell::new(CString::new("").unwrap());
+    }
+
+    let state = state_from(user_data);
+    let model = visual_to_model(column.max(0) as usize);
+    let text = {
+        let guard = state.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .cells
+            .get(row.max(0) as usize)
+            .and_then(|cells| cells.get(model))
+            .cloned()
+            .unwrap_or_default()
+    };
+
+    BUFFER.with(|buffer| {
+        let mut buffer = buffer.borrow_mut();
+        *buffer = CString::new(text.replace('\0', " ")).unwrap_or_default();
+        buffer.as_ptr()
+    })
+}

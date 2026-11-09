@@ -1,0 +1,734 @@
+//! The texts of the interface, in English and in Arabic.
+//!
+//! Every string is registered in the translation tables of Raven, so a
+//! widget whose text is written `@key` in the XML follows the language of the
+//! program: changing the language updates the whole window, the layout of
+//! which is mirrored when the language is read from right to left.
+//!
+//! The texts that the program writes itself (the status bar, the details of
+//! a package) are taken from the same table with [`get`].
+
+use raven::{cstr, Rlocale_set_text};
+use uninst_core::ui;
+
+/// One translated text.
+pub struct Entry {
+    /// The key used in the XML (`Text="@key"`).
+    pub key: &'static str,
+    /// The English text.
+    pub en: &'static str,
+    /// The Arabic text.
+    pub ar: &'static str,
+}
+
+/// Every text of the interface.
+pub const STRINGS: &[Entry] = &[
+    Entry {
+        key: "app.title",
+        en: "Uninstaller",
+        ar: "برنامج إزالة الحزم",
+    },
+    Entry {
+        key: "toolbar.search",
+        en: "Search",
+        ar: "بحث",
+    },
+    Entry {
+        key: "toolbar.search.ph",
+        en: "Search packages…",
+        ar: "ابحث في الحزم…",
+    },
+    Entry {
+        key: "toolbar.reload",
+        en: "Reload",
+        ar: "تحديث",
+    },
+    Entry {
+        key: "toolbar.reload.tip",
+        en: "Ask the package managers again",
+        ar: "سؤال مديري الحزم مرة أخرى",
+    },
+    Entry {
+        key: "toolbar.clean",
+        en: "Clean orphans",
+        ar: "تنظيف الحزم اليتيمة",
+    },
+    Entry {
+        key: "toolbar.clean.tip",
+        en: "Remove the packages that nothing needs any more",
+        ar: "إزالة الحزم التي لم يعد هناك حاجة إليها",
+    },
+    Entry {
+        key: "toolbar.lang.tip",
+        en: "Change the language of the interface",
+        ar: "تغيير لغة الواجهة",
+    },
+    Entry {
+        key: "toolbar.theme.tip",
+        en: "Change the theme of the interface",
+        ar: "تغيير ثيم الواجهة",
+    },
+    Entry {
+        key: "toolbar.quit",
+        en: "Quit",
+        ar: "خروج",
+    },
+    Entry {
+        key: "filter.sources",
+        en: "Sources",
+        ar: "المصادر",
+    },
+    Entry {
+        key: "filter.kind",
+        en: "Kind",
+        ar: "النوع",
+    },
+    Entry {
+        key: "kind.filter.any",
+        en: "Everything",
+        ar: "الكل",
+    },
+    Entry {
+        key: "kind.filter.application",
+        en: "Applications",
+        ar: "التطبيقات",
+    },
+    Entry {
+        key: "kind.filter.driver",
+        en: "Drivers",
+        ar: "برامج التعريفات",
+    },
+    Entry {
+        key: "kind.filter.library",
+        en: "Libraries",
+        ar: "المكتبات",
+    },
+    Entry {
+        key: "kind.filter.dependency",
+        en: "Dependencies",
+        ar: "الاعتماديات",
+    },
+    Entry {
+        key: "kind.filter.essential",
+        en: "Essential",
+        ar: "أساسية",
+    },
+    Entry {
+        key: "kind.application",
+        en: "Application",
+        ar: "تطبيق",
+    },
+    Entry {
+        key: "kind.driver",
+        en: "Driver",
+        ar: "تعريف",
+    },
+    Entry {
+        key: "kind.library",
+        en: "Library",
+        ar: "مكتبة",
+    },
+    Entry {
+        key: "kind.dependency",
+        en: "Dependency",
+        ar: "اعتماد",
+    },
+    Entry {
+        key: "kind.essential",
+        en: "Essential",
+        ar: "أساسية",
+    },
+    Entry {
+        key: "scope.system.short",
+        en: "System",
+        ar: "النظام",
+    },
+    Entry {
+        key: "scope.user.short",
+        en: "This user",
+        ar: "هذا المستخدم",
+    },
+    Entry {
+        key: "kind.essential.tip",
+        en: "The packages the system needs: they are never removed.",
+        ar: "الحزم التي يحتاجها النظام: لا تُزال أبداً.",
+    },
+    Entry {
+        key: "kind.application.tip",
+        en: "The programs that were asked for.",
+        ar: "البرامج التي طُلبت.",
+    },
+    Entry {
+        key: "kind.driver.tip",
+        en: "Kernel modules and hardware drivers: graphics, X, printers and scanners. Firmware is not counted.",
+        ar: "وحدات النواة وتعريفات العتاد: الرسوميات وX والطابعات والماسحات. البرمجيات الثابتة لا تُحتسب.",
+    },
+    Entry {
+        key: "kind.library.tip",
+        en: "The libraries the other programs need.",
+        ar: "المكتبات التي تحتاجها البرامج الأخرى.",
+    },
+    Entry {
+        key: "kind.dependency.tip",
+        en: "The packages that were pulled in automatically.",
+        ar: "الحزم التي جُلبت تلقائياً.",
+    },
+    Entry {
+        key: "kind.any.tip",
+        en: "Every package of the machine.",
+        ar: "كل حزم الجهاز.",
+    },
+    Entry {
+        key: "filter.scope",
+        en: "Installed for",
+        ar: "مثبَّتة لـ",
+    },
+    Entry {
+        key: "filter.maintenance",
+        en: "Maintenance",
+        ar: "الصيانة",
+    },
+    Entry {
+        key: "action.old_kernels",
+        en: "Old kernels",
+        ar: "الأنوية القديمة",
+    },
+    Entry {
+        key: "action.old_kernels.tip",
+        en: "Remove the kernels that are neither running nor the newest",
+        ar: "إزالة الأنوية التي لا تعمل الآن وليست الأحدث",
+    },
+    Entry {
+        key: "scope.any",
+        en: "Everyone",
+        ar: "الجميع",
+    },
+    Entry {
+        key: "scope.user",
+        en: "This user",
+        ar: "هذا المستخدم",
+    },
+    Entry {
+        key: "scope.system",
+        en: "The whole machine",
+        ar: "الجهاز كله",
+    },
+    Entry {
+        key: "stats.checked",
+        en: "{} ticked",
+        ar: "{} محدد",
+    },
+    Entry {
+        key: "source.all",
+        en: "All",
+        ar: "الكل",
+    },
+    Entry {
+        key: "source.apt",
+        en: "APT",
+        ar: "APT",
+    },
+    Entry {
+        key: "source.flatpak",
+        en: "Flatpak",
+        ar: "Flatpak",
+    },
+    Entry {
+        key: "source.appimage",
+        en: "AppImage",
+        ar: "AppImage",
+    },
+    Entry {
+        key: "source.manual",
+        en: "Manual",
+        ar: "يدوي",
+    },
+    Entry {
+        key: "source.snap",
+        en: "Snap",
+        ar: "Snap",
+    },
+    Entry {
+        key: "source.rpm",
+        en: "RPM",
+        ar: "RPM",
+    },
+    Entry {
+        key: "source.pacman",
+        en: "Pacman",
+        ar: "Pacman",
+    },
+    Entry {
+        key: "source.zypper",
+        en: "Zypper",
+        ar: "Zypper",
+    },
+    Entry {
+        key: "source.apk",
+        en: "Alpine",
+        ar: "Alpine",
+    },
+    Entry {
+        key: "source.other",
+        en: "Other",
+        ar: "أخرى",
+    },
+    Entry {
+        key: "column.name",
+        en: "Name",
+        ar: "الاسم",
+    },
+    Entry {
+        key: "column.version",
+        en: "Version",
+        ar: "الإصدار",
+    },
+    Entry {
+        key: "column.source",
+        en: "Source",
+        ar: "المصدر",
+    },
+    Entry {
+        key: "column.kind",
+        en: "Kind",
+        ar: "النوع",
+    },
+    Entry {
+        key: "column.size",
+        en: "Size",
+        ar: "الحجم",
+    },
+    Entry {
+        key: "column.summary",
+        en: "Summary",
+        ar: "الوصف",
+    },
+    Entry {
+        key: "details.title",
+        en: "Details",
+        ar: "التفاصيل",
+    },
+    Entry {
+        key: "details.none",
+        en: "Select a package to see its details.",
+        ar: "اختر حزمة لعرض تفاصيلها.",
+    },
+    Entry {
+        key: "details.package",
+        en: "Package",
+        ar: "الحزمة",
+    },
+    Entry {
+        key: "details.summary",
+        en: "Summary",
+        ar: "الوصف",
+    },
+    Entry {
+        key: "details.path",
+        en: "Path",
+        ar: "المسار",
+    },
+    Entry {
+        key: "details.origin",
+        en: "Repository",
+        ar: "المستودع",
+    },
+    Entry {
+        key: "details.disk",
+        en: "Space on disk",
+        ar: "المساحة على القرص",
+    },
+    Entry {
+        key: "details.size",
+        en: "Size",
+        ar: "الحجم",
+    },
+    Entry {
+        key: "details.dependency",
+        en: "installed as a dependency",
+        ar: "مثبَّتة كاعتماد",
+    },
+    Entry {
+        key: "details.library",
+        en: "A library or runtime: other programs may need it; removing it can break them.",
+        ar: "مكتبة أو بيئة تشغيل: قد تحتاجها برامج أخرى؛ إزالتها قد تعطّلها.",
+    },
+    Entry {
+        key: "details.essential",
+        en: "The system needs this package: it cannot be removed.",
+        ar: "يحتاج النظام هذه الحزمة: لا يمكن إزالتها.",
+    },
+    Entry {
+        key: "error.essential",
+        en: "'{}' is needed by the system: it cannot be removed.",
+        ar: "«{}» يحتاجها النظام: لا يمكن إزالتها.",
+    },
+    Entry {
+        key: "error.library",
+        en: "'{}' is needed by other programs; removing it may break them.",
+        ar: "«{}» تحتاجها برامج أخرى؛ قد تؤدي إزالتها إلى تعطيلها.",
+    },
+    Entry {
+        key: "details.application",
+        en: "installed as an application",
+        ar: "مثبَّتة كتطبيق",
+    },
+    Entry {
+        key: "details.running",
+        en: "The running copy of the program: removing it affects this session.",
+        ar: "نسخة البرنامج العاملة حالياً: إزالتها تؤثر على هذه الجلسة.",
+    },
+    Entry {
+        key: "details.checked",
+        en: "Ticked: {} — they will be removed together.",
+        ar: "المحدد: {} — ستُحذف معاً.",
+    },
+    Entry {
+        key: "action.select_all",
+        en: "Select all",
+        ar: "تحديد الكل",
+    },
+    Entry {
+        key: "action.clear_all",
+        en: "Clear all",
+        ar: "إلغاء التحديد",
+    },
+    Entry {
+        key: "action.remove",
+        en: "Remove",
+        ar: "إزالة",
+    },
+    Entry {
+        key: "confirm.title",
+        en: "Confirm the removal",
+        ar: "تأكيد الإزالة",
+    },
+    Entry {
+        key: "confirm.clean.title",
+        en: "Confirm the cleanup",
+        ar: "تأكيد التنظيف",
+    },
+    Entry {
+        key: "confirm.body.remove",
+        en: "The package will be removed.",
+        ar: "ستُزال الحزمة.",
+    },
+    Entry {
+        key: "confirm.body.purge",
+        en: "The package and its settings will be removed.",
+        ar: "ستُزال الحزمة وإعداداتها.",
+    },
+    Entry {
+        key: "confirm.body.many",
+        en: "{count} packages will be removed.",
+        ar: "ستُزال {count} حزمة.",
+    },
+    Entry {
+        key: "confirm.body.many.purge",
+        en: "{count} packages and their settings will be removed.",
+        ar: "ستُزال {count} حزمة وإعداداتها.",
+    },
+    Entry {
+        key: "confirm.more",
+        en: "… and {count} more commands",
+        ar: "… و{count} أوامر أخرى",
+    },
+    Entry {
+        key: "confirm.selected",
+        en: "The selected programs:",
+        ar: "البرامج المحددة:",
+    },
+    Entry {
+        key: "confirm.command",
+        en: "This command will run:",
+        ar: "سيُنفَّذ الأمر التالي:",
+    },
+    Entry {
+        key: "confirm.also",
+        en: "Also removed:",
+        ar: "سيُزال أيضاً:",
+    },
+    Entry {
+        key: "confirm.also.title",
+        en: "What the removal affects",
+        ar: "أثر الإزالة",
+    },
+    Entry {
+        key: "confirm.unknown",
+        en: "The package manager did not say what the removal affects.",
+        ar: "لم يوضّح مدير الحزم أثر الإزالة.",
+    },
+    Entry {
+        key: "confirm.only",
+        en: "Nothing else will be removed.",
+        ar: "لن يُزال أي شيء آخر.",
+    },
+    Entry {
+        key: "confirm.cleanup.list",
+        en: "Unused dependencies that will be removed:",
+        ar: "اعتماديات غير مستخدمة ستُزال:",
+    },
+    Entry {
+        key: "confirm.incomplete",
+        en: "The package manager cannot show the whole transaction in advance; it may also remove or change other packages.",
+        ar: "لا يستطيع مدير الحزم عرض العملية كاملة مسبقاً؛ قد يزيل أو يغيّر حزماً أخرى أيضاً.",
+    },
+    Entry {
+        key: "confirm.warning.risky",
+        en: "Warning: {count} of the selected packages are libraries, drivers or dependencies. Other programs may stop working.",
+        ar: "تحذير: {count} من الحزم المحددة مكتبات أو تعريفات أو اعتماديات. قد تتوقف برامج أخرى عن العمل.",
+    },
+    Entry {
+        key: "confirm.warning.affected",
+        en: "Warning: the removal also removes programs that depend on the selected packages.",
+        ar: "تحذير: ستُزال أيضاً برامج تعتمد على الحزم المحددة.",
+    },
+    Entry {
+        key: "confirm.none",
+        en: "No command will run.",
+        ar: "لن يُنفَّذ أي أمر.",
+    },
+    Entry {
+        key: "confirm.refused",
+        en: "The removal was refused: the package manager could not prove that it is safe.",
+        ar: "رُفضت الإزالة: لم يتمكن مدير الحزم من إثبات أنها آمنة.",
+    },
+    Entry {
+        key: "confirm.yes",
+        en: "Remove",
+        ar: "إزالة",
+    },
+    Entry {
+        key: "confirm.cancel",
+        en: "Cancel",
+        ar: "إلغاء",
+    },
+    Entry {
+        key: "confirm.purge",
+        en: "Remove the settings and data as well",
+        ar: "إزالة الإعدادات والبيانات أيضاً",
+    },
+    Entry {
+        key: "confirm.deps",
+        en: "Clean up the unused dependencies",
+        ar: "تنظيف الاعتماديات غير المستخدمة",
+    },
+    Entry {
+        key: "confirm.cleanup",
+        en: "Cleanup options",
+        ar: "خيارات التنظيف",
+    },
+    Entry {
+        key: "confirm.note",
+        en: "The package manager removes the files it owns. These options also remove the dependencies, settings and data that it would otherwise keep.",
+        ar: "مدير الحزم يحذف الملفات التي يملكها. تزيل هذه الخيارات أيضاً الاعتماديات والإعدادات والبيانات التي كان سيُبقيها.",
+    },
+    Entry {
+        key: "confirm.note.purge",
+        en: "The package manager removes the files it owns. This option also removes the settings and the data it would otherwise keep.",
+        ar: "مدير الحزم يحذف الملفات التي يملكها. يزيل هذا الخيار أيضاً الإعدادات والبيانات التي كان سيُبقيها.",
+    },
+    Entry {
+        key: "confirm.note.deps",
+        en: "The package manager removes the files it owns. This option also removes the dependencies that the removal leaves unused.",
+        ar: "مدير الحزم يحذف الملفات التي يملكها. يزيل هذا الخيار أيضاً الاعتماديات التي تصبح غير مستخدمة بعد الإزالة.",
+    },
+    Entry {
+        key: "confirm.frees",
+        en: "The selected files take about {size} on the disk; most of it is freed.",
+        ar: "تشغل الملفات المحددة نحو {size} على القرص؛ ستُحرَّر معظمها.",
+    },
+    Entry {
+        key: "details.hint",
+        en: "Tick the boxes of the packages to remove, then press Remove.",
+        ar: "ضع علامة على الحزم التي تريد إزالتها ثم اضغط «إزالة».",
+    },
+    Entry {
+        key: "clean.body",
+        en: "The packages that nothing needs any more will be removed.",
+        ar: "ستُزال الحزم التي لم يعد هناك حاجة إليها.",
+    },
+    Entry {
+        key: "clean.note",
+        en: "The package manager decides what is not needed any more.",
+        ar: "مدير الحزم هو من يقرّر ما لم يعد هناك حاجة إليه.",
+    },
+    Entry {
+        key: "status.loading",
+        en: "Loading the packages…",
+        ar: "جارٍ تحميل الحزم…",
+    },
+    Entry {
+        key: "count.shown",
+        en: "{shown} shown of {total}",
+        ar: "{shown} معروضة من {total}",
+    },
+    Entry {
+        key: "count.all",
+        en: "{total} packages",
+        ar: "{total} حزمة",
+    },
+    Entry {
+        key: "count.ticked",
+        en: "{count} ticked",
+        ar: "{count} محدد",
+    },
+    Entry {
+        key: "status.empty",
+        en: "No package matches the search.",
+        ar: "لا توجد حزمة مطابقة للبحث.",
+    },
+    Entry {
+        key: "status.removed",
+        en: "Removed '{}'.",
+        ar: "تمت إزالة '{}'.",
+    },
+    Entry {
+        key: "status.cleaned",
+        en: "The cleanup is finished.",
+        ar: "انتهى التنظيف.",
+    },
+    Entry {
+        key: "status.nothing",
+        en: "There is nothing to clean up.",
+        ar: "لا يوجد شيء لتنظيفه.",
+    },
+    Entry {
+        key: "status.no_kernels",
+        en: "There are no old kernels to remove.",
+        ar: "لا توجد أنوية قديمة لإزالتها.",
+    },
+    Entry {
+        key: "status.protected",
+        en: "This package is protected and cannot be removed.",
+        ar: "هذه الحزمة محمية ولا يمكن إزالتها.",
+    },
+    Entry {
+        key: "status.select_first",
+        en: "Tick a package first, or select one from the list.",
+        ar: "ضع علامة على حزمة أولاً، أو اختر حزمة من القائمة.",
+    },
+    Entry {
+        key: "error.no_backend",
+        en: "This package has no package manager.",
+        ar: "لا يوجد مدير حزم لهذه الحزمة.",
+    },
+    Entry {
+        key: "error.failed",
+        en: "The operation failed.",
+        ar: "فشلت العملية.",
+    },
+    Entry {
+        key: "error.refused",
+        en: "The removal of '{}' was refused: it is a protected package.",
+        ar: "رُفض إزالة '{}': حزمة محمية.",
+    },
+    Entry {
+        key: "lang.en",
+        en: "English",
+        ar: "English",
+    },
+    Entry {
+        key: "lang.ar",
+        en: "العربية",
+        ar: "العربية",
+    },
+    Entry {
+        key: "progress.check",
+        en: "checking",
+        ar: "تحقق",
+    },
+    Entry {
+        key: "progress.resolve",
+        en: "resolving dependencies",
+        ar: "حل الاعتماديات",
+    },
+    Entry {
+        key: "progress.select",
+        en: "selecting what to remove",
+        ar: "اختيار ما سيُزال",
+    },
+    Entry {
+        key: "progress.remove",
+        en: "removing",
+        ar: "إزالة",
+    },
+    Entry {
+        key: "progress.clean",
+        en: "cleaning up",
+        ar: "تنظيف",
+    },
+    Entry {
+        key: "progress.done",
+        en: "done",
+        ar: "تم",
+    },
+    // The themes the menu of the theme names. Raven is not said in the
+    // dark and the light: they are the first two, the own ones of Raven.
+    Entry {
+        key: "theme.raven.dark",
+        en: "Raven dark",
+        ar: "ريڤن داكن",
+    },
+    Entry {
+        key: "theme.raven.light",
+        en: "Raven light",
+        ar: "ريڤن فاتح",
+    },
+    Entry {
+        key: "theme.raven.glass.dark",
+        en: "Raven glass, dark",
+        ar: "ريڤن زجاجي داكن",
+    },
+    Entry {
+        key: "theme.raven.glass.light",
+        en: "Raven glass, light",
+        ar: "ريڤن زجاجي فاتح",
+    },
+    Entry {
+        key: "theme.raven.high_contrast.dark",
+        en: "Raven, high contrast dark",
+        ar: "ريڤن تباين عالٍ داكن",
+    },
+    Entry {
+        key: "theme.raven.high_contrast.light",
+        en: "Raven, high contrast light",
+        ar: "ريڤن تباين عالٍ فاتح",
+    },
+    Entry {
+        key: "theme.system.dark",
+        en: "System dark",
+        ar: "داكن النظام",
+    },
+    Entry {
+        key: "theme.system.light",
+        en: "System light",
+        ar: "فاتح النظام",
+    },
+];
+
+/// The text of a key, in the language of the moment.
+///
+/// A key that is not in the table is returned as it is, so that a missing
+/// text is visible but harmless.
+pub fn get(key: &str) -> &'static str {
+    match STRINGS.iter().find(|entry| entry.key == key) {
+        Some(entry) => ui::tr(entry.en, entry.ar),
+        None => "",
+    }
+}
+
+/// Register every text in the translation tables of Raven.
+pub fn register() {
+    for entry in STRINGS {
+        let language_en = cstr("en");
+        let language_ar = cstr("ar");
+        let key = cstr(entry.key);
+        let en = cstr(entry.en);
+        let ar = cstr(entry.ar);
+        unsafe {
+            Rlocale_set_text(language_en.as_ptr(), key.as_ptr(), en.as_ptr());
+            Rlocale_set_text(language_ar.as_ptr(), key.as_ptr(), ar.as_ptr());
+        }
+    }
+}
