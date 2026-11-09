@@ -170,7 +170,13 @@ static void rvn_system_scan(void) {
 /* Names of files that cover a script, the best first (they are searched for in the file names). */
 static const char* const* rvn_linux_patterns(int script) {
 	static const char* const latin[] = { "NotoSans-Regular", "DejaVuSans.", "LiberationSans-Regular", "FreeSans.", NULL };
-	static const char* const arabic[] = { "NotoSansArabic-Regular", "NotoNaskhArabic-Regular", "NotoSansArabicUI-Regular", "DejaVuSans.", "FreeSerif.", NULL };
+	/* The files that carry the Arabic presentation forms the shaping uses.
+	 * Fedora ships the variable fonts as `NotoSansArabic[wght].ttf` and the
+	 * static PakType and Vazirmatn faces; the prefixes match both the
+	 * `-Regular` names of older releases and the variable names. Noto Sans
+	 * Arabic alone has no presentation forms, so it is tried after the
+	 * faces that do. */
+	static const char* const arabic[] = { "Vazirmatn", "NotoNaskhArabic", "PakTypeNaskhBasic", "NotoNaskhArabic-Regular", "NotoSansArabicUI-Regular", "NotoSansArabic", "DejaVuSans.", "FreeSerif.", NULL };
 	static const char* const hebrew[] = { "NotoSansHebrew-Regular", "DejaVuSans.", "FreeSans.", NULL };
 	static const char* const armenian[] = { "NotoSansArmenian-Regular", "DejaVuSans.", "FreeSans.", NULL };
 	static const char* const georgian[] = { "NotoSansGeorgian-Regular", "DejaVuSans.", "FreeSans.", NULL };
