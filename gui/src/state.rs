@@ -432,7 +432,8 @@ pub fn source_style(backend: &str) -> SourceStyle {
         "appimage" => ("\u{25A0}", "source.appimage", hex_color(0x36A275)),
         "manual" => ("\u{270E}", "source.manual", hex_color(0xE0C070)),
         "snap" => ("\u{25C8}", "source.snap", hex_color(0xB388FF)),
-        "rpm" => ("\u{25C9}", "source.rpm", hex_color(0xFF6B8A)),
+        "dnf" => ("\u{25C9}", "source.dnf", hex_color(0xFF6B8A)),
+        "yum" => ("\u{25C9}", "source.yum", hex_color(0xFF8F7A)),
         "pacman" => ("\u{25D0}", "source.pacman", hex_color(0x5CDBD3)),
         "zypper" => ("\u{25BD}", "source.zypper", hex_color(0x9CCC65)),
         "apk" => ("\u{25CA}", "source.apk", hex_color(0x64B5F6)),
@@ -786,4 +787,22 @@ pub unsafe extern "C" fn cell_text(
         *buffer = CString::new(text.replace('\0', " ")).unwrap_or_default();
         buffer.as_ptr()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every package manager the core knows has a source of its own: none of
+    /// them falls into "Other" because its identifier is not the one that
+    /// the window expects.
+    #[test]
+    fn every_package_manager_has_a_source_of_its_own() {
+        for backend in uninst_core::backends::all() {
+            let id = backend.id();
+            let style = source_style(id);
+            assert_ne!(style.key, "source.other", "{id} falls into Other");
+            assert!(!source_label(id).is_empty(), "{id} has no name");
+        }
+    }
 }

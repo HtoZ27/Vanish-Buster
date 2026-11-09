@@ -249,9 +249,14 @@ pub const STRINGS: &[Entry] = &[
         ar: "Snap",
     },
     Entry {
-        key: "source.rpm",
-        en: "RPM",
-        ar: "RPM",
+        key: "source.dnf",
+        en: "DNF",
+        ar: "DNF",
+    },
+    Entry {
+        key: "source.yum",
+        en: "YUM",
+        ar: "YUM",
     },
     Entry {
         key: "source.pacman",
