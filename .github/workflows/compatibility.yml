@@ -1,0 +1,199 @@
+# Compatibility tests of the uninstaller.
+#
+# Every package-manager test runs the real tools in a container of the
+# distribution: a small package is installed with dnf, zypper, pacman or apt,
+# the program is asked to list it, to preview its removal, to remove it, and
+# the package manager is asked again to prove that it is gone.
+#
+# The tests that a container cannot run, and that stay on real desktops:
+#   - the polkit authentication dialog: it needs a session, a polkit agent
+#     and the password of the user;
+#   - Snap and Flatpak: they need systemd, AppArmor and namespaces;
+#   - the Vulkan window, the Arabic shaping and the right-to-left layout.
+#
+# The unit job builds the whole workspace, Raven included, and runs every
+# Rust test. `--all-targets` is deliberate: the vendored Raven binding has a
+# doc comment that is not a compilable example, so doctests are left out.
+
+name: Compatibility
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # The rolling distributions change with no commit of this repository.
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  unit:
+    name: Workspace build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the tools of the Raven build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake gcc libx11-dev libvulkan-dev
+
+      - name: Cache the build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-unit-${{ hashFiles('Cargo.lock', 'vendor/raven/CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-unit-
+
+      - name: Show the toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cmake --version | head -1
+
+      - name: Build the engine and the interface
+        run: cargo build --workspace --release --locked
+
+      - name: Test the engine and the interface
+        # --all-targets leaves out doctests on purpose: see the note above.
+        run: cargo test --workspace --all-targets --locked
+
+      - name: Command line smoke test
+        run: |
+          ./target/release/uninst --version
+          ./target/release/uninst backends --json
+          ./target/release/uninst list --json --backend appimage > /dev/null
+
+      - name: Interface without a desktop
+        run: timeout 180 ./target/release/uninst-gui --headless --selftest
+
+  backends:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Fedora 44 (dnf)
+            image: fedora:44
+            id: dnf
+            query: rpm -q sl
+            install: >-
+              dnf install -y --setopt=install_weak_deps=False
+              git ca-certificates rust cargo gcc sl && dnf clean all
+          - name: openSUSE Leap 16.1 (zypper)
+            image: opensuse/leap:16.1
+            id: zypper
+            query: rpm -q sl
+            install: >-
+              zypper --gpg-auto-import-keys -n install
+              git ca-certificates rust cargo gcc sl
+          - name: Arch Linux (pacman)
+            image: archlinux:latest
+            id: pacman
+            query: pacman -Q sl
+            # On Arch the rust package provides cargo: there is no cargo
+            # package of its own.
+            install: >-
+              pacman -Syu --noconfirm --needed
+              git ca-certificates rust gcc sl
+          - name: Ubuntu 26.04 (apt)
+            image: ubuntu:26.04
+            id: apt
+            query: dpkg-query -W -f='${Status}' sl 2>/dev/null | grep -q 'install ok installed'
+            install: >-
+              apt-get update &&
+              DEBIAN_FRONTEND=noninteractive apt-get install -y
+              --no-install-recommends git ca-certificates rustc cargo gcc sl
+    steps:
+      # actions/checkout needs git inside the container, and not every
+      # distribution image carries it.
+      - name: Install the package manager, the toolchain and the test package
+        shell: bash
+        run: ${{ matrix.install }}
+
+      - uses: actions/checkout@v4
+
+      - name: Build the engine
+        shell: bash
+        run: cargo build --release --bin uninst --locked
+
+      - name: Find, preview and remove a real package
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ./target/release/uninst --version
+          ./target/release/uninst list --json > /tmp/before.json
+          grep -F '"name":"sl"' /tmp/before.json
+          grep -F '"backend":"${{ matrix.id }}"' /tmp/before.json
+          ./target/release/uninst info sl
+          ./target/release/uninst remove --dry-run -y sl
+          # The dry run must have changed nothing.
+          ${{ matrix.query }}
+          ./target/release/uninst remove -y sl
+          if ${{ matrix.query }} >/dev/null 2>&1; then
+            echo "::error::${{ matrix.name }}: sl is still installed after the removal"
+            exit 1
+          fi
+          ./target/release/uninst list --json > /tmp/after.json
+          if grep -F '"name":"sl"' /tmp/after.json; then
+            echo "::error::${{ matrix.name }}: sl is still listed after the removal"
+            exit 1
+          fi
+
+  appimage:
+    name: AppImage file
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    steps:
+      - name: Install git and the Rust toolchain
+        shell: bash
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git ca-certificates rustc cargo gcc
+
+      - uses: actions/checkout@v4
+
+      - name: Build the engine
+        shell: bash
+        run: cargo build --release --bin uninst --locked
+
+      - name: A self-contained application is found and removed
+        shell: bash
+        run: |
+          set -euxo pipefail
+          install -d "$HOME/Applications"
+          printf '#!/bin/sh\necho uninst test\n' > "$HOME/Applications/UninstTest.AppImage"
+          chmod +x "$HOME/Applications/UninstTest.AppImage"
+
+          ./target/release/uninst list --json --backend appimage > /tmp/appimage.json
+          grep -F '"name":"UninstTest.AppImage"' /tmp/appimage.json
+          grep -F '"backend":"appimage"' /tmp/appimage.json
+
+          ./target/release/uninst remove --dry-run -y UninstTest.AppImage
+          test -f "$HOME/Applications/UninstTest.AppImage"
+
+          ./target/release/uninst remove -y UninstTest.AppImage
+          test ! -e "$HOME/Applications/UninstTest.AppImage"
+          if ./target/release/uninst list --json --backend appimage \
+              | grep -F '"name":"UninstTest.AppImage"'; then
+            echo "::error::the AppImage is still listed after the removal"
+            exit 1
+          fi
