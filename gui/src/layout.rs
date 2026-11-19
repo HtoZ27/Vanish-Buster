@@ -14,7 +14,7 @@
 /// The window: toolbar, filters, list, details, status bar and the panel that
 /// asks before removing anything.
 pub const WINDOW_XML: &str = r##"
-<Window Title="@app.title" Width="1280" Height="820" MinWidth="980" MinHeight="620"
+<Window Title="@app.title" Width="1280" Height="760" MinWidth="980" MinHeight="620"
         CustomHeader="true" Backdrop="Transparent">
     <Shortcut Keys="Ctrl+F" Action="focus:search"/>
     <Shortcut Keys="Ctrl+R" Action="app.reload"/>
