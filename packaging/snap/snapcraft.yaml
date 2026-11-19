@@ -1,0 +1,44 @@
+# The snap of VanishBuster.
+#
+# Classic confinement is deliberate: the program runs the package manager of
+# the host (apt, dnf, zypper, pacman, apk, flatpak, snap) and opens the polkit
+# dialog. A strictly confined snap cannot reach those programs or the system
+# bus. The store needs a manual review for a classic snap; a local
+# `snap install --classic --dangerous` works without one.
+#
+# packaging/build-snap.sh stages the tree and runs snapcraft, so `stage/` and
+# `icon.png` exist next to this file during the build.
+
+name: vanish-buster
+base: core24
+version: "@VERSION@"
+summary: Uninstaller app for Linux
+description: |
+  VanishBuster lists the programs installed by the package managers of a
+  Linux system and removes the ones you choose through the real package
+  manager of the distribution. It does not delete files behind the back of
+  the package manager and does not bypass polkit.
+
+  One list covers APT/DPKG, DNF, YUM, Zypper, Pacman, APK, Flatpak, Snap,
+  AppImage and programs built or installed by hand. Essential packages are
+  protected; libraries, drivers and dependencies can be removed with an
+  explicit warning.
+license: MIT
+grade: stable
+confinement: classic
+icon: icon.png
+platforms:
+  amd64:
+
+apps:
+  vanish-buster-gui:
+    command: bin/vanish-buster-gui
+    desktop: share/applications/vanishbuster.desktop
+    common-id: vanishbuster.desktop
+  vanish-buster:
+    command: bin/vanish-buster
+
+parts:
+  vanish-buster:
+    plugin: dump
+    source: stage

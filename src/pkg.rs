@@ -121,6 +121,25 @@ impl Package {
         }
     }
 
+    /// The identity of one installation.
+    ///
+    /// Two entries with the same identity are the same installation; two
+    /// entries that differ in the backend, the architecture, the removal
+    /// identifier, the installation scope or the path are two installations,
+    /// even when they share a name. The flatpak scopes and the AppImage files
+    /// are the reason: removing one must never remove the other.
+    pub fn identity(&self) -> String {
+        format!(
+            "{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}",
+            self.backend,
+            self.name,
+            self.arch,
+            self.removal_spec(),
+            self.meta.as_deref().unwrap_or(""),
+            self.path.as_deref().unwrap_or("")
+        )
+    }
+
     /// True when the query names this package exactly, by name, display name
     /// or removal identifier.
     pub fn matches_exactly(&self, query: &str) -> bool {

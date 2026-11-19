@@ -8,8 +8,10 @@
 
 mod i18n;
 mod icons;
+mod instance;
 mod layout;
 mod progress;
+mod settings;
 mod state;
 mod theme;
 #[cfg(test)]
@@ -30,6 +32,9 @@ use state::{Job, Pending, Ui};
 
 /// True when the packages are loaded; used by the test mode.
 static LOADED: AtomicBool = AtomicBool::new(false);
+
+/// The socket that says this is the only window of this user.
+static INSTANCE: OnceLock<instance::Guard> = OnceLock::new();
 
 /// The number of the current question of a removal.
 ///
@@ -172,6 +177,23 @@ fn main() -> ExitCode {
         }
     };
 
+    // One window at a time. The headless and self-test runs are diagnostics
+    // and may stand beside the window of the user.
+    if !options.headless && !options.selftest {
+        match instance::acquire() {
+            Ok(guard) => {
+                let _ = INSTANCE.set(guard);
+            }
+            Err(message) => {
+                eprintln!("vanish-buster-gui: {message}");
+                return ExitCode::from(1);
+            }
+        }
+    }
+
+    // What the last run remembered: the language and the look.
+    let saved = settings::load();
+
     // A window has no terminal where sudo could ask for the password: the
     // dialog of polkit is the way to get administrator rights.
     vanish_buster_core::proc::set_prefer_pkexec(true);
@@ -195,7 +217,7 @@ fn main() -> ExitCode {
     theme::apply();
     i18n::register();
     unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
-    let language = match options.lang.clone() {
+    let language = match options.lang.clone().or_else(|| saved.language.clone()) {
         Some(code) => code,
         None => {
             let code = unsafe { text(Rlocale_get_system_language()) };
@@ -221,8 +243,14 @@ fn main() -> ExitCode {
     apply_brand(window);
     // The window wants the color that the theme gives to the background:
     // the look is laid once over it, with its color of the window. The
-    // program opens on the dark glass of Raven, the look of the program.
-    theme::use_look(R_LOOK_RAVEN_GLASS_DARK, state::ui().window);
+    // program opens on the look of the last run, or on the dark glass of
+    // Raven, the look of the program.
+    let opening_look = saved
+        .look
+        .as_deref()
+        .and_then(theme::look_for_key)
+        .unwrap_or(R_LOOK_RAVEN_GLASS_DARK);
+    theme::use_look(opening_look, state::ui().window);
     start_stats_sampler(state::ui().window);
 
     // The package managers of this machine.
@@ -343,6 +371,8 @@ fn build_app_window() -> Rid {
         kind_library: widget_find(window, "kind_library"),
         kind_dependency: widget_find(window, "kind_dependency"),
         kind_essential: widget_find(window, "kind_essential"),
+        only_checked: widget_find(window, "only_checked"),
+        clear_checked: widget_find(window, "clear_checked"),
         confirm_root: widget_find(window, "confirm_root"),
         confirm_title: widget_find(window, "confirm_title"),
         confirm_body: widget_find(window, "confirm_body"),
@@ -498,6 +528,8 @@ fn bind_actions() {
     action_bind("app.theme", |_, _| open_theme_menu());
     action_bind("app.quit", |_, _| unsafe { Rquit(0) });
     action_bind("app.select.all", |_, _| toggle_select_all());
+    action_bind("app.only_checked", |sender, _| toggle_only_checked(sender));
+    action_bind("app.clear.checked", |_, _| clear_checked());
     action_bind("app.remove", |_, _| request_remove());
     action_bind("app.confirm.purge", |sender, _| change_purge(sender));
     action_bind("app.confirm.deps", |sender, _| change_deps(sender));
@@ -737,7 +769,10 @@ unsafe extern "C" fn on_language_changed(
     _user_data: *mut c_void,
 ) {
     let code = unsafe { text(language) };
-    vanish_buster_core::ui::init_lang(Some(&code));
+    if !code.is_empty() {
+        vanish_buster_core::ui::init_lang(Some(&code));
+        settings::set_language(&code);
+    }
     // The texts are the texts of the cells: the list is built again, or it
     // keeps the words of the language that was left behind.
     {
@@ -1031,7 +1066,17 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
     // whose size is unknown is measured from what is on the disk.
     let freed_kb: u64 = packages.iter().map(estimate_freed_kb).sum();
     in_background(move || {
-        let (commands, affected, cleanup, errors, purge_changes, deps_changes, complete) = {
+        let (
+            commands,
+            affected,
+            cleanup,
+            paths,
+            scopes,
+            errors,
+            purge_changes,
+            deps_changes,
+            complete,
+        ) = {
             let guard = backends.lock().unwrap();
             let mut commands: Vec<String> = Vec::new();
             // The dependencies that go with the removal, without the
@@ -1043,6 +1088,11 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             // package manager has to remove with the choice: one is a
             // consequence, the other is the optional cleanup.
             let mut cleanup: Vec<String> = Vec::new();
+            // The folders of the home that move to the trash with the
+            // settings of the chosen programs.
+            let mut paths: Vec<String> = Vec::new();
+            // What the purge option of every chosen backend really removes.
+            let mut scopes: Vec<vanish_buster_core::backends::PurgeScope> = Vec::new();
             let mut errors: Vec<String> = Vec::new();
             let mut complete = true;
             let opts = RemoveOpts {
@@ -1073,7 +1123,11 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                     errors.push(i18n::get("error.no_backend").to_string());
                     continue;
                 };
-                let chosen = match backend.removal_preview(group, opts) {
+                let chosen = match vanish_buster_core::backends::preview_with_data(
+                    backend.as_ref(),
+                    group,
+                    opts,
+                ) {
                     Ok(preview) => preview,
                     Err(error) => {
                         errors.push(error);
@@ -1082,6 +1136,17 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 };
                 complete &= chosen.complete;
                 commands.extend(chosen.commands);
+                // One folder can belong to programs of two backends; the
+                // card names it once and the trash command runs once.
+                for path in chosen.paths {
+                    if !paths.contains(&path) {
+                        paths.push(path);
+                    }
+                }
+                let scope = backend.purge_scope();
+                if !scopes.contains(&scope) {
+                    scopes.push(scope);
+                }
                 let requested: Vec<&str> = group
                     .iter()
                     .flat_map(|pkg| [pkg.name.as_str(), pkg.display.as_str(), pkg.removal_spec()])
@@ -1120,6 +1185,8 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 commands,
                 affected,
                 cleanup,
+                paths,
+                scopes,
                 errors,
                 purge_changes,
                 deps_changes,
@@ -1191,6 +1258,13 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                     lines.push(format!("  \u{2022} {name}"));
                 }
             }
+            if !paths.is_empty() {
+                lines.push(String::new());
+                lines.push(i18n::get("confirm.data.list").to_string());
+                for path in &paths {
+                    lines.push(format!("  \u{2022} {path}"));
+                }
+            }
             if affected.is_empty() && cleanup.is_empty() && complete {
                 // Only when the package manager could show the whole
                 // transaction: the promise "nothing else" must not be made
@@ -1249,7 +1323,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             // removed.
             let note = match (purge_changes, deps_changes) {
                 (true, true) => i18n::get("confirm.note").to_string(),
-                (true, false) => i18n::get("confirm.note.purge").to_string(),
+                (true, false) => purge_note(&scopes).to_string(),
                 (false, true) => i18n::get("confirm.note.deps").to_string(),
                 (false, false) => String::new(),
             };
@@ -1296,6 +1370,39 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
     });
 }
 
+/// The sentence that says what the selected purge option really removes.
+///
+/// A backend with a purge step of its own, a file-based backend whose settings
+/// live only in the home and flatpak all purge different things; one sentence
+/// that claimed the same for all of them would be false for two.
+fn purge_note(scopes: &[vanish_buster_core::backends::PurgeScope]) -> String {
+    use vanish_buster_core::backends::PurgeScope;
+
+    fn sentence(scope: PurgeScope) -> &'static str {
+        match scope {
+            PurgeScope::ConfigAndHome => i18n::get("confirm.note.purge"),
+            PurgeScope::Home => i18n::get("confirm.note.home"),
+            PurgeScope::AppData => i18n::get("confirm.note.appdata"),
+            PurgeScope::Snap => i18n::get("confirm.note.snap"),
+        }
+    }
+
+    let mut unique: Vec<PurgeScope> = Vec::new();
+    for scope in scopes {
+        if !unique.contains(scope) {
+            unique.push(*scope);
+        }
+    }
+    // A selection that mixes package managers purges different things. Each
+    // sentence stays true for its own programs; one sentence for all of them
+    // would be wrong for at least one.
+    unique
+        .iter()
+        .map(|scope| sentence(*scope))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// The size that the removal is expected to free, in KiB.
 ///
 /// The package managers report the size of the files they know about, which
@@ -1317,6 +1424,42 @@ fn toggle_select_all() {
         guard.toggle_all_checked();
         state::rebuild(&mut guard);
     }
+    refresh_table();
+    refresh_details();
+    refresh_status();
+}
+
+/// The user limited the list to the ticked packages, or went back to all of
+/// them.
+fn toggle_only_checked(sender: Rid) {
+    let checked = unsafe { Rcheckbox_is_checked(sender) } != 0;
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.only_checked = checked;
+        guard.status.clear();
+        state::rebuild(&mut guard);
+    }
+    unsafe { Rtable_set_selected(state::ui().table, -1) };
+    refresh_sources();
+    refresh_table();
+    refresh_details();
+    refresh_status();
+}
+
+/// Empty the selection without removing anything.
+fn clear_checked() {
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.checked.clear();
+        guard.only_checked = false;
+        guard.status.clear();
+        state::rebuild(&mut guard);
+    }
+    unsafe {
+        Rcheckbox_set_checked(state::ui().only_checked, 0);
+        Rtable_set_selected(state::ui().table, -1);
+    }
+    refresh_sources();
     refresh_table();
     refresh_details();
     refresh_status();
@@ -1510,6 +1653,15 @@ fn refresh_sources() {
         unsafe { Rcheckbox_set_text(checkbox, text.as_ptr()) };
     }
 
+    // The selection filter says how many packages the next removal would
+    // take, including the ones hidden by another filter.
+    let selected = state::state().lock().unwrap().checked.len();
+    let text = cstr(&format!("{}   {selected}", i18n::get("filter.selected")));
+    unsafe {
+        Rcheckbox_set_text(ui.only_checked, text.as_ptr());
+        Rwidget_set_enabled(ui.clear_checked, if selected > 0 { 1 } else { 0 });
+    }
+
     // The maintenance line says how many kernels can go and how much space
     // they give back; it is only offered when there is one to remove.
     let text = if old_count > 0 {
@@ -1544,7 +1696,10 @@ fn request_clean_kernels() {
         set_status(i18n::get("status.no_kernels").to_string());
         return;
     }
-    show_removal(packages, false, true);
+    // The old kernels are removed one by one, and no autoremove runs with
+    // them: a cleanup the user did not see would take packages that are not
+    // on the card.
+    show_removal(packages, false, false);
 }
 
 /// Ask the user to confirm the cleanup of the orphaned packages.
@@ -1554,11 +1709,24 @@ fn request_clean() {
     let backends = state::backends().clone();
     in_background(move || {
         let mut commands: Vec<String> = Vec::new();
+        let mut packages: Vec<String> = Vec::new();
+        let mut plans: Vec<(String, Vec<String>)> = Vec::new();
+        let mut errors: Vec<String> = Vec::new();
+        let mut incomplete = false;
         {
             let guard = backends.lock().unwrap();
             for backend in guard.iter() {
-                for command in backend.cleanup_cmds() {
-                    commands.push(command.display_full());
+                match backend.cleanup_plan() {
+                    Ok(plan) => {
+                        if plan.commands.is_empty() {
+                            continue;
+                        }
+                        incomplete |= !plan.complete;
+                        commands.extend(plan.commands);
+                        packages.extend(plan.packages.iter().cloned());
+                        plans.push((backend.id().to_string(), plan.packages));
+                    }
+                    Err(error) => errors.push(error),
                 }
             }
         }
@@ -1569,17 +1737,35 @@ fn request_clean() {
                 return;
             }
             set_busy(false);
+            if !errors.is_empty() {
+                // A cleanup that cannot name what it takes is not offered:
+                // the user cannot agree to a list they were never shown.
+                set_status(errors.join("   "));
+                return;
+            }
             if commands.is_empty() {
                 set_status(i18n::get("status.nothing").to_string());
                 return;
             }
-            state::state().lock().unwrap().pending = Some(Pending::Clean);
+            state::state().lock().unwrap().pending = Some(Pending::Clean { plans });
 
             let ui = state::ui();
             state::set_text(ui.confirm_title, i18n::get("confirm.clean.title"));
             state::set_text(ui.confirm_body, i18n::get("clean.body"));
             state::set_text(ui.confirm_cmd, &commands.join("\n"));
-            state::set_text(ui.confirm_sim, i18n::get("clean.note"));
+            let mut lines: Vec<String> = vec![i18n::get("clean.note").to_string()];
+            if !packages.is_empty() {
+                lines.push(String::new());
+                lines.push(i18n::get("clean.list").to_string());
+                for name in &packages {
+                    lines.push(format!("  \u{2022} {name}"));
+                }
+            }
+            if incomplete {
+                lines.push(String::new());
+                lines.push(i18n::get("clean.incomplete").to_string());
+            }
+            state::set_text(ui.confirm_sim, &lines.join("\n"));
             state::set_text(ui.confirm_freed, "");
             state::set_text(ui.confirm_warn, "");
             // A cleanup has no settings of its own to keep: the options of a
@@ -1613,6 +1799,52 @@ fn confirm_pending() {
     set_busy(true);
 
     let backends = state::backends().clone();
+    // What the log will say, worked out before the operation consumes it.
+    let (log_action, log_backend, log_packages, log_options): (
+        String,
+        String,
+        Vec<String>,
+        String,
+    ) = match &pending {
+        Pending::Remove {
+            packages,
+            purge,
+            deps,
+        } => {
+            let mut ids: Vec<String> = Vec::new();
+            for package in packages {
+                if !ids.iter().any(|id| id == package.backend) {
+                    ids.push(package.backend.to_string());
+                }
+            }
+            let mut options: Vec<&str> = Vec::new();
+            if *purge {
+                options.push("settings");
+            }
+            if *deps {
+                options.push("unused dependencies");
+            }
+            (
+                "remove".to_string(),
+                ids.join(","),
+                packages.iter().map(|pkg| pkg.name.clone()).collect(),
+                options.join(", "),
+            )
+        }
+        Pending::Clean { plans } => (
+            "clean".to_string(),
+            plans
+                .iter()
+                .map(|(id, _)| id.clone())
+                .collect::<Vec<_>>()
+                .join(","),
+            plans
+                .iter()
+                .flat_map(|(_, packages)| packages.iter().cloned())
+                .collect(),
+            String::new(),
+        ),
+    };
     in_background(move || {
         let result = match pending {
             Pending::Remove {
@@ -1713,12 +1945,31 @@ fn confirm_pending() {
                     }
                 }
             }
-            Pending::Clean => {
+            Pending::Clean { plans } => {
                 let guard = backends.lock().unwrap();
                 let mut run = Run::new();
                 let mut last = 0.0f32;
                 let mut error = None;
-                for backend in guard.iter() {
+                'plans: for (id, approved) in &plans {
+                    let Some(backend) = guard.iter().find(|backend| backend.id() == id) else {
+                        error = Some(i18n::get("error.no_backend").to_string());
+                        break;
+                    };
+                    // The plan the user saw is the plan that runs. A list
+                    // that changed while the question was open is refused:
+                    // the packages of the new list were never shown.
+                    match backend.cleanup_plan() {
+                        Ok(plan) => {
+                            if &plan.packages != approved {
+                                error = Some(i18n::get("error.clean.changed").to_string());
+                                break 'plans;
+                            }
+                        }
+                        Err(e) => {
+                            error = Some(e);
+                            break 'plans;
+                        }
+                    }
                     for command in backend.cleanup_cmds() {
                         let outcome = command.run_streaming(|line| {
                             if let Some((fraction, key)) = phase_of(line) {
@@ -1737,11 +1988,8 @@ fn confirm_pending() {
                         });
                         if let Err(e) = outcome {
                             error = Some(e);
-                            break;
+                            break 'plans;
                         }
-                    }
-                    if error.is_some() {
-                        break;
                     }
                 }
                 match error {
@@ -1750,6 +1998,27 @@ fn confirm_pending() {
                 }
             }
         };
+
+        match &result {
+            Ok(_) => {
+                let _ = vanish_buster_core::history::log(
+                    &log_action,
+                    &log_backend,
+                    &log_packages,
+                    "ok",
+                    &log_options,
+                );
+            }
+            Err(error) => {
+                let _ = vanish_buster_core::history::log(
+                    &log_action,
+                    &log_backend,
+                    &log_packages,
+                    "failed",
+                    error,
+                );
+            }
+        }
 
         post_to_ui(move || {
             set_busy(false);
@@ -1882,6 +2151,7 @@ fn build_theme_menu() -> ThemeMenuData {
 unsafe extern "C" fn theme_menu_clicked(_item: Rid, user_data: *mut c_void) {
     if let Some(entry) = theme::LOOKS.get(user_data as usize) {
         theme::use_look(entry.look, state::ui().window);
+        settings::set_look(entry.key);
     }
 }
 
@@ -1906,6 +2176,7 @@ fn toggle_language() {
     let code = if arabic { "en" } else { "ar" };
     vanish_buster_core::ui::init_lang(Some(code));
     unsafe { Rlocale_set_language(cstr(code).as_ptr()) };
+    settings::set_language(code);
     // The texts of the menu of the themes live in this table too.
     if let Some(data) = THEME_MENU.get() {
         refresh_theme_menu(data);

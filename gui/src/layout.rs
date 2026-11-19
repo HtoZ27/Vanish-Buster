@@ -71,6 +71,13 @@ pub const WINDOW_XML: &str = r##"
                     </Border>
                     <Border Class="card" Padding="10,12,10,12">
                         <VBox Spacing="6">
+                            <Checkbox Name="only_checked" Text="@filter.selected" OnChanged="app.only_checked"/>
+                            <Button Name="clear_checked" Text="@action.clear" Style="Flat" Class="quiet"
+                                    OnClicked="app.clear.checked" Slot.HAlign="Fill"/>
+                        </VBox>
+                    </Border>
+                    <Border Class="card" Padding="10,12,10,12">
+                        <VBox Spacing="6">
                             <Label Class="eyebrow" Text="@filter.maintenance" Slot.Padding="2,0,2,0"/>
                             <Button Name="old_kernels" Text="@action.old_kernels" Style="Flat" Class="quiet"
                                     OnClicked="app.clean.kernels" Tooltip="@action.old_kernels.tip"

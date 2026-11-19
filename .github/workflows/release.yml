@@ -1,0 +1,211 @@
+# Release of VanishBuster.
+#
+# A tag that starts with `v` tests the workspace and builds every package
+# format from one staged tree:
+#
+#   - the portable tarball (any glibc distribution);
+#   - the Debian package;
+#   - the RPM (Fedora, RHEL, openSUSE);
+#   - the Arch package, built in an Arch container;
+#   - the Alpine package, built in an Alpine container;
+#   - the snap (classic confinement);
+#   - the AppImage.
+#
+# All artifacts are collected in one release with a single SHA256SUMS.
+# See packaging/README.md for the known build problems and their fixes.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Build the portable formats and the snap
+    # snapcraft only builds a core24 snap directly on Ubuntu 24.04; do not
+    # follow ubuntu-latest when GitHub moves it to a newer release.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the tools of the Raven build and the packagers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build gcc libx11-dev libvulkan-dev \
+            rpm dpkg-dev curl squashfs-tools
+
+      - name: Install snapcraft
+        run: |
+          sudo systemctl enable --now snapd.socket || true
+          sudo snap wait system seed.loaded || true
+          sudo snap install snapcraft --classic
+          echo "/snap/bin" >> "$GITHUB_PATH"
+
+      - name: Install appimagetool
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$HOME/.local/bin/appimagetool"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache the build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-release-${{ hashFiles('Cargo.lock', 'vendor/raven/CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-release-
+
+      - name: Test before packaging
+        run: |
+          cargo build --workspace --release --locked
+          cargo test --workspace --all-targets --locked
+
+      - name: Pack the tarball, the deb, the rpm, the AppImage and the snap
+        shell: bash
+        run: |
+          set -euxo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION" = "$GITHUB_REF_NAME" ] || [ -z "$VERSION" ]; then
+            echo "::error::the release must be built from a v* tag"
+            exit 1
+          fi
+          grep -q "^version = \"$VERSION\"" Cargo.toml || {
+            echo "::error::Cargo.toml does not carry the version of the tag ($VERSION)"
+            exit 1
+          }
+          STAGE=$(packaging/stage.sh "$VERSION" dist)
+          packaging/build-tarball.sh "$VERSION" "$STAGE" dist
+          packaging/build-deb.sh "$VERSION" "$STAGE" dist
+          packaging/build-rpm.sh "$VERSION" "$STAGE" dist
+          APPIMAGE_EXTRACT_AND_RUN=1 \
+            packaging/build-appimage.sh "$VERSION" "$STAGE" dist
+          packaging/build-snap.sh "$VERSION" "$STAGE" dist
+          ( cd dist && sha256sum -- *.tar.gz *.deb *.rpm *.AppImage *.snap > SHA256SUMS )
+
+      - name: Keep the portable artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-dist
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
+            dist/*.AppImage
+            dist/*.snap
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  arch:
+    name: Build the Arch package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build in Arch Linux
+        run: |
+          set -euxo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          docker run --rm -e VERSION="$VERSION" \
+            -v "$PWD:/src" -w /src archlinux:latest bash -c '
+              pacman -Syu --noconfirm --needed \
+                base-devel rust cmake ninja libx11 vulkan-headers
+              useradd -m builder
+              chown -R builder /src
+              su -l builder -c "cd /src && packaging/build-arch.sh \"$VERSION\" /src/dist"
+            '
+
+      - name: Keep the Arch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: arch-dist
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+
+  alpine:
+    name: Build the Alpine package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build in Alpine Linux
+        run: |
+          set -euxo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          docker run --rm -e VERSION="$VERSION" \
+            -v "$PWD:/src" -w /src alpine:3.24 sh -c '
+              apk add --no-cache \
+                alpine-sdk cargo cmake ninja libx11-dev vulkan-headers
+              adduser -D builder
+              addgroup builder abuild
+              chown -R builder /src
+              su -l builder -s /bin/sh -c "cd /src && packaging/build-alpine.sh \"$VERSION\" /src/dist"
+            '
+
+      - name: Keep the Alpine package
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpine-dist
+          path: dist/*.apk
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: [linux, arch, alpine]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect the artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write one file of sums
+        run: |
+          cd dist
+          rm -f SHA256SUMS
+          find . -maxdepth 1 -type f -printf '%f\n' | sort |
+            xargs -r sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: VanishBuster ${{ github.ref_name }}
+          body: |
+            Uninstaller app for Linux.
+
+            One list covers APT/DPKG, DNF, YUM, Zypper, Pacman, APK, Flatpak,
+            Snap, AppImage and programs installed by hand. Every removal goes
+            through the real package manager of the distribution.
+
+            The release carries the portable tarball (any glibc
+            distribution), the Debian package, the RPM for Fedora, RHEL and
+            openSUSE, the Arch package, the Alpine package, the classic snap
+            and the AppImage. They install the same files from one staged
+            tree. See `packaging/README.md` for the build commands and the
+            known packaging problems.
+
+            The tarball holds the two binaries, the icons, the desktop entry,
+            the AppStream description and `install.sh`.
+          files: |
+            dist/*
+          fail_on_unmatched_files: true

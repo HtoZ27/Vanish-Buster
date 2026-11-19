@@ -121,6 +121,14 @@ pub const LOOKS: &[LookEntry] = &[
     },
 ];
 
+/// The look a saved key names, when the key is one of the list.
+pub fn look_for_key(key: &str) -> Option<RLook> {
+    LOOKS
+        .iter()
+        .find(|entry| entry.key == key)
+        .map(|entry| entry.look)
+}
+
 /// True when a look takes our whole design over it: the four own looks of
 /// Raven. The rest keep the palette and the metrics of their family.
 fn full_overlay(look: RLook) -> bool {

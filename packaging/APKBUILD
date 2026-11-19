@@ -1,0 +1,45 @@
+# Maintainer: VanishBuster <vanish-buster@users.noreply.github.com>
+# Build with packaging/build-alpine.sh, or copy this file and the source
+# tarball into a folder and run abuild -r there.
+pkgname=vanish-buster
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Uninstaller app for Linux"
+url="https://github.com/vanish-buster/vanish-buster"
+arch="x86_64"
+license="MIT"
+depends="libx11 vulkan-loader"
+makedepends="cargo cmake gcc musl-dev libx11-dev vulkan-headers ninja"
+source="$pkgname-$pkgver.tar.gz::https://github.com/vanish-buster/vanish-buster/archive/refs/tags/v$pkgver.tar.gz"
+builddir="$srcdir/$pkgname-$pkgver"
+# abuild wants the checksum and the file name, one source per line. The line
+# is filled by `abuild checksum` after the release tarball exists, or by
+# packaging/build-alpine.sh for a build from the tree in front of it.
+sha512sums=""
+
+build() {
+    cd "$builddir"
+    cargo build --workspace --release --locked --offline
+}
+
+check() {
+    cd "$builddir"
+    cargo test --workspace --all-targets --locked --offline
+}
+
+package() {
+    cd "$builddir"
+    install -Dm755 target/release/vanish-buster "$pkgdir/usr/bin/vanish-buster"
+    install -Dm755 target/release/vanish-buster-gui \
+        "$pkgdir/usr/bin/vanish-buster-gui"
+    install -Dm644 assets/vanishbuster.desktop \
+        "$pkgdir/usr/share/applications/vanishbuster.desktop"
+    install -Dm644 assets/vanishbuster.metainfo.xml \
+        "$pkgdir/usr/share/metainfo/vanishbuster.metainfo.xml"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 LICENSE "$pkgdir/usr/share/doc/$pkgname/LICENSE"
+    for size in 32 48 64 128 256 512; do
+        install -Dm644 "assets/icons/vanishbuster-${size}.png" \
+            "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/vanishbuster.png"
+    done
+}

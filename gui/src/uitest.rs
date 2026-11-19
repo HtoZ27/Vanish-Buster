@@ -103,6 +103,7 @@ impl vanish_buster_core::backends::Backend for FakeBackend {
                 .collect(),
             affected: Vec::new(),
             cleanup: Vec::new(),
+            paths: Vec::new(),
             complete: true,
         })
     }

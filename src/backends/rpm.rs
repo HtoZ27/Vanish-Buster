@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::backends::rpmdb::{native_frontend, query_rpm_packages, rpm_available};
-use crate::backends::{Backend, RemovalPreview};
+use crate::backends::{Backend, CleanupPlan, RemovalPreview};
 use crate::pkg::{Package, RemoveOpts};
 use crate::proc::{capture_timeout_env, which, Cmd};
 
@@ -246,6 +246,7 @@ fn removal_preview_for(
         commands,
         affected: plan.affected,
         cleanup: plan.cleanup,
+        paths: Vec::new(),
         complete: plan.complete,
     })
 }
@@ -288,8 +289,21 @@ impl Backend for YumBackend {
     fn supports_purge(&self) -> bool {
         false
     }
+
+    fn purge_scope(&self) -> super::PurgeScope {
+        super::PurgeScope::Home
+    }
     fn cleanup_cmds(&self) -> Vec<Cmd> {
         vec![Cmd::new("yum", &["autoremove", "-y"], true)]
+    }
+
+    /// yum cannot list what an autoremove would take before it runs. A
+    /// cleanup the user cannot see is refused instead of run blind.
+    fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
+        Err(
+            "yum cannot show the packages of an autoremove before it runs; nothing was cleaned"
+                .to_string(),
+        )
     }
 }
 
@@ -341,8 +355,45 @@ impl Backend for DnfBackend {
         false
     }
 
+    fn purge_scope(&self) -> super::PurgeScope {
+        super::PurgeScope::Home
+    }
+
     fn cleanup_cmds(&self) -> Vec<Cmd> {
         vec![Cmd::new("dnf", &["autoremove", "-y"], true)]
+    }
+
+    /// The packages dnf calls unneeded, which are what its autoremove takes.
+    fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
+        let out = capture_timeout_env(
+            "dnf",
+            &[
+                "-q",
+                "repoquery",
+                "--unneeded",
+                "--queryformat",
+                "%{name}\n",
+            ],
+            Duration::from_secs(90),
+            &[("LC_ALL", "C")],
+        )
+        .map_err(|e| format!("the list of unused packages could not be read: {e}"))?;
+        let mut packages: Vec<String> = Vec::new();
+        for line in out.lines() {
+            let name = line.trim();
+            if !name.is_empty() && !packages.iter().any(|seen| seen == name) {
+                packages.push(name.to_string());
+            }
+        }
+        Ok(CleanupPlan {
+            commands: self
+                .cleanup_cmds()
+                .iter()
+                .map(|command| command.display_full())
+                .collect(),
+            packages,
+            complete: true,
+        })
     }
 }
 

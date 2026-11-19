@@ -34,6 +34,8 @@ pub struct RemovalPreview {
     pub affected: Vec<String>,
     /// Packages that are cleaned because the removal leaves them unused.
     pub cleanup: Vec<String>,
+    /// Files and folders of the user that are moved to the trash.
+    pub paths: Vec<String>,
     /// False when the package manager cannot say exactly what else changes.
     ///
     /// A backend that cannot answer must not let the interface promise that
@@ -47,9 +49,42 @@ impl Default for RemovalPreview {
             commands: Vec::new(),
             affected: Vec::new(),
             cleanup: Vec::new(),
+            paths: Vec::new(),
             complete: true,
         }
     }
+}
+
+/// What the purge option of a backend really removes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PurgeScope {
+    /// The configuration files of the package manager and the data of the
+    /// user in the home.
+    ConfigAndHome,
+    /// Only the data of the user in the home: the package manager has no
+    /// purge step of its own.
+    Home,
+    /// The settings flatpak keeps for the application.
+    AppData,
+    /// All revisions and the data of the snap; the option only skips the
+    /// automatic snapshot.
+    Snap,
+}
+
+/// What a cleanup would remove, before anything runs.
+///
+/// `packages` is the exact list the backend read from the package manager.
+/// The interface shows it and keeps it: when the list has changed by the time
+/// the cleanup runs, nothing is removed and the question is asked again.
+#[derive(Clone, Debug, Default)]
+pub struct CleanupPlan {
+    /// The commands as they would be typed in a terminal.
+    pub commands: Vec<String>,
+    /// The packages the cleanup would remove.
+    pub packages: Vec<String>,
+    /// False when the backend can only describe the cleanup, not name every
+    /// package it takes.
+    pub complete: bool,
 }
 
 /// A package ecosystem that can be listed and uninstalled.
@@ -71,6 +106,25 @@ pub trait Backend: Send {
     fn cleanup_cmds(&self) -> Vec<Cmd> {
         Vec::new()
     }
+    /// What the cleanup would remove, for the confirmation.
+    ///
+    /// A backend that can name the packages overrides this. The default
+    /// describes the commands and says that it cannot name what they take;
+    /// the interface refuses a cleanup that cannot be shown.
+    fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
+        let cmds = self.cleanup_cmds();
+        if cmds.is_empty() {
+            return Ok(CleanupPlan {
+                complete: true,
+                ..CleanupPlan::default()
+            });
+        }
+        Ok(CleanupPlan {
+            commands: cmds.iter().map(|cmd| cmd.display_full()).collect(),
+            packages: Vec::new(),
+            complete: false,
+        })
+    }
     /// Confirm that the packages are really gone after the commands ran.
     ///
     /// Almost every package manager exits with a failing status when it
@@ -87,6 +141,19 @@ pub trait Backend: Send {
     /// delete user data it never owned.
     fn supports_purge(&self) -> bool {
         true
+    }
+    /// What the purge option really removes, for the text of the
+    /// confirmation and of the command line.
+    fn purge_scope(&self) -> PurgeScope {
+        PurgeScope::ConfigAndHome
+    }
+    /// True when the backend removes the data of the user by itself.
+    ///
+    /// Snap does: `snap remove` deletes the revisions and the data. Every
+    /// other backend leaves those folders to this program, which moves them
+    /// to the trash.
+    fn handles_home_data(&self) -> bool {
+        false
     }
     /// Whether this backend can clean dependencies that become unused.
     fn supports_clean_deps(&self) -> bool {
@@ -149,6 +216,7 @@ pub trait Backend: Send {
             commands,
             affected,
             cleanup: Vec::new(),
+            paths: Vec::new(),
             complete: true,
         })
     }
@@ -204,6 +272,82 @@ fn check_removal(backend: &dyn Backend, packages: &[Package]) -> Result<(), Stri
     Ok(())
 }
 
+/// The commands that move the home data of the packages to the trash.
+///
+/// Only the folders the backend leaves behind are taken: a backend that
+/// removes the data itself (snap) returns nothing. A path that another
+/// package manager already reported is moved once.
+fn home_data_cmds(backend: &dyn Backend, packages: &[Package], opts: RemoveOpts) -> Vec<Cmd> {
+    if !opts.purge || backend.handles_home_data() {
+        return Vec::new();
+    }
+    let mut cmds: Vec<Cmd> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for package in packages {
+        for dir in crate::leftovers::user_data_dirs(package) {
+            let path = dir.to_string_lossy().to_string();
+            if seen.contains(&path) {
+                continue;
+            }
+            seen.push(path.clone());
+            cmds.push(Cmd::to_trash(&path));
+        }
+    }
+    cmds
+}
+
+/// The frames of a removal: the package manager's commands, then the move of
+/// the user data to the trash.
+fn all_removal_cmds(
+    backend: &dyn Backend,
+    packages: &[Package],
+    opts: RemoveOpts,
+) -> Result<Vec<Cmd>, String> {
+    check_removal(backend, packages)?;
+    let mut cmds = backend.removal_cmds(packages, opts)?;
+    if opts.purge && !backend.handles_home_data() {
+        // The program must be closed before its folder is moved: the check
+        // runs here, in the worker, after the question was answered and just
+        // before anything is touched.
+        for package in packages {
+            crate::leftovers::check_user_data(package)?;
+        }
+    }
+    cmds.extend(home_data_cmds(backend, packages, opts));
+    if cmds.is_empty() {
+        let names: Vec<&str> = packages.iter().map(|pkg| pkg.name.as_str()).collect();
+        return Err(format!("no removal command for '{}'", names.join(", ")));
+    }
+    Ok(cmds)
+}
+
+/// The preview of a removal, including the home data that will be moved.
+///
+/// Every caller that draws the confirmation uses this: a path that is not in
+/// the preview is a path the user did not agree to lose.
+pub fn preview_with_data(
+    backend: &dyn Backend,
+    packages: &[Package],
+    opts: RemoveOpts,
+) -> Result<RemovalPreview, String> {
+    let mut preview = backend.removal_preview(packages, opts)?;
+    if opts.purge && !backend.handles_home_data() {
+        let mut seen: Vec<String> = Vec::new();
+        for package in packages {
+            for dir in crate::leftovers::user_data_dirs(package) {
+                let path = dir.to_string_lossy().to_string();
+                if seen.contains(&path) || preview.paths.contains(&path) {
+                    continue;
+                }
+                seen.push(path.clone());
+                preview.commands.push(Cmd::to_trash(&path).display_full());
+                preview.paths.push(path);
+            }
+        }
+    }
+    Ok(preview)
+}
+
 /// The commands of a checked removal, or a message that says why it cannot
 /// run.
 fn checked_removal_cmds(
@@ -211,13 +355,7 @@ fn checked_removal_cmds(
     packages: &[Package],
     opts: RemoveOpts,
 ) -> Result<Vec<Cmd>, String> {
-    check_removal(backend, packages)?;
-    let cmds = backend.removal_cmds(packages, opts)?;
-    if cmds.is_empty() {
-        let names: Vec<&str> = packages.iter().map(|pkg| pkg.name.as_str()).collect();
-        return Err(format!("no removal command for '{}'", names.join(", ")));
-    }
-    Ok(cmds)
+    all_removal_cmds(backend, packages, opts)
 }
 
 /// Execute a removal, re-checking the safety rules first.

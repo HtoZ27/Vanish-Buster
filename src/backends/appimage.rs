@@ -140,10 +140,37 @@ impl Backend for AppImageBackend {
         }
 
         packages.sort_by(|a, b| a.name.cmp(&b.name));
+
+        // A file that a package manager owns belongs to that package, even
+        // when its name ends in `.AppImage`. Reporting it here would let this
+        // backend delete a file the package manager still lists.
+        let asked: Vec<String> = packages
+            .iter()
+            .flat_map(|package| [package.path.clone(), package.meta.clone()])
+            .flatten()
+            .collect();
+        let owned = crate::ownership::owned_by_packages(&asked);
+        packages.retain(|package| {
+            !package
+                .path
+                .as_ref()
+                .is_some_and(|path| owned.contains(path))
+        });
+        for package in &mut packages {
+            if package
+                .meta
+                .as_ref()
+                .is_some_and(|launcher| owned.contains(launcher))
+            {
+                // The launcher belongs to a package: the file of the
+                // application is removed, the entry of the package is kept.
+                package.meta = None;
+            }
+        }
         Ok(packages)
     }
 
-    fn remove_cmds(&self, pkg: &Package, opts: RemoveOpts) -> Vec<Cmd> {
+    fn remove_cmds(&self, pkg: &Package, _opts: RemoveOpts) -> Vec<Cmd> {
         let mut cmds = Vec::new();
         let path = match &pkg.path {
             Some(p) => p.clone(),
@@ -166,6 +193,16 @@ impl Backend for AppImageBackend {
         let mut launcher_dir: Option<String> = None;
         if let Some(desktop) = &pkg.meta {
             let desktop_root = !desktop.starts_with(home.as_str());
+            // The icons the launcher named are part of the application: a
+            // removal that leaves them behind leaves a ghost in the menu of
+            // the next application that takes the same name.
+            for icon in icons_for(desktop) {
+                if icon.starts_with(home.as_str()) {
+                    cmds.push(Cmd::to_trash(&icon));
+                } else if !crate::ownership::is_owned(&icon) {
+                    cmds.push(Cmd::new("rm", &["-f", "--", icon.as_str()], true));
+                }
+            }
             cmds.push(Cmd::new(
                 "rm",
                 &["-f", "--", desktop.as_str()],
@@ -190,20 +227,17 @@ impl Backend for AppImageBackend {
             }
         }
 
-        // An AppImage is a file and nothing else; the settings and the cache
-        // it writes in the home belong to no package manager. They are
-        // removed only when the user asked for the settings to go as well.
-        if opts.purge {
-            for dir in crate::leftovers::user_data_dirs(pkg) {
-                let path = dir.to_string_lossy().to_string();
-                cmds.push(Cmd::new("rm", &["-rf", "--", path.as_str()], false));
-            }
-        }
+        // The data of the user is moved to the trash by the caller, once the
+        // program is known to be closed.
         cmds
     }
 
     fn supports_clean_deps(&self) -> bool {
         false
+    }
+
+    fn purge_scope(&self) -> super::PurgeScope {
+        super::PurgeScope::Home
     }
 
     fn simulate(&self, pkg: &Package, opts: RemoveOpts) -> Result<Vec<String>, String> {
@@ -269,15 +303,140 @@ fn file_size_kb(path: &Path) -> u64 {
 pub fn appimage_in_desktop(content: &str) -> Option<String> {
     for line in content.lines() {
         let line = line.trim();
-        if let Some(rest) = line.strip_prefix("Exec=") {
-            for part in rest.split_whitespace() {
-                if part.to_ascii_lowercase().ends_with(".appimage") {
-                    return Some(part.trim_matches('"').to_string());
+        let rest = match line
+            .strip_prefix("Exec=")
+            .or_else(|| line.strip_prefix("TryExec="))
+        {
+            Some(rest) => rest,
+            None => continue,
+        };
+        for part in desktop_words(rest) {
+            if part.to_ascii_lowercase().ends_with(".appimage") {
+                return Some(part);
+            }
+        }
+    }
+    None
+}
+
+/// The words of a desktop-entry command line, with the quoting of the
+/// specification.
+///
+/// A path with a space is written between double quotes; splitting on spaces
+/// would cut it in two and lose the application.
+fn desktop_words(text: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut quoted = false;
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => quoted = !quoted,
+            '\\' if quoted => {
+                if let Some(next) = chars.next() {
+                    current.push(next);
                 }
             }
-        } else if let Some(rest) = line.strip_prefix("TryExec=") {
-            if rest.to_ascii_lowercase().ends_with(".appimage") {
-                return Some(rest.trim_matches('"').to_string());
+            c if c.is_whitespace() && !quoted => {
+                if !current.is_empty() {
+                    words.push(std::mem::take(&mut current));
+                }
+            }
+            _ => current.push(c),
+        }
+    }
+    if !current.is_empty() {
+        words.push(current);
+    }
+    words
+}
+
+/// The icon files a desktop entry names.
+///
+/// An icon is either an absolute path or a name the icon theme resolves. The
+/// usual theme folders are looked at, and only the files that exist are
+/// returned: the caller deletes them.
+fn icons_for(desktop: &str) -> Vec<String> {
+    let content = match std::fs::read_to_string(desktop) {
+        Ok(content) => content,
+        Err(_) => return Vec::new(),
+    };
+    let Some(icon) = field(&content, "Icon") else {
+        return Vec::new();
+    };
+    let icon = icon.trim();
+    if icon.is_empty() {
+        return Vec::new();
+    }
+    let mut found: Vec<String> = Vec::new();
+    if icon.starts_with('/') {
+        if Path::new(icon).exists() {
+            found.push(icon.to_string());
+        }
+        return found;
+    }
+
+    let mut roots: Vec<PathBuf> = Vec::new();
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = PathBuf::from(home);
+        roots.push(home.join(".local/share/icons"));
+        roots.push(home.join(".icons"));
+    }
+    roots.push(PathBuf::from("/usr/share/icons"));
+    roots.push(PathBuf::from("/usr/share/pixmaps"));
+
+    let extensions = ["png", "svg", "xpm"];
+    for root in roots {
+        if root.ends_with("pixmaps") || root.ends_with(".icons") {
+            for extension in extensions {
+                let path = root.join(format!("{icon}.{extension}"));
+                if path.exists() {
+                    push_unique(&mut found, path);
+                }
+            }
+            continue;
+        }
+        // `<theme>/<size>/apps/<name>.<extension>`
+        let Ok(themes) = std::fs::read_dir(&root) else {
+            continue;
+        };
+        for theme in themes.flatten() {
+            let Ok(sizes) = std::fs::read_dir(theme.path()) else {
+                continue;
+            };
+            for size in sizes.flatten() {
+                let apps = size.path().join("apps");
+                if !apps.is_dir() {
+                    continue;
+                }
+                for extension in extensions {
+                    let path = apps.join(format!("{icon}.{extension}"));
+                    if path.exists() {
+                        push_unique(&mut found, path);
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Add a path once.
+fn push_unique(list: &mut Vec<String>, path: PathBuf) {
+    let text = path.to_string_lossy().to_string();
+    if !list.contains(&text) {
+        list.push(text);
+    }
+}
+
+/// A field of the desktop entry.
+fn field(content: &str, key: &str) -> Option<String> {
+    let wanted = format!("{key}=");
+    for line in content.lines() {
+        if let Some(rest) = line.trim().strip_prefix(wanted.as_str()) {
+            let value = rest.trim();
+            if !value.is_empty() {
+                return Some(value.to_string());
             }
         }
     }

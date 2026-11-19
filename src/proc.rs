@@ -8,6 +8,38 @@ use std::time::{Duration, Instant};
 /// True when the graphical interface asked for `pkexec` instead of `sudo`.
 static PREFER_PKEXEC: AtomicBool = AtomicBool::new(false);
 
+/// How long a removal may run before it is stopped.
+///
+/// A package manager that waits for a lock, a network mirror or a question
+/// it cannot ask would otherwise leave the window busy for ever. Half an
+/// hour is longer than a kernel update and shorter than a person's patience.
+const REMOVAL_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+
+/// Wait for a child, and stop it when it outlives the removal budget.
+fn wait_deadline(
+    child: &mut std::process::Child,
+    program: &str,
+) -> Result<std::process::ExitStatus, String> {
+    let deadline = Instant::now() + REMOVAL_TIMEOUT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(format!(
+                        "{program} timed out after {} minutes and was stopped",
+                        REMOVAL_TIMEOUT.as_secs() / 60
+                    ));
+                }
+                std::thread::sleep(Duration::from_millis(40));
+            }
+            Err(e) => return Err(format!("{program}: {e}")),
+        }
+    }
+}
+
 /// Locate an executable in `PATH`.
 pub fn which(name: &str) -> Option<PathBuf> {
     if name.contains('/') {
@@ -121,6 +153,11 @@ pub struct Cmd {
     pub needs_root: bool,
     /// Extra environment variables applied to the child process.
     pub env: Vec<(String, String)>,
+    /// Move the first argument to the trash instead of running a program.
+    ///
+    /// A file of the user is never deleted outright, and the move is done by
+    /// this process: no shell, no quoting, no `rm`.
+    pub trash: bool,
 }
 
 impl Cmd {
@@ -130,6 +167,18 @@ impl Cmd {
             args: args.iter().map(|s| s.as_ref().to_string()).collect(),
             needs_root,
             env: Vec::new(),
+            trash: false,
+        }
+    }
+
+    /// A command that moves one path to the trash of the user.
+    pub fn to_trash(path: &str) -> Self {
+        Cmd {
+            program: "trash".to_string(),
+            args: vec![path.to_string()],
+            needs_root: false,
+            env: Vec::new(),
+            trash: true,
         }
     }
 
@@ -140,6 +189,12 @@ impl Cmd {
 
     /// The command as it would be typed into a shell (for dry-run display).
     pub fn display(&self) -> String {
+        if self.trash {
+            return format!(
+                "trash {}",
+                shell_quote(self.args.first().map(String::as_str).unwrap_or(""))
+            );
+        }
         let mut parts = vec![shell_quote(&self.program)];
         for a in &self.args {
             parts.push(shell_quote(a));
@@ -149,6 +204,9 @@ impl Cmd {
 
     /// The command including the privilege escalation prefix.
     pub fn display_full(&self) -> String {
+        if self.trash {
+            return self.display();
+        }
         match self.resolve_elevation() {
             Ok((program, args)) => {
                 let mut parts = vec![shell_quote(&program)];
@@ -163,6 +221,9 @@ impl Cmd {
 
     /// Run the command, escalating privileges when required.
     pub fn run(&self) -> Result<(), String> {
+        if self.trash {
+            return self.run_trash();
+        }
         let (program, args) = self.resolve_elevation()?;
         let mut cmd = Command::new(&program);
         cmd.args(&args);
@@ -172,7 +233,8 @@ impl Cmd {
         cmd.stdin(Stdio::inherit());
         cmd.stdout(Stdio::inherit());
         cmd.stderr(Stdio::inherit());
-        let status = cmd.status().map_err(|e| format!("{program}: {e}"))?;
+        let mut child = cmd.spawn().map_err(|e| format!("{program}: {e}"))?;
+        let status = wait_deadline(&mut child, &program)?;
         if status.success() {
             Ok(())
         } else {
@@ -188,30 +250,71 @@ impl Cmd {
     /// Standard input is closed, so the command must not ask for anything;
     /// every removal command passes the flag that answers by itself.
     pub fn run_captured(&self) -> Result<String, String> {
+        if self.trash {
+            return self.run_trash().map(|_| String::new());
+        }
         let (program, args) = self.resolve_elevation()?;
-        let out: Output = Command::new(&program)
-            .args(&args)
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|e| format!("{program}: {e}"))?;
-        let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
-        let err = String::from_utf8_lossy(&out.stderr);
+        let mut cmd = Command::new(&program);
+        cmd.args(&args);
+        for (k, v) in &self.env {
+            cmd.env(k, v);
+        }
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = cmd.spawn().map_err(|e| format!("{program}: {e}"))?;
+        let mut stdout = child.stdout.take();
+        let mut stderr = child.stderr.take();
+        let out_handle = std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(pipe) = stdout.as_mut() {
+                use std::io::Read;
+                let _ = pipe.read_to_end(&mut buf);
+            }
+            buf
+        });
+        let err_handle = std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(pipe) = stderr.as_mut() {
+                use std::io::Read;
+                let _ = pipe.read_to_end(&mut buf);
+            }
+            buf
+        });
+        let status = wait_deadline(&mut child, &program);
+        // The readers are joined before a timeout is reported: a stopped
+        // command must not leave a thread reading a pipe of a process that
+        // is already gone.
+        let out = out_handle.join().unwrap_or_default();
+        let err = err_handle.join().unwrap_or_default();
+        let status = status?;
+        let mut text = String::from_utf8_lossy(&out).into_owned();
+        let err = String::from_utf8_lossy(&err);
         if !err.trim().is_empty() {
             if !text.is_empty() {
                 text.push('\n');
             }
             text.push_str(err.trim_end());
         }
-        if out.status.success() {
+        if status.success() {
             Ok(text.trim_end().to_string())
         } else {
-            let code = out.status.code().unwrap_or(-1);
+            let code = status.code().unwrap_or(-1);
             if text.trim().is_empty() {
                 Err(format!("{} exited with status {code}", self.program))
             } else {
                 Err(text.trim_end().to_string())
             }
         }
+    }
+
+    /// Move the path of a trash command, without a shell and without root.
+    fn run_trash(&self) -> Result<(), String> {
+        let path = self
+            .args
+            .first()
+            .ok_or_else(|| "no path to move to the trash".to_string())?;
+        crate::trash::move_to_trash(std::path::Path::new(path))
     }
 
     fn resolve_elevation(&self) -> Result<(String, Vec<String>), String> {
@@ -261,6 +364,14 @@ impl Cmd {
     {
         use std::sync::mpsc;
 
+        if self.trash {
+            let path = self.args.first().map(String::as_str).unwrap_or("");
+            self.run_trash()?;
+            if !path.is_empty() {
+                on_line(&format!("moved to Trash: {path}"));
+            }
+            return Ok(());
+        }
         let (program, args) = self.resolve_elevation()?;
         let mut child = Command::new(&program)
             .args(&args)
@@ -271,6 +382,10 @@ impl Cmd {
             .map_err(|e| format!("{program}: {e}"))?;
 
         let (sender, receiver) = mpsc::channel::<String>();
+        // The last lines of the command are kept: when it fails, the reason
+        // is usually in them, and the window shows them instead of only the
+        // exit status.
+        let mut tail: std::collections::VecDeque<String> = std::collections::VecDeque::new();
         let mut readers: Vec<std::thread::JoinHandle<()>> = Vec::new();
         if let Some(pipe) = child.stdout.take() {
             let sender = sender.clone();
@@ -281,15 +396,41 @@ impl Cmd {
             readers.push(std::thread::spawn(move || read_lines(pipe, &sender)));
         }
         drop(sender);
+        let deadline = Instant::now() + REMOVAL_TIMEOUT;
 
         let status = loop {
             // Everything the command has printed so far.
             for line in receiver.try_iter() {
+                if tail.len() >= 40 {
+                    tail.pop_front();
+                }
+                tail.push_back(line.clone());
                 on_line(&line);
             }
             match child.try_wait() {
                 Ok(Some(status)) => break status,
-                Ok(None) => std::thread::sleep(Duration::from_millis(4)),
+                Ok(None) => {
+                    if Instant::now() >= deadline {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        for reader in readers {
+                            let _ = reader.join();
+                        }
+                        for line in receiver.try_iter() {
+                            if tail.len() >= 40 {
+                                tail.pop_front();
+                            }
+                            tail.push_back(line);
+                        }
+                        let mut message = format!(
+                            "{program} timed out after {} minutes and was stopped",
+                            REMOVAL_TIMEOUT.as_secs() / 60
+                        );
+                        append_tail(&mut message, &tail);
+                        return Err(message);
+                    }
+                    std::thread::sleep(Duration::from_millis(4));
+                }
                 Err(e) => return Err(format!("{program}: {e}")),
             }
         };
@@ -298,6 +439,10 @@ impl Cmd {
             let _ = reader.join();
         }
         for line in receiver.try_iter() {
+            if tail.len() >= 40 {
+                tail.pop_front();
+            }
+            tail.push_back(line.clone());
             on_line(&line);
         }
 
@@ -307,15 +452,35 @@ impl Cmd {
             let code = status.code().unwrap_or(-1);
             // A dismissal of the password dialog is not a failure of the
             // package manager: say what actually happened.
-            if program == "pkexec" && code == 126 {
-                Err("the removal was cancelled: no password was given".to_string())
+            let mut message = if program == "pkexec" && code == 126 {
+                "the removal was cancelled: no password was given".to_string()
             } else if program == "pkexec" && code == 127 {
-                Err("authorization failed: the removal did not run".to_string())
+                "authorization failed: the removal did not run".to_string()
             } else {
-                Err(format!("{program} exited with status {code}"))
-            }
+                format!("{program} exited with status {code}")
+            };
+            append_tail(&mut message, &tail);
+            Err(message)
         }
     }
+}
+
+/// Add the last lines a command printed to the message that says it failed.
+///
+/// The window has only one line for a message, so the tail is bounded and
+/// each line is trimmed: enough to name the error of the package manager,
+/// not a whole terminal.
+fn append_tail(message: &mut String, tail: &std::collections::VecDeque<String>) {
+    let lines: Vec<&str> = tail
+        .iter()
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty())
+        .collect();
+    if lines.is_empty() {
+        return;
+    }
+    message.push_str(": ");
+    message.push_str(&lines.join(" | "));
 }
 
 /// Run a command and capture stdout as UTF-8 text.

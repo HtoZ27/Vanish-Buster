@@ -35,7 +35,10 @@ pub enum Pending {
         deps: bool,
     },
     /// Remove the packages that nothing needs any more.
-    Clean,
+    ///
+    /// The plan is the list the user was shown: the backend id and the exact
+    /// packages. A list that changed while the question was open is refused.
+    Clean { plans: Vec<(String, Vec<String>)> },
 }
 
 /// The box that is ticked in the first column of a row.
@@ -99,6 +102,8 @@ pub struct AppState {
     pub source: Option<String>,
     /// The kind of package the rows are limited to.
     pub kind: KindFilter,
+    /// True when the list shows only the packages whose box is ticked.
+    pub only_checked: bool,
     /// The package that is selected: its place in `packages`.
     pub selected: Option<usize>,
     /// The packages whose box is ticked, by their key.
@@ -127,6 +132,7 @@ impl AppState {
             query: String::new(),
             source: None,
             kind: KindFilter::Any,
+            only_checked: false,
             selected: None,
             checked: HashSet::new(),
             job: Job::Idle,
@@ -149,13 +155,7 @@ impl AppState {
     /// must be ticked apart. The identifier is stable while the package is
     /// installed, so a box stays ticked when the list is read again.
     pub fn key(package: &Package) -> String {
-        format!(
-            "{}\u{1f}{}\u{1f}{}\u{1f}{}",
-            package.backend,
-            package.name,
-            package.arch,
-            package.removal_spec()
-        )
+        package.identity()
     }
 
     /// True when the box of the package is ticked.
@@ -274,6 +274,8 @@ pub struct Ui {
     pub kind_library: Rid,
     pub kind_dependency: Rid,
     pub kind_essential: Rid,
+    pub only_checked: Rid,
+    pub clear_checked: Rid,
     pub confirm_root: Rid,
     pub confirm_title: Rid,
     pub confirm_body: Rid,
@@ -536,15 +538,24 @@ pub fn set_text(label: Rid, text: &str) {
 /// choice of the source: the number written next to a source is what the
 /// list shows when that source is chosen.
 #[derive(Clone, Copy)]
-pub struct Filters {
+pub struct Filters<'a> {
     /// The kind of package the rows are limited to.
     pub kind: KindFilter,
+    /// The ticked packages, when the list is limited to them.
+    pub checked: Option<&'a HashSet<String>>,
 }
 
-impl Filters {
+impl<'a> Filters<'a> {
     /// The filters of the program.
-    pub fn of(state: &AppState) -> Filters {
-        Filters { kind: state.kind }
+    pub fn of(state: &'a AppState) -> Filters<'a> {
+        Filters {
+            kind: state.kind,
+            checked: if state.only_checked {
+                Some(&state.checked)
+            } else {
+                None
+            },
+        }
     }
 
     /// True when the package passes the filters.
@@ -553,6 +564,11 @@ impl Filters {
     /// that every package manager is allowed. `needle` is the text the user
     /// is looking for.
     pub fn matches(&self, package: &Package, source: Option<&str>, needle: &str) -> bool {
+        if let Some(checked) = self.checked {
+            if !checked.contains(&package.identity()) {
+                return false;
+            }
+        }
         // The kind of package the user asked for.
         match self.kind {
             KindFilter::Any => {}
@@ -629,6 +645,11 @@ pub fn counts_by_kind(state: &AppState) -> [usize; 5] {
     let needle = state.query.to_lowercase();
     let filters = Filters {
         kind: KindFilter::Any,
+        checked: if state.only_checked {
+            Some(&state.checked)
+        } else {
+            None
+        },
     };
     let mut counts = [0usize; 5];
     for package in &state.packages {
@@ -696,20 +717,12 @@ pub fn rebuild(state: &mut AppState) {
             state.selected = None;
         }
     }
-    // The boxes follow the same rule as the selection: a package that the
-    // list no longer shows is not removed by a list that cannot show it.
-    // Otherwise a box ticked under one filter would stay ticked under the
-    // next, hidden, counted in the bar, and taken away by "Remove" without
-    // ever being seen again.
-    {
-        let visible: HashSet<String> = state
-            .rows
-            .iter()
-            .filter_map(|&index| state.packages.get(index))
-            .map(AppState::key)
-            .collect();
-        state.checked.retain(|key| visible.contains(key));
-    }
+    // The boxes are kept when a filter changes: a package ticked under one
+    // view stays ticked under the next, and the confirmation names it. The
+    // bar counts every ticked package, not only the visible ones, and the
+    // "Selected" filter shows exactly what the next removal would take. The
+    // boxes of packages that are no longer installed are dropped by
+    // `reconcile` after a reload.
     state.cells = state
         .rows
         .iter()

@@ -8,14 +8,17 @@
 pub mod backends;
 pub mod cli;
 pub mod disk;
+pub mod history;
 pub mod json;
 pub mod kernels;
 pub mod leftovers;
+pub mod ownership;
 pub mod picker;
 pub mod pkg;
 pub mod proc;
 pub mod safety;
 pub mod term;
+pub mod trash;
 pub mod ui;
 
 /// Version of the program.

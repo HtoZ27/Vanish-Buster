@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Stage the binaries and the desktop files that every package installs.
+#
+#   packaging/stage.sh <version> [output-directory]
+#
+# Prints the folder of the staged tree on its last line. The release
+# workflow, the tarball, the deb, the rpm, the snap and the AppImage all
+# start from this one tree, so a file that is installed is installed by
+# every format.
+
+set -euo pipefail
+
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+    echo "usage: $0 <version> [output-directory]" >&2
+    exit 2
+fi
+
+version=$1
+if [[ ! $version =~ ^[0-9]+(\.[0-9]+){2}$ ]]; then
+    echo "expected a version like 0.1.0, got: $version" >&2
+    exit 2
+fi
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+out=${2:-$root/dist}
+stage="$out/vanish-buster-$version-x86_64-linux"
+
+for binary in vanish-buster vanish-buster-gui; do
+    if [[ ! -x "$root/target/release/$binary" ]]; then
+        echo "target/release/$binary is missing; run cargo build --release first" >&2
+        exit 1
+    fi
+done
+
+rm -rf "$stage"
+mkdir -p \
+    "$stage/bin" \
+    "$stage/share/applications" \
+    "$stage/share/metainfo" \
+    "$stage/share/doc/vanish-buster"
+
+install -m755 "$root/target/release/vanish-buster" "$stage/bin/vanish-buster"
+install -m755 "$root/target/release/vanish-buster-gui" "$stage/bin/vanish-buster-gui"
+install -m644 "$root/assets/vanishbuster.desktop" \
+    "$stage/share/applications/vanishbuster.desktop"
+install -m644 "$root/assets/vanishbuster.metainfo.xml" \
+    "$stage/share/metainfo/vanishbuster.metainfo.xml"
+install -m644 "$root/README.md" "$stage/share/doc/vanish-buster/README.md"
+install -m644 "$root/LICENSE" "$stage/share/doc/vanish-buster/LICENSE"
+install -m755 "$root/install.sh" "$stage/install.sh"
+
+for size in 32 48 64 128 256 512; do
+    icon_dir="$stage/share/icons/hicolor/${size}x${size}/apps"
+    mkdir -p "$icon_dir"
+    install -m644 "$root/assets/icons/vanishbuster-${size}.png" \
+        "$icon_dir/vanishbuster.png"
+done
+
+printf '%s\n' "$stage"

@@ -5,10 +5,10 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::pkg::{Package, Protection, RemoveOpts};
-use crate::proc::{capture, capture_timeout, Cmd};
+use crate::proc::{capture, capture_timeout, capture_timeout_env, Cmd};
 use crate::safety;
 
-use super::{Backend, RemovalPreview};
+use super::{Backend, CleanupPlan, RemovalPreview};
 
 /// What apt would do for a removal, worked out without changing anything.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -200,6 +200,28 @@ impl Backend for AptBackend {
         .with_env("LC_ALL", "C")]
     }
 
+    /// Ask apt which packages an autoremove would take, without touching the
+    /// system.
+    fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
+        let out = capture_timeout_env(
+            "apt-get",
+            &["-s", "autoremove", "-y"],
+            Duration::from_secs(60),
+            &[("LC_ALL", "C")],
+        )
+        .map_err(|e| format!("the list of unused packages could not be read: {e}"))?;
+        let packages = parse_removals(&out);
+        Ok(CleanupPlan {
+            commands: self
+                .cleanup_cmds()
+                .iter()
+                .map(|command| command.display_full())
+                .collect(),
+            packages,
+            complete: true,
+        })
+    }
+
     /// Ask apt what it would do, without touching the system.
     fn simulate(&self, pkg: &Package, opts: RemoveOpts) -> Result<Vec<String>, String> {
         self.simulate_many(std::slice::from_ref(pkg), opts)
@@ -255,6 +277,7 @@ impl Backend for AptBackend {
                 .display_full()],
             affected,
             cleanup: plan.scoped,
+            paths: Vec::new(),
             complete: true,
         })
     }

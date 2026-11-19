@@ -189,6 +189,11 @@ pub const STRINGS: &[Entry] = &[
         ar: "الصيانة",
     },
     Entry {
+        key: "filter.selected",
+        en: "Selected",
+        ar: "المحدد",
+    },
+    Entry {
         key: "action.old_kernels",
         en: "Old kernels",
         ar: "الأنوية القديمة",
@@ -394,6 +399,11 @@ pub const STRINGS: &[Entry] = &[
         ar: "تحديد الكل",
     },
     Entry {
+        key: "action.clear",
+        en: "Clear selection",
+        ar: "مسح الاختيار",
+    },
+    Entry {
         key: "action.clear_all",
         en: "Clear all",
         ar: "إلغاء التحديد",
@@ -474,6 +484,11 @@ pub const STRINGS: &[Entry] = &[
         ar: "اعتماديات غير مستخدمة ستُزال:",
     },
     Entry {
+        key: "confirm.data.list",
+        en: "These folders of your home move to the Trash:",
+        ar: "هذه المجلدات من مجلدك الرئيسي تنتقل إلى سلة المهملات:",
+    },
+    Entry {
         key: "confirm.incomplete",
         en: "The package manager cannot show the whole transaction in advance; it may also remove or change other packages.",
         ar: "لا يستطيع مدير الحزم عرض العملية كاملة مسبقاً؛ قد يزيل أو يغيّر حزماً أخرى أيضاً.",
@@ -539,6 +554,21 @@ pub const STRINGS: &[Entry] = &[
         ar: "مدير الحزم يحذف الملفات التي يملكها. يزيل هذا الخيار أيضاً الاعتماديات التي تصبح غير مستخدمة بعد الإزالة.",
     },
     Entry {
+        key: "confirm.note.home",
+        en: "The program and its launcher are deleted. The folders it left in your home move to the Trash.",
+        ar: "يُحذف البرنامج ومشغّله. ومجلداته التي تركها في مجلدك الرئيسي تنتقل إلى سلة المهملات.",
+    },
+    Entry {
+        key: "confirm.note.appdata",
+        en: "Flatpak removes the application. The settings and data it kept in your home move to the Trash.",
+        ar: "يزيل Flatpak التطبيق. وإعداداته وبياناته المحفوظة في مجلدك الرئيسي تنتقل إلى سلة المهملات.",
+    },
+    Entry {
+        key: "confirm.note.snap",
+        en: "Snap removes every revision and the data of the snap by default; this option skips the automatic snapshot.",
+        ar: "يزيل Snap كل المراجعات وبيانات الحزمة افتراضياً؛ يتخطى هذا الخيار اللقطة التلقائية.",
+    },
+    Entry {
         key: "confirm.frees",
         en: "The selected files take about {size} on the disk; most of it is freed.",
         ar: "تشغل الملفات المحددة نحو {size} على القرص؛ ستُحرَّر معظمها.",
@@ -557,6 +587,16 @@ pub const STRINGS: &[Entry] = &[
         key: "clean.note",
         en: "The package manager decides what is not needed any more.",
         ar: "مدير الحزم هو من يقرّر ما لم يعد هناك حاجة إليه.",
+    },
+    Entry {
+        key: "clean.list",
+        en: "These packages will be removed:",
+        ar: "ستُزال هذه الحزم:",
+    },
+    Entry {
+        key: "clean.incomplete",
+        en: "The list may also name a runtime that flatpak keeps; only the runtimes nothing needs are removed.",
+        ar: "قد تتضمن القائمة رندرة يحتفظ بها Flatpak؛ لا تُزال إلا الرندرات التي لا تحتاجها أي حزمة.",
     },
     Entry {
         key: "status.loading",

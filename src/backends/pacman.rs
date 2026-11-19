@@ -8,7 +8,7 @@ use crate::pkg::{Package, RemoveOpts};
 use crate::proc::{capture, capture_timeout, which, Cmd};
 use crate::safety;
 
-use super::Backend;
+use super::{Backend, CleanupPlan};
 
 /// pacman backend.
 pub struct PacmanBackend;
@@ -148,6 +148,7 @@ impl Backend for PacmanBackend {
             commands,
             affected,
             cleanup,
+            paths: Vec::new(),
             complete: plan.complete,
         })
     }
@@ -188,6 +189,27 @@ impl Backend for PacmanBackend {
             args.push(n.as_str());
         }
         vec![Cmd::new(tool, &args, true)]
+    }
+
+    /// The orphans pacman names, which are exactly what the cleanup takes.
+    fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
+        let tool = helper();
+        let out = capture_timeout(tool, &["-Qdtq"], Duration::from_secs(30))
+            .map_err(|e| format!("the list of unused packages could not be read: {e}"))?;
+        let packages: Vec<String> = out
+            .lines()
+            .map(|line| line.trim().to_string())
+            .filter(|line| !line.is_empty())
+            .collect();
+        Ok(CleanupPlan {
+            commands: self
+                .cleanup_cmds()
+                .iter()
+                .map(|command| command.display_full())
+                .collect(),
+            packages,
+            complete: true,
+        })
     }
 }
 

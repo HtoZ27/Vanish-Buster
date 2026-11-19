@@ -15,7 +15,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::pkg::{Package, RemoveOpts};
-use crate::proc::{capture_lossy, capture_partial, which, Cmd};
+use crate::proc::Cmd;
 
 use super::Backend;
 
@@ -25,37 +25,12 @@ pub struct ManualBackend;
 /// The paths, among the ones given, that a package manager of this machine
 /// owns.
 ///
-/// Asking once for every path at the same time rather than one question per
-/// path: a question is a process, and a hundred of them would take half a
-/// minute. dpkg answers for the paths it knows and says nothing for the
-/// others, so both the answer and a failure status are expected.
+/// The work is done by [`crate::ownership`], which knows dpkg, rpm, pacman
+/// and apk: a file owned by the package manager of Arch or Alpine is as much
+/// owned as one of Debian, and reporting it as a program installed by hand
+/// would let this backend delete it behind the package manager's back.
 fn owned_by_packages(paths: &[String]) -> HashSet<String> {
-    let mut owned: HashSet<String> = HashSet::new();
-    if paths.is_empty() || which("dpkg").is_none() {
-        return owned;
-    }
-    for chunk in paths.chunks(200) {
-        let mut args: Vec<&str> = vec!["-S"];
-        for path in chunk {
-            args.push(path.as_str());
-        }
-        for line in capture_partial("dpkg", &args).lines() {
-            // "package: path"
-            if let Some((_, path)) = line.split_once(": ") {
-                owned.insert(path.trim().to_string());
-            }
-        }
-    }
-    // rpm does the same for Fedora, RHEL and openSUSE.
-    if which("rpm").is_some() {
-        for path in paths {
-            let out = capture_lossy("rpm", &["-qf", path]);
-            if !out.trim().is_empty() && !out.contains("not owned") {
-                owned.insert(path.clone());
-            }
-        }
-    }
-    owned
+    crate::ownership::owned_by_packages(paths)
 }
 
 /// Paths that are never touched, whatever the situation.
@@ -354,11 +329,13 @@ impl Backend for ManualBackend {
         }
 
         packages.sort_by(|a, b| a.name.cmp(&b.name));
-        packages.dedup_by(|a, b| a.name == b.name);
+        // Two programs with the same name in two folders are two programs:
+        // the path tells them apart, and dropping one of them would hide an
+        // installation that no other backend can remove.
         Ok(packages)
     }
 
-    fn remove_cmds(&self, pkg: &Package, opts: RemoveOpts) -> Vec<Cmd> {
+    fn remove_cmds(&self, pkg: &Package, _opts: RemoveOpts) -> Vec<Cmd> {
         let mut cmds = Vec::new();
         let Some(path) = pkg.path.clone() else {
             return cmds;
@@ -373,30 +350,43 @@ impl Backend for ManualBackend {
             cmds.push(Cmd::new("rm", &["-f", "--", path.as_str()], needs_root));
         }
 
-        // The desktop entry that launched it.
+        // The desktop entry that launched it, with the privilege of the
+        // folder that holds it rather than of the program: a launcher in the
+        // home must not require root just because the program sits in /opt.
+        let mut launcher_dir: Option<String> = None;
         if let Some(desktop) = &pkg.meta {
-            cmds.push(Cmd::new("rm", &["-f", "--", desktop.as_str()], needs_root));
-        }
-
-        // The menu forgets it at once.
-        if std::fs::metadata("/usr/bin/update-desktop-database").is_ok() {
+            let launcher_root = !in_home(desktop);
             cmds.push(Cmd::new(
-                "update-desktop-database",
-                &["/usr/share/applications"],
-                needs_root,
+                "rm",
+                &["-f", "--", desktop.as_str()],
+                launcher_root,
             ));
-        }
-
-        // What `make install` and a release downloaded from GitHub leave in
-        // the home is not owned by any package. It is removed only when the
-        // user asked for the settings to go as well.
-        if opts.purge {
-            for dir in crate::leftovers::user_data_dirs(pkg) {
-                let path = dir.to_string_lossy().to_string();
-                cmds.push(Cmd::new("rm", &["-rf", "--", path.as_str()], false));
+            if let Some(parent) = Path::new(desktop).parent() {
+                launcher_dir = Some(parent.to_string_lossy().to_string());
             }
         }
+
+        // The menu forgets it at once. The database of the folder that held
+        // the launcher is refreshed, not the one of the system: refreshing a
+        // folder nobody changed is a write to `/usr/share` for nothing.
+        if let Some(dir) = launcher_dir {
+            if std::fs::metadata("/usr/bin/update-desktop-database").is_ok() {
+                let dir_root = !in_home(&dir);
+                cmds.push(Cmd::new(
+                    "update-desktop-database",
+                    &[dir.as_str()],
+                    dir_root,
+                ));
+            }
+        }
+
+        // The data of the user is moved to the trash by the caller, once the
+        // program is known to be closed.
         cmds
+    }
+
+    fn purge_scope(&self) -> super::PurgeScope {
+        super::PurgeScope::Home
     }
 
     /// What the removal will delete, for the screen that asks to confirm.
@@ -503,15 +493,32 @@ mod tests {
 
     #[test]
     fn a_path_a_package_owns_is_reported_as_owned() {
-        // /usr/bin/ls belongs to a package on every Debian machine.
-        assert!(!owned_by_packages(&["/usr/bin/ls".to_string()]).is_empty());
         // A path that does not exist belongs to nothing.
         assert!(owned_by_packages(&["/no/such/path/here".to_string()]).is_empty());
         // Asking for nothing gives back nothing, and costs nothing.
         assert!(owned_by_packages(&[]).is_empty());
-        // Asking for many paths at once is the same as asking one by one.
+
+        // The paths differ between distributions: Alpine has no /usr/bin/ls,
+        // only /bin/ls, and its tools are links to BusyBox. Ask about several
+        // families at once and require the package manager to know at least
+        // one of them.
+        let probes = [
+            "/usr/bin/ls",
+            "/bin/ls",
+            "/usr/bin/cat",
+            "/bin/cat",
+            "/bin/busybox",
+            "/sbin/apk",
+        ];
+        let asked: Vec<String> = probes.iter().map(|path| path.to_string()).collect();
+        let owned = owned_by_packages(&asked);
         assert!(
-            !owned_by_packages(&["/usr/bin/ls".to_string(), "/usr/bin/cat".to_string()]).is_empty()
+            !owned.is_empty(),
+            "none of {probes:?} was recognized by a package manager"
         );
+        // Asking for many paths at once is the same as asking one by one.
+        for path in &owned {
+            assert!(owned_by_packages(&[path.clone()]).contains(path));
+        }
     }
 }

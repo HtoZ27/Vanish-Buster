@@ -1,0 +1,14 @@
+#!/bin/sh
+# Start VanishBuster from the AppImage.
+#
+#   VanishBuster-<version>-x86_64.AppImage              the window
+#   VanishBuster-<version>-x86_64.AppImage --cli ...    the command line
+set -eu
+here=$(dirname "$(readlink -f "$0")")
+case "${1:-}" in
+    --cli)
+        shift
+        exec "$here/usr/bin/vanish-buster" "$@"
+        ;;
+esac
+exec "$here/usr/bin/vanish-buster-gui" "$@"

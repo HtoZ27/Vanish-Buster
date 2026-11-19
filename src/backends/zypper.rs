@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use crate::backends::rpmdb::{native_frontend, query_rpm_packages};
-use crate::backends::{Backend, RemovalPreview};
+use crate::backends::{Backend, CleanupPlan, RemovalPreview};
 use crate::pkg::{Package, RemoveOpts};
 use crate::proc::{capture_env, capture_timeout_env, which, Cmd};
 
@@ -90,6 +90,7 @@ impl Backend for ZypperBackend {
             commands,
             affected: plan.affected,
             cleanup: Vec::new(),
+            paths: Vec::new(),
             complete: plan.complete,
         })
     }
@@ -106,10 +107,14 @@ impl Backend for ZypperBackend {
         false
     }
 
+    fn purge_scope(&self) -> super::PurgeScope {
+        super::PurgeScope::Home
+    }
+
     /// zypper has no `autoremove`; unneeded packages are found with
     /// `zypper packages --unneeded` and removed in one transaction.
     fn cleanup_cmds(&self) -> Vec<Cmd> {
-        let names = unneeded_packages();
+        let names = unneeded_packages().unwrap_or_default();
         if names.is_empty() {
             return Vec::new();
         }
@@ -122,6 +127,29 @@ impl Backend for ZypperBackend {
         ];
         args.extend(names);
         vec![Cmd::new("zypper", &args, true)]
+    }
+
+    /// The unneeded packages zypper names, which are exactly what the
+    /// cleanup takes.
+    fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
+        let names = unneeded_packages()?;
+        let mut commands = Vec::new();
+        if !names.is_empty() {
+            let mut args = vec![
+                "--non-interactive".to_string(),
+                "--no-refresh".to_string(),
+                "remove".to_string(),
+                "--clean-deps".to_string(),
+                "--".to_string(),
+            ];
+            args.extend(names.iter().cloned());
+            commands.push(Cmd::new("zypper", &args, true).display_full());
+        }
+        Ok(CleanupPlan {
+            commands,
+            packages: names,
+            complete: true,
+        })
     }
 }
 
@@ -141,7 +169,7 @@ fn user_installed() -> HashSet<String> {
     parse_package_table(&out).into_iter().collect()
 }
 
-fn unneeded_packages() -> Vec<String> {
+fn unneeded_packages() -> Result<Vec<String>, String> {
     let out = capture_timeout_env(
         "zypper",
         &[
@@ -154,8 +182,8 @@ fn unneeded_packages() -> Vec<String> {
         Duration::from_secs(30),
         &[("LC_ALL", "C")],
     )
-    .unwrap_or_default();
-    parse_package_table(&out)
+    .map_err(|e| format!("the list of unused packages could not be read: {e}"))?;
+    Ok(parse_package_table(&out))
 }
 
 /// Read the name column of a zypper package table.

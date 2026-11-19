@@ -3,7 +3,7 @@
 use crate::pkg::{Package, RemoveOpts};
 use crate::proc::{capture, which, Cmd};
 
-use super::{Backend, RemovalPreview};
+use super::{Backend, CleanupPlan, RemovalPreview};
 
 /// Flatpak backend.
 pub struct FlatpakBackend;
@@ -42,8 +42,15 @@ impl Backend for FlatpakBackend {
                 pkg.version = f.get(1).copied().unwrap_or("").to_string();
                 pkg.description = f.get(2).copied().unwrap_or("").to_string();
                 pkg.origin = f.get(4).copied().unwrap_or("").to_string();
-                let scope = f.get(5).copied().unwrap_or("system").to_string();
-                pkg.meta = Some(scope.clone());
+                // The installation scope is the one flatpak reports. When
+                // the column is missing the scope stays unknown: guessing
+                // "system" would remove an installation the user made for
+                // themselves, with root.
+                let scope = f.get(5).copied().unwrap_or("").trim().to_string();
+                if !scope.is_empty() {
+                    pkg.meta = Some(scope);
+                }
+
                 // The place the application takes, as flatpak tells it.
                 pkg.size_kb = f.get(6).map(|size| size_kb(size)).unwrap_or(0);
                 packages.push(pkg);
@@ -64,9 +71,13 @@ impl Backend for FlatpakBackend {
             let mut pkg = Package::new("flatpak", f[1]);
             pkg.description = f[0].to_string();
             pkg.version = f[2].to_string();
-            if f.len() > 5 {
-                pkg.origin = f[4].to_string();
-                pkg.meta = Some(f[5].to_string());
+            // The default table ends with the installation: Name,
+            // Application ID, Version, Branch, Installation.
+            if let Some(scope) = f.get(4).map(|s| s.trim()) {
+                if scope == "user" || scope == "system" {
+                    pkg.origin = scope.to_string();
+                    pkg.meta = Some(scope.to_string());
+                }
             }
             packages.push(pkg);
         }
@@ -77,17 +88,17 @@ impl Backend for FlatpakBackend {
     fn remove_cmds(&self, pkg: &Package, opts: RemoveOpts) -> Vec<Cmd> {
         // The installation scope decides whether root is needed: a user
         // installation is removed by the user, a system one by the admin.
-        let scope = pkg.meta.clone().unwrap_or_else(|| "system".to_string());
-        let (flag, needs_root) = if scope == "user" {
-            ("--user", false)
-        } else {
-            ("--system", true)
+        // An unknown scope is never guessed: guessing "system" would ask for
+        // root to remove an installation of the user.
+        let Some(scope) = pkg.meta.as_deref() else {
+            return Vec::new();
+        };
+        let (flag, needs_root) = match scope {
+            "user" => ("--user", false),
+            "system" => ("--system", true),
+            _ => return Vec::new(),
         };
         let mut args: Vec<&str> = vec!["uninstall", "-y", "--noninteractive", flag];
-        if opts.purge {
-            // The settings and the data of the application go with it.
-            args.push("--delete-data");
-        }
         args.push(pkg.name.as_str());
         let mut cmd = Cmd::new("flatpak", &args, needs_root);
         if needs_root {
@@ -108,16 +119,10 @@ impl Backend for FlatpakBackend {
             cmds.push(cmd);
         }
 
-        // A system installation removed with pkexec runs as root: the
-        // `--delete-data` of flatpak then looks at the home of root, not at
-        // the home of the user who asked. The data of the user is removed
-        // here, as the user, and only when the settings were chosen.
-        if opts.purge {
-            for dir in crate::leftovers::user_data_dirs(pkg) {
-                let path = dir.to_string_lossy().to_string();
-                cmds.push(Cmd::new("rm", &["-rf", "--", path.as_str()], false));
-            }
-        }
+        // The data of the user is moved to the trash by the caller: a system
+        // installation removed with pkexec runs as root, and flatpak would
+        // look for the data in the home of root, not in the home of the user
+        // who asked.
         cmds
     }
 
@@ -129,11 +134,31 @@ impl Backend for FlatpakBackend {
     /// scope, because flatpak cannot name them before the applications are
     /// gone.
     fn removal_cmds(&self, packages: &[Package], opts: RemoveOpts) -> Result<Vec<Cmd>, String> {
+        if packages.is_empty() {
+            return Err("no package to remove".to_string());
+        }
+        for package in packages {
+            match package.meta.as_deref() {
+                Some("user") | Some("system") => {}
+                Some(other) => {
+                    return Err(format!(
+                    "'{}' is installed in an unknown flatpak scope '{other}'; it is not removed",
+                    package.display
+                ))
+                }
+                None => {
+                    return Err(format!(
+                        "the flatpak scope of '{}' is unknown; it is not removed",
+                        package.display
+                    ))
+                }
+            }
+        }
         let mut cmds = Vec::new();
         for scope in ["system", "user"] {
             let names: Vec<&str> = packages
                 .iter()
-                .filter(|pkg| pkg.meta.as_deref().unwrap_or("system") == scope)
+                .filter(|pkg| pkg.meta.as_deref() == Some(scope))
                 .map(|pkg| pkg.name.as_str())
                 .collect();
             if names.is_empty() {
@@ -145,9 +170,6 @@ impl Backend for FlatpakBackend {
                 ("--system", true)
             };
             let mut args: Vec<&str> = vec!["uninstall", "-y", "--noninteractive", flag];
-            if opts.purge {
-                args.push("--delete-data");
-            }
             args.extend(names);
             let mut cmd = Cmd::new("flatpak", &args, needs_root);
             if needs_root {
@@ -189,16 +211,94 @@ impl Backend for FlatpakBackend {
             commands,
             affected: Vec::new(),
             cleanup,
-            complete: true,
+            paths: Vec::new(),
+            // The runtimes that an application leaves behind cannot be named
+            // before it is gone: flatpak works them out at removal time.
+            complete: !opts.deps,
         })
     }
 
+    /// The unused runtimes of both installation scopes.
+    ///
+    /// A system cleanup run as root says nothing about the user
+    /// installations, and the other way round: both are asked for.
     fn cleanup_cmds(&self) -> Vec<Cmd> {
-        vec![Cmd::new(
+        let mut cmds = vec![Cmd::new(
             "flatpak",
-            &["uninstall", "--unused", "-y", "--noninteractive"],
+            &[
+                "uninstall",
+                "--unused",
+                "-y",
+                "--noninteractive",
+                "--system",
+            ],
             true,
-        )]
+        )];
+        cmds.push(Cmd::new(
+            "flatpak",
+            &["uninstall", "--unused", "-y", "--noninteractive", "--user"],
+            false,
+        ));
+        cmds
+    }
+
+    /// The runtimes no installed application of the same scope names.
+    ///
+    /// A runtime can depend on another runtime, and flatpak knows that
+    /// graph; this list may therefore name a runtime that `--unused` keeps.
+    /// The plan says so instead of promising that every line will go.
+    fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
+        let runtimes = capture(
+            "flatpak",
+            &["list", "--runtime", "--columns=ref,installation"],
+        )
+        .map_err(|e| format!("the list of runtimes could not be read: {e}"))?;
+        let apps = capture(
+            "flatpak",
+            &["list", "--app", "--columns=runtime,installation"],
+        )
+        .unwrap_or_default();
+        let used: Vec<(String, String)> = apps
+            .lines()
+            .filter_map(|line| {
+                let mut fields = line.split('\t');
+                let runtime = fields.next()?.trim();
+                let scope = fields.next().unwrap_or("").trim();
+                if runtime.is_empty() {
+                    None
+                } else {
+                    Some((runtime.to_string(), scope.to_string()))
+                }
+            })
+            .collect();
+        let mut packages = Vec::new();
+        for line in runtimes.lines() {
+            let mut fields = line.split('\t');
+            let reference = fields.next().unwrap_or("").trim();
+            let scope = fields.next().unwrap_or("").trim();
+            if reference.is_empty() {
+                continue;
+            }
+            if !used
+                .iter()
+                .any(|(runtime, installed)| runtime == reference && installed == scope)
+            {
+                packages.push(format!("{reference} ({scope})"));
+            }
+        }
+        Ok(CleanupPlan {
+            commands: self
+                .cleanup_cmds()
+                .iter()
+                .map(|command| command.display_full())
+                .collect(),
+            packages,
+            complete: false,
+        })
+    }
+
+    fn purge_scope(&self) -> super::PurgeScope {
+        super::PurgeScope::AppData
     }
 
     fn simulate(&self, pkg: &Package, opts: RemoveOpts) -> Result<Vec<String>, String> {
@@ -281,7 +381,10 @@ mod tests {
                 assume_yes: true,
             },
         );
-        assert!(full[0].args.iter().any(|arg| arg == "--delete-data"));
+        // The application data is moved to the trash by the caller, as the
+        // user, so that a system installation removed by root still reaches
+        // the home of the user who asked.
+        assert!(!full[0].args.iter().any(|arg| arg == "--delete-data"));
         assert!(full
             .iter()
             .any(|cmd| cmd.args.iter().any(|arg| arg == "--unused")));

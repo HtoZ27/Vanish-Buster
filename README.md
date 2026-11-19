@@ -19,12 +19,18 @@ does not delete files behind its back, and it does not bypass polkit.
   run instead of one command per package.
 - Essential packages are protected. Libraries, drivers and dependencies can be
   removed, but the confirmation card says what that may cost.
-- A confirmation card that names every selected program and shows the exact
-  commands before anything runs.
+- A confirmation card that names every selected program, lists the exact
+  commands and the folders of the home that will move to the Trash.
 - Purge, dependency cleanup and old-kernel actions only where the package
-  manager really supports them.
+  manager really supports them. The text of each option says what it really
+  removes for that backend.
+- A cleanup that shows the packages it will take before it runs; a list that
+  changed while the question was open is refused.
 - A Raven interface with eight themes (glass dark by default), Arabic and
   English with right-to-left layout, and Western digits in both languages.
+- The language and the theme are remembered between runs; a second window of
+  the same user is refused, so two windows never remove at the same time.
+- A local history of removals and cleanups: `vanish-buster history`.
 - A zero-dependency Rust engine: the command line and the package-manager
   layer use no external crates.
 
@@ -32,18 +38,24 @@ does not delete files behind its back, and it does not bypass polkit.
 
 | Ecosystem | Backend | Purge | Clean unused dependencies |
 |---|---|:---:|:---:|
-| Debian / Ubuntu (APT, DPKG) | `apt` | yes | yes |
-| Fedora / RHEL (DNF, YUM) | `dnf`, `yum` | no | yes |
-| openSUSE / SLES (Zypper) | `zypper` | no | yes |
-| Arch / Manjaro (Pacman) | `pacman` | yes | yes |
-| Alpine (APK) | `apk` | yes | no |
-| Flatpak | `flatpak` | yes | yes |
-| Snap | `snap` | default | no |
-| AppImage | `appimage` | — | no |
-| Built / installed by hand | `manual` | — | no |
+| Debian / Ubuntu (APT, DPKG) | `apt` | configuration + home data | yes |
+| Fedora / RHEL (DNF, YUM) | `dnf`, `yum` | home data only | yes (DNF) |
+| openSUSE / SLES (Zypper) | `zypper` | home data only | yes |
+| Arch / Manjaro (Pacman) | `pacman` | configuration + home data | yes |
+| Alpine (APK) | `apk` | configuration + home data | no |
+| Flatpak | `flatpak` | application data | yes |
+| Snap | `snap` | default (all revisions and data) | no |
+| AppImage | `appimage` | home data only | no |
+| Built / installed by hand | `manual` | home data only | no |
+
+The folders of the home are never deleted with `rm -rf`: they are moved to the
+freedesktop Trash, so a mistaken purge can be undone from the file manager.
+A program that is still running, a mount point and a folder outside the home
+are refused, not removed.
 
 A program installed both as a distribution package and as a Snap is listed as
-two separate entries: the two installations are independent.
+two separate entries: the two installations are independent. The same is true
+for the `system` and `user` installations of Flatpak.
 
 ## Build
 
@@ -68,15 +80,65 @@ without a GPU driver, a software Vulkan implementation such as Mesa's
 
 ## Install
 
+### From a release tarball
+
+```sh
+tar xzf vanish-buster-<version>-x86_64-linux.tar.gz
+cd vanish-buster-<version>-x86_64-linux
+sudo ./install.sh                 # /usr/local
+# or, without administrator rights:
+PREFIX="$HOME/.local" ./install.sh
+```
+
+The installer writes the two binaries, the desktop entry, the AppStream
+description and the icons of six sizes. `./install.sh --uninstall` removes
+exactly those files.
+
+### From a package
+
+Every release uses the same staged tree, so the same files are installed by
+every format:
+
+```sh
+# Debian / Ubuntu
+sudo apt install ./vanish-buster_<version>_amd64.deb
+
+# Fedora / RHEL / openSUSE
+sudo dnf install ./vanish-buster-<version>-1.x86_64.rpm
+sudo zypper install ./vanish-buster-<version>-1.x86_64.rpm
+
+# Arch / Manjaro
+sudo pacman -U vanish-buster-<version>-1-x86_64.pkg.tar.zst
+
+# Alpine
+sudo apk add --allow-untrusted ./vanish-buster-<version>-r0.apk
+
+# Snap (classic: it must run the package manager of the host)
+sudo snap install --classic --dangerous ./vanish-buster_<version>_amd64.snap
+
+# AppImage
+chmod +x VanishBuster-<version>-x86_64.AppImage
+./VanishBuster-<version>-x86_64.AppImage
+```
+
+See [packaging/README.md](packaging/README.md) for the build commands, the
+known packaging problems and their fixes, and the release checklist.
+
+### From the source tree
+
 ```sh
 install -Dm755 target/release/vanish-buster      ~/.local/bin/vanish-buster
 install -Dm755 target/release/vanish-buster-gui  ~/.local/bin/vanish-buster-gui
 install -Dm644 assets/icons/vanishbuster-256.png \
     ~/.local/share/icons/hicolor/256x256/apps/vanishbuster.png
+install -Dm644 assets/vanishbuster.metainfo.xml \
+    ~/.local/share/metainfo/vanishbuster.metainfo.xml
 install -Dm644 assets/vanishbuster.desktop \
     ~/.local/share/applications/vanishbuster.desktop
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 ```
+
+## Command line
 
 The desktop entry starts the graphical interface. The command line offers the
 same operations for scripts and for systems without a display:
@@ -87,8 +149,18 @@ vanish-buster search firefox
 vanish-buster info firefox
 vanish-buster remove firefox
 vanish-buster purge firefox
-vanish-buster clean
+vanish-buster clean --dry-run
+vanish-buster clean --json
+vanish-buster history
+vanish-buster history clear
 ```
+
+Every command accepts `--json` and `--dry-run` where they make sense, and
+`--backend <id>` limits the work to one package manager. The history file is
+`$XDG_STATE_HOME/vanish-buster/history.log` (or
+`~/.local/state/vanish-buster/history.log`); the settings file is
+`$XDG_CONFIG_HOME/vanish-buster/settings.conf` (or
+`~/.config/vanish-buster/settings.conf`).
 
 ## Tests
 
@@ -96,10 +168,18 @@ vanish-buster clean
 cargo test --workspace --all-targets
 ```
 
+`--all-targets` is deliberate: the vendored Raven binding has a doc comment
+that is not a compilable example, so doctests are left out.
+
 The compatibility workflow in `.github/workflows/compatibility.yml` builds the
-workspace and runs the backend tests inside Fedora, openSUSE, Arch and Ubuntu
-containers. The polkit dialog, Snap, Flatpak, the Vulkan window, Arabic shaping
-and the right-to-left layout are tested on real desktops.
+workspace and runs the backend tests inside Fedora, openSUSE, Arch, Ubuntu and
+Alpine containers. The polkit dialog, Snap, Flatpak, the Vulkan window, Arabic
+shaping and the right-to-left layout are tested on real desktops. The release
+workflow in `.github/workflows/release.yml` runs the same tests on a `v*` tag
+before it packs the tarball, the `.deb`, the `.rpm`, the Arch package, the
+Alpine package, the snap and the AppImage. See
+[packaging/README.md](packaging/README.md) for the build requirements and the
+known packaging problems.
 
 ## Tested distributions
 
@@ -112,7 +192,7 @@ and the right-to-left layout are tested on real desktops.
 | Ubuntu 26.04 | APT + Snap | Backend pass |
 | Fedora 45 | DNF5 | Backend pass |
 | EndeavourOS | Pacman | Backend pass |
-| Alpine Linux 3.24 | APK | Backend pass (the Raven interface is glibc-only) |
+| Alpine Linux 3.24 (musl) | APK | GUI 13/13, CLI 11/11 |
 
 ## License
 

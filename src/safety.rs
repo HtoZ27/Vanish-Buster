@@ -192,13 +192,19 @@ pub fn validate_package_name(name: &str) -> Result<(), String> {
         return Err(format!("invalid package name '{name}'"));
     }
     if name.chars().any(|c| {
-        matches!(
-            c,
-            '/' | '\\' | '<' | '>' | '|' | '&' | ';' | '`' | '$' | '\0' | ' ' | '"' | '\''
-        )
+        c.is_control()
+            || matches!(
+                c,
+                '/' | '\\' | '<' | '>' | '|' | '&' | ';' | '`' | '$' | '\0' | '"' | '\''
+            )
     }) {
         return Err(format!("invalid package name '{name}'"));
     }
+    // A space is allowed: an AppImage is named after its file, and the file
+    // of a release often carries one. Every package manager is invoked
+    // without a shell and with `--` before the names, so a space is data,
+    // not a second argument.
+
     Ok(())
 }
 
@@ -284,13 +290,21 @@ fn rpm_protection(n: &str) -> Option<(Protection, String)> {
             format!("'{n}' is a system-critical package"),
         ));
     }
-    if n.starts_with("kernel-core")
-        || n.starts_with("kernel-modules")
-        || n.starts_with("kernel-devel")
-        || n.starts_with("linux-image-")
-        || n.starts_with("linux-headers-")
-    {
+    if is_rpm_kernel(n) {
         return Some((Protection::Critical, format!("'{n}' is a kernel package")));
+    }
+    // The boot chain and the tool that writes its entries: removing one
+    // leaves a machine that cannot start.
+    if n.starts_with("grub2")
+        || n.starts_with("shim")
+        || n == "efibootmgr"
+        || n == "systemd-boot"
+        || n.starts_with("dracut")
+    {
+        return Some((
+            Protection::Critical,
+            format!("'{n}' is part of the boot chain"),
+        ));
     }
     if n.starts_with("glibc") || n.starts_with("libgcc") {
         return Some((
@@ -299,6 +313,29 @@ fn rpm_protection(n: &str) -> Option<(Protection, String)> {
         ));
     }
     None
+}
+
+/// True when an RPM name is a kernel, a kernel module collection or the
+/// firmware the kernel loads.
+///
+/// Fedora names the running kernel `kernel-core` and its modules
+/// `kernel-modules-*`; openSUSE names the same thing `kernel-default` and
+/// `kernel-default-base`, and its real-time branch `kernel-rt`. Matching the
+/// whole family and not three exact names is what keeps a plain `kernel` or a
+/// `kernel-default` from slipping past the essential check.
+fn is_rpm_kernel(n: &str) -> bool {
+    if n == "kernel" || n.starts_with("linux-image-") || n.starts_with("linux-headers-") {
+        return true;
+    }
+    let Some(rest) = n.strip_prefix("kernel-") else {
+        return false;
+    };
+    [
+        "core", "modules", "devel", "default", "rt", "firmware", "headers", "source", "syms",
+        "uki", "image",
+    ]
+    .iter()
+    .any(|prefix| rest == *prefix || rest.starts_with(&format!("{prefix}-")))
 }
 
 fn pacman_protection(n: &str) -> Option<(Protection, String)> {
@@ -802,5 +839,70 @@ mod tests {
         assert!(protection_of("snap", "firefox").is_none());
         let (level, _) = protection_of("snap", "gnome-46-2404").expect("gnome runtime");
         assert_eq!(level, Protection::Library);
+    }
+
+    /// Every name a kernel carries on Fedora and openSUSE is refused, and the
+    /// tools that merely share the word stay removable.
+    #[test]
+    fn every_kernel_name_of_rpm_is_protected() {
+        for backend in ["rpm", "dnf", "yum", "zypper"] {
+            for name in [
+                "kernel",
+                "kernel-core",
+                "kernel-modules",
+                "kernel-modules-core",
+                "kernel-modules-extra",
+                "kernel-devel",
+                "kernel-default",
+                "kernel-default-base",
+                "kernel-default-extra",
+                "kernel-rt",
+                "kernel-rt-base",
+                "kernel-firmware",
+                "kernel-firmware-all",
+                "kernel-source",
+                "kernel-syms",
+                "linux-image-6.8.0-38-generic",
+                "linux-headers-6.8.0-38-generic",
+            ] {
+                let (level, _) = protection_of(backend, name).expect(name);
+                assert_eq!(level, Protection::Critical, "{backend}: {name}");
+            }
+            for name in ["kernel-tools", "kernel-tools-libs", "kmod", "kmod-nvidia"] {
+                assert!(
+                    protection_of(backend, name).is_none(),
+                    "{backend}: {name} must stay removable"
+                );
+            }
+        }
+    }
+
+    /// The boot chain is refused on the distributions that use GRUB and shim.
+    #[test]
+    fn the_boot_chain_of_rpm_is_protected() {
+        for name in [
+            "grub2",
+            "grub2-efi-x64",
+            "grub2-tools",
+            "shim",
+            "shim-x64",
+            "efibootmgr",
+            "dracut",
+            "dracut-network",
+            "systemd-boot",
+        ] {
+            let (level, _) = protection_of("dnf", name).expect(name);
+            assert_eq!(level, Protection::Critical, "{name}");
+        }
+    }
+
+    /// A name with a space is the name of an AppImage file, not an injection:
+    /// it stays a single argument because no shell is used.
+    #[test]
+    fn a_file_name_with_a_space_is_valid() {
+        assert!(validate_package_name("Brave Browser-1.0.AppImage").is_ok());
+        assert!(validate_package_name("-danger").is_err());
+        assert!(validate_package_name("a/b").is_err());
+        assert!(validate_package_name("a\nb").is_err());
     }
 }

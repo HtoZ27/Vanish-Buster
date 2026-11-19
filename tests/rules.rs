@@ -35,6 +35,12 @@ fn a_name_that_could_hide_a_command_is_refused() {
     assert!(validate_package_name("").is_err());
     assert!(validate_package_name("a;rm -rf /").is_err());
     assert!(validate_package_name("../etc/passwd").is_err());
-    assert!(validate_package_name("name with spaces").is_err());
+    // A name with a space is a real name: AppImages and launchers carry one.
+    // It is passed as one argument and never through a shell.
+    assert!(validate_package_name("name with spaces").is_ok());
+    assert!(validate_package_name("a|b").is_err());
+    assert!(validate_package_name("a&b").is_err());
+    assert!(validate_package_name("a$(id)").is_err());
+    assert!(validate_package_name("a\nb").is_err());
     assert!(validate_package_name("../../bin/sh").is_err());
 }

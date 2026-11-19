@@ -111,6 +111,7 @@ impl Backend for SnapBackend {
                 .map(|package| package.name.clone())
                 .collect(),
             cleanup: Vec::new(),
+            paths: Vec::new(),
             complete: false,
         })
     }
@@ -125,6 +126,16 @@ impl Backend for SnapBackend {
     /// option, so this backend does not offer one.
     fn supports_purge(&self) -> bool {
         false
+    }
+
+    /// Snap removes all revisions and the data of a snap by itself: the home
+    /// folders are not moved a second time.
+    fn handles_home_data(&self) -> bool {
+        true
+    }
+
+    fn purge_scope(&self) -> super::PurgeScope {
+        super::PurgeScope::Snap
     }
 
     /// Snap has no autoremove and no dependency cleanup.

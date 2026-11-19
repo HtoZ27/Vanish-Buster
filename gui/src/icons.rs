@@ -195,6 +195,12 @@ fn is_picture(name: &str) -> bool {
 /// for in the folders of the pixmaps, then in every theme of icons, from the
 /// biggest size to the smallest, so that the icon is drawn well on the card.
 fn resolve_icon(name: &str) -> Option<String> {
+    resolve_icon_in(name, "/usr/share/pixmaps", theme_folders())
+}
+
+/// The same search, with the folders given, so that it can be tested without
+/// depending on the icons a machine happens to have.
+fn resolve_icon_in(name: &str, pixmaps: &str, themes: &[String]) -> Option<String> {
     if name.contains('/') {
         // a path is only used when it is a picture
         if is_picture(name) && std::path::Path::new(name).is_file() {
@@ -206,25 +212,25 @@ fn resolve_icon(name: &str) -> Option<String> {
     // as it is, then without the extension, because a theme may keep another
     // form of the same picture.
     let bare = if is_picture(name) {
-        if let Some(path) = look_for_picture(name) {
+        if let Some(path) = look_for_picture_in(name, pixmaps, themes) {
             return Some(path);
         }
         name.rsplit_once('.').map(|(bare, _)| bare).unwrap_or(name)
     } else {
         name
     };
-    look_for_picture(bare)
+    look_for_picture_in(bare, pixmaps, themes)
 }
 
-/// A picture in the folders where the desktop keeps its icons.
-fn look_for_picture(name: &str) -> Option<String> {
+/// The search for a picture, in the folders given.
+fn look_for_picture_in(name: &str, pixmaps: &str, themes: &[String]) -> Option<String> {
     for extension in ["png", "svg", "xpm"] {
-        let path = format!("/usr/share/pixmaps/{name}.{extension}");
+        let path = format!("{pixmaps}/{name}.{extension}");
         if std::path::Path::new(&path).is_file() {
             return Some(path);
         }
     }
-    for theme in theme_folders() {
+    for theme in themes {
         for size in [
             "512x512", "256x256", "128x128", "96x96", "64x64", "48x48", "32x32", "24x24",
         ] {
@@ -326,21 +332,40 @@ mod tests {
         assert_eq!(icon_name("[Desktop Entry]\nName=Firefox\n"), None);
     }
 
-    /// A name that is a path is only used when the file is there.
+    /// A folder of its own for a test, removed when the test ends.
+    fn temp_folder(name: &str) -> std::path::PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("vanish-buster-icons-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a temporary folder");
+        folder
+    }
+
+    /// A name that is a path is only used when the file is there and is a
+    /// picture.
     #[test]
     fn a_name_that_is_a_path_is_used_only_when_the_file_exists() {
-        // the hostname of the machine is not an icon
+        let folder = temp_folder("path");
+        let picture = folder.join("program.png");
+        std::fs::write(&picture, b"png").expect("a temporary picture");
+        let picture = picture.to_string_lossy().to_string();
+        assert_eq!(resolve_icon(&picture).as_deref(), Some(picture.as_str()));
+        // the hostname of the machine is not a picture
         assert_eq!(resolve_icon("/etc/hostname"), None);
-        assert_eq!(
-            resolve_icon("/usr/share/pixmaps/debian-logo.png").as_deref(),
-            Some("/usr/share/pixmaps/debian-logo.png")
-        );
+        std::fs::remove_dir_all(&folder).ok();
     }
 
     /// A name that is not an icon is not a file.
     #[test]
     fn a_name_that_is_nothing_gives_nothing() {
-        assert_eq!(resolve_icon("a-name-that-is-not-an-icon-anywhere"), None);
+        assert_eq!(
+            resolve_icon_in(
+                "a-name-that-is-not-an-icon-anywhere",
+                "/nonexistent/pixmaps",
+                &[]
+            ),
+            None
+        );
     }
 
     /// A name that carries an extension of a picture is looked for as it is,
@@ -349,9 +374,41 @@ mod tests {
     fn a_name_with_an_extension_finds_the_picture() {
         assert_eq!(is_picture("debian-logo.png"), true);
         assert_eq!(is_picture("libreoffice-writer"), false);
+        let folder = temp_folder("extension");
+        let pixmaps = folder.join("pixmaps");
+        std::fs::create_dir_all(&pixmaps).expect("a folder of pixmaps");
+        let picture = pixmaps.join("debian-logo.png");
+        std::fs::write(&picture, b"png").expect("a temporary picture");
+        let pixmaps = pixmaps.to_string_lossy().to_string();
+        let picture = picture.to_string_lossy().to_string();
         assert_eq!(
-            resolve_icon("debian-logo.png").as_deref(),
-            Some("/usr/share/pixmaps/debian-logo.png")
+            resolve_icon_in("debian-logo.png", &pixmaps, &[]).as_deref(),
+            Some(picture.as_str())
         );
+        assert_eq!(
+            resolve_icon_in("debian-logo", &pixmaps, &[]).as_deref(),
+            Some(picture.as_str())
+        );
+        std::fs::remove_dir_all(&folder).ok();
+    }
+
+    /// A picture is also looked for in a theme of icons, the biggest size
+    /// first.
+    #[test]
+    fn a_theme_of_icons_is_searched() {
+        let folder = temp_folder("theme");
+        let theme = folder.join("hicolor");
+        let small = theme.join("32x32").join("apps");
+        let big = theme.join("256x256").join("apps");
+        std::fs::create_dir_all(&small).expect("a small folder");
+        std::fs::create_dir_all(&big).expect("a big folder");
+        std::fs::write(small.join("editor.svg"), b"svg").expect("a small picture");
+        std::fs::write(big.join("editor.png"), b"png").expect("a big picture");
+        let themes = vec![theme.to_string_lossy().to_string()];
+        assert_eq!(
+            look_for_picture_in("editor", "/nonexistent/pixmaps", &themes).as_deref(),
+            Some(big.join("editor.png").to_string_lossy().as_ref())
+        );
+        std::fs::remove_dir_all(&folder).ok();
     }
 }

@@ -23,6 +23,8 @@ enum Command {
     Info(String),
     Remove { names: Vec<String>, purge: bool },
     Clean,
+    History,
+    HistoryClear,
     Backends,
 }
 
@@ -59,6 +61,8 @@ pub fn run(argv: &[String]) -> Result<i32, String> {
         Command::Info(name) => cmd_info(&args.opts, &name),
         Command::Remove { names, purge } => cmd_remove(&args, names, purge),
         Command::Clean => cmd_clean(&args),
+        Command::History => cmd_history(&args),
+        Command::HistoryClear => cmd_history_clear(),
         Command::Interactive => cmd_interactive(&args),
     }
 }
@@ -162,6 +166,13 @@ fn parse(argv: &[String]) -> Result<Args, String> {
             purge: true,
         },
         Some("clean") | Some("autoremove") => Command::Clean,
+        Some("history") | Some("log") => {
+            if positional.iter().any(|word| word == "clear") {
+                Command::HistoryClear
+            } else {
+                Command::History
+            }
+        }
         Some("backends") | Some("env") => Command::Backends,
         // An unknown first word is treated as a package name, so that
         // `vanish-buster firefox` simply removes firefox.
@@ -288,9 +299,10 @@ fn resolve_target(name: &str, packages: &[Package]) -> Result<Package, String> {
     // name and its identifier; it is still one target.
     let mut unique: Vec<&Package> = Vec::new();
     for package in found {
-        if !unique.iter().any(|seen| {
-            seen.backend == package.backend && seen.removal_spec() == package.removal_spec()
-        }) {
+        if !unique
+            .iter()
+            .any(|seen| seen.identity() == package.identity())
+        {
             unique.push(package);
         }
     }
@@ -414,6 +426,16 @@ fn print_removal_preview(
             println!("  - {name}");
         }
     }
+    if !preview.paths.is_empty() {
+        let title = ui::tr(
+            "These folders of your home move to the Trash:",
+            "هذه المجلدات من مجلدك الرئيسي تنتقل إلى سلة المهملات:",
+        );
+        println!("{}", ui::dim(title));
+        for path in &preview.paths {
+            println!("  - {path}");
+        }
+    }
     if !preview.complete {
         let warning = ui::tr(
             "The package manager cannot show the whole transaction in advance; it may also remove or change other packages.",
@@ -432,12 +454,25 @@ fn print_removal_preview(
             }
             "dnf" | "yum" | "zypper" => {
                 let note = ui::tr(
-                    "This package manager has no separate purge step; it removes the files it owns.",
-                    "لا يملك مدير الحزم هذا خطوة تطهير منفصلة؛ يزيل الملفات التي يملكها فقط.",
+                    "This package manager has no separate purge step; it removes the files it owns. The folders of the program in your home move to the Trash.",
+                    "لا يملك مدير الحزم هذا خطوة تطهير منفصلة؛ يزيل الملفات التي يملكها فقط. مجلدات البرنامج في مجلدك الرئيسي تنتقل إلى سلة المهملات.",
                 );
                 ui::info(note);
             }
-            _ => {}
+            "appimage" | "manual" => {
+                let note = ui::tr(
+                    "The program and its launcher are deleted; the folders it left in your home move to the Trash.",
+                    "يُحذف البرنامج ومشغّله؛ ومجلداته في مجلدك الرئيسي تنتقل إلى سلة المهملات.",
+                );
+                ui::info(note);
+            }
+            _ => {
+                let note = ui::tr(
+                    "The package manager removes the files and configuration it owns; the folders of the program in your home move to the Trash.",
+                    "يزيل مدير الحزم الملفات والإعدادات التي يملكها؛ ومجلدات البرنامج في مجلدك الرئيسي تنتقل إلى سلة المهملات.",
+                );
+                ui::info(note);
+            }
         }
     }
     println!("{}", ui::dim(ui::tr("Command:", "الأمر:")));
@@ -587,9 +622,10 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
     let mut targets: Vec<Package> = Vec::new();
     for name in &names {
         let target = resolve_target(name, &packages)?;
-        if !targets.iter().any(|seen| {
-            seen.backend == target.backend && seen.removal_spec() == target.removal_spec()
-        }) {
+        if !targets
+            .iter()
+            .any(|seen| seen.identity() == target.identity())
+        {
             targets.push(target);
         }
     }
@@ -652,7 +688,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
             print_details(pkg);
         }
 
-        match backend.removal_preview(group, opts) {
+        match backends::preview_with_data(backend.as_ref(), group, opts) {
             Ok(preview) => print_removal_preview(backend.as_ref(), &preview, group, opts),
             Err(e) => {
                 refused = true;
@@ -697,8 +733,10 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
             .iter()
             .find(|b| b.id() == *id)
             .ok_or_else(|| format!("no backend for '{id}'"))?;
+        let logged: Vec<String> = group.iter().map(|pkg| pkg.name.clone()).collect();
         match backends::execute_removal(backend.as_ref(), group, opts) {
             Ok(()) => {
+                let _ = crate::history::log("remove", backend.id(), &logged, "ok", "");
                 let names = group
                     .iter()
                     .map(|pkg| pkg.label())
@@ -709,6 +747,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
             }
             Err(e) => {
                 failed += 1;
+                let _ = crate::history::log("remove", backend.id(), &logged, "failed", &e);
                 ui::err(&e);
             }
         }
@@ -719,61 +758,262 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
 
 fn cmd_clean(args: &Args) -> Result<i32, String> {
     let backends = select_backends(&args.opts)?;
-    let mut pending: Vec<(String, Vec<String>)> = Vec::new();
-
-    for b in &backends {
-        let cmds = b.cleanup_cmds();
-        if cmds.is_empty() {
-            continue;
+    // The list the user is shown is the list that runs: it is read once,
+    // and read again just before the commands. A list that changed while
+    // the question was open is refused, because its new packages were never
+    // shown.
+    struct Target {
+        id: String,
+        label: String,
+        commands: Vec<String>,
+        packages: Vec<String>,
+        complete: bool,
+    }
+    let mut targets: Vec<Target> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+    for backend in &backends {
+        match backend.cleanup_plan() {
+            Ok(plan) => {
+                if plan.commands.is_empty() {
+                    continue;
+                }
+                targets.push(Target {
+                    id: backend.id().to_string(),
+                    label: backend.label().to_string(),
+                    commands: plan.commands,
+                    packages: plan.packages,
+                    complete: plan.complete,
+                });
+            }
+            Err(error) => errors.push(format!("{}: {error}", backend.label())),
         }
-        pending.push((
-            b.label().to_string(),
-            cmds.iter().map(|c| c.display_full()).collect(),
-        ));
     }
 
-    if pending.is_empty() {
-        let msg = ui::tr(
-            "Nothing to clean up on this system.",
-            "لا يوجد شيء لتنظيفه على هذا النظام.",
+    let preview_json = || {
+        let entries: Vec<String> = targets
+            .iter()
+            .map(|target| {
+                format!(
+                    "{{\"backend\":{},\"label\":{},\"commands\":{},\"packages\":{},\"complete\":{}}}",
+                    json::string(&target.id),
+                    json::string(&target.label),
+                    json::string_array(&target.commands),
+                    json::string_array(&target.packages),
+                    json::boolean(target.complete),
+                )
+            })
+            .collect();
+        let errors_json: Vec<String> = errors.iter().map(|error| json::string(error)).collect();
+        format!(
+            "\"clean\":[{}],\"errors\":[{}]",
+            entries.join(","),
+            errors_json.join(",")
+        )
+    };
+
+    if args.opts.json {
+        // A json caller reads one document. The cleanup runs without a
+        // question, so `--yes` is required; anything printed by the package
+        // manager is captured instead of corrupting the document.
+        if !args.opts.dry_run && !args.yes {
+            return Err("--json runs the cleanup without a question: pass --yes as well".into());
+        }
+        if args.opts.dry_run {
+            println!("{{{}}}", preview_json());
+            return Ok(0);
+        }
+    } else {
+        if targets.is_empty() && errors.is_empty() {
+            let msg = ui::tr(
+                "Nothing to clean up on this system.",
+                "لا يوجد شيء لتنظيفه على هذا النظام.",
+            );
+            ui::info(&msg);
+            return Ok(0);
+        }
+        for target in &targets {
+            ui::header(&target.label);
+            for command in &target.commands {
+                println!("  {command}");
+            }
+            if !target.packages.is_empty() {
+                let title = ui::tr("These packages will be removed:", "ستُزال هذه الحزم:");
+                println!("{}", ui::dim(title));
+                for name in &target.packages {
+                    println!("  - {name}");
+                }
+            }
+            if !target.complete {
+                let warning = ui::tr(
+                    "The list may also name a runtime that flatpak keeps; only the runtimes nothing needs are removed.",
+                    "قد تتضمن القائمة رندرة يحتفظ بها Flatpak؛ لا تُزال إلا الرندرات التي لا تحتاجها أي حزمة.",
+                );
+                ui::warn(warning);
+            }
+        }
+        for error in &errors {
+            ui::warn(error);
+        }
+        println!();
+    }
+
+    if args.opts.dry_run {
+        if !args.opts.json {
+            let msg = ui::tr(
+                "Dry run: nothing was changed.",
+                "تجربة جافة: لم يتم تغيير شيء.",
+            );
+            ui::ok(&msg);
+        }
+        return Ok(0);
+    }
+
+    let mut failed = !errors.is_empty();
+    let mut results: Vec<(String, bool, String)> = Vec::new();
+    if !targets.is_empty() {
+        if !args.yes {
+            let prompt = ui::tr("Run cleanup? [y/N]", "تشغيل التنظيف؟ [y/N]");
+            if !confirm(&prompt) {
+                let msg = ui::tr("Cancelled.", "تم الإلغاء.");
+                ui::info(&msg);
+                return Ok(0);
+            }
+        }
+    }
+    for backend in &backends {
+        let Some(target) = targets.iter().find(|target| target.id == backend.id()) else {
+            continue;
+        };
+        let logged = target.packages.clone();
+        // The plan is proved again: a package that appeared between the
+        // question and the answer was never part of what the user agreed to.
+        match backend.cleanup_plan() {
+            Ok(plan) if plan.packages == target.packages => {}
+            Ok(_) => {
+                let changed = ui::tr(
+                    "the list of unused packages changed; nothing was removed",
+                    "تغيّرت قائمة الحزم غير المستخدمة؛ لم يُزل شيء",
+                );
+                ui::err(&format!("{}: {changed}", backend.label()));
+                let _ = crate::history::log("clean", backend.id(), &logged, "failed", changed);
+                results.push((backend.id().to_string(), false, changed.to_string()));
+                failed = true;
+                continue;
+            }
+            Err(error) => {
+                ui::err(&format!("{}: {error}", backend.label()));
+                let _ = crate::history::log("clean", backend.id(), &logged, "failed", &error);
+                results.push((backend.id().to_string(), false, error));
+                failed = true;
+                continue;
+            }
+        }
+        let mut detail = String::new();
+        for command in backend.cleanup_cmds() {
+            // The command line of a json caller must stay one document: the
+            // output of the package manager is collected, never inherited.
+            let outcome = if args.opts.json {
+                command.run_captured().map(|_| ())
+            } else {
+                command.run()
+            };
+            if let Err(error) = outcome {
+                if !detail.is_empty() {
+                    detail.push_str(" | ");
+                }
+                detail.push_str(&error);
+                ui::err(&error);
+                failed = true;
+            }
+        }
+        let _ = crate::history::log(
+            "clean",
+            backend.id(),
+            &logged,
+            if detail.is_empty() { "ok" } else { "failed" },
+            &detail,
         );
+        results.push((backend.id().to_string(), detail.is_empty(), detail));
+    }
+
+    if args.opts.json {
+        let results_json: Vec<String> = results
+            .iter()
+            .map(|(backend, success, detail)| {
+                format!(
+                    "{{\"backend\":{},\"success\":{},\"detail\":{}}}",
+                    json::string(backend),
+                    json::boolean(*success),
+                    json::string(detail),
+                )
+            })
+            .collect();
+        println!(
+            "{{{},\"results\":[{}]}}",
+            preview_json(),
+            results_json.join(",")
+        );
+    }
+    Ok(if failed { 1 } else { 0 })
+}
+
+fn cmd_history(args: &Args) -> Result<i32, String> {
+    let entries = crate::history::entries(200)
+        .map_err(|error| format!("the history could not be read: {error}"))?;
+    if entries.is_empty() {
+        if args.opts.json {
+            println!("[]");
+            return Ok(0);
+        }
+        let msg = ui::tr("The history is empty.", "السجل فارغ.");
         ui::info(&msg);
         return Ok(0);
     }
 
-    for (label, cmds) in &pending {
-        ui::header(label);
-        for c in cmds {
-            println!("  {c}");
-        }
-    }
-    println!();
-
-    if args.opts.dry_run {
-        let msg = ui::tr(
-            "Dry run: nothing was changed.",
-            "تجربة جافة: لم يتم تغيير شيء.",
-        );
-        ui::ok(&msg);
+    if args.opts.json {
+        let items: Vec<String> = entries
+            .iter()
+            .map(|entry| {
+                format!(
+                    "{{\"time\":{},\"action\":{},\"backend\":{},\"packages\":{},\"result\":{},\"detail\":{}}}",
+                    json::string(&entry.time),
+                    json::string(&entry.action),
+                    json::string(&entry.backend),
+                    json::string_array(&entry.packages),
+                    json::string(&entry.result),
+                    json::string(&entry.detail),
+                )
+            })
+            .collect();
+        println!("[{}]", items.join(","));
         return Ok(0);
     }
 
-    if !args.yes {
-        let prompt = ui::tr("Run cleanup? [y/N]", "تشغيل التنظيف؟ [y/N]");
-        if !confirm(&prompt) {
-            let msg = ui::tr("Cancelled.", "تم الإلغاء.");
-            ui::info(&msg);
-            return Ok(0);
+    for entry in &entries {
+        let mark = if entry.result == "ok" {
+            ui::green("\u{2714}")
+        } else {
+            ui::red("\u{2716}")
+        };
+        println!(
+            "{mark} {}  {}  [{}]  {}",
+            entry.time,
+            entry.action,
+            entry.backend,
+            entry.packages.join(", ")
+        );
+        if !entry.detail.is_empty() {
+            println!("   {}", entry.detail);
         }
     }
+    Ok(0)
+}
 
-    for b in &backends {
-        for cmd in b.cleanup_cmds() {
-            if let Err(e) = cmd.run() {
-                ui::err(&e);
-            }
-        }
-    }
+fn cmd_history_clear() -> Result<i32, String> {
+    crate::history::clear()
+        .map_err(|error| format!("the history could not be cleared: {error}"))?;
+    let msg = ui::tr("The history was cleared.", "تم مسح السجل.");
+    ui::ok(&msg);
     Ok(0)
 }
 
@@ -829,7 +1069,7 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
         assume_yes: args.yes,
     };
     let group = std::slice::from_ref(&pkg);
-    let preview = match backend.removal_preview(group, opts) {
+    let preview = match backends::preview_with_data(backend.as_ref(), group, opts) {
         Ok(preview) => preview,
         Err(e) => {
             ui::err(&e);
@@ -856,13 +1096,16 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
         }
     }
 
+    let logged = vec![pkg.name.clone()];
     match backends::execute_removal(backend.as_ref(), group, opts) {
         Ok(()) => {
+            let _ = crate::history::log("remove", backend.id(), &logged, "ok", "");
             let msg = t!("removed '{}'", "تمت إزالة '{}'", pkg.label());
             ui::ok(&msg);
             Ok(0)
         }
         Err(e) => {
+            let _ = crate::history::log("remove", backend.id(), &logged, "failed", &e);
             ui::err(&e);
             Ok(1)
         }
@@ -981,6 +1224,8 @@ fn print_help() {
     println!("  vanish-buster remove <name>...      remove packages");
     println!("  vanish-buster purge <name>...       remove packages and their configuration");
     println!("  vanish-buster clean                 remove orphaned / unused packages");
+    println!("  vanish-buster history               show what this program removed");
+    println!("  vanish-buster history clear         empty the log");
     println!("  vanish-buster backends              show detected package ecosystems");
     println!();
 

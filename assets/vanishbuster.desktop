@@ -6,6 +6,6 @@ Comment=Uninstaller app for Linux
 Exec=vanish-buster-gui
 Icon=vanishbuster
 Terminal=false
-Categories=System;PackageManager;
+Categories=System;PackageManager;Settings;
 Keywords=uninstall;remove;package;packages;linux;
 StartupWMClass=vanish-buster
