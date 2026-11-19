@@ -16,11 +16,12 @@ Then build the formats this machine can build:
 packaging/build-all.sh 0.1.0 dist
 ```
 
-`build-all.sh` builds the tarball, the Debian package, the RPM, the AppImage
-and the snap when their tools are installed, and writes `dist/SHA256SUMS` for
-the artifacts of that run. Always build into an empty output directory: the
-sums do not include a package left there by an older version, and a release
-must not upload it.
+`build-all.sh` builds the tarball, the Debian package, the AppImage and the
+snap when their tools are installed, and the RPM only when `rpmbuild` exists.
+An RPM is only valid for the distribution that built it, so the release
+workflow builds one on Fedora and one on openSUSE (problem 24). Always build
+into an empty output directory: the sums do not include a package left there
+by an older version, and a release must be built from a clean tree.
 
 ## Formats
 
@@ -28,7 +29,7 @@ must not upload it.
 |---|---|---|---|
 | Tarball | `build-tarball.sh <version> <stage> [out]` | any host, `tar` | `vanish-buster-<version>-x86_64-linux.tar.gz` |
 | Debian | `build-deb.sh <version> <stage> [out]` | Debian-like host, `dpkg-deb` | `vanish-buster_<version>_amd64.deb` |
-| RPM | `build-rpm.sh <version> <stage> [out]` | Fedora/openSUSE, `rpmbuild` | `vanish-buster-<version>-1.x86_64.rpm` |
+| RPM | `build-rpm.sh <version> <stage> [out]` | Fedora/openSUSE, `rpmbuild` | `vanish-buster-<version>-1.<dist>.x86_64.rpm` |
 | Arch | `build-arch.sh [version] [out]` | Arch, `makepkg`, non-root | `vanish-buster-<version>-1-x86_64.pkg.tar.zst` |
 | Alpine | `build-alpine.sh [version] [out]` | Alpine, `abuild`, non-root | `vanish-buster-<version>-r0.apk` |
 | Snap | `build-snap.sh <version> <stage> [out]` | Ubuntu 24.04 or `snapcraft` + LXD | `vanish-buster_<version>_amd64.snap` |
@@ -92,6 +93,8 @@ Quick index of the error text:
 | `'architectures' key is not supported for base 'core24'` | 21 |
 | `Ubuntu 24.04 builds cannot be performed on this ... system` | 22 |
 | package name, contents and tag disagree | 23 |
+| one RPM for Fedora and openSUSE | 24 |
+| `SHA256SUMS` hashes itself | 25 |
 
 ### 1. Arch: LTO breaks the static Raven archive
 
@@ -417,6 +420,42 @@ PKGBUILD, the APKBUILD, the RPM spec, the Debian control file, the metainfo,
 the README and the release workflow; change all of them together, or the
 source URL of a package will point at a repository that does not exist.
 
+### 24. One RPM cannot serve Fedora and openSUSE
+
+The spec reads `%if 0%{?suse_version}` to require `libX11-6` and recommend
+`libvulkan1` on SUSE, and `libX11`/`vulkan-loader` elsewhere. An RPM built on
+Ubuntu leaves `%{?suse_version}` undefined, so it carries the Fedora names;
+`zypper` on openSUSE then cannot satisfy `libX11` and refuses the install.
+
+Fix: build the RPM on the distribution that will install it. The release
+workflow has a matrix job that runs `build-rpm.sh` in a Fedora container and
+in an openSUSE container. The openSUSE file is renamed to
+`vanish-buster-<version>-1.suse.x86_64.rpm`; the Fedora file keeps the
+`.fc<release>` tag that rpmbuild adds. Both package the same staged binaries,
+but their dependency metadata is correct for their own distribution.
+
+### 25. A checksum file must not hash itself
+
+The publish job used to run:
+
+```sh
+find . -maxdepth 1 -type f -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS
+```
+
+The redirection creates `SHA256SUMS` before `find` runs, so `find` lists it,
+`sha256sum` reads an empty file, and the published file contains a checksum
+of the empty file instead of its own contents.
+
+Fix: exclude the output and the staged-tree archive:
+
+```sh
+rm -f SHA256SUMS stage.tar.gz
+find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort |
+  xargs -r sha256sum > SHA256SUMS
+```
+
+Check a release with `cd dist && sha256sum -c SHA256SUMS` in a clean copy.
+
 ## Verify a package before deleting the test system
 
 Build, then inspect the file list, install, run the CLI and the GUI selftest,
@@ -434,10 +473,11 @@ DISPLAY=:0 vanish-buster-gui --selftest
 vanish-buster remove cowsay --yes          # after installing cowsay
 sudo apt remove vanish-buster
 
-# RPM
-rpm -qpi vanish-buster-<version>-1.x86_64.rpm
-rpm -qpl vanish-buster-<version>-1.x86_64.rpm
-sudo dnf install ./vanish-buster-<version>-1.x86_64.rpm
+# RPM (run on the distribution that built it)
+rpm -qpi vanish-buster-<version>-1.*.x86_64.rpm
+rpm -qpl vanish-buster-<version>-1.*.x86_64.rpm
+sudo dnf install ./vanish-buster-<version>-1.fc44.x86_64.rpm      # Fedora
+sudo zypper install ./vanish-buster-<version>-1.suse.x86_64.rpm  # openSUSE
 vanish-buster backends --json
 DISPLAY=:0 vanish-buster-gui --selftest
 
@@ -494,7 +534,8 @@ DISPLAY=:99 vanish-buster-gui --selftest
 7. Build the Arch package with `build-arch.sh` on Arch and run `check()`.
 8. Build the Alpine package with `build-alpine.sh` on Alpine; add the builder
    to the `abuild` group and keep `ninja` in `makedepends`.
-9. Build the RPM on Fedora and openSUSE and install it on both.
+9. Build the RPM on Fedora and on openSUSE and install each on its own
+   distribution; the release must carry both files.
 10. Build the snap on Ubuntu 24.04 or with LXD; test
     `snap install --classic --dangerous`, the exported desktop entry, one real
     removal and `snap remove`.
@@ -503,8 +544,9 @@ DISPLAY=:99 vanish-buster-gui --selftest
 13. Write `SHA256SUMS` for the exact files that will be attached.
 14. Tag `v<version>` and let the release workflow build from the tag; do not
     publish artifacts built from a dirty tree.
-15. Attach the tarball, deb, rpm, Arch package, apk, snap, AppImage and
+15. Attach the tarball, deb, both RPMs, Arch package, apk, snap, AppImage and
     `SHA256SUMS` to the release.
+16. In a clean copy of the downloaded files, run `sha256sum -c SHA256SUMS`.
 
 ## Evidence log
 
@@ -518,3 +560,8 @@ DISPLAY=:99 vanish-buster-gui --selftest
 | 2026-11-19 | Fedora 44 KDE, snapcraft 9.2.1 | `build-snap.sh` fell back to an LXD-managed Ubuntu 24.04 build; `snap install --classic --dangerous` installed it; CLI and 10 backends; GUI selftest under Xvfb (2293 rows); the exported desktop entry runs `/var/lib/snapd/snap/bin/vanish-buster.vanish-buster-gui`; `vanish-buster remove cowsay --yes` removed a real package; `snap remove` left no file. |
 | 2026-11-19 | Fedora 44 KDE, tarball | Extracted `vanish-buster-0.1.0-x86_64-linux.tar.gz`; `PREFIX=... install.sh`; `--version` and 10 backends; GUI selftest under Xvfb; `install.sh --uninstall` left zero entries. |
 | 2026-11-19 | Debian host | Icon tests were made hermetic; `cargo test -p vanish-buster-gui --all-targets` passed 16 tests. |
+
+The release workflow has not run on GitHub from this environment: there is no
+remote yet. Every builder it calls was run on the distributions above; the two
+RPM jobs use the same `build-rpm.sh` that was tested on Fedora 44 and
+openSUSE Leap 16.1.

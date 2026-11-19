@@ -103,9 +103,11 @@ every format:
 # Debian / Ubuntu
 sudo apt install ./vanish-buster_<version>_amd64.deb
 
-# Fedora / RHEL / openSUSE
-sudo dnf install ./vanish-buster-<version>-1.x86_64.rpm
-sudo zypper install ./vanish-buster-<version>-1.x86_64.rpm
+# Fedora / RHEL 10 (the file name carries the Fedora release, e.g. -1.fc44)
+sudo dnf install ./vanish-buster-<version>-1.fc44.x86_64.rpm
+
+# openSUSE
+sudo zypper install ./vanish-buster-<version>-1.suse.x86_64.rpm
 
 # Arch / Manjaro
 sudo pacman -U vanish-buster-<version>-1-x86_64.pkg.tar.zst
@@ -176,8 +178,8 @@ workspace and runs the backend tests inside Fedora, openSUSE, Arch, Ubuntu and
 Alpine containers. The polkit dialog, Snap, Flatpak, the Vulkan window, Arabic
 shaping and the right-to-left layout are tested on real desktops. The release
 workflow in `.github/workflows/release.yml` runs the same tests on a `v*` tag
-before it packs the tarball, the `.deb`, the `.rpm`, the Arch package, the
-Alpine package, the snap and the AppImage. See
+before it packs the tarball, the `.deb`, the RPMs for Fedora and openSUSE, the
+Arch package, the Alpine package, the snap and the AppImage. See
 [packaging/README.md](packaging/README.md) for the build requirements and the
 known packaging problems.
 

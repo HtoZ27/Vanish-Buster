@@ -3,9 +3,10 @@
 #
 #   packaging/build-all.sh [version] [output-directory]
 #
-# The tarball, the Debian package, the RPM, the AppImage and the snap are
-# built here. The Arch and Alpine packages are built on their own systems,
-# where makepkg and abuild exist:
+# The tarball, the Debian package, the AppImage and the snap are built here.
+# The RPM is only built when rpmbuild exists, and is valid only for the
+# distribution that built it. The Arch and Alpine packages are built on their
+# own systems, where makepkg and abuild exist:
 #
 #   packaging/build-arch.sh
 #   packaging/build-alpine.sh

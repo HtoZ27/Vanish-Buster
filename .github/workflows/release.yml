@@ -92,13 +92,13 @@ jobs:
             exit 1
           }
           STAGE=$(packaging/stage.sh "$VERSION" dist)
+          tar -C dist -czf "$RUNNER_TEMP/stage.tar.gz" "$(basename "$STAGE")"
           packaging/build-tarball.sh "$VERSION" "$STAGE" dist
           packaging/build-deb.sh "$VERSION" "$STAGE" dist
-          packaging/build-rpm.sh "$VERSION" "$STAGE" dist
           APPIMAGE_EXTRACT_AND_RUN=1 \
             packaging/build-appimage.sh "$VERSION" "$STAGE" dist
           packaging/build-snap.sh "$VERSION" "$STAGE" dist
-          ( cd dist && sha256sum -- *.tar.gz *.deb *.rpm *.AppImage *.snap > SHA256SUMS )
+          ( cd dist && sha256sum -- *.tar.gz *.deb *.AppImage *.snap > SHA256SUMS )
 
       - name: Keep the portable artifacts
         uses: actions/upload-artifact@v4
@@ -107,10 +107,16 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.deb
-            dist/*.rpm
             dist/*.AppImage
             dist/*.snap
             dist/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Keep the staged tree for the RPM builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage
+          path: ${{ runner.temp }}/stage.tar.gz
           if-no-files-found: error
 
   arch:
@@ -126,7 +132,8 @@ jobs:
           docker run --rm -e VERSION="$VERSION" \
             -v "$PWD:/src" -w /src archlinux:latest bash -c '
               pacman -Syu --noconfirm --needed \
-                base-devel rust cmake ninja libx11 vulkan-headers
+                base-devel rust cmake ninja libx11 vulkan-icd-loader \
+                vulkan-headers
               useradd -m builder
               chown -R builder /src
               su -l builder -c "cd /src && packaging/build-arch.sh \"$VERSION\" /src/dist"
@@ -166,9 +173,59 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+  rpm:
+    name: Build the RPM on ${{ matrix.distro }}
+    needs: linux
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: fedora
+            image: fedora:44
+          - distro: opensuse
+            image: opensuse/leap:16.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the staged tree
+        uses: actions/download-artifact@v4
+        with:
+          name: stage
+          path: stage
+
+      - name: Build in ${{ matrix.image }}
+        run: |
+          set -euxo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          tar -xzf stage/stage.tar.gz -C stage
+          mkdir -p dist-rpm
+          docker run --rm -e VERSION="$VERSION" -v "$PWD:/src" -w /src \
+            "${{ matrix.image }}" bash -c "
+              if command -v dnf >/dev/null 2>&1; then
+                dnf install -y rpm-build
+              else
+                zypper --non-interactive install rpm-build
+              fi
+              packaging/build-rpm.sh \"\$VERSION\" \"/src/stage/vanish-buster-\$VERSION-x86_64-linux\" /src/dist-rpm
+            "
+          if [[ "${{ matrix.distro }}" == opensuse ]]; then
+            for f in dist-rpm/*.rpm; do
+              mv "$f" "${f%.x86_64.rpm}.suse.x86_64.rpm"
+            done
+          fi
+          ls -l dist-rpm
+
+      - name: Keep the RPM
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpm-${{ matrix.distro }}
+          path: dist-rpm/*.rpm
+          if-no-files-found: error
+
   publish:
     name: Publish the release
-    needs: [linux, arch, alpine]
+    needs: [linux, arch, alpine, rpm]
     runs-on: ubuntu-latest
     steps:
       - name: Collect the artifacts
@@ -180,8 +237,8 @@ jobs:
       - name: Write one file of sums
         run: |
           cd dist
-          rm -f SHA256SUMS
-          find . -maxdepth 1 -type f -printf '%f\n' | sort |
+          rm -f SHA256SUMS stage.tar.gz
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort |
             xargs -r sha256sum > SHA256SUMS
           cat SHA256SUMS
 
@@ -198,7 +255,7 @@ jobs:
             through the real package manager of the distribution.
 
             The release carries the portable tarball (any glibc
-            distribution), the Debian package, the RPM for Fedora, RHEL and
+            distribution), the Debian package, the RPMs built on Fedora and
             openSUSE, the Arch package, the Alpine package, the classic snap
             and the AppImage. They install the same files from one staged
             tree. See `packaging/README.md` for the build commands and the
