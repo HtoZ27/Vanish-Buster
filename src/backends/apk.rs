@@ -13,10 +13,15 @@ pub struct ApkBackend;
 
 /// One transaction for every chosen package.
 ///
-/// `apk del` removes the packages and the files they own; the package
-/// manager itself decides whether an unused dependency goes with them.
-fn remove_cmds_for(packages: &[Package], _opts: RemoveOpts) -> Vec<Cmd> {
+/// `apk del` removes the packages and the files they own; a modified
+/// configuration file stays behind unless `--purge` is asked for. The
+/// package manager itself decides whether an unused dependency goes with
+/// them.
+fn remove_cmds_for(packages: &[Package], opts: RemoveOpts) -> Vec<Cmd> {
     let mut args = vec!["del".to_string()];
+    if opts.purge {
+        args.push("--purge".to_string());
+    }
     for package in packages {
         args.push(package.name.clone());
     }
@@ -99,10 +104,31 @@ impl Backend for ApkBackend {
         })
     }
 
-    /// apk has no separate "purge" switch: `apk del` removes the files of the
-    /// package and keeps the configuration it did not own.
+    /// `apk del` exits 0 even when it keeps a package because another
+    /// package depends on it, so the result has to be checked.
+    fn verify_removal(&self, packages: &[Package]) -> Result<(), String> {
+        if which("apk").is_none() {
+            return Ok(());
+        }
+        let kept: Vec<&str> = packages
+            .iter()
+            .filter(|package| capture("apk", &["info", "-e", &package.name]).is_ok())
+            .map(|package| package.name.as_str())
+            .collect();
+        if kept.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "apk kept {}: other packages depend on them",
+                kept.join(", ")
+            ))
+        }
+    }
+
+    /// `apk del --purge` also removes the modified configuration files that
+    /// a plain `apk del` leaves in `/etc`.
     fn supports_purge(&self) -> bool {
-        false
+        true
     }
 
     /// apk has no "keep unused dependencies" switch; the solver decides.
@@ -170,9 +196,22 @@ mod tests {
     }
 
     #[test]
-    fn apk_does_not_promise_options_it_does_not_have() {
+    fn purge_is_one_flag_and_dependencies_stay_with_the_solver() {
         let backend = ApkBackend;
-        assert!(!backend.supports_purge());
+        assert!(backend.supports_purge());
         assert!(!backend.supports_clean_deps());
+
+        let packages = vec![Package::new("apk", "nano")];
+        let plain = remove_cmds_for(&packages, RemoveOpts::default());
+        assert_eq!(plain[0].args, vec!["del", "nano"]);
+
+        let purged = remove_cmds_for(
+            &packages,
+            RemoveOpts {
+                purge: true,
+                ..RemoveOpts::default()
+            },
+        );
+        assert_eq!(purged[0].args, vec!["del", "--purge", "nano"]);
     }
 }

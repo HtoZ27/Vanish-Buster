@@ -71,6 +71,15 @@ pub trait Backend: Send {
     fn cleanup_cmds(&self) -> Vec<Cmd> {
         Vec::new()
     }
+    /// Confirm that the packages are really gone after the commands ran.
+    ///
+    /// Almost every package manager exits with a failing status when it
+    /// refuses a removal. apk prints a warning, leaves the package in place
+    /// and still exits 0, so it overrides this check instead of letting the
+    /// interface report a removal that did not happen.
+    fn verify_removal(&self, _packages: &[Package]) -> Result<(), String> {
+        Ok(())
+    }
     /// Whether this backend has a meaningful "purge settings" option.
     ///
     /// dnf, yum, zypper and snap do not: a package manager that owns only
@@ -220,7 +229,7 @@ pub fn execute_removal(
     for cmd in checked_removal_cmds(backend, packages, opts)? {
         cmd.run()?;
     }
-    Ok(())
+    backend.verify_removal(packages)
 }
 
 /// Execute a removal and return what the package manager printed.
@@ -243,6 +252,7 @@ pub fn execute_removal_captured(
             log.push_str(&out);
         }
     }
+    backend.verify_removal(packages)?;
     Ok(log)
 }
 
@@ -264,5 +274,50 @@ where
     for cmd in checked_removal_cmds(backend, packages, opts)? {
         cmd.run_streaming(&mut on_line)?;
     }
-    Ok(())
+    backend.verify_removal(packages)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A manager that exits 0 but keeps the package, like apk does when
+    /// another package depends on it.
+    struct SilentRefusal;
+
+    impl Backend for SilentRefusal {
+        fn id(&self) -> &'static str {
+            "fake"
+        }
+
+        fn label(&self) -> &'static str {
+            "Fake"
+        }
+
+        fn available(&self) -> bool {
+            true
+        }
+
+        fn list(&self) -> Result<Vec<Package>, String> {
+            Ok(Vec::new())
+        }
+
+        fn remove_cmds(&self, _pkg: &Package, _opts: RemoveOpts) -> Vec<Cmd> {
+            vec![Cmd::new("true", &[] as &[&str], false)]
+        }
+
+        fn verify_removal(&self, _packages: &[Package]) -> Result<(), String> {
+            Err("the package manager kept it".to_string())
+        }
+    }
+
+    #[test]
+    fn a_silent_refusal_is_not_reported_as_a_removal() {
+        let packages = vec![Package::new("fake", "example")];
+        let opts = RemoveOpts::default();
+
+        assert!(execute_removal(&SilentRefusal, &packages, opts).is_err());
+        assert!(execute_removal_captured(&SilentRefusal, &packages, opts).is_err());
+        assert!(execute_removal_streaming(&SilentRefusal, &packages, opts, |_| {}).is_err());
+    }
 }
