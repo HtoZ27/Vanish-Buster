@@ -1,18 +1,18 @@
 [package]
-name = "uninst-gui"
+name = "vanish-buster-gui"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.70"
-description = "Graphical interface of the uninst uninstaller, built with Raven"
+description = "Graphical interface of VanishBuster, built with Raven"
 license = "MIT"
 
 [[bin]]
-name = "uninst-gui"
+name = "vanish-buster-gui"
 path = "src/main.rs"
 
 [dependencies]
 # The engine: package managers, safety rules, removal.
-uninst-core = { path = ".." }
+vanish-buster-core = { path = ".." }
 # The Raven bindings of the vendored C library (not published on crates.io).
 # The crate is called "raven-gui" but its library is "raven".
 raven = { path = "../vendor/raven/bindings/rust", package = "raven-gui" }

@@ -1,17 +1,17 @@
 [package]
-name = "uninst-core"
+name = "vanish-buster-core"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.70"
-description = "A lightweight unified uninstaller for Linux package ecosystems"
+description = "VanishBuster — a lightweight unified uninstaller for Linux package ecosystems"
 license = "MIT"
 
 [lib]
-name = "uninst_core"
+name = "vanish_buster_core"
 path = "src/lib.rs"
 
 [[bin]]
-name = "uninst"
+name = "vanish-buster"
 path = "src/main.rs"
 
 # Zero dependencies on purpose: the engine must stay self-contained,

@@ -126,7 +126,7 @@ fn stored_transaction(
         .unwrap_or(0);
     let sequence = COUNTER.fetch_add(1, Ordering::Relaxed);
     let store = std::env::temp_dir().join(format!(
-        "uninst-dnf-{}-{}-{}",
+        "vanish-buster-dnf-{}-{}-{}",
         std::process::id(),
         stamp,
         sequence

@@ -142,7 +142,7 @@ fn look_is_glass(look: RLook) -> bool {
 
 /// The head of the theme: the colors and the surfaces of one approach.
 const HEAD_DARK: &str = r##"
-<Theme Name="Uninstaller" Accent="#27B764">
+<Theme Name="VanishBuster" Accent="#27B764">
     <Colors
         Window="#121821"
         Panel="#1C2632"
@@ -211,7 +211,7 @@ const HEAD_DARK: &str = r##"
 
 /// The same, in the light ones: paper instead of slate.
 const HEAD_LIGHT: &str = r##"
-<Theme Name="Uninstaller" Accent="#1E9E52">
+<Theme Name="VanishBuster" Accent="#1E9E52">
     <Colors
         Window="#E9EDF2"
         Panel="#FFFFFF"
@@ -332,7 +332,7 @@ const GLASS_SOLID: &str = r##"
 /// looks copy one another. The tints of the pills and the boxes are alphas
 /// of black, which sit well on a dark palette and on a light one.
 const PLAIN: &str = r##"
-<Theme Name="Uninstaller">
+<Theme Name="VanishBuster">
 
     <!-- the list and the table float inside a card: no box of their own, so
          the card keeps the corners -->
@@ -465,7 +465,7 @@ fn load(look: RLook) {
     let given = unsafe { Rtheme_load_from_memory(xml.as_ptr() as *const c_char, xml.len()) };
     let given = unsafe { text(given) };
     if given.is_empty() {
-        eprintln!("uninst-gui: the theme was not read");
+        eprintln!("vanish-buster-gui: the theme was not read");
         return;
     }
     let used = cstr(&given);

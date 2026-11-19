@@ -305,7 +305,15 @@ impl Cmd {
             Ok(())
         } else {
             let code = status.code().unwrap_or(-1);
-            Err(format!("{} exited with status {code}", self.program))
+            // A dismissal of the password dialog is not a failure of the
+            // package manager: say what actually happened.
+            if program == "pkexec" && code == 126 {
+                Err("the removal was cancelled: no password was given".to_string())
+            } else if program == "pkexec" && code == 127 {
+                Err("authorization failed: the removal did not run".to_string())
+            } else {
+                Err(format!("{program} exited with status {code}"))
+            }
         }
     }
 }

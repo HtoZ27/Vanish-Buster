@@ -12,8 +12,8 @@ use std::os::raw::c_char;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use raven::{cstr, Rget_layout_direction, Rid, Rlabel_set_text, R_DIRECTION_RTL};
-use uninst_core::backends::Backend;
-use uninst_core::pkg::Package;
+use vanish_buster_core::backends::Backend;
+use vanish_buster_core::pkg::Package;
 
 /// What the program is doing at the moment.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -63,8 +63,8 @@ pub enum KindFilter {
 }
 
 /// The kind of a package, as the core tells it.
-pub fn package_kind(package: &Package) -> uninst_core::safety::Kind {
-    uninst_core::safety::kind(package)
+pub fn package_kind(package: &Package) -> vanish_buster_core::safety::Kind {
+    vanish_buster_core::safety::kind(package)
 }
 
 /// True when the package is installed for the user alone.
@@ -257,6 +257,7 @@ impl AppState {
 pub struct Ui {
     pub window: Rid,
     pub main: Rid,
+    pub brand: Rid,
     pub table: Rid,
     pub search: Rid,
     pub status: Rid,
@@ -364,8 +365,8 @@ pub struct KindStyle {
 }
 
 /// The mark, the name and the color of a kind of package.
-pub fn kind_style(kind: uninst_core::safety::Kind) -> KindStyle {
-    use uninst_core::safety::Kind;
+pub fn kind_style(kind: vanish_buster_core::safety::Kind) -> KindStyle {
+    use vanish_buster_core::safety::Kind;
     let (symbol, key, color): (&'static str, &'static str, [f32; 4]) = match kind {
         Kind::Essential => ("\u{2716}", "kind.essential", hex_color(0xE8636F)),
         Kind::Application => ("\u{2605}", "kind.application", hex_color(0x3E9E6C)),
@@ -377,7 +378,7 @@ pub fn kind_style(kind: uninst_core::safety::Kind) -> KindStyle {
 }
 
 /// The name of a kind of package, in the language of the interface.
-pub fn kind_label(kind: uninst_core::safety::Kind) -> &'static str {
+pub fn kind_label(kind: vanish_buster_core::safety::Kind) -> &'static str {
     crate::i18n::get(kind_style(kind).key)
 }
 
@@ -556,27 +557,27 @@ impl Filters {
         match self.kind {
             KindFilter::Any => {}
             KindFilter::Application => {
-                if package_kind(package) != uninst_core::safety::Kind::Application {
+                if package_kind(package) != vanish_buster_core::safety::Kind::Application {
                     return false;
                 }
             }
             KindFilter::Driver => {
-                if package_kind(package) != uninst_core::safety::Kind::Driver {
+                if package_kind(package) != vanish_buster_core::safety::Kind::Driver {
                     return false;
                 }
             }
             KindFilter::Library => {
-                if package_kind(package) != uninst_core::safety::Kind::Library {
+                if package_kind(package) != vanish_buster_core::safety::Kind::Library {
                     return false;
                 }
             }
             KindFilter::Dependency => {
-                if package_kind(package) != uninst_core::safety::Kind::Dependency {
+                if package_kind(package) != vanish_buster_core::safety::Kind::Dependency {
                     return false;
                 }
             }
             KindFilter::Essential => {
-                if package_kind(package) != uninst_core::safety::Kind::Essential {
+                if package_kind(package) != vanish_buster_core::safety::Kind::Essential {
                     return false;
                 }
             }
@@ -635,11 +636,11 @@ pub fn counts_by_kind(state: &AppState) -> [usize; 5] {
             continue;
         }
         let place = match package_kind(package) {
-            uninst_core::safety::Kind::Application => 0,
-            uninst_core::safety::Kind::Driver => 1,
-            uninst_core::safety::Kind::Library => 2,
-            uninst_core::safety::Kind::Dependency => 3,
-            uninst_core::safety::Kind::Essential => 4,
+            vanish_buster_core::safety::Kind::Application => 0,
+            vanish_buster_core::safety::Kind::Driver => 1,
+            vanish_buster_core::safety::Kind::Library => 2,
+            vanish_buster_core::safety::Kind::Dependency => 3,
+            vanish_buster_core::safety::Kind::Essential => 4,
         };
         counts[place] += 1;
     }
@@ -736,7 +737,7 @@ pub fn rebuild(state: &mut AppState) {
                 // The kind of the package: the system, the libraries, the
                 // dependencies, or the programs.
                 format!("{} {}", kind_style.symbol, kind_label(kind)),
-                uninst_core::ui::human_size(package.size_kb),
+                vanish_buster_core::ui::human_size(package.size_kb),
                 package.description.clone(),
             ]
         })
@@ -747,11 +748,11 @@ pub fn rebuild(state: &mut AppState) {
 /// system needs come first, so that they are never lost in the list.
 fn kind_rank(package: &Package) -> u8 {
     match package_kind(package) {
-        uninst_core::safety::Kind::Essential => 0,
-        uninst_core::safety::Kind::Application => 1,
-        uninst_core::safety::Kind::Driver => 2,
-        uninst_core::safety::Kind::Library => 3,
-        uninst_core::safety::Kind::Dependency => 4,
+        vanish_buster_core::safety::Kind::Essential => 0,
+        vanish_buster_core::safety::Kind::Application => 1,
+        vanish_buster_core::safety::Kind::Driver => 2,
+        vanish_buster_core::safety::Kind::Library => 3,
+        vanish_buster_core::safety::Kind::Dependency => 4,
     }
 }
 
@@ -798,7 +799,7 @@ mod tests {
     /// the window expects.
     #[test]
     fn every_package_manager_has_a_source_of_its_own() {
-        for backend in uninst_core::backends::all() {
+        for backend in vanish_buster_core::backends::all() {
             let id = backend.id();
             let style = source_style(id);
             assert_ne!(style.key, "source.other", "{id} falls into Other");

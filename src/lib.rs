@@ -1,4 +1,4 @@
-//! uninst-core — the engine behind the graphical uninstaller.
+//! vanish-buster-core — the engine behind the graphical uninstaller.
 //!
 //! The crate is deliberately free of any user interface dependency: it only
 //! knows how to discover package managers, read the inventory they keep and

@@ -10,7 +10,7 @@
 //! is found it is drawn over the card of the details; when there is none,
 //! the card keeps the first letter of the name, which always works.
 
-use uninst_core::pkg::Package;
+use vanish_buster_core::pkg::Package;
 
 /// The icon of a package, or nothing when it has none.
 ///
@@ -37,7 +37,7 @@ pub fn icon_of(package: &Package) -> Option<String> {
 /// desktop, its `Icon=` is read, and the icon is looked for where the themes
 /// of icons keep it.
 fn icon_from_dpkg(name: &str) -> Option<String> {
-    let files = uninst_core::proc::capture("dpkg", &["-L", name]).ok()?;
+    let files = vanish_buster_core::proc::capture("dpkg", &["-L", name]).ok()?;
     for line in files.lines() {
         let line = line.trim();
         if !line.ends_with(".desktop") {
@@ -57,10 +57,10 @@ fn icon_from_dpkg(name: &str) -> Option<String> {
 
 /// The icon of a package of rpm, read in the list of its files.
 fn icon_from_rpm(name: &str) -> Option<String> {
-    if uninst_core::proc::which("rpm").is_none() {
+    if vanish_buster_core::proc::which("rpm").is_none() {
         return None;
     }
-    let files = uninst_core::proc::capture("rpm", &["-ql", name]).ok()?;
+    let files = vanish_buster_core::proc::capture("rpm", &["-ql", name]).ok()?;
     for line in files.lines() {
         let line = line.trim();
         if !line.ends_with(".desktop") {
@@ -83,10 +83,10 @@ fn icon_from_rpm(name: &str) -> Option<String> {
 /// The desktop files of Arch live in the package and carry the icon of the
 /// theme that will draw it, in the name of the application.
 fn icon_from_pacman(name: &str) -> Option<String> {
-    if uninst_core::proc::which("pacman").is_none() {
+    if vanish_buster_core::proc::which("pacman").is_none() {
         return None;
     }
-    if let Ok(files) = uninst_core::proc::capture("pacman", &["-Ql", name]) {
+    if let Ok(files) = vanish_buster_core::proc::capture("pacman", &["-Ql", name]) {
         for line in files.lines() {
             let line = line.trim();
             if !line.ends_with(".desktop") {

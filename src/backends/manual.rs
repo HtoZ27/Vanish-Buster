@@ -450,7 +450,7 @@ mod tests {
 
     impl Temp {
         fn new(name: &str) -> Temp {
-            let path = std::env::temp_dir().join(format!("uninst-test-{name}"));
+            let path = std::env::temp_dir().join(format!("vanish-buster-test-{name}"));
             let _ = std::fs::remove_dir_all(&path);
             std::fs::create_dir_all(&path).expect("the folder of the test");
             Temp(path)

@@ -21,7 +21,7 @@ use raven::*;
 /// other. The test harness gives a thread of its own to every test, so the
 /// checks are gathered in one test that calls them in turn.
 fn with_library<F: FnOnce()>(work: F) {
-    let name = cstr("uninst-test");
+    let name = cstr("vanish-buster-test");
     let mut desc: RInitDesc = unsafe { std::mem::zeroed() };
     desc.backend = R_BACKEND_NULL;
     desc.headless = 1;
@@ -69,7 +69,7 @@ struct FakeBackend {
     label: &'static str,
 }
 
-impl uninst_core::backends::Backend for FakeBackend {
+impl vanish_buster_core::backends::Backend for FakeBackend {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -79,24 +79,24 @@ impl uninst_core::backends::Backend for FakeBackend {
     fn available(&self) -> bool {
         true
     }
-    fn list(&self) -> Result<Vec<uninst_core::pkg::Package>, String> {
+    fn list(&self) -> Result<Vec<vanish_buster_core::pkg::Package>, String> {
         Ok(Vec::new())
     }
     fn remove_cmds(
         &self,
-        _pkg: &uninst_core::pkg::Package,
-        _opts: uninst_core::pkg::RemoveOpts,
-    ) -> Vec<uninst_core::proc::Cmd> {
+        _pkg: &vanish_buster_core::pkg::Package,
+        _opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Vec<vanish_buster_core::proc::Cmd> {
         Vec::new()
     }
     fn removal_preview(
         &self,
-        packages: &[uninst_core::pkg::Package],
-        _opts: uninst_core::pkg::RemoveOpts,
-    ) -> Result<uninst_core::backends::RemovalPreview, String> {
+        packages: &[vanish_buster_core::pkg::Package],
+        _opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Result<vanish_buster_core::backends::RemovalPreview, String> {
         // The question of the tests needs a command to show, as a package
         // manager that can answer would give one.
-        Ok(uninst_core::backends::RemovalPreview {
+        Ok(vanish_buster_core::backends::RemovalPreview {
             commands: packages
                 .iter()
                 .map(|package| format!("remove {}", package.name))
@@ -145,15 +145,16 @@ fn the_numbers_of_the_sources_are_the_numbers_of_the_list() {
             guard.kind = crate::state::KindFilter::Any;
             guard.selected = None;
             guard.checked.clear();
-            let mut first = uninst_core::pkg::Package::new("apt", "tuxpaint");
+            let mut first = vanish_buster_core::pkg::Package::new("apt", "tuxpaint");
             first.description = "a program".to_string();
-            let mut second = uninst_core::pkg::Package::new("apt", "libexample6");
+            let mut second = vanish_buster_core::pkg::Package::new("apt", "libexample6");
             second.description = "a library".to_string();
-            let mut third = uninst_core::pkg::Package::new("flatpak", "org.gnome.Calculator");
+            let mut third =
+                vanish_buster_core::pkg::Package::new("flatpak", "org.gnome.Calculator");
             third.description = "a program".to_string();
-            let mut fourth = uninst_core::pkg::Package::new("apt", "bash");
+            let mut fourth = vanish_buster_core::pkg::Package::new("apt", "bash");
             fourth.description = "the shell".to_string();
-            fourth.protection = Some(uninst_core::pkg::Protection::Critical);
+            fourth.protection = Some(vanish_buster_core::pkg::Protection::Critical);
             fourth.protected_reason = Some("the system needs it".to_string());
             guard.packages = vec![first, second, third, fourth];
             crate::state::rebuild(&mut guard);
@@ -522,9 +523,9 @@ fn fake_packages() {
     guard.selected = None;
     guard.checked.clear();
     guard.packages = vec![
-        uninst_core::pkg::Package::new("apt", "tuxpaint"),
-        uninst_core::pkg::Package::new("apt", "firefox"),
-        uninst_core::pkg::Package::new("flatpak", "org.gnome.Calculator"),
+        vanish_buster_core::pkg::Package::new("apt", "tuxpaint"),
+        vanish_buster_core::pkg::Package::new("apt", "firefox"),
+        vanish_buster_core::pkg::Package::new("flatpak", "org.gnome.Calculator"),
     ];
     for package in guard.packages.iter_mut() {
         package.version = "1.0".to_string();
@@ -654,7 +655,7 @@ fn the_boxes_of_the_packages_the_system_needs_are_ticked_too() {
         // nothing is removed.
         {
             let mut guard = crate::state::state().lock().unwrap();
-            guard.packages[0].protection = Some(uninst_core::pkg::Protection::Critical);
+            guard.packages[0].protection = Some(vanish_buster_core::pkg::Protection::Critical);
             guard.packages[0].protected_reason = Some("the system needs it".to_string());
             let package = guard.packages[0].clone();
             guard.toggle_checked(&package);
@@ -688,7 +689,7 @@ fn a_library_can_be_removed_after_a_warning() {
         // The first package of the test is a library.
         {
             let mut guard = crate::state::state().lock().unwrap();
-            guard.packages[0].protection = Some(uninst_core::pkg::Protection::Library);
+            guard.packages[0].protection = Some(vanish_buster_core::pkg::Protection::Library);
             guard.packages[0].protected_reason = Some("'tuxpaint' is a shared library".to_string());
             let package = guard.packages[0].clone();
             assert!(!package.is_protected(), "a library must stay removable");

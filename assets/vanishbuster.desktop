@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VanishBuster
+GenericName=Uninstaller
+Comment=Uninstaller app for Linux
+Exec=vanish-buster-gui
+Icon=vanishbuster
+Terminal=false
+Categories=System;PackageManager;
+Keywords=uninstall;remove;package;packages;linux;
+StartupWMClass=vanish-buster

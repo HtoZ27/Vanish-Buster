@@ -29,6 +29,7 @@ pub const WINDOW_XML: &str = r##"
                  the buttons of the program. It takes the color of the
                  window: no surface of its own -->
             <HeaderBar Name="header" Buttons="All" Background="false" Title="" TitleAlign="Left">
+                <Image Name="brand" Width="22" Height="22" CornerRadius="5" Slot.VAlign="Center"/>
                 <Label Name="app_name" Class="title" Text="@app.title" TextSize="15"/>
                 <TextInput Name="search" Placeholder="@toolbar.search.ph" Width="280"/>
                 <Spacer Slot.Fill="1"/>

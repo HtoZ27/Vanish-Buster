@@ -7,13 +7,13 @@ name = "raven-gui"
 version = "0.2.2"
 
 [[package]]
-name = "uninst-core"
+name = "vanish-buster-core"
 version = "0.1.0"
 
 [[package]]
-name = "uninst-gui"
+name = "vanish-buster-gui"
 version = "0.1.0"
 dependencies = [
  "raven-gui",
- "uninst-core",
+ "vanish-buster-core",
 ]

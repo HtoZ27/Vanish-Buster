@@ -9,7 +9,7 @@
 //! a package) are taken from the same table with [`get`].
 
 use raven::{cstr, Rlocale_set_text};
-use uninst_core::ui;
+use vanish_buster_core::ui;
 
 /// One translated text.
 pub struct Entry {
@@ -25,8 +25,8 @@ pub struct Entry {
 pub const STRINGS: &[Entry] = &[
     Entry {
         key: "app.title",
-        en: "Uninstaller",
-        ar: "برنامج إزالة الحزم",
+        en: "VanishBuster",
+        ar: "VanishBuster",
     },
     Entry {
         key: "toolbar.search",

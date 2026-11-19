@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn a_folder_is_at_least_as_big_as_its_files() {
-        let folder = std::env::temp_dir().join("uninst-disk-test");
+        let folder = std::env::temp_dir().join("vanish-buster-disk-test");
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let file = folder.join("one");
@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn a_package_with_a_path_can_be_measured() {
-        let file = std::env::temp_dir().join("uninst-disk-one");
+        let file = std::env::temp_dir().join("vanish-buster-disk-one");
         std::fs::write(&file, vec![0u8; 8 * 1024]).unwrap();
         let mut package = Package::new("appimage", "one");
         package.path = Some(file.to_string_lossy().to_string());

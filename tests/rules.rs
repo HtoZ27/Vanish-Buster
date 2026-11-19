@@ -3,8 +3,8 @@
 //! They run alone, without a window and without the system: the folders they
 //! need are made in a temporary directory of the test.
 
-use uninst_core::pkg::Package;
-use uninst_core::safety::{looks_like_app, protection_reason, validate_package_name};
+use vanish_buster_core::pkg::Package;
+use vanish_buster_core::safety::{looks_like_app, protection_reason, validate_package_name};
 
 #[test]
 fn a_program_installed_by_hand_is_an_application() {

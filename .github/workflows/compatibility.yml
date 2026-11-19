@@ -75,12 +75,34 @@ jobs:
 
       - name: Command line smoke test
         run: |
-          ./target/release/uninst --version
-          ./target/release/uninst backends --json
-          ./target/release/uninst list --json --backend appimage > /dev/null
+          ./target/release/vanish-buster --version
+          ./target/release/vanish-buster backends --json
+          ./target/release/vanish-buster list --json --backend appimage > /dev/null
 
       - name: Interface without a desktop
-        run: timeout 180 ./target/release/uninst-gui --headless --selftest
+        run: timeout 180 ./target/release/vanish-buster-gui --headless --selftest
+
+  alpine-gui:
+    name: Alpine (musl) GUI build
+    # The checkout action is a Node program and cannot run inside a musl
+    # container, so the build itself runs in Docker from the Ubuntu runner.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the engine and the interface on musl
+        run: |
+          docker run --rm \
+            -v "$PWD:/src" -w /src \
+            alpine:3.24 sh -c '
+              apk add --no-cache \
+                build-base cmake rust cargo pkgconf libstdc++-dev \
+                libx11-dev libxcb-dev libxext-dev libxrandr-dev \
+                libxi-dev libxcursor-dev vulkan-headers vulkan-loader-dev \
+                linux-headers &&
+              cargo build --release --workspace --locked &&
+              timeout 180 ./target/release/vanish-buster-gui --headless --selftest
+            '
 
   backends:
     name: ${{ matrix.name }}
@@ -132,26 +154,26 @@ jobs:
 
       - name: Build the engine
         shell: bash
-        run: cargo build --release --bin uninst --locked
+        run: cargo build --release --bin vanish-buster --locked
 
       - name: Find, preview and remove a real package
         shell: bash
         run: |
           set -euxo pipefail
-          ./target/release/uninst --version
-          ./target/release/uninst list --json > /tmp/before.json
+          ./target/release/vanish-buster --version
+          ./target/release/vanish-buster list --json > /tmp/before.json
           grep -F '"name":"sl"' /tmp/before.json
           grep -F '"backend":"${{ matrix.id }}"' /tmp/before.json
-          ./target/release/uninst info sl
-          ./target/release/uninst remove --dry-run -y sl
+          ./target/release/vanish-buster info sl
+          ./target/release/vanish-buster remove --dry-run -y sl
           # The dry run must have changed nothing.
           ${{ matrix.query }}
-          ./target/release/uninst remove -y sl
+          ./target/release/vanish-buster remove -y sl
           if ${{ matrix.query }} >/dev/null 2>&1; then
             echo "::error::${{ matrix.name }}: sl is still installed after the removal"
             exit 1
           fi
-          ./target/release/uninst list --json > /tmp/after.json
+          ./target/release/vanish-buster list --json > /tmp/after.json
           if grep -F '"name":"sl"' /tmp/after.json; then
             echo "::error::${{ matrix.name }}: sl is still listed after the removal"
             exit 1
@@ -173,27 +195,27 @@ jobs:
 
       - name: Build the engine
         shell: bash
-        run: cargo build --release --bin uninst --locked
+        run: cargo build --release --bin vanish-buster --locked
 
       - name: A self-contained application is found and removed
         shell: bash
         run: |
           set -euxo pipefail
           install -d "$HOME/Applications"
-          printf '#!/bin/sh\necho uninst test\n' > "$HOME/Applications/UninstTest.AppImage"
-          chmod +x "$HOME/Applications/UninstTest.AppImage"
+          printf '#!/bin/sh\necho vanish-buster test\n' > "$HOME/Applications/VanishBusterTest.AppImage"
+          chmod +x "$HOME/Applications/VanishBusterTest.AppImage"
 
-          ./target/release/uninst list --json --backend appimage > /tmp/appimage.json
-          grep -F '"name":"UninstTest.AppImage"' /tmp/appimage.json
+          ./target/release/vanish-buster list --json --backend appimage > /tmp/appimage.json
+          grep -F '"name":"VanishBusterTest.AppImage"' /tmp/appimage.json
           grep -F '"backend":"appimage"' /tmp/appimage.json
 
-          ./target/release/uninst remove --dry-run -y UninstTest.AppImage
-          test -f "$HOME/Applications/UninstTest.AppImage"
+          ./target/release/vanish-buster remove --dry-run -y VanishBusterTest.AppImage
+          test -f "$HOME/Applications/VanishBusterTest.AppImage"
 
-          ./target/release/uninst remove -y UninstTest.AppImage
-          test ! -e "$HOME/Applications/UninstTest.AppImage"
-          if ./target/release/uninst list --json --backend appimage \
-              | grep -F '"name":"UninstTest.AppImage"'; then
+          ./target/release/vanish-buster remove -y VanishBusterTest.AppImage
+          test ! -e "$HOME/Applications/VanishBusterTest.AppImage"
+          if ./target/release/vanish-buster list --json --backend appimage \
+              | grep -F '"name":"VanishBusterTest.AppImage"'; then
             echo "::error::the AppImage is still listed after the removal"
             exit 1
           fi

@@ -50,7 +50,7 @@ pub fn run(argv: &[String]) -> Result<i32, String> {
             Ok(0)
         }
         Command::Version => {
-            println!("uninst {VERSION}");
+            println!("vanish-buster {VERSION}");
             Ok(0)
         }
         Command::Backends => cmd_backends(&args.opts),
@@ -164,7 +164,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
         Some("clean") | Some("autoremove") => Command::Clean,
         Some("backends") | Some("env") => Command::Backends,
         // An unknown first word is treated as a package name, so that
-        // `uninst firefox` simply removes firefox.
+        // `vanish-buster firefox` simply removes firefox.
         Some(name) => {
             let mut names = vec![name.to_string()];
             names.extend(positional);
@@ -233,7 +233,7 @@ fn gather(backends: &[Box<dyn Backend>]) -> (Vec<Package>, Vec<String>) {
 /// Find packages matching a user supplied name.
 ///
 /// An exact name, display name or removal identifier wins over a substring:
-/// `uninst info kernel` must show the kernel packages, not `kernel-core` and
+/// `vanish-buster info kernel` must show the kernel packages, not `kernel-core` and
 /// `kernel-modules`. The display name is `name.arch` for multilib packages, so
 /// the two rows can be chosen apart; the removal identifier is a NEVRA when
 /// two installed versions share a name.
@@ -966,22 +966,22 @@ fn packages_json(packages: &[Package]) -> String {
 /// Print the help text.
 fn print_help() {
     let title = ui::tr(
-        "uninst — a lightweight unified uninstaller for Linux",
-        "uninst — برنامج خفيف موحّد لإزالة البرامج على لينكس",
+        "VanishBuster — a lightweight unified uninstaller for Linux",
+        "VanishBuster — برنامج خفيف موحّد لإزالة البرامج على لينكس",
     );
     println!("{}", ui::bold_cyan(title));
     println!();
 
     let usage = ui::tr("USAGE", "الاستخدام");
     println!("{}", ui::bold(usage));
-    println!("  uninst                       interactive picker");
-    println!("  uninst list [filter]         list installed packages");
-    println!("  uninst search <query>        search installed packages");
-    println!("  uninst info <name>           show package details");
-    println!("  uninst remove <name>...      remove packages");
-    println!("  uninst purge <name>...       remove packages and their configuration");
-    println!("  uninst clean                 remove orphaned / unused packages");
-    println!("  uninst backends              show detected package ecosystems");
+    println!("  vanish-buster                       interactive picker");
+    println!("  vanish-buster list [filter]         list installed packages");
+    println!("  vanish-buster search <query>        search installed packages");
+    println!("  vanish-buster info <name>           show package details");
+    println!("  vanish-buster remove <name>...      remove packages");
+    println!("  vanish-buster purge <name>...       remove packages and their configuration");
+    println!("  vanish-buster clean                 remove orphaned / unused packages");
+    println!("  vanish-buster backends              show detected package ecosystems");
     println!();
 
     let opts = ui::tr("OPTIONS", "الخيارات");
@@ -1002,8 +1002,8 @@ fn print_help() {
     println!(
         "{}",
         ui::tr(
-            "A name that matches two installed versions or architectures is refused; use the exact identifier shown by `uninst info <name>`.",
-            "يُرفض الاسم الذي يطابق إصدارين أو معماريتين مثبتتين؛ استخدم المعرّف الدقيق الذي يعرضه `uninst info <name>`."
+            "A name that matches two installed versions or architectures is refused; use the exact identifier shown by `vanish-buster info <name>`.",
+            "يُرفض الاسم الذي يطابق إصدارين أو معماريتين مثبتتين؛ استخدم المعرّف الدقيق الذي يعرضه `vanish-buster info <name>`."
         )
     );
     println!();

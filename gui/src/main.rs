@@ -22,8 +22,8 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use raven::*;
-use uninst_core::backends;
-use uninst_core::pkg::{Package, RemoveOpts};
+use vanish_buster_core::backends;
+use vanish_buster_core::pkg::{Package, RemoveOpts};
 
 use progress::{phase_of, Run};
 use state::{Job, Pending, Ui};
@@ -71,8 +71,8 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
-                        "uninst-gui — the graphical interface of the uninstaller\n\n\
-                         Usage: uninst-gui [options]\n\n\
+                        "VanishBuster — the graphical interface of the uninstaller\n\n\
+                         Usage: vanish-buster-gui [options]\n\n\
                          Options:\n  \
                          --lang <ar|en>  the language of the interface\n  \
                          --headless       run without a window (for the tests)\n  \
@@ -82,7 +82,7 @@ impl Options {
                     std::process::exit(0);
                 }
                 "--version" | "-V" => {
-                    println!("uninst-gui {}", env!("CARGO_PKG_VERSION"));
+                    println!("vanish-buster-gui {}", env!("CARGO_PKG_VERSION"));
                     std::process::exit(0);
                 }
                 other => return Err(format!("unknown option '{other}'")),
@@ -93,7 +93,7 @@ impl Options {
     }
 }
 
-/// When `UNINST_STATS` is asked for, a small thread prints the price of a
+/// When `VANISHBUSTER_STATS` is asked for, a small thread prints the price of a
 /// frame every half a second: how many frames passed since the last line,
 /// how long the layout, the paint and the render of the last one took, and
 /// how many backdrops of glass (the copies and blurs behind the parts that
@@ -117,7 +117,7 @@ unsafe extern "C" fn read_stats(user_data: *mut c_void) {
         state.armed = true;
         state.last_frame = stats.frame_index;
         eprintln!(
-            "uninst-gui: stats armed, window {}, frames {}",
+            "vanish-buster-gui: stats armed, window {}, frames {}",
             state.window, state.last_frame,
         );
         return;
@@ -128,7 +128,7 @@ unsafe extern "C" fn read_stats(user_data: *mut c_void) {
     let frames = stats.frame_index - state.last_frame;
     state.last_frame = stats.frame_index;
     eprintln!(
-        "uninst-gui: stats {:.0} f/s paint {:.1} ms render {:.1} ms \
+        "vanish-buster-gui: stats {:.0} f/s paint {:.1} ms render {:.1} ms \
          layout {:.1} ms backdrops {} drawcalls {} instances {}",
         frames as f64 / 0.5,
         stats.paint_ms,
@@ -140,12 +140,12 @@ unsafe extern "C" fn read_stats(user_data: *mut c_void) {
     );
 }
 
-/// Numbers of the paint, only when UNINST_STATS is set. The reads happen on
+/// Numbers of the paint, only when VANISHBUSTER_STATS is set. The reads happen on
 /// the UI thread (the window API of Raven refuses other threads with
 /// R_ERROR_WRONG_THREAD): a plain thread sleeps and drops a task that reads.
 fn start_stats_sampler(window: Rid) {
     use std::time::Duration;
-    if std::env::var_os("UNINST_STATS").is_none() {
+    if std::env::var_os("VANISHBUSTER_STATS").is_none() {
         return;
     }
     // The state is passed as a plain number so that it crosses the thread
@@ -167,17 +167,17 @@ fn main() -> ExitCode {
     let options = match Options::parse(&args) {
         Ok(options) => options,
         Err(message) => {
-            eprintln!("uninst-gui: {message}");
+            eprintln!("vanish-buster-gui: {message}");
             return ExitCode::from(1);
         }
     };
 
     // A window has no terminal where sudo could ask for the password: the
     // dialog of polkit is the way to get administrator rights.
-    uninst_core::proc::set_prefer_pkexec(true);
+    vanish_buster_core::proc::set_prefer_pkexec(true);
 
     // Start Raven.
-    let app_name = cstr("uninst");
+    let app_name = cstr("vanish-buster");
     let mut desc: RInitDesc = unsafe { std::mem::zeroed() };
     desc.backend = if options.headless {
         R_BACKEND_NULL
@@ -187,7 +187,7 @@ fn main() -> ExitCode {
     desc.headless = options.headless as i32;
     desc.app_name = app_name.as_ptr();
     if unsafe { Rinit_ex(&desc) } == 0 {
-        eprintln!("uninst-gui: the graphical library could not start");
+        eprintln!("vanish-buster-gui: the graphical library could not start");
         return ExitCode::from(1);
     }
 
@@ -206,16 +206,19 @@ fn main() -> ExitCode {
             }
         }
     };
-    uninst_core::ui::init_lang(Some(&language));
+    vanish_buster_core::ui::init_lang(Some(&language));
     unsafe { Rlocale_set_language(cstr(&language).as_ptr()) };
 
     // The window.
     let window = build_app_window();
     if window == R_INVALID_ID {
-        eprintln!("uninst-gui: the window could not be built");
+        eprintln!("vanish-buster-gui: the window could not be built");
         unsafe { Rshutdown() };
         return ExitCode::from(1);
     }
+    // The mark of the program: the glass square of the artwork, in the
+    // header and in the icon of the window.
+    apply_brand(window);
     // The window wants the color that the theme gives to the background:
     // the look is laid once over it, with its color of the window. The
     // program opens on the dark glass of Raven, the look of the program.
@@ -274,6 +277,40 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Put the logo of VanishBuster in the header and in the icon of the window.
+///
+/// The picture is embedded in the binary, so the program looks the same
+/// whatever folder it is started from. One decode gives the pixels of the
+/// icon of the window; the same bytes give the texture of the header.
+fn apply_brand(window: Rid) {
+    const ICON: &[u8] = include_bytes!("../../assets/icons/vanishbuster-256.png");
+    let ui = state::ui();
+
+    let texture =
+        unsafe { Rtexture_create(ICON.as_ptr() as *const std::os::raw::c_char, ICON.len()) };
+    if texture != R_INVALID_ID {
+        unsafe { Rimage_set_texture(ui.brand, texture) };
+    }
+
+    let mut width = 0;
+    let mut height = 0;
+    let pixels = unsafe {
+        Rimage_decode(
+            ICON.as_ptr() as *const c_void,
+            ICON.len(),
+            &mut width,
+            &mut height,
+        )
+    };
+    if pixels.is_null() || width <= 0 || height <= 0 {
+        return;
+    }
+    unsafe {
+        Rwindow_set_icon(window, pixels, width, height);
+        Rpixels_free(pixels);
+    }
+}
+
 /// Build the window of the program and prepare it.
 ///
 /// The window comes from the XML of `layout.rs`, the texts of the two
@@ -289,6 +326,7 @@ fn build_app_window() -> Rid {
     let ui = Ui {
         window,
         main: widget_find(window, "main"),
+        brand: widget_find(window, "brand"),
         table: widget_find(window, "table"),
         search: widget_find(window, "search"),
         status: widget_find(window, "status"),
@@ -366,11 +404,11 @@ fn selftest() {
         println!("right to left: {}", state::is_rtl());
         // The kinds of the packages: how many of each there are.
         for kind in [
-            uninst_core::safety::Kind::Application,
-            uninst_core::safety::Kind::Driver,
-            uninst_core::safety::Kind::Library,
-            uninst_core::safety::Kind::Dependency,
-            uninst_core::safety::Kind::Essential,
+            vanish_buster_core::safety::Kind::Application,
+            vanish_buster_core::safety::Kind::Driver,
+            vanish_buster_core::safety::Kind::Library,
+            vanish_buster_core::safety::Kind::Dependency,
+            vanish_buster_core::safety::Kind::Essential,
         ] {
             println!(
                 "kind {:>11}: {} packages",
@@ -699,7 +737,7 @@ unsafe extern "C" fn on_language_changed(
     _user_data: *mut c_void,
 ) {
     let code = unsafe { text(language) };
-    uninst_core::ui::init_lang(Some(&code));
+    vanish_buster_core::ui::init_lang(Some(&code));
     // The texts are the texts of the cells: the list is built again, or it
     // keeps the words of the language that was left behind.
     {
@@ -798,7 +836,7 @@ fn reload_packages(announce: bool) {
 
         let mut packages: Vec<Package> = Vec::new();
         let mut warnings: Vec<String> = Vec::new();
-        let mut returned: Vec<Box<dyn uninst_core::backends::Backend>> = Vec::new();
+        let mut returned: Vec<Box<dyn vanish_buster_core::backends::Backend>> = Vec::new();
         let mut answered = 0usize;
         while answered < total {
             let message = match receiver.recv() {
@@ -872,7 +910,7 @@ fn reload_packages(announce: bool) {
 /// carries the warning instead.
 fn refusal_message(package: &Package) -> String {
     match package.protection {
-        Some(uninst_core::pkg::Protection::Critical) => {
+        Some(vanish_buster_core::pkg::Protection::Critical) => {
             i18n::get("error.essential").replace("{}", &package.name)
         }
         _ => i18n::get("status.protected").to_string(),
@@ -1110,7 +1148,8 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             };
             state::set_text(ui.confirm_body, &body);
             let freed_text = if freed_kb > 0 {
-                i18n::get("confirm.frees").replace("{size}", &uninst_core::ui::human_size(freed_kb))
+                i18n::get("confirm.frees")
+                    .replace("{size}", &vanish_buster_core::ui::human_size(freed_kb))
             } else {
                 String::new()
             };
@@ -1182,7 +1221,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             // takes the decision, and the card says what it may cost.
             let risky = packages
                 .iter()
-                .filter(|package| uninst_core::safety::removal_warning(package).is_some())
+                .filter(|package| vanish_buster_core::safety::removal_warning(package).is_some())
                 .count();
             if risky > 0 {
                 if !warning.is_empty() {
@@ -1266,7 +1305,7 @@ fn estimate_freed_kb(package: &Package) -> u64 {
     if package.size_kb > 0 {
         package.size_kb
     } else {
-        uninst_core::disk::usage_kb(package).unwrap_or(0)
+        vanish_buster_core::disk::usage_kb(package).unwrap_or(0)
     }
 }
 
@@ -1426,7 +1465,7 @@ fn refresh_sources() {
     let (total, counts, kinds, old_count, old_kb) = {
         let guard = state::state().lock().unwrap();
         let (total, counts) = state::counts_by_source(&guard);
-        let old = uninst_core::kernels::old_packages(&guard.packages);
+        let old = vanish_buster_core::kernels::old_packages(&guard.packages);
         (
             total,
             counts,
@@ -1478,7 +1517,7 @@ fn refresh_sources() {
             "{}   {} \u{00B7} \u{2066}{}\u{2069}",
             i18n::get("action.old_kernels"),
             old_count,
-            uninst_core::ui::human_size(old_kb)
+            vanish_buster_core::ui::human_size(old_kb)
         )
     } else {
         i18n::get("action.old_kernels").to_string()
@@ -1499,7 +1538,7 @@ fn refresh_sources() {
 fn request_clean_kernels() {
     let packages = {
         let guard = state::state().lock().unwrap();
-        uninst_core::kernels::old_packages(&guard.packages)
+        vanish_buster_core::kernels::old_packages(&guard.packages)
     };
     if packages.is_empty() {
         set_status(i18n::get("status.no_kernels").to_string());
@@ -1728,7 +1767,11 @@ fn confirm_pending() {
                     }
                 }
                 Err(error) => {
+                    // A zero fraction means that the bar is put away, and that
+                    // the work is over: the window must not stay busy after a
+                    // failure, or every later removal and reload is refused.
                     set_progress(0.0, i18n::get("error.failed"), "");
+                    set_busy(false);
                     set_status(error);
                 }
             }
@@ -1859,9 +1902,9 @@ fn refresh_theme_menu(data: &ThemeMenuData) {
 
 /// Change the language of the interface.
 fn toggle_language() {
-    let arabic = uninst_core::ui::is_arabic();
+    let arabic = vanish_buster_core::ui::is_arabic();
     let code = if arabic { "en" } else { "ar" };
-    uninst_core::ui::init_lang(Some(code));
+    vanish_buster_core::ui::init_lang(Some(code));
     unsafe { Rlocale_set_language(cstr(code).as_ptr()) };
     // The texts of the menu of the themes live in this table too.
     if let Some(data) = THEME_MENU.get() {
@@ -1970,7 +2013,7 @@ fn refresh_title() {
 /// The button of the language shows the other language.
 fn refresh_language_button() {
     let ui = state::ui();
-    let text = if uninst_core::ui::is_arabic() {
+    let text = if vanish_buster_core::ui::is_arabic() {
         i18n::get("lang.en")
     } else {
         i18n::get("lang.ar")
@@ -2081,7 +2124,7 @@ fn refresh_details() {
         &format!(
             "{}: {}",
             i18n::get("details.size"),
-            uninst_core::ui::human_size(package.size_kb)
+            vanish_buster_core::ui::human_size(package.size_kb)
         ),
     );
     state::set_text(
@@ -2114,9 +2157,9 @@ fn refresh_details() {
     state::set_text(ui.d_origin, &origin_text);
 
     let flag = match package.protection {
-        Some(uninst_core::pkg::Protection::Critical) => i18n::get("details.essential"),
-        Some(uninst_core::pkg::Protection::Library) => i18n::get("details.library"),
-        Some(uninst_core::pkg::Protection::Other) => i18n::get("details.running"),
+        Some(vanish_buster_core::pkg::Protection::Critical) => i18n::get("details.essential"),
+        Some(vanish_buster_core::pkg::Protection::Library) => i18n::get("details.library"),
+        Some(vanish_buster_core::pkg::Protection::Other) => i18n::get("details.running"),
         None if package.auto => i18n::get("details.dependency"),
         None => i18n::get("details.application"),
     };
@@ -2213,7 +2256,7 @@ fn show_disk_usage(package: &Package) {
         if !still_selected(&wanted) {
             return;
         }
-        let Some(size) = uninst_core::disk::usage_kb(&package) else {
+        let Some(size) = vanish_buster_core::disk::usage_kb(&package) else {
             return;
         };
         if size == 0 {
@@ -2234,7 +2277,7 @@ fn disk_text(size: u64) -> String {
     format!(
         "{}: {}",
         i18n::get("details.disk"),
-        uninst_core::ui::human_size(size)
+        vanish_buster_core::ui::human_size(size)
     )
 }
 

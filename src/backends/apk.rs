@@ -183,15 +183,20 @@ mod tests {
     #[test]
     fn one_command_removes_every_chosen_package() {
         let packages = vec![
-            Package::new("apk", "uninsttest-a"),
-            Package::new("apk", "uninsttest-b"),
-            Package::new("apk", "uninsttest-c"),
+            Package::new("apk", "vanishbustertest-a"),
+            Package::new("apk", "vanishbustertest-b"),
+            Package::new("apk", "vanishbustertest-c"),
         ];
         let commands = remove_cmds_for(&packages, RemoveOpts::default());
         assert_eq!(commands.len(), 1);
         assert_eq!(
             commands[0].args,
-            vec!["del", "uninsttest-a", "uninsttest-b", "uninsttest-c"]
+            vec![
+                "del",
+                "vanishbustertest-a",
+                "vanishbustertest-b",
+                "vanishbustertest-c"
+            ]
         );
     }
 
