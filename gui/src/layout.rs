@@ -193,39 +193,45 @@ pub const WINDOW_XML: &str = r##"
             <Border Name="dialog" Class="dialog" Width="720" Padding="24"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="14">
-                    <HBox Spacing="14">
-                        <Border Name="confirm_badge" Class="badge" Width="46" Height="46">
-                            <Label Name="confirm_badge_text" Class="badge-text danger-badge-text" TextSize="19" Text="!"
-                                   Slot.HAlign="Center" Slot.VAlign="Center"/>
-                        </Border>
-                        <VBox Slot.Fill="1" Spacing="4" Slot.VAlign="Center">
-                            <Label Name="confirm_title" Class="title" TextSize="19" Text="@confirm.title" Wrap="true"/>
-                            <Label Name="confirm_body" Class="row" Text="" Wrap="true"/>
-                            <Label Name="confirm_freed" Class="row" Text="" Wrap="true"/>
-                        </VBox>
-                    </HBox>
-                    <Separator/>
-                    <Label Class="eyebrow" Text="@confirm.selected"/>
-                    <ScrollBox Name="confirm_sim_box" MaxHeight="130">
-                        <VBox Spacing="3">
-                            <Label Name="confirm_sim" Class="row" Text="" Wrap="true"/>
+                    <!-- The warning can be many lines long. Keep the content scrollable
+                         so the footer buttons never move outside the window. -->
+                    <ScrollBox Name="confirm_content" MaxHeight="620">
+                        <VBox Spacing="14">
+                            <HBox Spacing="14">
+                                <Border Name="confirm_badge" Class="badge" Width="46" Height="46">
+                                    <Label Name="confirm_badge_text" Class="badge-text danger-badge-text" TextSize="19" Text="!"
+                                           Slot.HAlign="Center" Slot.VAlign="Center"/>
+                                </Border>
+                                <VBox Slot.Fill="1" Spacing="4" Slot.VAlign="Center">
+                                    <Label Name="confirm_title" Class="title" TextSize="19" Text="@confirm.title" Wrap="true"/>
+                                    <Label Name="confirm_body" Class="row" Text="" Wrap="true"/>
+                                    <Label Name="confirm_freed" Class="row" Text="" Wrap="true"/>
+                                </VBox>
+                            </HBox>
+                            <Separator/>
+                            <Label Class="eyebrow" Text="@confirm.selected"/>
+                            <ScrollBox Name="confirm_sim_box" MaxHeight="130">
+                                <VBox Spacing="3">
+                                    <Label Name="confirm_sim" Class="row" Text="" Wrap="true"/>
+                                </VBox>
+                            </ScrollBox>
+                            <Label Class="eyebrow" Text="@confirm.command"/>
+                            <Border Class="code" Padding="12">
+                                <ScrollBox Name="confirm_cmd_box" MaxHeight="190">
+                                    <VBox Spacing="3">
+                                        <Label Name="confirm_cmd" Class="path" Text="" Wrap="true"/>
+                                    </VBox>
+                                </ScrollBox>
+                            </Border>
+                            <Label Name="confirm_warn" Class="danger-badge-text" Text="" Wrap="true"
+                                   Visibility="Collapsed"/>
+                            <Separator/>
+                            <Label Name="confirm_cleanup" Class="eyebrow" Text="@confirm.cleanup"/>
+                            <Checkbox Name="confirm_deps" Text="@confirm.deps" OnChanged="app.confirm.deps"/>
+                            <Checkbox Name="confirm_purge" Text="@confirm.purge" OnChanged="app.confirm.purge"/>
+                            <Label Name="confirm_note" Class="row" Text="@confirm.note" Wrap="true"/>
                         </VBox>
                     </ScrollBox>
-                    <Label Class="eyebrow" Text="@confirm.command"/>
-                    <Border Class="code" Padding="12">
-                        <ScrollBox Name="confirm_cmd_box" MaxHeight="190">
-                            <VBox Spacing="3">
-                                <Label Name="confirm_cmd" Class="path" Text="" Wrap="true"/>
-                            </VBox>
-                        </ScrollBox>
-                    </Border>
-                    <Label Name="confirm_warn" Class="danger-badge-text" Text="" Wrap="true"
-                           Visibility="Collapsed"/>
-                    <Separator/>
-                    <Label Name="confirm_cleanup" Class="eyebrow" Text="@confirm.cleanup"/>
-                    <Checkbox Name="confirm_deps" Text="@confirm.deps" OnChanged="app.confirm.deps"/>
-                    <Checkbox Name="confirm_purge" Text="@confirm.purge" OnChanged="app.confirm.purge"/>
-                    <Label Name="confirm_note" Class="row" Text="@confirm.note" Wrap="true"/>
                     <HBox Spacing="8">
                         <Spacer Slot.Fill="1"/>
                         <Button Name="confirm_cancel" Text="@confirm.cancel" Style="Flat" Class="quiet"

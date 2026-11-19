@@ -212,10 +212,12 @@ impl Backend for AptBackend {
             return Ok(Vec::new());
         }
         let plan = self.plan(&requested, opts.deps)?;
-        // Only what this program names: the chosen packages and the unused
-        // dependencies that belong to them. A program that depends on the
-        // chosen one is not a dependency of it and is not shown as one.
+        // Everything the transaction takes: the chosen packages, the
+        // programs that depend on them, and the unused dependencies that
+        // belong to them. The callers drop the chosen names from the
+        // "also removed" list.
         let mut affected = plan.requested;
+        affected.extend(plan.dependents);
         affected.extend(plan.scoped);
         Ok(affected)
     }
@@ -242,8 +244,11 @@ impl Backend for AptBackend {
                 plan
             }
         };
-        let mut affected = plan.requested.clone();
-        affected.extend(plan.scoped.iter().cloned());
+        // The programs that depend on the choice are the "also removed"
+        // list; the unused dependencies are the optional cleanup. The chosen
+        // names are already named by the question itself.
+        let mut affected = plan.dependents.clone();
+        affected.retain(|name| !plan.scoped.iter().any(|scoped| scoped == name));
         Ok(RemovalPreview {
             commands: vec![self
                 .transaction(&plan.requested, &plan.scoped, opts)

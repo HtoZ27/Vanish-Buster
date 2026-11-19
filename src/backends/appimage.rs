@@ -115,6 +115,14 @@ impl Backend for AppImageBackend {
                     continue;
                 }
                 let abs = target_path.to_string_lossy().to_string();
+                // A desktop entry often points at an AppImage that the file
+                // scan has already found. Keep one row for the application
+                // and remember the launcher there, so removing it removes
+                // both the binary and the entry.
+                let desktop = path.to_string_lossy().to_string();
+                if attach_launcher(&mut packages, &abs, &desktop) {
+                    continue;
+                }
                 if seen.contains(&abs) {
                     continue;
                 }
@@ -124,8 +132,8 @@ impl Backend for AppImageBackend {
                 pkg.version = "-".to_string();
                 pkg.description = desktop_comment(&content);
                 pkg.path = Some(abs);
-                pkg.origin = path.to_string_lossy().to_string();
-                pkg.meta = Some(path.to_string_lossy().to_string());
+                pkg.origin = desktop.clone();
+                pkg.meta = Some(desktop);
                 pkg.size_kb = file_size_kb(&target_path);
                 packages.push(pkg);
             }
@@ -151,18 +159,35 @@ impl Backend for AppImageBackend {
             cmds.push(Cmd::new("rm", &["-f", "--", path.as_str()], needs_root));
         }
 
-        // Remove the desktop entry that launched it.
+        // Remove the desktop entry that launched it, with the privilege of
+        // the directory that holds the entry rather than of the binary: a
+        // launcher in the home must not require root just because the
+        // AppImage itself sits in /opt.
+        let mut launcher_dir: Option<String> = None;
         if let Some(desktop) = &pkg.meta {
-            cmds.push(Cmd::new("rm", &["-f", "--", desktop.as_str()], needs_root));
+            let desktop_root = !desktop.starts_with(home.as_str());
+            cmds.push(Cmd::new(
+                "rm",
+                &["-f", "--", desktop.as_str()],
+                desktop_root,
+            ));
+            if let Some(parent) = Path::new(desktop).parent() {
+                launcher_dir = Some(parent.to_string_lossy().to_string());
+            }
         }
 
-        // Refresh the desktop database so the launcher disappears at once.
-        if std::fs::metadata("/usr/bin/update-desktop-database").is_ok() {
-            cmds.push(Cmd::new(
-                "update-desktop-database",
-                &["/usr/share/applications"],
-                needs_root,
-            ));
+        // Refresh the desktop database of the directory that held the
+        // launcher so it disappears from the menu at once. A package found
+        // only as a file has no launcher and needs no refresh.
+        if let Some(dir) = launcher_dir {
+            if std::fs::metadata("/usr/bin/update-desktop-database").is_ok() {
+                let dir_root = !dir.starts_with(home.as_str());
+                cmds.push(Cmd::new(
+                    "update-desktop-database",
+                    &[dir.as_str()],
+                    dir_root,
+                ));
+            }
         }
 
         // An AppImage is a file and nothing else; the settings and the cache
@@ -175,6 +200,10 @@ impl Backend for AppImageBackend {
             }
         }
         cmds
+    }
+
+    fn supports_clean_deps(&self) -> bool {
+        false
     }
 
     fn simulate(&self, pkg: &Package, opts: RemoveOpts) -> Result<Vec<String>, String> {
@@ -195,6 +224,23 @@ impl Backend for AppImageBackend {
         }
         Ok(lines)
     }
+}
+
+/// Remember the launcher of an AppImage that is already in the list.
+///
+/// The file scan and the desktop scan can find the same application. One row
+/// remains, and the launcher is kept on it so that a removal deletes both.
+fn attach_launcher(packages: &mut [Package], target: &str, desktop: &str) -> bool {
+    let Some(existing) = packages
+        .iter_mut()
+        .find(|p| p.path.as_deref() == Some(target))
+    else {
+        return false;
+    };
+    if existing.meta.is_none() {
+        existing.meta = Some(desktop.to_string());
+    }
+    true
 }
 
 /// True when the path points at an AppImage file.
@@ -262,4 +308,52 @@ pub fn desktop_comment(content: &str) -> String {
         }
     }
     "AppImage (standalone application)".to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_desktop_entry_attaches_to_the_file_found_first() {
+        let mut packages = vec![Package::new("appimage", "TestNote-1.0.AppImage")];
+        packages[0].path = Some("/home/user/Applications/TestNote-1.0.AppImage".to_string());
+
+        let attached = attach_launcher(
+            &mut packages,
+            "/home/user/Applications/TestNote-1.0.AppImage",
+            "/home/user/.local/share/applications/testnote.desktop",
+        );
+
+        assert!(attached);
+        assert_eq!(packages.len(), 1);
+        assert_eq!(
+            packages[0].meta.as_deref(),
+            Some("/home/user/.local/share/applications/testnote.desktop")
+        );
+    }
+
+    #[test]
+    fn a_second_launcher_keeps_the_first() {
+        let mut packages = vec![Package::new("appimage", "TestNote-1.0.AppImage")];
+        packages[0].path = Some("/home/user/Applications/TestNote-1.0.AppImage".to_string());
+        let first = "/home/user/.local/share/applications/testnote.desktop";
+        let second = "/home/user/Desktop/testnote.desktop";
+        let target = packages[0].path.clone().unwrap();
+
+        assert!(attach_launcher(&mut packages, &target, first));
+        assert!(attach_launcher(&mut packages, &target, second));
+
+        assert_eq!(packages[0].meta.as_deref(), Some(first));
+    }
+
+    #[test]
+    fn an_unknown_target_is_not_attached() {
+        let mut packages = Vec::new();
+        assert!(!attach_launcher(
+            &mut packages,
+            "/tmp/Missing.AppImage",
+            "/tmp/missing.desktop"
+        ));
+    }
 }

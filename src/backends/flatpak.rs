@@ -3,7 +3,7 @@
 use crate::pkg::{Package, RemoveOpts};
 use crate::proc::{capture, which, Cmd};
 
-use super::Backend;
+use super::{Backend, RemovalPreview};
 
 /// Flatpak backend.
 pub struct FlatpakBackend;
@@ -121,6 +121,79 @@ impl Backend for FlatpakBackend {
         cmds
     }
 
+    /// Remove every chosen application of a scope with one command.
+    ///
+    /// Flatpak takes many names in one transaction, so a selection of five
+    /// applications is one command per installation scope, not five. The
+    /// runtimes that become unused are cleaned afterwards, in the same
+    /// scope, because flatpak cannot name them before the applications are
+    /// gone.
+    fn removal_cmds(&self, packages: &[Package], opts: RemoveOpts) -> Result<Vec<Cmd>, String> {
+        let mut cmds = Vec::new();
+        for scope in ["system", "user"] {
+            let names: Vec<&str> = packages
+                .iter()
+                .filter(|pkg| pkg.meta.as_deref().unwrap_or("system") == scope)
+                .map(|pkg| pkg.name.as_str())
+                .collect();
+            if names.is_empty() {
+                continue;
+            }
+            let (flag, needs_root) = if scope == "user" {
+                ("--user", false)
+            } else {
+                ("--system", true)
+            };
+            let mut args: Vec<&str> = vec!["uninstall", "-y", "--noninteractive", flag];
+            if opts.purge {
+                args.push("--delete-data");
+            }
+            args.extend(names);
+            let mut cmd = Cmd::new("flatpak", &args, needs_root);
+            if needs_root {
+                cmd = cmd.with_env("XDG_RUNTIME_DIR", &xdg_runtime_dir());
+            }
+            cmds.push(cmd);
+
+            if opts.deps {
+                let args: Vec<&str> =
+                    vec!["uninstall", "--unused", "-y", "--noninteractive", flag];
+                let mut cmd = Cmd::new("flatpak", &args, needs_root);
+                if needs_root {
+                    cmd = cmd.with_env("XDG_RUNTIME_DIR", &xdg_runtime_dir());
+                }
+                cmds.push(cmd);
+            }
+        }
+        Ok(cmds)
+    }
+
+    /// The unused runtimes are the cleanup, not programs that depend on the
+    /// chosen applications: a flatpak application is self-contained, and
+    /// removing one never removes another program.
+    fn removal_preview(
+        &self,
+        packages: &[Package],
+        opts: RemoveOpts,
+    ) -> Result<RemovalPreview, String> {
+        let commands: Vec<String> = self
+            .removal_cmds(packages, opts)?
+            .iter()
+            .map(|command| command.display_full())
+            .collect();
+        let cleanup = if opts.deps {
+            vec!["the runtimes that nothing needs any more".to_string()]
+        } else {
+            Vec::new()
+        };
+        Ok(RemovalPreview {
+            commands,
+            affected: Vec::new(),
+            cleanup,
+            complete: true,
+        })
+    }
+
     fn cleanup_cmds(&self) -> Vec<Cmd> {
         vec![Cmd::new(
             "flatpak",
@@ -213,5 +286,55 @@ mod tests {
         assert!(full
             .iter()
             .any(|cmd| cmd.args.iter().any(|arg| arg == "--unused")));
+    }
+
+    #[test]
+    fn many_applications_are_one_transaction() {
+        let mut first = Package::new("flatpak", "org.example.One");
+        first.meta = Some("system".to_string());
+        let mut second = Package::new("flatpak", "org.example.Two");
+        second.meta = Some("system".to_string());
+        let packages = vec![first, second];
+
+        let cmds = FlatpakBackend
+            .removal_cmds(
+                &packages,
+                RemoveOpts {
+                    purge: false,
+                    deps: true,
+                    assume_yes: true,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(cmds.len(), 2);
+        assert!(cmds[0].args.iter().any(|arg| arg == "org.example.One"));
+        assert!(cmds[0].args.iter().any(|arg| arg == "org.example.Two"));
+        assert_eq!(
+            cmds.iter()
+                .filter(|cmd| cmd.args.iter().any(|arg| arg == "--unused"))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn the_unused_runtimes_are_cleanup_not_dependents() {
+        let mut package = Package::new("flatpak", "org.example.App");
+        package.meta = Some("system".to_string());
+
+        let preview = FlatpakBackend
+            .removal_preview(
+                &[package],
+                RemoveOpts {
+                    purge: false,
+                    deps: true,
+                    assume_yes: true,
+                },
+            )
+            .unwrap();
+
+        assert!(preview.affected.is_empty());
+        assert_eq!(preview.cleanup.len(), 1);
     }
 }
