@@ -156,8 +156,7 @@ impl Backend for FlatpakBackend {
             cmds.push(cmd);
 
             if opts.deps {
-                let args: Vec<&str> =
-                    vec!["uninstall", "--unused", "-y", "--noninteractive", flag];
+                let args: Vec<&str> = vec!["uninstall", "--unused", "-y", "--noninteractive", flag];
                 let mut cmd = Cmd::new("flatpak", &args, needs_root);
                 if needs_root {
                     cmd = cmd.with_env("XDG_RUNTIME_DIR", &xdg_runtime_dir());

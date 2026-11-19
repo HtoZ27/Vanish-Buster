@@ -136,10 +136,18 @@ impl Backend for PacmanBackend {
             .iter()
             .map(|command| command.display_full())
             .collect();
+        // With -s, pacman adds the dependencies that nothing needs any more.
+        // They are not programs that depend on the choice, so they belong to
+        // the cleanup list and not to the "also removed" warning.
+        let requested: Vec<String> = packages
+            .iter()
+            .map(|package| package.name.clone())
+            .collect();
+        let (affected, cleanup) = split_preview(&requested, plan.affected, opts.deps);
         Ok(RemovalPreview {
             commands,
-            affected: plan.affected,
-            cleanup: Vec::new(),
+            affected,
+            cleanup,
             complete: plan.complete,
         })
     }
@@ -204,6 +212,34 @@ fn preview_args(packages: &[Package], opts: RemoveOpts) -> Vec<String> {
         args.push(package.removal_spec().to_string());
     }
     args
+}
+
+/// Sort the targets of a preview into the ones the user asked for (and the
+/// programs that block the removal) and the unused dependencies that `-s`
+/// takes with them.
+///
+/// pacman never removes a program that depends on the choice on its own: it
+/// refuses the transaction. So with `-s` every target that is not one of the
+/// chosen names is a dependency that becomes unused, and the card must call
+/// it that.
+fn split_preview(
+    requested: &[String],
+    affected: Vec<String>,
+    deps: bool,
+) -> (Vec<String>, Vec<String>) {
+    if !deps {
+        return (affected, Vec::new());
+    }
+    let mut kept = Vec::new();
+    let mut cleanup = Vec::new();
+    for name in affected {
+        if requested.iter().any(|wanted| *wanted == name) {
+            kept.push(name);
+        } else {
+            cleanup.push(name);
+        }
+    }
+    (kept, cleanup)
 }
 
 /// Ask pacman which packages the transaction would remove.
@@ -389,6 +425,24 @@ mod tests {
             .filter(|line| !line.is_empty())
             .collect();
         assert_eq!(names, vec!["nano".to_string(), "vim".to_string()]);
+    }
+
+    #[test]
+    fn the_recursive_preview_calls_the_extra_targets_dependencies() {
+        let requested = vec!["feh".to_string()];
+        let (kept, cleanup) = split_preview(
+            &requested,
+            vec!["feh".to_string(), "imlib2".to_string()],
+            true,
+        );
+        assert_eq!(kept, vec!["feh".to_string()]);
+        assert_eq!(cleanup, vec!["imlib2".to_string()]);
+
+        // Without -s the extra names are not a cleanup and stay where they
+        // are; the plain target list is unchanged.
+        let (kept, cleanup) = split_preview(&requested, vec!["feh".to_string()], false);
+        assert_eq!(kept, vec!["feh".to_string()]);
+        assert!(cleanup.is_empty());
     }
 
     #[test]
