@@ -10,6 +10,20 @@ use super::Backend;
 /// AppImage backend.
 pub struct AppImageBackend;
 
+/// True when the path belongs to the files of the user.
+///
+/// The home of the user is asked at the moment of the call: a path that is
+/// not under it belongs to the system, and only its package manager or an
+/// explicit root removal may take it.
+fn in_home(path: &str) -> bool {
+    match std::env::var("HOME") {
+        // Compared by path components, not by text: a home `/home/user`
+        // must not claim `/home/user2` with it.
+        Ok(home) if !home.is_empty() => Path::new(path).starts_with(Path::new(&home)),
+        _ => false,
+    }
+}
+
 /// Directories that commonly hold AppImages.
 fn candidate_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::new();
@@ -176,14 +190,18 @@ impl Backend for AppImageBackend {
             Some(p) => p.clone(),
             None => return cmds,
         };
-        let home = std::env::var("HOME").unwrap_or_default();
-        let needs_root = !path.starts_with(home.as_str());
         let is_dir = Path::new(&path).is_dir();
 
-        if is_dir {
-            cmds.push(Cmd::new("rm", &["-rf", "--", path.as_str()], needs_root));
+        // An AppImage in the home is a file of the user: it goes to the
+        // trash, where the desktop can bring it back. One that sits in /opt
+        // or /usr/local belongs to the system and is removed with the
+        // privilege of its folder.
+        if in_home(&path) {
+            cmds.push(Cmd::to_trash(&path));
+        } else if is_dir {
+            cmds.push(Cmd::new("rm", &["-rf", "--", path.as_str()], true));
         } else {
-            cmds.push(Cmd::new("rm", &["-f", "--", path.as_str()], needs_root));
+            cmds.push(Cmd::new("rm", &["-f", "--", path.as_str()], true));
         }
 
         // Remove the desktop entry that launched it, with the privilege of
@@ -192,22 +210,21 @@ impl Backend for AppImageBackend {
         // AppImage itself sits in /opt.
         let mut launcher_dir: Option<String> = None;
         if let Some(desktop) = &pkg.meta {
-            let desktop_root = !desktop.starts_with(home.as_str());
             // The icons the launcher named are part of the application: a
             // removal that leaves them behind leaves a ghost in the menu of
             // the next application that takes the same name.
             for icon in icons_for(desktop) {
-                if icon.starts_with(home.as_str()) {
+                if in_home(&icon) {
                     cmds.push(Cmd::to_trash(&icon));
                 } else if !crate::ownership::is_owned(&icon) {
                     cmds.push(Cmd::new("rm", &["-f", "--", icon.as_str()], true));
                 }
             }
-            cmds.push(Cmd::new(
-                "rm",
-                &["-f", "--", desktop.as_str()],
-                desktop_root,
-            ));
+            if in_home(desktop) {
+                cmds.push(Cmd::to_trash(desktop));
+            } else {
+                cmds.push(Cmd::new("rm", &["-f", "--", desktop.as_str()], true));
+            }
             if let Some(parent) = Path::new(desktop).parent() {
                 launcher_dir = Some(parent.to_string_lossy().to_string());
             }
@@ -218,7 +235,7 @@ impl Backend for AppImageBackend {
         // only as a file has no launcher and needs no refresh.
         if let Some(dir) = launcher_dir {
             if std::fs::metadata("/usr/bin/update-desktop-database").is_ok() {
-                let dir_root = !dir.starts_with(home.as_str());
+                let dir_root = !in_home(&dir);
                 cmds.push(Cmd::new(
                     "update-desktop-database",
                     &[dir.as_str()],
@@ -472,6 +489,29 @@ pub fn desktop_comment(content: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_that_only_shares_the_name_of_the_home_is_not_the_home() {
+        let home = std::env::var("HOME").expect("the home of the test");
+        assert!(in_home(&format!("{home}/Applications/TestNote.AppImage")));
+        assert!(!in_home(&format!("{home}2/Applications/TestNote.AppImage")));
+    }
+
+    #[test]
+    fn an_appimage_in_the_home_is_moved_to_the_trash() {
+        let home = std::env::var("HOME").expect("the home of the test");
+        let mut package = Package::new("appimage", "TestNote-1.0.AppImage");
+        package.path = Some(format!("{home}/Applications/TestNote-1.0.AppImage"));
+
+        let cmds = AppImageBackend.remove_cmds(&package, RemoveOpts::default());
+
+        assert_eq!(cmds.len(), 1);
+        assert!(cmds[0].trash, "a file of the user must go to the trash");
+        assert_eq!(
+            cmds[0].args[0],
+            format!("{home}/Applications/TestNote-1.0.AppImage")
+        );
+    }
 
     #[test]
     fn a_desktop_entry_attaches_to_the_file_found_first() {

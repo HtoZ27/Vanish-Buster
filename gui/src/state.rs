@@ -11,7 +11,10 @@ use std::ffi::{c_void, CString};
 use std::os::raw::c_char;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
-use raven::{cstr, Rget_layout_direction, Rid, Rlabel_set_text, R_DIRECTION_RTL};
+use raven::{
+    cstr, Rfont_measure_text, Rget_layout_direction, Rid, Rlabel_set_text, Rtable_get_column_width,
+    Rwidget_get_font, Rwidget_get_metric, R_DIRECTION_RTL, R_INVALID_ID, R_METRIC_FONT_SIZE,
+};
 use vanish_buster_core::backends::Backend;
 use vanish_buster_core::pkg::Package;
 
@@ -266,6 +269,9 @@ pub struct Ui {
     pub lang: Rid,
     pub theme: Rid,
     pub select_all: Rid,
+    pub sel_count: Rid,
+    pub table_note: Rid,
+    pub details_box: Rid,
     pub remove: Rid,
     pub old_kernels: Rid,
     pub kind_any: Rid,
@@ -287,10 +293,13 @@ pub struct Ui {
     pub confirm_cleanup: Rid,
     pub confirm_note: Rid,
     pub confirm_freed: Rid,
+    pub confirm_freed_row: Rid,
     pub confirm_warn: Rid,
+    pub confirm_warn_box: Rid,
+    pub confirm_cmd_panel: Rid,
+    pub confirm_show_cmd: Rid,
     pub confirm_ok: Rid,
     pub sources: Rid,
-    pub d_none: Rid,
     pub d_body: Rid,
     pub d_name: Rid,
     pub d_kind: Rid,
@@ -304,6 +313,7 @@ pub struct Ui {
     pub d_origin: Rid,
     pub d_disk: Rid,
     pub d_checked: Rid,
+    pub d_freed: Rid,
     pub d_path: Rid,
     pub d_flag: Rid,
 }
@@ -328,7 +338,7 @@ pub fn sources() -> &'static Mutex<Vec<Source>> {
 }
 
 /// Number of columns of the table.
-pub const COLUMNS: usize = 7;
+pub const COLUMNS: usize = 6;
 
 /// The column of the box to tick, in the order of the data.
 pub const SELECT_COLUMN: usize = 0;
@@ -343,14 +353,17 @@ pub const KIND_COLUMN: usize = 4;
 /// A table lays its columns out from the left whatever the language, so a
 /// right-to-left interface needs the widths of the other way round: they are
 /// given to the table from the code, with the headers.
+///
+/// The summary is not a column of the table: a long sentence clipped to a
+/// handful of letters says nothing, and it is the first thing the details
+/// show when a package is chosen.
 pub const COLUMN_LAYOUT: [(f32, f32, bool); COLUMNS] = [
-    (34.0, 0.0, false),  // the box to tick
-    (150.0, 2.0, true),  // the name
-    (94.0, 1.0, true),   // the version
-    (76.0, 1.0, true),   // the source
-    (92.0, 1.0, true),   // the kind
-    (60.0, 0.0, true),   // the size
-    (120.0, 3.0, false), // the summary
+    (38.0, 0.0, false), // the box to tick
+    (200.0, 4.0, true), // the name
+    (156.0, 1.0, true), // the version
+    (116.0, 0.0, true), // the source: its picture and its name
+    (116.0, 1.0, true), // the kind
+    (84.0, 0.0, true),  // the size
 ];
 
 /// The mark and the color of a kind of package.
@@ -427,20 +440,30 @@ pub fn softened(color: [f32; 4]) -> [f32; 4] {
 ///
 /// A source that is not known gets a mark and a color of its own, so that it
 /// is never confused with another one.
+///
+/// The colors are the ones of the pictures. A red box gives a red name, a
+/// purple cube a purple name; the three managers that share the blue gear
+/// keep three shades of that blue, and the golden AppImage and the orange
+/// snap stay apart. Every entry is distinct: the name of a source is never
+/// mistaken for the name of another source when the icons are small.
 pub fn source_style(backend: &str) -> SourceStyle {
+    // One family of marks for every manager: a round badge with the first
+    // letter of the manager inside. A mix of triangles, diamonds, squares and
+    // pens looked like a set of unrelated signs; the badges read as one set.
     let (symbol, key, color): (&'static str, &'static str, [f32; 4]) = match backend {
-        "" => ("\u{25CF}", "source.all", hex_color(0x9AA3B5)),
-        "apt" => ("\u{25C6}", "source.apt", hex_color(0xFF8A5B)),
-        "flatpak" => ("\u{25B2}", "source.flatpak", hex_color(0x4FC3F7)),
-        "appimage" => ("\u{25A0}", "source.appimage", hex_color(0x36A275)),
-        "manual" => ("\u{270E}", "source.manual", hex_color(0xE0C070)),
-        "snap" => ("\u{25C8}", "source.snap", hex_color(0xB388FF)),
-        "dnf" => ("\u{25C9}", "source.dnf", hex_color(0xFF6B8A)),
-        "yum" => ("\u{25C9}", "source.yum", hex_color(0xFF8F7A)),
-        "pacman" => ("\u{25D0}", "source.pacman", hex_color(0x5CDBD3)),
-        "zypper" => ("\u{25BD}", "source.zypper", hex_color(0x9CCC65)),
-        "apk" => ("\u{25CA}", "source.apk", hex_color(0x64B5F6)),
-        _ => ("\u{25CB}", "source.other", hex_color(0x8A93A8)),
+        "" => ("\u{25C9}", "source.all", hex_color(0x8C96A6)),
+        "apt" => ("\u{24B6}", "source.apt", hex_color(0xE24436)),
+        "flatpak" => ("\u{24BB}", "source.flatpak", hex_color(0x9B4FE0)),
+        "appimage" => ("\u{24BE}", "source.appimage", hex_color(0xC79A00)),
+        "manual" => ("\u{24C2}", "source.manual", hex_color(0x1AA653)),
+        "snap" => ("\u{24C8}", "source.snap", hex_color(0xE87413)),
+        "dnf" => ("\u{24B9}", "source.dnf", hex_color(0x2F6FC7)),
+        "yum" => ("\u{24CE}", "source.yum", hex_color(0x2E97C9)),
+        "rpm" => ("\u{24C7}", "source.rpm", hex_color(0x3D82E0)),
+        "pacman" => ("\u{24C5}", "source.pacman", hex_color(0x12A0B8)),
+        "zypper" => ("\u{24CF}", "source.zypper", hex_color(0x57A632)),
+        "apk" => ("\u{24C1}", "source.apk", hex_color(0x2E8FE0)),
+        _ => ("\u{24C4}", "source.other", hex_color(0x7A8393)),
     };
     SourceStyle { symbol, key, color }
 }
@@ -696,9 +719,9 @@ pub fn rebuild(state: &mut AppState) {
                 4 => kind_rank(left).cmp(&kind_rank(right)),
                 5 => left.size_kb.cmp(&right.size_kb),
                 _ => left
-                    .description
+                    .display
                     .to_lowercase()
-                    .cmp(&right.description.to_lowercase()),
+                    .cmp(&right.display.to_lowercase()),
             };
             if descending {
                 order.reverse()
@@ -728,7 +751,6 @@ pub fn rebuild(state: &mut AppState) {
         .iter()
         .map(|&index| {
             let package = &state.packages[index];
-            let style = source_style(package.backend);
             let kind = package_kind(package);
             let kind_style = kind_style(kind);
             vec![
@@ -744,14 +766,16 @@ pub fn rebuild(state: &mut AppState) {
                 },
                 package.display.clone(),
                 package.version.clone(),
-                // The mark of the source, so that the origin of the package
-                // is read without reading its name.
-                format!("{} {}", style.symbol, source_label(package.backend)),
+                // The name of the source: the table draws the picture of
+                // the package manager at the start of the cell and the name
+                // after it. DNF, YUM and RPM share one picture, so the name
+                // is what tells them apart there; the color is the one of
+                // the picture.
+                source_label(package.backend).to_string(),
                 // The kind of the package: the system, the libraries, the
                 // dependencies, or the programs.
                 format!("{} {}", kind_style.symbol, kind_label(kind)),
                 vanish_buster_core::ui::human_size(package.size_kb),
-                package.description.clone(),
             ]
         })
         .collect();
@@ -769,13 +793,39 @@ fn kind_rank(package: &Package) -> u8 {
     }
 }
 
+/// The icon of the cell of the source: the picture of the package manager of
+/// the row, or none. The table draws it at the start of the cell and the
+/// name of the source after it, so a manager that shares its picture with
+/// another one is still named there.
+pub unsafe extern "C" fn cell_icon(
+    _table: Rid,
+    row: i32,
+    column: i32,
+    user_data: *mut c_void,
+) -> Rid {
+    if visual_to_model(column as usize) != SOURCE_COLUMN {
+        return R_INVALID_ID;
+    }
+    let state = state_from(user_data);
+    {
+        let guard = state.lock().unwrap();
+        let backend = guard
+            .rows
+            .get(row.max(0) as usize)
+            .and_then(|&index| guard.packages.get(index).map(|p| p.backend));
+        backend
+            .map(crate::source_icons::texture)
+            .unwrap_or(R_INVALID_ID)
+    }
+}
+
 /// The text of a cell of the table, as the table asks for it.
 ///
 /// The table draws the rows it needs and asks the program for the text of
 /// each cell; the returned text must stay valid until the next call, which
 /// is why it is kept in a buffer of the thread.
 pub unsafe extern "C" fn cell_text(
-    _table: Rid,
+    table: Rid,
     row: i32,
     column: i32,
     user_data: *mut c_void,
@@ -796,11 +846,76 @@ pub unsafe extern "C" fn cell_text(
             .unwrap_or_default()
     };
 
+    let text = fit_cell(table, text, model);
+
     BUFFER.with(|buffer| {
         let mut buffer = buffer.borrow_mut();
         *buffer = CString::new(text.replace('\0', " ")).unwrap_or_default();
         buffer.as_ptr()
     })
+}
+
+/// The text of a cell, cut to the column with an ellipsis when it is longer
+/// than the column: a name or a version that does not fit is read whole in
+/// the details of the package, and the list says that there is more.
+fn fit_cell(table: Rid, text: String, column: usize) -> String {
+    let Some((base, _, _)) = COLUMN_LAYOUT.get(column) else {
+        return text;
+    };
+    // The box to tick is one glyph: an ellipsis in its place would say
+    // nothing, and its column is measured for the widest glyph any look can
+    // draw.
+    if column == SELECT_COLUMN {
+        return text;
+    }
+    // The source column keeps room for the picture of the package manager:
+    // the name is measured in what is left of the cell.
+    let icon_room = if column == SOURCE_COLUMN { 28.0 } else { 0.0 };
+    // The table keeps a padding on both sides of a cell (R_METRIC_PADDING_X,
+    // 14, times 0.8) that the text never enters. A filling column is wider
+    // than the width it was given, and the table knows by how much.
+    //
+    // The columns of the table are given to it in the order of the screen,
+    // which is the other way round in a right-to-left language: the width of
+    // the column of the data is asked for by its place on the screen.
+    let width = unsafe { Rtable_get_column_width(table, model_to_visual(column) as i32) };
+    let width = if width > 0.0 { width } else { *base };
+    let budget = (width - 22.4 - icon_room).max(12.0);
+    let (font, size) = unsafe {
+        (
+            Rwidget_get_font(table),
+            Rwidget_get_metric(table, R_METRIC_FONT_SIZE),
+        )
+    };
+    if font == 0 || measure(font, size, &text) <= budget {
+        return text;
+    }
+    let chars: Vec<char> = text.chars().collect();
+    // The longest beginning that leaves room for the ellipsis.
+    let (mut low, mut high) = (1usize, chars.len());
+    while low < high {
+        let middle = (low + high) / 2;
+        let candidate: String = chars[..middle].iter().collect::<String>() + "\u{2026}";
+        if measure(font, size, &candidate) <= budget {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    if low <= 1 {
+        return "\u{2026}".to_string();
+    }
+    chars[..low - 1].iter().collect::<String>() + "\u{2026}"
+}
+
+fn measure(font: Rid, size: f32, text: &str) -> f32 {
+    let Ok(text) = CString::new(text) else {
+        return 0.0;
+    };
+    let mut width = 0.0f32;
+    let mut height = 0.0f32;
+    unsafe { Rfont_measure_text(font, size, text.as_ptr(), &mut width, &mut height) };
+    width
 }
 
 #[cfg(test)]
@@ -817,6 +932,29 @@ mod tests {
             let style = source_style(id);
             assert_ne!(style.key, "source.other", "{id} falls into Other");
             assert!(!source_label(id).is_empty(), "{id} has no name");
+        }
+    }
+
+    /// The name of a source carries the color of its icon. Two sources must
+    /// not share a color: the three rpm managers use the same picture, so
+    /// their names are told apart by three shades of its blue.
+    #[test]
+    fn every_source_has_a_color_of_its_own() {
+        use std::collections::HashSet;
+        let ids = [
+            "", "apt", "flatpak", "appimage", "manual", "snap", "dnf", "yum", "rpm", "pacman",
+            "zypper", "apk", "other",
+        ];
+        let mut seen: HashSet<(u8, u8, u8, u8)> = HashSet::new();
+        for id in ids {
+            let color = source_style(id).color;
+            let key = (
+                (color[0] * 255.0).round() as u8,
+                (color[1] * 255.0).round() as u8,
+                (color[2] * 255.0).round() as u8,
+                (color[3] * 255.0).round() as u8,
+            );
+            assert!(seen.insert(key), "{id} has the color of another source");
         }
     }
 }

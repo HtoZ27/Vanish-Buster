@@ -19,8 +19,9 @@ SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 BINARIES="vanish-buster vanish-buster-gui"
 SIZES="32 48 64 128 256 512"
-DESKTOP="vanishbuster.desktop"
-METAINFO="vanishbuster.metainfo.xml"
+APP_ID="io.github.vanishbuster.VanishBuster"
+DESKTOP="$APP_ID.desktop"
+METAINFO="$APP_ID.metainfo.xml"
 
 say() {
     printf '%s\n' "$*"
@@ -41,7 +42,7 @@ uninstall() {
     rm -f "$root/share/doc/vanish-buster/README.md"
     rm -f "$root/share/doc/vanish-buster/LICENSE"
     for size in $SIZES; do
-        rm -f "$root/share/icons/hicolor/${size}x${size}/apps/vanishbuster.png"
+        rm -f "$root/share/icons/hicolor/${size}x${size}/apps/$APP_ID.png"
     done
     refresh "$root"
     # Leave no empty theme behind. rmdir refuses a folder that still holds
@@ -124,8 +125,8 @@ install_files() {
         "$root/share/doc/vanish-buster/LICENSE" 644
 
     for size in $SIZES; do
-        put "$SELF_DIR/share/icons/hicolor/${size}x${size}/apps/vanishbuster.png" \
-            "$root/share/icons/hicolor/${size}x${size}/apps/vanishbuster.png" 644
+        put "$SELF_DIR/share/icons/hicolor/${size}x${size}/apps/$APP_ID.png" \
+            "$root/share/icons/hicolor/${size}x${size}/apps/$APP_ID.png" 644
     done
 
     refresh "$root"

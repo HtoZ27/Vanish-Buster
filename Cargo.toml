@@ -23,6 +23,8 @@ path = "src/main.rs"
 [workspace]
 members = ["gui"]
 default-members = [".", "gui"]
+# Raven is vendored, not ours: its generated bindings keep their own layout.
+exclude = ["vendor/raven"]
 
 [profile.release]
 opt-level = "z"

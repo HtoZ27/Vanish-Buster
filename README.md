@@ -36,17 +36,20 @@ does not delete files behind its back, and it does not bypass polkit.
 
 ## Supported package managers
 
-| Ecosystem | Backend | Purge | Clean unused dependencies |
-|---|---|:---:|:---:|
-| Debian / Ubuntu (APT, DPKG) | `apt` | configuration + home data | yes |
-| Fedora / RHEL (DNF, YUM) | `dnf`, `yum` | home data only | yes (DNF) |
-| openSUSE / SLES (Zypper) | `zypper` | home data only | yes |
-| Arch / Manjaro (Pacman) | `pacman` | configuration + home data | yes |
-| Alpine (APK) | `apk` | configuration + home data | no |
-| Flatpak | `flatpak` | application data | yes |
-| Snap | `snap` | default (all revisions and data) | no |
-| AppImage | `appimage` | home data only | no |
-| Built / installed by hand | `manual` | home data only | no |
+| | Ecosystem | Backend | Purge | Clean unused dependencies |
+|---|---|---|:---:|:---:|
+| <img src="assets/sources/apt.png" width="28" alt="APT"> | Debian / Ubuntu (APT, DPKG) | `apt` | configuration + home data | yes |
+| <img src="assets/sources/rpm.png" width="28" alt="RPM"> | Fedora / RHEL (DNF, YUM) | `dnf`, `yum` | home data only | yes (DNF) |
+| <img src="assets/sources/opensuse.png" width="28" alt="openSUSE"> | openSUSE / SLES (Zypper) | `zypper` | home data only | yes |
+| <img src="assets/sources/arch.png" width="28" alt="Arch Linux"> | Arch / Manjaro (Pacman) | `pacman` | configuration + home data | yes |
+| <img src="assets/sources/apk.png" width="28" alt="Alpine Linux"> | Alpine (APK) | `apk` | configuration + home data | no |
+| <img src="assets/sources/flatpak.png" width="28" alt="Flatpak"> | Flatpak | `flatpak` | application data | yes |
+| <img src="assets/sources/snap.png" width="28" alt="Snap"> | Snap | `snap` | default (all revisions and data) | no |
+| <img src="assets/sources/appimage.png" width="28" alt="AppImage"> | AppImage | `appimage` | home data only | no |
+| <img src="assets/sources/manual.png" width="28" alt="Built by hand"> | Built / installed by hand | `manual` | home data only | no |
+
+The same marks are drawn in the card of a package that has no icon of its
+own, so a dependency still shows which package manager it came from.
 
 The folders of the home are never deleted with `rm -rf`: they are moved to the
 freedesktop Trash, so a mistaken purge can be undone from the file manager.
@@ -107,7 +110,7 @@ sudo apt install ./vanish-buster_<version>_amd64.deb
 sudo dnf install ./vanish-buster-<version>-1.fc44.x86_64.rpm
 
 # openSUSE
-sudo zypper install ./vanish-buster-<version>-1.suse.x86_64.rpm
+sudo zypper install ./vanish-buster-<version>-1.x86_64.opensuse.rpm
 
 # Arch / Manjaro
 sudo pacman -U vanish-buster-<version>-1-x86_64.pkg.tar.zst
@@ -132,11 +135,11 @@ known packaging problems and their fixes, and the release checklist.
 install -Dm755 target/release/vanish-buster      ~/.local/bin/vanish-buster
 install -Dm755 target/release/vanish-buster-gui  ~/.local/bin/vanish-buster-gui
 install -Dm644 assets/icons/vanishbuster-256.png \
-    ~/.local/share/icons/hicolor/256x256/apps/vanishbuster.png
-install -Dm644 assets/vanishbuster.metainfo.xml \
-    ~/.local/share/metainfo/vanishbuster.metainfo.xml
-install -Dm644 assets/vanishbuster.desktop \
-    ~/.local/share/applications/vanishbuster.desktop
+    ~/.local/share/icons/hicolor/256x256/apps/io.github.vanishbuster.VanishBuster.png
+install -Dm644 assets/io.github.vanishbuster.VanishBuster.metainfo.xml \
+    ~/.local/share/metainfo/io.github.vanishbuster.VanishBuster.metainfo.xml
+install -Dm644 assets/io.github.vanishbuster.VanishBuster.desktop \
+    ~/.local/share/applications/io.github.vanishbuster.VanishBuster.desktop
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 ```
 
@@ -152,13 +155,15 @@ vanish-buster info firefox
 vanish-buster remove firefox
 vanish-buster purge firefox
 vanish-buster clean --dry-run
-vanish-buster clean --json
+vanish-buster clean --json --yes
 vanish-buster history
 vanish-buster history clear
 ```
 
 Every command accepts `--json` and `--dry-run` where they make sense, and
-`--backend <id>` limits the work to one package manager. The history file is
+`--backend <id>` limits the work to one package manager. `clean --json` runs
+without a question, so it also needs `--yes`; `--json --dry-run` prints the
+plan as one JSON document and changes nothing. The history file is
 `$XDG_STATE_HOME/vanish-buster/history.log` (or
 `~/.local/state/vanish-buster/history.log`); the settings file is
 `$XDG_CONFIG_HOME/vanish-buster/settings.conf` (or

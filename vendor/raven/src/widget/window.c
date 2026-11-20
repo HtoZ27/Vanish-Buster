@@ -315,6 +315,22 @@ static void rvn_window_set_hover(rvn_window_t* window, rvn_widget_t* target) {
 	if (!window->dead) rvn_window_tooltip_arm(window);
 }
 
+void rvn_window_set_float_layer(rvn_window_t* window, rvn_widget_t* widget, int enabled) {
+	uint32_t i;
+	for (i = 0; i < window->float_layer_count; i++) {
+		if (window->float_layers[i] != widget->id) continue;
+		memmove(window->float_layers + i, window->float_layers + i + 1, sizeof(Rid) * (window->float_layer_count - i - 1));
+		window->float_layer_count--;
+		break;
+	}
+	if (enabled) {
+		RVN_ARRAY_RESERVE(window->float_layers, window->float_layer_cap, window->float_layer_count + 1);
+		window->float_layers[window->float_layer_count++] = widget->id;
+		widget->flags |= RVN_WF_FLOAT_LAYER;
+	} else widget->flags &= ~RVN_WF_FLOAT_LAYER;
+	window->needs_paint = R_TRUE;
+}
+
 static rvn_widget_t* rvn_window_hit(rvn_window_t* window, float x, float y, int* popup_index) {
 	uint32_t i;
 	for (i = window->popup_count; i > 0; i--) {
@@ -326,6 +342,15 @@ static rvn_widget_t* rvn_window_hit(rvn_window_t* window, float x, float y, int*
 		}
 	}
 	if (popup_index) *popup_index = -1;
+	for (i = window->float_layer_count; i > 0; i--) {
+		rvn_widget_t* layer = rvn_widget_get(window->float_layers[i - 1]);
+		rvn_widget_t* hit;
+		rvn_vec2_t parent;
+		if (!layer || !rvn_widget_is_shown(layer)) continue;
+		parent = layer->parent ? rvn_widget_origin(layer->parent) : rvn_vec2(0, 0);
+		hit = rvn_widget_hit_test(layer, x - parent.x, y - parent.y);
+		if (hit) return hit;
+	}
 	/* the island floats above the content (unless it lives in the camera housing, in an overlay) */
 	if (window->island && !window->notch_overlay) {
 		rvn_widget_t* hit = rvn_widget_hit_test(window->island, x, y);
@@ -368,26 +393,95 @@ static void rvn_window_refresh_hover(rvn_window_t* window) {
  *  Focus
  * ------------------------------------------------------------------------- */
 
+/* R_TRUE when the focused widget takes text: the on-screen keyboard shows for it. */
+static int rvn_window_focus_takes_text(const rvn_window_t* window) {
+	RWidgetType type;
+	if (!window->focus || (window->focus->flags & RVN_WF_DEAD)) return R_FALSE;
+	type = window->focus->cls->type;
+	return type == R_WIDGET_TEXT_INPUT || type == R_WIDGET_TEXT_EDITOR || type == R_WIDGET_SPIN_BOX;
+}
+
+void rvn_window_reveal_focus(rvn_window_t* window) {
+	if (!window->focus) return;
+	window->reveal_focus = R_TRUE;
+	window->needs_layout = R_TRUE;
+}
+
+/*
+ * After a layout: the focused widget asked to be seen. The content is laid
+ * out above the on-screen keyboard, so what the ScrollBoxes above the
+ * widget show is not under it.
+ * SHORTCUT: the whole widget is revealed, not its caret: the caret of a
+ * TextEditor taller than its ScrollBox may stay out of view.
+ */
+#define RVN_REVEAL_MARGIN 12.0f
+
+static void rvn_window_reveal_focus_now(rvn_window_t* window) {
+	window->reveal_focus = R_FALSE;
+	if (!window->focus || (window->focus->flags & RVN_WF_DEAD) || !rvn_widget_is_shown(window->focus)) return;
+	rvn_widget_reveal(window->focus, RVN_REVEAL_MARGIN);
+}
+
+/*
+ * The text an input method composes (preedit): kept by the window for its
+ * focus, drawn by the text widgets at their caret, underlined, and not in
+ * their text until it is committed (RVN_PEVENT_TEXT, Rwindow_inject_text).
+ * NULL or "" ends it. Only a focus that takes text has one.
+ */
+static void rvn_window_compose(rvn_window_t* window, const char* text, int start, int end) {
+	int length;
+	if (!text || !text[0] || !rvn_window_focus_takes_text(window)) {
+		if (!window->composition) return;
+		rvn_free(window->composition);
+		window->composition = NULL;
+		window->composition_start = window->composition_end = 0;
+		window->needs_paint = R_TRUE;
+		if (window->focus && !(window->focus->flags & RVN_WF_DEAD)) rvn_widget_invalidate_paint(window->focus);
+		return;
+	}
+	length = (int)strlen(text);
+	if (end < 0 || end > length) end = length;
+	if (start < 0 || start > end) start = end;
+	/* (on character boundaries) */
+	while (start > 0 && ((unsigned char)text[start] & 0xC0) == 0x80) start--;
+	while (end > 0 && end < length && ((unsigned char)text[end] & 0xC0) == 0x80) end--;
+	if (start > end) start = end;
+	if (window->composition && strcmp(window->composition, text) == 0 &&
+		window->composition_start == start && window->composition_end == end) return;
+	rvn_str_set(&window->composition, text);
+	window->composition_start = start;
+	window->composition_end = end;
+	window->needs_paint = R_TRUE;
+	rvn_widget_invalidate_paint(window->focus);
+}
+
 void rvn_window_set_focus(rvn_window_t* window, rvn_widget_t* widget) {
 	rvn_widget_t* old = window->focus;
 	REvent event;
 	if (old == widget) return;
+	/* (called from the application too: a callback that closes the window must not free it under us) */
+	rvn_dispatch_begin();
 	window->focus = widget;
 	window->text_input_owner = R_INVALID_ID;
 	window->needs_paint = R_TRUE;
+	/* (a composition belongs to the field it was typed in: the input method is told by the platform) */
+	rvn_window_compose(window, NULL, 0, 0);
 	if (old) {
 		old->flags &= ~RVN_WF_FOCUSED;
 		event = rvn_window_event(window, R_EVENT_FOCUS_LOST);
 		rvn_widget_send(old, &event);
 	}
-	/* the callback above may have changed the focus again */
-	if (widget && window->focus == widget && !(widget->flags & RVN_WF_DEAD)) {
+	/* the callback above may have changed the focus again, or closed the window */
+	if (widget && !window->dead && window->focus == widget && !(widget->flags & RVN_WF_DEAD)) {
 		widget->flags |= RVN_WF_FOCUSED;
 		event = rvn_window_event(window, R_EVENT_FOCUS_GAINED);
 		rvn_widget_send(widget, &event);
 	}
 	/* an island in the camera housing: its overlay takes the keyboard while something in it has the focus */
-	if (window->notch_owner) rvn_window_notch_focus(window);
+	if (!window->dead && window->notch_owner) rvn_window_notch_focus(window);
+	/* the on-screen keyboard is up and stays for another field: that one is shown above it (when the keyboard comes, see rvn_window_update_keyboard) */
+	if (!window->dead && window->keyboard_height > 0.0f && rvn_window_focus_takes_text(window)) rvn_window_reveal_focus(window);
+	rvn_dispatch_end();
 }
 
 typedef struct rvn_focus_list_t {
@@ -434,6 +528,8 @@ static void rvn_window_focus_next(rvn_window_t* window, int direction) {
 	else index = (index + (direction > 0 ? 1u : list.count - 1u)) % list.count;
 	window->focus_visible = R_TRUE;
 	rvn_window_set_focus(window, list.items[index]);
+	/* the keyboard moved the focus: what has it is shown */
+	if (!window->dead && window->focus == list.items[index]) rvn_window_reveal_focus(window);
 	rvn_free(list.items);
 }
 
@@ -493,12 +589,17 @@ void rvn_window_open_dialog(rvn_window_t* window, rvn_widget_t* root, RDialogClo
 	rvn_popup_t* popup;
 	rvn_widget_t* focus = window->focus;
 	if (rvn_window_popup_index(window, root) >= 0) return;
+	/* (the callbacks of the focus and of the hover may close the window: it is freed when this returns) */
+	rvn_dispatch_begin();
 	/* menus and lists do not stay open under a dialog */
 	rvn_window_close_popups(window);
 	if (root->parent || root->window) rvn_widget_detach(root);
 	window->capture = NULL;
 	rvn_window_set_focus(window, NULL);
-	if (window->dead || (root->flags & RVN_WF_DEAD)) return;
+	if (window->dead || (root->flags & RVN_WF_DEAD)) {
+		rvn_dispatch_end();
+		return;
+	}
 	/* the widget that had the keyboard gets it back when the dialog closes */
 	rvn_window_open_popup(window, root, NULL, rvn_rect(0.0f, 0.0f, 0.0f, 0.0f), RVN_POPUP_DIALOG, 0.0f);
 	popup = &window->popups[window->popup_count - 1];
@@ -506,6 +607,7 @@ void rvn_window_open_dialog(rvn_window_t* window, rvn_widget_t* root, RDialogClo
 	popup->closed = closed;
 	popup->closed_user = user;
 	rvn_window_refresh_hover(window);
+	rvn_dispatch_end();
 }
 
 int rvn_window_close_dialog(rvn_widget_t* inside, int result) {
@@ -522,12 +624,26 @@ int rvn_window_close_dialog(rvn_widget_t* inside, int result) {
 	return R_FALSE;
 }
 
+/* Takes out the topmost popup that is closing (those opened above it meanwhile keep their order). */
+static int rvn_window_take_closing_popup(rvn_window_t* window, rvn_popup_t* popup) {
+	uint32_t i;
+	for (i = window->popup_count; i > 0 && !window->popups[i - 1].closing; i--) {}
+	if (i == 0) return R_FALSE;
+	*popup = window->popups[i - 1];
+	memmove(&window->popups[i - 1], &window->popups[i], (window->popup_count - i) * sizeof(rvn_popup_t));
+	window->popup_count--;
+	return R_TRUE;
+}
+
 void rvn_window_close_popup(rvn_window_t* window, rvn_widget_t* root) {
 	int index = rvn_window_popup_index(window, root);
+	rvn_popup_t popup;
+	uint32_t i;
 	if (index < 0) return;
 	rvn_dispatch_begin();
-	while ((int)window->popup_count > index) {
-		rvn_popup_t popup = window->popups[--window->popup_count];
+	/* the popups open now close: one that a closed callback opens stays open */
+	for (i = (uint32_t)index; i < window->popup_count; i++) window->popups[i].closing = R_TRUE;
+	while (rvn_window_take_closing_popup(window, &popup)) {
 		rvn_widget_t* closed = popup.root;
 		int dialog = popup.placement == RVN_POPUP_DIALOG;
 		int ghost_shown = R_FALSE;
@@ -559,6 +675,11 @@ void rvn_window_close_popup(rvn_window_t* window, rvn_widget_t* root) {
 			rvn_widget_set_window(closed, NULL);
 		}
 		if (closed->cls->popup_closed) closed->cls->popup_closed(closed);
+		if (!dialog && popup.closed) {
+			/* a popup of the application (Rpopup_open): it keeps the content */
+			popup.closed(closed->id, popup.result, popup.closed_user);
+			if (window->dead) break;
+		}
 		if (dialog) {
 			Rid owner = popup.focus_back;
 			Rid closed_id = closed->id;
@@ -607,10 +728,15 @@ static void rvn_window_layout_popup(rvn_window_t* window, rvn_popup_t* popup) {
 
 	switch (popup->placement) {
 		case RVN_POPUP_DIALOG: {
+			/* in the middle of what the content has: inside the safe area, above the on-screen keyboard
+			 * (the veil behind it covers the whole window, rvn_window_paint_dialog) */
+			const float* safe = window->safe_area;
 			float room = RVN_DIALOG_MARGIN + RVN_DIALOG_PADDING;
-			width = rvn_minf(desired.x, rvn_maxf(area.x - room * 2.0f, 40.0f));
-			height = rvn_minf(desired.y, rvn_maxf(area.y - room * 2.0f, 40.0f));
-			rvn_widget_arrange(popup->root, floorf((area.x - width) * 0.5f), floorf((area.y - height) * 0.5f), width, height);
+			float free_w = rvn_maxf(area.x - safe[1] - safe[3], 0.0f);
+			float free_h = rvn_maxf(area.y - safe[0] - rvn_maxf(safe[2], window->keyboard_height), 0.0f);
+			width = rvn_minf(desired.x, rvn_maxf(free_w - room * 2.0f, 40.0f));
+			height = rvn_minf(desired.y, rvn_maxf(free_h - room * 2.0f, 40.0f));
+			rvn_widget_arrange(popup->root, floorf(safe[3] + (free_w - width) * 0.5f), floorf(safe[0] + (free_h - height) * 0.5f), width, height);
 			return;
 		}
 		case RVN_POPUP_BELOW:
@@ -698,19 +824,64 @@ void rvn_window_release_natives(rvn_window_t* window, rvn_widget_t* subtree) {
  *  Layout
  * ------------------------------------------------------------------------- */
 
+/* Reads the safe area of the platform (pixels) into the window (logical units); R_TRUE when it changed. */
+static int rvn_window_update_safe_area(rvn_window_t* window) {
+	float pixels[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	float scale = window->scale > 0.0f ? window->scale : 1.0f;
+	int i, changed = R_FALSE;
+	if (window->platform && g_rvn.platform->window_get_safe_area) g_rvn.platform->window_get_safe_area(window->platform, pixels);
+	for (i = 0; i < 4; i++) {
+		float value = rvn_maxf(pixels[i], 0.0f) / scale;
+		if (value != window->safe_area[i]) {
+			window->safe_area[i] = value;
+			changed = R_TRUE;
+		}
+	}
+	return changed;
+}
+
+/* Reads the height of the on-screen keyboard; tells the application when it changed. */
+static void rvn_window_update_keyboard(rvn_window_t* window) {
+	float scale = window->scale > 0.0f ? window->scale : 1.0f;
+	float height = 0.0f;
+	if (window->platform && g_rvn.platform->window_get_keyboard_height)
+		height = rvn_maxf(g_rvn.platform->window_get_keyboard_height(window->platform), 0.0f) / scale;
+	if (height == window->keyboard_height) return;
+	window->keyboard_height = height;
+	window->needs_layout = R_TRUE;
+	window->needs_paint = R_TRUE;
+	/* the keyboard came, or changed height (rotation, another layout of keys): the field typed in stays above it */
+	if (height > 0.0f && rvn_window_focus_takes_text(window)) rvn_window_reveal_focus(window);
+	if (window->keyboard_callback) window->keyboard_callback(window->id, height > 0.0f, height, window->keyboard_user);
+}
+
 void rvn_window_layout(rvn_window_t* window) {
 	double start = rvn_clock_seconds();
 	rvn_vec2_t size = rvn_window_size(window);
 	int pass;
 	uint32_t i;
 
+	rvn_window_update_safe_area(window);
+
 	/* a second pass is needed when the arrangement changes a desired size (wrapped text) */
 	for (pass = 0; pass < 4 && window->needs_layout; pass++) {
 		window->needs_layout = R_FALSE;
 		if (window->root) {
 			rvn_widget_measure(window->root);
-			/* the content obeys its slot like any child: padding and alignment in the window */
-			rvn_widget_arrange_slot(window->root, rvn_rect(0.0f, 0.0f, size.x, size.y));
+			/* the content obeys its slot like any child: padding and alignment in the window,
+			 * inside the safe area (mobile: status bar, notch, home indicator; 0 on desktop) */
+			const float* safe = window->safe_area;
+			/* (the on-screen keyboard covers the bottom: the content goes above it) */
+			float bottom = rvn_maxf(safe[2], window->keyboard_height);
+			rvn_widget_arrange_slot(window->root, rvn_rect(safe[3], safe[0],
+				rvn_maxf(size.x - safe[1] - safe[3], 0.0f), rvn_maxf(size.y - safe[0] - bottom, 0.0f)));
+		}
+		for (i = 0; i < window->float_layer_count;) {
+			Rid id = window->float_layers[i];
+			rvn_widget_t* layer = rvn_widget_get(id);
+			if (layer && layer->cls->type == R_WIDGET_DOCK_AREA) rvn_dock_float_arrange(layer);
+			/* Arranging an empty card may remove it from the list. */
+			if (i < window->float_layer_count && window->float_layers[i] == id) i++;
 		}
 		if (window->island && !window->notch_overlay) {
 			/* at the top, in the middle, at its own size (in an overlay of the camera housing: against the top of the screen) */
@@ -722,10 +893,14 @@ void rvn_window_layout(rvn_window_t* window) {
 	}
 	window->needs_layout = R_FALSE;
 	window->needs_paint = R_TRUE;
+	if (window->reveal_focus) rvn_window_reveal_focus_now(window);
 	/* an overlay of the camera housing: its size and the part of it that takes the mouse follow the island */
 	if (window->notch_owner) rvn_window_overlay_fit(window);
 	window->stats.layout_ms = (rvn_clock_seconds() - start) * 1000.0;
+	/* (the widgets that the pointer leaves or enters are told: a callback may close the window) */
+	rvn_dispatch_begin();
 	rvn_window_refresh_hover(window);
+	rvn_dispatch_end();
 }
 
 /* ---------------------------------------------------------------------------
@@ -774,6 +949,15 @@ static void rvn_window_remove_ghost(rvn_window_t* window, uint32_t index) {
 	if (!root->parent && !(root->flags & RVN_WF_POPUP) && root->window == window) rvn_widget_set_window(root, NULL);
 }
 
+int rvn_window_is_leaving(const rvn_window_t* window, const rvn_widget_t* root) {
+	uint32_t i;
+	if (!window || !root) return R_FALSE;
+	for (i = 0; i < window->ghost_count; i++) {
+		if (window->ghosts[i].root == root) return R_TRUE;
+	}
+	return R_FALSE;
+}
+
 static void rvn_window_forget_ghost(rvn_window_t* window, const rvn_widget_t* root) {
 	uint32_t i;
 	for (i = 0; i < window->ghost_count; i++) {
@@ -820,10 +1004,20 @@ static void rvn_window_paint_dialog(rvn_window_t* window, RPainter* painter, rvn
 	float veil = rvn_clampf(shown, 0.0f, 1.0f), opacity = painter->opacity;
 	uint32_t first_instance, first_command;
 
-	/* the veil is one dimmer for every look: a whole window of blur
-	   around a sheet the eye walks past for two seconds is a price the
-	   processor keeps to itself */
-	rvn_paint_rect(painter, rvn_rect(0.0f, 0.0f, size.x, size.y), rvn_rgba(0.0f, 0.0f, 0.0f, 0.42f * veil));
+	if (theme->glass) {
+		/* the window goes out of focus behind the sheet */
+		rvn_glass_t glass;
+		float radii[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		memset(&glass, 0, sizeof(glass));
+		glass.tint = rvn_rgba(0.0f, 0.0f, 0.0f, theme->dark ? 0.34f : 0.16f);
+		glass.frost = 1.0f;
+		glass.saturation = 1.0f;
+		painter->opacity *= veil;
+		rvn_paint_glass(painter, rvn_rect(0.0f, 0.0f, size.x, size.y), radii, &glass);
+		painter->opacity = opacity;
+	} else {
+		rvn_paint_rect(painter, rvn_rect(0.0f, 0.0f, size.x, size.y), rvn_rgba(0.0f, 0.0f, 0.0f, 0.42f * veil));
+	}
 
 	first_instance = painter->list->instance_count;
 	first_command = painter->list->command_count;
@@ -854,6 +1048,7 @@ static void rvn_window_paint_drop(rvn_window_t* window, RPainter* painter) {
 	rvn_rect_t rect = window->drop_rect;
 	float shown, opacity, grow;
 
+	if (rect.w <= 0.0f || rect.h <= 0.0f) return;
 	if (!window->drop_accepted && !window->drop_shown.started) return;
 	shown = rvn_paint_spring_from(painter, &window->drop_shown, window->drop_accepted ? 1.0f : 0.0f,
 		window->drop_accepted ? R_MOTION_BOUNCY : R_MOTION_SNAPPY);
@@ -868,7 +1063,8 @@ static void rvn_window_paint_drop(rvn_window_t* window, RPainter* painter) {
 }
 
 static int rvn_window_can_paint(const rvn_window_t* window) {
-	return window->surface_ready && window->width_px > 0 && window->height_px > 0;
+	/* (in the background the system may kill an application that draws) */
+	return window->surface_ready && !g_rvn.app_paused && window->width_px > 0 && window->height_px > 0;
 }
 
 static void rvn_window_paint(rvn_window_t* window, RCapture* capture) {
@@ -912,6 +1108,19 @@ static void rvn_window_paint(rvn_window_t* window, RCapture* capture) {
 	if (window->island && !window->notch_overlay) {
 		rvn_widget_paint(window->island, &painter);
 		widgets += window->island->subtree_count;
+	}
+	for (i = 0; i < window->float_layer_count; i++) {
+		rvn_widget_t* layer = rvn_widget_get(window->float_layers[i]);
+		RPainter overlay = painter;
+		rvn_vec2_t parent;
+		const rvn_widget_t* walk;
+		if (!layer || !rvn_widget_is_shown(layer)) continue;
+		parent = layer->parent ? rvn_widget_origin(layer->parent) : rvn_vec2(0, 0);
+		overlay.ox = parent.x;
+		overlay.oy = parent.y;
+		overlay.enabled = rvn_widget_is_enabled(layer);
+		for (walk = layer->parent; walk; walk = walk->parent) overlay.opacity *= walk->opacity;
+		rvn_widget_paint(layer, &overlay);
 	}
 	rvn_window_paint_drop(window, &painter);
 	rvn_window_paint_drag(window, &painter);
@@ -1012,6 +1221,14 @@ double rvn_window_frame_in(rvn_window_t* window) {
 	return -1.0;
 }
 
+int rvn_window_is_settled(rvn_window_t* window) {
+	if (window->dead) return R_TRUE;
+	if (window->needs_layout || window->layout_spring_count > 0 || rvn_touch_animating(window)) return R_FALSE;
+	/* (what cannot be painted, hidden or in the background, waits for nothing) */
+	if (!rvn_window_can_paint(window) || !window->visible) return R_TRUE;
+	return !window->needs_paint && rvn_atomic_load(&window->animating) == 0 && rvn_atomic_load(&window->redraw_requested) == 0;
+}
+
 int rvn_window_wants_frame(rvn_window_t* window) {
 	return rvn_window_frame_in(window) == 0.0;
 }
@@ -1084,8 +1301,15 @@ void rvn_window_update(rvn_window_t* window) {
 	/* the menu bar of the system follows the MenuBar of the window */
 	if (g_rvn.platform->window_set_menu_bar) rvn_menu_bar_sync(window);
 	if (window->needs_layout) rvn_window_layout(window);
+	if (window->dead) return;
 	/* (the compositor did not ask for a frame yet: it is painted when it does, with all that changed meanwhile) */
 	if (window->needs_paint && rvn_window_frame_wait(window) <= 0.0) rvn_window_paint(window, NULL);
+	if (window->dead) return;
+	/* a system with predictive back asks for Back only while the window takes it */
+	if (g_rvn.platform->window_set_back_wanted && rvn_window_wants_back(window) != window->back_wanted) {
+		window->back_wanted = !window->back_wanted;
+		g_rvn.platform->window_set_back_wanted(window->platform, window->back_wanted);
+	}
 }
 
 void rvn_invalidate_all_windows(void) {
@@ -1241,6 +1465,36 @@ static int rvn_window_press_region(rvn_window_t* window, float x, float y) {
  *  Drag and drop from other applications
  * ------------------------------------------------------------------------- */
 
+/* A stack context prevents a nested drop callback from modifying another target's highlight. */
+typedef struct rvn_drop_context_t {
+	RDropPhase phase;
+	rvn_rect_t bounds;
+	rvn_rect_t rect;
+	int custom;
+} rvn_drop_context_t;
+
+static rvn_drop_context_t* g_drop_context;
+
+void Rdrop_set_highlight_rect(float x, float y, float width, float height) {
+	float left, top, right, bottom;
+	RVN_API_GUARD_VOID();
+	if (!g_drop_context || (g_drop_context->phase != R_DROP_ENTER && g_drop_context->phase != R_DROP_MOVE)) {
+		rvn_error(R_ERROR_INVALID_OPERATION, R_SEVERITY_ERROR, "Rdrop_set_highlight_rect: only during drop enter/move");
+		return;
+	}
+	if (!isfinite(x) || !isfinite(y) || !isfinite(width) || !isfinite(height) || width < 0.0f || height < 0.0f) {
+		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rdrop_set_highlight_rect: invalid rectangle");
+		return;
+	}
+	left = rvn_clampf(x, 0.0f, g_drop_context->bounds.w);
+	top = rvn_clampf(y, 0.0f, g_drop_context->bounds.h);
+	right = rvn_clampf(x + width, 0.0f, g_drop_context->bounds.w);
+	bottom = rvn_clampf(y + height, 0.0f, g_drop_context->bounds.h);
+	g_drop_context->rect = rvn_rect(g_drop_context->bounds.x + left, g_drop_context->bounds.y + top,
+		rvn_maxf(right - left, 0.0f), rvn_maxf(bottom - top, 0.0f));
+	g_drop_context->custom = R_TRUE;
+}
+
 static int rvn_window_drop_send(rvn_window_t* window, RDropPhase phase, float x, float y,
 	const char* const* paths, int path_count, const char* text) {
 
@@ -1249,6 +1503,10 @@ static int rvn_window_drop_send(rvn_window_t* window, RDropPhase phase, float x,
 	void* user;
 	Rid target;
 	int result;
+	rvn_drop_context_t context;
+	rvn_drop_context_t* previous = g_drop_context;
+	memset(&context, 0, sizeof(context));
+	context.phase = phase;
 
 	memset(&event, 0, sizeof(event));
 	event.phase = phase;
@@ -1267,10 +1525,13 @@ static int rvn_window_drop_send(rvn_window_t* window, RDropPhase phase, float x,
 		rvn_vec2_t origin = rvn_widget_origin(window->drop_target);
 		event.local_x = x - origin.x;
 		event.local_y = y - origin.y;
+		context.bounds = rvn_rect(origin.x, origin.y, window->drop_target->rect.w, window->drop_target->rect.h);
 		callback = window->drop_target->drop_callback;
 		user = window->drop_target->drop_user;
 		target = window->drop_target->id;
 	} else if (window->drop_on_window) {
+		rvn_vec2_t size = rvn_window_size(window);
+		context.bounds = rvn_rect(0, 0, size.x, size.y);
 		callback = window->drop_callback;
 		user = window->drop_user;
 		target = window->id;
@@ -1279,7 +1540,13 @@ static int rvn_window_drop_send(rvn_window_t* window, RDropPhase phase, float x,
 	}
 	if (!callback) return R_FALSE;
 	rvn_dispatch_begin();
+	g_drop_context = &context;
 	result = callback(target, &event, user) != 0;
+	g_drop_context = previous;
+	if (phase == R_DROP_ENTER || phase == R_DROP_MOVE) {
+		window->drop_custom = context.custom;
+		window->drop_custom_rect = context.rect;
+	}
 	rvn_dispatch_end();
 	return result;
 }
@@ -1288,6 +1555,7 @@ static void rvn_window_drop_clear(rvn_window_t* window) {
 	window->drop_target = NULL;
 	window->drop_on_window = R_FALSE;
 	window->drop_accepted = R_FALSE;
+	window->drop_custom = R_FALSE;
 	window->needs_paint = R_TRUE;
 }
 
@@ -1333,6 +1601,11 @@ static int rvn_window_drag(rvn_window_t* window, float x, float y, int inside) {
 			rvn_vec2_t size = rvn_window_size(window);
 			window->drop_rect = rvn_rect(8.0f, 8.0f, rvn_maxf(size.x - 16.0f, 0.0f), rvn_maxf(size.y - 16.0f, 0.0f));
 			window->drop_radius = 14.0f;
+		}
+		if (window->drop_custom) {
+			window->drop_rect = window->drop_custom_rect;
+			window->drop_radius = rvn_minf(window->drop_radius,
+				rvn_minf(window->drop_rect.w, window->drop_rect.h) * 0.5f);
 		}
 		/* another target: the highlight lands again */
 		if (old.x != window->drop_rect.x || old.y != window->drop_rect.y || old.w != window->drop_rect.w || old.h != window->drop_rect.h) {
@@ -1673,6 +1946,8 @@ static void rvn_window_key(rvn_window_t* window, RKey key, int pressed, uint32_t
 
 static void rvn_window_text(rvn_window_t* window, uint32_t codepoint) {
 	REvent event;
+	/* the committed text of an input method takes the place of its composition */
+	rvn_window_compose(window, NULL, 0, 0);
 	event = rvn_window_event(window, R_EVENT_TEXT);
 	event.codepoint = codepoint;
 	if (rvn_window_hook(window, &event) || window->dead) return;
@@ -1690,6 +1965,8 @@ static void rvn_window_resized(rvn_window_t* window, int width_px, int height_px
 	rvn_window_close_popups(window);
 	window->needs_layout = R_TRUE;
 	window->needs_paint = R_TRUE;
+	/* turned with the on-screen keyboard up: the field typed in stays above it (on a desktop, resizing scrolls nothing) */
+	if (window->keyboard_height > 0.0f && rvn_window_focus_takes_text(window)) rvn_window_reveal_focus(window);
 	if (window->resize_callback) {
 		size = rvn_window_size(window);
 		window->resize_callback(window->id, (int)(size.x + 0.5f), (int)(size.y + 0.5f), window->resize_user);
@@ -1723,6 +2000,61 @@ rvn_widget_t* rvn_window_widget_at(rvn_window_t* window, float x, float y) {
 }
 
 /* ---------------------------------------------------------------------------
+ *  Loss of the native surface (mobile)
+ *
+ * The window outlives the surface the system gives it: Android destroys the
+ * ANativeWindow of an activity in the background and gives a new one when it
+ * comes back. Only the surface and swapchain of the renderer go with it;
+ * the widgets, textures and pipelines stay. In between, the window is laid
+ * out but not painted (rvn_window_can_paint).
+ * ------------------------------------------------------------------------- */
+
+static void rvn_window_surface_lost(rvn_window_t* window) {
+	if (!window->surface_ready) return;
+	/* waits for the frames still queued and until the GPU no longer uses the swapchain: the system may destroy the native surface after this */
+	rvn_renderer_destroy_surface(window->id);
+	window->surface_ready = R_FALSE;
+}
+
+static void rvn_window_surface_ready(rvn_window_t* window) {
+	RNativeWindow native;
+	if (window->surface_ready) rvn_renderer_destroy_surface(window->id);
+	memset(&native, 0, sizeof(native));
+	g_rvn.platform->window_get_native(window->platform, &native);
+	window->surface_ready = rvn_renderer_create_surface(window->id, &native, (uint32_t)rvn_maxi(window->width_px, 1),
+		(uint32_t)rvn_maxi(window->height_px, 1));
+	if (!window->surface_ready) {
+		rvn_error(R_ERROR_BACKEND, R_SEVERITY_ERROR, "cannot make the rendering surface of a window again on its new native surface");
+		return;
+	}
+	window->needs_layout = R_TRUE;
+	window->needs_paint = R_TRUE;
+}
+
+/* ---------------------------------------------------------------------------
+ *  Back (mobile)
+ * ------------------------------------------------------------------------- */
+
+int rvn_window_wants_back(const rvn_window_t* window) {
+	return !window->dead && (window->popup_count > 0 || window->back_enabled) ? R_TRUE : R_FALSE;
+}
+
+/* The Back of the system: R_TRUE when something took it. */
+static int rvn_window_back(rvn_window_t* window) {
+	rvn_window_tooltip_hide(window);
+	/* as Escape: the top popup closes first (a dialog with result 0) */
+	if (window->popup_count > 0) {
+		rvn_popup_t* top = &window->popups[window->popup_count - 1];
+		if (top->placement == RVN_POPUP_DIALOG) rvn_window_close_dialog(top->root, 0);
+		else rvn_window_close_popup(window, top->root);
+		return R_TRUE;
+	}
+	/* then the application goes back a page, if it has one */
+	if (!window->back_callback) return R_FALSE;
+	return window->back_callback(window->id, window->back_user) ? R_TRUE : R_FALSE;
+}
+
+/* ---------------------------------------------------------------------------
  *  Platform events
  * ------------------------------------------------------------------------- */
 
@@ -1739,6 +2071,18 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 		if (g_rvn.input_blocked > 0) return;
 		rvn_dispatch_begin();
 		rvn_tray_on_event(pevent);
+		rvn_dispatch_end();
+		return;
+	}
+	/* the application changed state: no window needed */
+	if (pevent->type == RVN_PEVENT_APP) {
+		rvn_app_event((RAppEvent)pevent->app_event);
+		return;
+	}
+	/* the system switched between dark and light: no window needed */
+	if (pevent->type == RVN_PEVENT_APPEARANCE) {
+		rvn_dispatch_begin();
+		rvn_theme_follow_system_apply();
 		rvn_dispatch_end();
 		return;
 	}
@@ -1761,9 +2105,12 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 			case RVN_PEVENT_EXPOSE:
 			case RVN_PEVENT_FOCUS:
 			case RVN_PEVENT_STATE:
+			case RVN_PEVENT_SURFACE_LOST:
+			case RVN_PEVENT_SURFACE_READY:
 				break;
 			case RVN_PEVENT_DRAG:
 			case RVN_PEVENT_DROP:
+			case RVN_PEVENT_BACK:
 				if (pevent->accepted) *pevent->accepted = R_FALSE;
 				return;
 			default:
@@ -1783,6 +2130,13 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 			break;
 		case RVN_PEVENT_EXPOSE:
 			window->needs_paint = R_TRUE;
+			break;
+		case RVN_PEVENT_INSETS:
+			if (rvn_window_update_safe_area(window)) {
+				window->needs_layout = R_TRUE;
+				window->needs_paint = R_TRUE;
+			}
+			if (!window->dead) rvn_window_update_keyboard(window);
 			break;
 		case RVN_PEVENT_MOUSE_MOVE:
 			window->modifiers = pevent->modifiers;
@@ -1810,6 +2164,9 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 			break;
 		case RVN_PEVENT_TEXT:
 			rvn_window_text(window, pevent->codepoint);
+			break;
+		case RVN_PEVENT_COMPOSITION:
+			rvn_window_compose(window, pevent->composition, pevent->composition_start, pevent->composition_end);
 			break;
 		case RVN_PEVENT_FOCUS:
 			if (!pevent->focused) {
@@ -1854,10 +2211,23 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 			window->modifiers = pevent->modifiers;
 			rvn_touch_on_event(window, pevent, scale);
 			break;
+		case RVN_PEVENT_SURFACE_LOST:
+			rvn_window_surface_lost(window);
+			break;
+		case RVN_PEVENT_SURFACE_READY:
+			rvn_window_surface_ready(window);
+			break;
+		case RVN_PEVENT_BACK: {
+			int taken = rvn_window_back(window);
+			if (pevent->accepted) *pevent->accepted = taken;
+			break;
+		}
 		case RVN_PEVENT_MODAL_TICK:
 		case RVN_PEVENT_COMMAND:
 		case RVN_PEVENT_QUIT:
 		case RVN_PEVENT_TRAY:
+		case RVN_PEVENT_APPEARANCE:
+		case RVN_PEVENT_APP:
 			break;
 	}
 	rvn_dispatch_end();
@@ -1920,6 +2290,9 @@ static void rvn_window_free(rvn_window_t* window) {
 	uint32_t i;
 	/* waits for the frames still queued: they point into this structure */
 	if (window->surface_ready) rvn_renderer_destroy_surface(window->id);
+	/* (Back goes back to the system) */
+	if (window->platform && window->back_wanted && g_rvn.platform->window_set_back_wanted)
+		g_rvn.platform->window_set_back_wanted(window->platform, R_FALSE);
 	if (window->platform) g_rvn.platform->window_destroy(window->platform);
 	rvn_pool_remove(&g_rvn.windows, window->id);
 	for (i = 0; i < window->shortcut_count; i++) rvn_free(window->shortcuts[i].action);
@@ -1927,8 +2300,10 @@ static void rvn_window_free(rvn_window_t* window) {
 	rvn_free(window->native_viewports);
 	rvn_free(window->popups);
 	rvn_free(window->ghosts);
+	rvn_free(window->float_layers);
 	rvn_free(window->layout_springs);
 	rvn_free(window->title);
+	rvn_free(window->composition);
 	rvn_free(window->drag_type);
 	rvn_free(window->drag_data);
 	rvn_free(window->drag_label);
@@ -1938,6 +2313,7 @@ static void rvn_window_free(rvn_window_t* window) {
 
 void rvn_window_destroy(rvn_window_t* window) {
 	rvn_widget_t* root;
+	uint32_t i;
 	if (window->dead) return;
 	rvn_inspector_window_destroyed(window);
 	if (window->dead) return;
@@ -1948,6 +2324,12 @@ void rvn_window_destroy(rvn_window_t* window) {
 	}
 	if (window->notch_overlay) rvn_window_notch_leave(window);
 	rvn_window_close_all_popups(window);
+	if (window->dead) return;
+	/* the windows it owns go first (the window system would take them with it) */
+	for (i = 0; i < g_rvn.windows.used; i++) {
+		rvn_window_t* owned = (rvn_window_t*)rvn_pool_at(&g_rvn.windows, i);
+		if (owned && owned != window && !owned->dead && owned->owner == window->id) rvn_window_destroy(owned);
+	}
 	if (window->dead) return;
 	while (window->ghost_count > 0) rvn_window_remove_ghost(window, 0);
 	rvn_window_tooltip_hide(window);
@@ -1969,9 +2351,16 @@ void rvn_window_destroy(rvn_window_t* window) {
 }
 
 void rvn_windows_collect(void) {
-	uint32_t i;
-	for (i = 0; i < g_rvn.dead_window_count; i++) rvn_window_free(g_rvn.dead_windows[i]);
-	g_rvn.dead_window_count = 0;
+	/* (as rvn_widgets_collect: destroying a native window can deliver its last messages, and they dispatch) */
+	while (g_rvn.dead_window_count > 0) {
+		rvn_window_t** list = g_rvn.dead_windows;
+		uint32_t count = g_rvn.dead_window_count, i;
+		g_rvn.dead_windows = NULL;
+		g_rvn.dead_window_count = 0;
+		g_rvn.dead_window_cap = 0;
+		for (i = 0; i < count; i++) rvn_window_free(list[i]);
+		rvn_free(list);
+	}
 }
 
 void rvn_windows_destroy_all(void) {
@@ -1980,7 +2369,7 @@ void rvn_windows_destroy_all(void) {
 		rvn_window_t* window = (rvn_window_t*)rvn_pool_at(&g_rvn.windows, i);
 		if (window && !window->dead) rvn_window_destroy(window);
 	}
-	rvn_windows_collect();
+	rvn_collect_dead();
 }
 
 /* ---------------------------------------------------------------------------
@@ -2005,6 +2394,7 @@ Rid Rwindow_create(const char* title, int width, int height, Ruint flags) {
 	window->click_button = -1;
 	window->opacity = 1.0f;
 	window->tab_navigation = R_TRUE;
+	window->owner = R_INVALID_ID;
 	window->id = rvn_pool_add(&g_rvn.windows, window);
 	if (window->id == R_INVALID_ID) {
 		rvn_free(window->title);
@@ -2088,10 +2478,11 @@ void Rwindow_set_content(Rid id, Rid widget_id) {
 		if (!widget) return;
 	}
 	if (window->root == widget) return;
+	/* (detached first: the widget may be inside the content it replaces) */
+	if (widget && (widget->parent || widget->window)) rvn_widget_detach(widget);
 	if (window->root) rvn_widget_destroy(window->root);
 	window->root = NULL;
 	if (widget) {
-		if (widget->parent || widget->window) rvn_widget_detach(widget);
 		window->root = widget;
 		rvn_widget_set_window(widget, window);
 		widget->flags |= RVN_WF_LAYOUT_DIRTY;
@@ -2197,6 +2588,35 @@ int Rwindow_set_topmost(Rid id, int topmost) {
 	return g_rvn.platform->window_set_topmost(window->platform, topmost ? R_TRUE : R_FALSE);
 }
 
+int Rwindow_set_owner(Rid id, Rid owner_id) {
+	rvn_window_t* owner = NULL;
+	rvn_window_t* up;
+	RVN_WINDOW(window, id, R_FALSE);
+	if (owner_id != R_INVALID_ID) {
+		owner = rvn_window_get(owner_id);
+		if (!owner) {
+			rvn_error(R_ERROR_INVALID_ID, R_SEVERITY_ERROR, "Rwindow_set_owner: invalid owner window");
+			return R_FALSE;
+		}
+		/* (a window cannot own itself, nor a window that owns it) */
+		for (up = owner; up; up = up->owner != R_INVALID_ID ? rvn_window_get(up->owner) : NULL) {
+			if (up == window) {
+				rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rwindow_set_owner: the window would own itself");
+				return R_FALSE;
+			}
+		}
+	}
+	window->owner = owner ? owner->id : R_INVALID_ID;
+	if (!g_rvn.platform->window_set_owner) return R_FALSE;
+	return g_rvn.platform->window_set_owner(window->platform, owner ? owner->platform : NULL);
+}
+
+Rid Rwindow_get_owner(Rid id) {
+	RVN_WINDOW(window, id, R_INVALID_ID);
+	if (window->owner != R_INVALID_ID && !rvn_window_get(window->owner)) window->owner = R_INVALID_ID;
+	return window->owner;
+}
+
 /* The size in picture in picture, in pixels: the one asked for, else 320 wide with the proportions of the content. */
 static void rvn_window_pip_size(const rvn_window_t* window, int* width_px, int* height_px) {
 	rvn_vec2_t size = rvn_window_size(window);
@@ -2276,10 +2696,11 @@ void Rwindow_set_island(Rid id, Rid widget_id) {
 	}
 	if (window->island == widget) return;
 	if (window->notch_overlay) rvn_window_notch_leave(window);
+	/* (detached first: the widget may be inside the island it replaces) */
+	if (widget && (widget->parent || widget->window)) rvn_widget_detach(widget);
 	if (window->island) rvn_widget_destroy(window->island);
 	window->island = NULL;
 	if (widget) {
-		if (widget->parent || widget->window) rvn_widget_detach(widget);
 		window->island = widget;
 		rvn_widget_set_window(widget, window);
 		widget->flags |= RVN_WF_LAYOUT_DIRTY;
@@ -2337,6 +2758,62 @@ void Rwindow_get_size(Rid id, int* width, int* height) {
 	if (height) *height = (int)(size.y + 0.5f);
 }
 
+void Rwindow_get_safe_area(Rid id, RInsets* insets) {
+	rvn_window_t* window;
+	if (!insets) return;
+	memset(insets, 0, sizeof(*insets));
+	window = rvn_window_check(id, __func__);
+	if (!window) return;
+	insets->top = window->safe_area[0];
+	insets->right = window->safe_area[1];
+	insets->bottom = window->safe_area[2];
+	insets->left = window->safe_area[3];
+}
+
+void Rwindow_get_keyboard_area(Rid id, RInsets* insets) {
+	rvn_window_t* window;
+	if (!insets) return;
+	memset(insets, 0, sizeof(*insets));
+	window = rvn_window_check(id, __func__);
+	if (!window) return;
+	insets->bottom = window->keyboard_height;
+}
+
+void Rwindow_set_keyboard_callback(Rid id, RKeyboardCallback callback, void* user_data) {
+	rvn_window_t* window = rvn_window_check(id, __func__);
+	if (!window) return;
+	window->keyboard_callback = callback;
+	window->keyboard_user = user_data;
+}
+
+void Rwindow_clear_focus(Rid id) {
+	rvn_window_t* window = rvn_window_check(id, __func__);
+	if (!window) return;
+	rvn_window_set_focus(window, NULL);
+}
+
+void Rwindow_set_back_callback(Rid id, RBackCallback callback, void* user_data) {
+	rvn_window_t* window = rvn_window_check(id, __func__);
+	if (!window) return;
+	window->back_callback = callback;
+	window->back_user = user_data;
+}
+
+void Rwindow_set_back_enabled(Rid id, int enabled) {
+	rvn_window_t* window = rvn_window_check(id, __func__);
+	if (!window) return;
+	enabled = enabled ? R_TRUE : R_FALSE;
+	if (window->back_enabled == enabled) return;
+	window->back_enabled = enabled;
+	/* (the platform is told after the next frame) */
+	if (g_rvn.platform->window_set_back_wanted) rvn_wake();
+}
+
+int Rwindow_wants_back(Rid id) {
+	rvn_window_t* window = rvn_window_check(id, __func__);
+	return window ? rvn_window_wants_back(window) : R_FALSE;
+}
+
 void Rwindow_set_min_size(Rid id, int width, int height) {
 	RVN_WINDOW_VOID(window, id);
 	g_rvn.platform->window_set_min_size(window->platform, (int)((float)rvn_maxi(width, 0) * window->scale + 0.5f),
@@ -2381,6 +2858,12 @@ void Rwindow_show(Rid id) {
 	window->needs_paint = R_TRUE;
 	g_rvn.platform->window_show(window->platform, R_TRUE);
 	rvn_window_notch_update(window);
+}
+
+void Rwindow_focus(Rid id) {
+	RVN_WINDOW_VOID(window, id);
+	if (!window->visible) Rwindow_show(id);
+	if (g_rvn.platform->window_focus) g_rvn.platform->window_focus(window->platform);
 }
 
 void Rwindow_hide(Rid id) {
@@ -2460,13 +2943,6 @@ void Rwindow_set_drop_callback(Rid id, RDropCallback callback, void* user_data) 
 
 void Rwindow_set_clear_color(Rid id, float r, float g, float b, float a) {
 	RVN_WINDOW_VOID(window, id);
-	/* an alpha below zero asks the window to keep no clear color of its
-	   own, so a glass theme may show its wallpaper (the theme knows best) */
-	if (a < 0.0f) {
-		window->has_clear_color = R_FALSE;
-		window->needs_paint = R_TRUE;
-		return;
-	}
 	window->has_clear_color = R_TRUE;
 	window->clear_color[0] = r;
 	window->clear_color[1] = g;
@@ -2639,6 +3115,23 @@ void Rwindow_inject_text(Rid id, const char* text) {
 	rvn_dispatch_end();
 }
 
+void Rwindow_inject_composition(Rid id, const char* text, int selection_start, int selection_end) {
+	rvn_window_t* window = rvn_window_inject_begin(id, __func__);
+	if (!window) return;
+	rvn_window_compose(window, text, selection_start, selection_end);
+	rvn_dispatch_end();
+}
+
+const char* Rwindow_get_text_composition(Rid id, int* selection_start, int* selection_end) {
+	rvn_window_t* window = rvn_window_check(id, "Rwindow_get_text_composition");
+	if (selection_start) *selection_start = 0;
+	if (selection_end) *selection_end = 0;
+	if (!window || !window->composition) return NULL;
+	if (selection_start) *selection_start = window->composition_start;
+	if (selection_end) *selection_end = window->composition_end;
+	return window->composition;
+}
+
 int Rwindow_inject_drag(Rid id, float x, float y, int inside) {
 	rvn_window_t* window = rvn_window_inject_begin(id, __func__);
 	int accepted;
@@ -2646,6 +3139,15 @@ int Rwindow_inject_drag(Rid id, float x, float y, int inside) {
 	accepted = rvn_window_drag(window, x, y, inside);
 	rvn_dispatch_end();
 	return accepted;
+}
+
+int Rwindow_inject_back(Rid id) {
+	rvn_window_t* window = rvn_window_inject_begin(id, __func__);
+	int taken;
+	if (!window) return R_FALSE;
+	taken = rvn_window_back(window);
+	rvn_dispatch_end();
+	return taken;
 }
 
 int Rwindow_inject_drop(Rid id, float x, float y, const char* const* paths, int path_count, const char* text) {
@@ -2732,10 +3234,7 @@ Rid Rwindow_get_popup(Rid id, int index) {
 
 int Rwindow_wants_text_input(Rid id) {
 	rvn_window_t* window = rvn_window_check(id, "Rwindow_wants_text_input");
-	RWidgetType type;
-	if (!window || !window->focus || (window->focus->flags & RVN_WF_DEAD)) return R_FALSE;
-	type = window->focus->cls->type;
-	return type == R_WIDGET_TEXT_INPUT || type == R_WIDGET_TEXT_EDITOR || type == R_WIDGET_SPIN_BOX ? R_TRUE : R_FALSE;
+	return window && rvn_window_focus_takes_text(window) ? R_TRUE : R_FALSE;
 }
 
 int Rwindow_get_text_input_rect(Rid id, int* x, int* y, int* width, int* height) {

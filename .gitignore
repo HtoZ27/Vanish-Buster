@@ -2,6 +2,9 @@
 # target/raven by the binding, so nothing here belongs in the repository.
 /target/
 
+# Packages built by packaging/build-all.sh.
+/dist/
+
 # Reference projects kept in the workspace while developing the interface.
 # They are not part of the uninstaller and have their own sources.
 /arjax-main/

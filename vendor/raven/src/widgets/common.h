@@ -64,6 +64,11 @@ extern const rvn_widget_class_t rvn_class_toast;
 extern const rvn_widget_class_t rvn_class_breadcrumb;
 extern const rvn_widget_class_t rvn_class_rating;
 extern const rvn_widget_class_t rvn_class_pagination;
+extern const rvn_widget_class_t rvn_class_plot;
+extern const rvn_widget_class_t rvn_class_pdf_view;
+extern const rvn_widget_class_t rvn_class_chart;
+extern const rvn_widget_class_t rvn_class_map_view;
+extern const rvn_widget_class_t rvn_class_carousel;
 
 /** Internal class types, outside of the public enum. */
 #define RVN_WIDGET_INTERNAL_COMBO_LIST ((RWidgetType)((int)R_WIDGET_LAST_ + 1))
@@ -273,8 +278,33 @@ rvn_vec2_t rvn_island_extent(const rvn_widget_t* island);
 /** An island of the window asked for the housing, or does not any more: widget/window.c looks again. */
 void rvn_window_notch_changed(rvn_window_t* window);
 void rvn_islands_shutdown(void);
+/* ---- widgets/map_view.c: the markers of a MapView as the children a screen reader sees ---- */
+/** The marker at `index` (in the order they were added): its label and the rectangle of its pin. R_FALSE past the last. */
+int  rvn_map_view_marker_info(const rvn_widget_t* widget, int index, const char** label, rvn_rect_t* rect);
+/** What a click on the marker at `index` does (its callback). */
+void rvn_map_view_press_marker(rvn_widget_t* widget, int index);
+/** Closes PDFium when a PdfView opened it (widgets/pdf_view.c). */
+void rvn_pdf_shutdown(void);
 /** Releases what the file dialogs remember (widgets/dialogs.c). */
 void rvn_dialogs_shutdown(void);
+/** A window to show a dialog in: the one given, else any, else a new one (*created). */
+rvn_window_t* rvn_dialog_window(Rid id, const char* title, int width, int height, int* created);
+/** Shows a dialog and runs the application until it closes; returns its result. */
+int rvn_dialog_wait(rvn_window_t* window, rvn_widget_t* content);
+
+/* PDF documents written by the application (widgets/pdf_document.c), freed by Rshutdown. */
+void rvn_pdf_documents_shutdown(void);
+/* PDFium for printing (widgets/pdf_view.c): `data` must outlive the document. */
+void* rvn_pdfium_open(const void* data, size_t size, const char* password);
+int rvn_pdfium_page_count(void* document);
+int rvn_pdfium_page_size(void* document, int index, double* width, double* height);
+int rvn_pdfium_render_bgra(void* document, int index, uint8_t* pixels, int width, int height);
+void rvn_pdfium_close(void* document);
+#if defined(RAVEN_PLATFORM_COCOA)
+/* The print panel of macOS (platform/cocoa/cocoa_print.m); `window` is an NSWindow or NULL. */
+int rvn_cocoa_print_pdf(const char* data, size_t size, const char* title, const char* printer, int copies,
+	int show_panel, const char* output, const char* password, void* window);
+#endif
 
 /* ---------------------------------------------------------------------------
  *  Formatted text (widgets/markdown.c), used by the labels
@@ -458,6 +488,10 @@ typedef struct rvn_textedit_t {
 } rvn_textedit_t;
 
 void rvn_textedit_init(rvn_textedit_t* edit);
+/** Selects [start, end) (byte offsets, snapped to characters); end is the caret. */
+void rvn_textedit_set_selection(rvn_textedit_t* edit, int start, int end);
+/** Replaces [start, end) with text, the caret after it; R_TRUE when the text changed. */
+int  rvn_textedit_replace(rvn_textedit_t* edit, int start, int end, const char* text);
 void rvn_textedit_free(rvn_textedit_t* edit);
 /** Returns R_TRUE when the text changed. */
 int  rvn_textedit_set_text(rvn_textedit_t* edit, const char* text);
@@ -473,6 +507,11 @@ void rvn_textedit_mouse_down(rvn_textedit_t* edit, const rvn_widget_t* widget, R
 void rvn_textedit_mouse_drag(rvn_textedit_t* edit, const rvn_widget_t* widget, Rid font, float size, float x);
 /** Draws selection, text and caret inside `area` (widget coordinates). */
 void rvn_text_input_rect(const rvn_widget_t* widget, const RPainter* painter, rvn_rect_t caret);
+/** The composition of an input method when the widget has the focus (Rwindow_inject_composition), else NULL. */
+const char* rvn_widget_composition(const rvn_widget_t* widget, int* start, int* end);
+/** Underlines a composition from x0 to x1, thicker from target_x0 to target_x1, at `baseline`. */
+void rvn_paint_composition_underline(RPainter* painter, float x0, float x1, float target_x0, float target_x1,
+	float baseline, rvn_color_t color);
 void rvn_textedit_paint(rvn_textedit_t* edit, const rvn_widget_t* widget, RPainter* painter,
 	rvn_rect_t area, Rid font, float size, rvn_color_t color, int focused);
 

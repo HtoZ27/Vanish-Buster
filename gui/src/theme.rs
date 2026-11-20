@@ -59,8 +59,8 @@
 use std::os::raw::c_char;
 
 use raven::{
-    cstr, text, RLook, Rid, Rlook_set, Rtheme_get_color, Rtheme_load_from_memory, Rtheme_use,
-    Rwindow_set_backdrop, Rwindow_set_clear_color, R_BACKDROP_BLUR, R_BACKDROP_NONE,
+    cstr, text, RLook, Rid, Rlook_get, Rlook_set, Rtheme_get_color, Rtheme_load_from_memory,
+    Rtheme_use, Rwindow_set_backdrop, Rwindow_set_clear_color, R_BACKDROP_BLUR, R_BACKDROP_NONE,
     R_COLOR_WINDOW, R_LOOK_NATIVE_DARK, R_LOOK_NATIVE_LIGHT, R_LOOK_RAVEN_DARK,
     R_LOOK_RAVEN_GLASS_DARK, R_LOOK_RAVEN_GLASS_LIGHT, R_LOOK_RAVEN_HIGH_CONTRAST_DARK,
     R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT, R_LOOK_RAVEN_LIGHT,
@@ -72,6 +72,8 @@ pub struct LookEntry {
     pub look: RLook,
     /// The key of its name in the table of the texts.
     pub key: &'static str,
+    /// The colors of its swatch in the menu: the window and the accent.
+    pub swatch: [u32; 2],
 }
 
 /// The themes Raven carries, in the order of the list of themes.
@@ -90,34 +92,42 @@ pub const LOOKS: &[LookEntry] = &[
     LookEntry {
         look: R_LOOK_RAVEN_DARK,
         key: "theme.raven.dark",
+        swatch: [0x121821, 0x27B764],
     },
     LookEntry {
         look: R_LOOK_RAVEN_LIGHT,
         key: "theme.raven.light",
+        swatch: [0xE9EDF2, 0x1E9E52],
     },
     LookEntry {
         look: R_LOOK_RAVEN_GLASS_DARK,
         key: "theme.raven.glass.dark",
+        swatch: [0x0E1420, 0x27B764],
     },
     LookEntry {
         look: R_LOOK_RAVEN_GLASS_LIGHT,
         key: "theme.raven.glass.light",
+        swatch: [0xEAF0F7, 0x1E9E52],
     },
     LookEntry {
         look: R_LOOK_RAVEN_HIGH_CONTRAST_DARK,
         key: "theme.raven.high_contrast.dark",
+        swatch: [0x000000, 0xFFFF00],
     },
     LookEntry {
         look: R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT,
         key: "theme.raven.high_contrast.light",
+        swatch: [0xFFFFFF, 0x0000CC],
     },
     LookEntry {
         look: R_LOOK_NATIVE_DARK,
         key: "theme.system.dark",
+        swatch: [0x222226, 0x3584E4],
     },
     LookEntry {
         look: R_LOOK_NATIVE_LIGHT,
         key: "theme.system.light",
+        swatch: [0xF3F3F3, 0x3584E4],
     },
 ];
 
@@ -161,15 +171,15 @@ const HEAD_DARK: &str = r##"
         Accent="#27B764"
         AccentHovered="#2FC873"
         AccentPressed="#1EA05A"
-        AccentText="#FFFFFF"
+        AccentText="#08130D"
         Control="#212C38"
         ControlHovered="#2A3746"
         ControlPressed="#333F4F"
         ControlBorder="#2C3846"
         Input="#161D28"
         Focus="#27B764"
-        Selection="#FFFFFF1F"
-        RowHovered="#FFFFFF0A"
+        Selection="#27B76433"
+        RowHovered="#FFFFFF12"
         Track="#161D28"
         Handle="#37455A"
         HandleHovered="#46566C"
@@ -192,10 +202,10 @@ const HEAD_DARK: &str = r##"
             BorderWidth="1" ShadowColor="#00000040" ShadowSize="22"/>
     <Style Class="code" Panel="#161D28" CornerRadius="9" BorderWidth="0"/>
     <Style Class="chip" Panel="#232F3D" CornerRadius="99" BorderWidth="0"/>
-    <Style Widget="Label" Class="chip-text" Text="#9AABB8" FontSize="11"/>
+    <Style Widget="Label" Class="chip-text" Text="#A9B8C6" FontSize="12"/>
     <Style Class="badge" Panel="#232F3D" CornerRadius="99" BorderWidth="0"/>
-    <Style Widget="Label" Class="badge-text" Text="#D7E0E9"/>
-    <Style Class="danger-badge" Panel="#3A2328" CornerRadius="99" BorderWidth="0"/>
+    <Style Widget="Label" Class="badge-text" Text="#E4EBF4"/>
+    <Style Class="danger-badge" Panel="#3A2328" CornerRadius="14" BorderWidth="0"/>
     <Style Widget="Label" Class="danger-badge-text" Text="#FFB7C0"/>
     <Style Class="dialog" Panel="#1C2632" Border="#2C3846" CornerRadius="18"
             BorderWidth="1" ShadowColor="#00000059" ShadowSize="56"/>
@@ -209,8 +219,8 @@ const HEAD_DARK: &str = r##"
     <Style Widget="Label" Class="count" Text="#9AABB8" FontSize="11"/>
     <Style Widget="Label" Class="number" Text="#E4EBF4" FontSize="22"/>
 
-    <Style Widget="Button" Class="danger" Accent="#E8636F" AccentHovered="#F07781"
-            AccentPressed="#CE5260"/>
+    <Style Widget="Button" Class="danger" Accent="#C2414F" AccentHovered="#D14E5C"
+            AccentPressed="#A93441" Foreground="#FFFFFF"/>
     <Style Widget="Button" Class="quiet" Background="None" BorderWidth="0" CornerRadius="99"
             Foreground="#9AABB8"/>
     <Style Widget="Button" Class="quiet" State="Hovered" Background="#FFFFFF0D" Foreground="#E4EBF4"/>
@@ -230,15 +240,15 @@ const HEAD_LIGHT: &str = r##"
         Accent="#1E9E52"
         AccentHovered="#28BE6C"
         AccentPressed="#178745"
-        AccentText="#FFFFFF"
+        AccentText="#08130D"
         Control="#F2F5F9"
         ControlHovered="#E8EDF3"
         ControlPressed="#DFE6ED"
         ControlBorder="#D8DFE8"
         Input="#F1F4F8"
         Focus="#1E9E52"
-        Selection="#1E9E521C"
-        RowHovered="#00000008"
+        Selection="#1E9E5229"
+        RowHovered="#00000010"
         Track="#E7EBF1"
         Handle="#B3BDC9"
         HandleHovered="#98A4B2"
@@ -261,10 +271,10 @@ const HEAD_LIGHT: &str = r##"
             BorderWidth="1" ShadowColor="#0000001A" ShadowSize="22"/>
     <Style Class="code" Panel="#F1F4F8" CornerRadius="9" BorderWidth="0"/>
     <Style Class="chip" Panel="#EAEEF4" CornerRadius="99" BorderWidth="0"/>
-    <Style Widget="Label" Class="chip-text" Text="#626E7C" FontSize="11"/>
+    <Style Widget="Label" Class="chip-text" Text="#4F5C6A" FontSize="12"/>
     <Style Class="badge" Panel="#EDF1F6" CornerRadius="99" BorderWidth="0"/>
-    <Style Widget="Label" Class="badge-text" Text="#3D4A59"/>
-    <Style Class="danger-badge" Panel="#FAE5E8" CornerRadius="99" BorderWidth="0"/>
+    <Style Widget="Label" Class="badge-text" Text="#1B2430"/>
+    <Style Class="danger-badge" Panel="#FAE5E8" CornerRadius="14" BorderWidth="0"/>
     <Style Widget="Label" Class="danger-badge-text" Text="#B23A4A"/>
     <Style Class="dialog" Panel="#FFFFFF" Border="#DCE3EA" CornerRadius="18"
             BorderWidth="1" ShadowColor="#00000038" ShadowSize="56"/>
@@ -278,8 +288,8 @@ const HEAD_LIGHT: &str = r##"
     <Style Widget="Label" Class="count" Text="#626E7C" FontSize="11"/>
     <Style Widget="Label" Class="number" Text="#1B2430" FontSize="22"/>
 
-    <Style Widget="Button" Class="danger" Accent="#D5485F" AccentHovered="#E05A70"
-            AccentPressed="#C23A50"/>
+    <Style Widget="Button" Class="danger" Accent="#C0394C" AccentHovered="#D2475A"
+            AccentPressed="#A62F41" Foreground="#FFFFFF"/>
     <Style Widget="Button" Class="quiet" Background="None" BorderWidth="0" CornerRadius="99"
             Foreground="#66737F"/>
     <Style Widget="Button" Class="quiet" State="Hovered" Background="#0000000D" Foreground="#1B2430"/>
@@ -339,6 +349,12 @@ const GLASS_SOLID: &str = r##"
 /// corners, macOS its shallow controls and GNOME its tall ones, and no two
 /// looks copy one another. The tints of the pills and the boxes are alphas
 /// of black, which sit well on a dark palette and on a light one.
+/// The line the dark high contrast look adds to the plain overlay. Its own
+/// selection is the cyan of the accent seen through, and the table keeps the
+/// text of the look over it: white on a pale teal. A deeper cyan, solid under
+/// the same white, keeps the chosen row as loud as the rest of the look.
+const HC_SELECTION_DARK: &str = r##"<Colors Selection="#005F70"/>"##;
+
 const PLAIN: &str = r##"
 <Theme Name="VanishBuster">
 
@@ -354,18 +370,20 @@ const PLAIN: &str = r##"
     <!-- the box of a check: a rounded square, like ours -->
     <Style Widget="Checkbox" Part="Box" CornerRadius="6"/>
 
-    <!-- our cards float on the panel of the look itself -->
-    <Style Class="card" CornerRadius="14" ShadowColor="#00000030" ShadowSize="22"/>
-    <Style Class="code" Panel="#00000014" CornerRadius="9" BorderWidth="0"/>
-    <Style Class="chip" Panel="#00000014" CornerRadius="99" BorderWidth="0"/>
-    <Style Class="badge" Panel="#00000014" CornerRadius="99" BorderWidth="0"/>
-    <Style Class="dialog" CornerRadius="18" ShadowColor="#00000040" ShadowSize="56"/>
+    <!-- our cards float on the panel of the look itself; the tint is a
+         middle gray, so it lifts a card on a dark panel and settles one on
+         a light panel -->
+    <Style Class="card" Panel="#8080801A" CornerRadius="14" ShadowColor="#00000030" ShadowSize="22"/>
+    <Style Class="code" Panel="#80808026" CornerRadius="9" BorderWidth="0"/>
+    <Style Class="chip" Panel="#80808026" CornerRadius="99" BorderWidth="0"/>
+    <Style Class="badge" Panel="#80808026" CornerRadius="99" BorderWidth="0"/>
+    <Style Class="dialog" Panel="#8080801A" CornerRadius="18" ShadowColor="#00000040" ShadowSize="56"/>
 
     <!-- the removal is a danger in every look -->
-    <Style Class="danger-badge" Panel="#3A2328" CornerRadius="99" BorderWidth="0"/>
+    <Style Class="danger-badge" Panel="#3A2328" CornerRadius="14" BorderWidth="0"/>
     <Style Widget="Label" Class="danger-badge-text" Text="#FFB7C0"/>
-    <Style Widget="Button" Class="danger" Accent="#E8636F" AccentHovered="#F07781"
-            AccentPressed="#CE5260"/>
+    <Style Widget="Button" Class="danger" Accent="#C2414F" AccentHovered="#D14E5C"
+            AccentPressed="#A93441" Foreground="#FFFFFF"/>
 </Theme>
 "##;
 
@@ -373,15 +391,15 @@ const PLAIN: &str = r##"
 /// the sizes, and the parts that carry no surface of their own.
 const COMMON: &str = r##"
     <Metrics
-        FontSize="13"
+        FontSize="14"
         CornerRadius="9"
         BorderWidth="1"
-        ControlHeight="32"
-        PaddingX="12"
-        PaddingY="8"
-        Spacing="10"
+        ControlHeight="34"
+        PaddingX="14"
+        PaddingY="9"
+        Spacing="12"
         ScrollbarSize="10"
-        RowHeight="28"
+        RowHeight="36"
         Indent="14"
         SplitterSize="8"
         CheckSize="18"
@@ -448,6 +466,19 @@ pub fn use_look(look: RLook, window: Rid) {
     }
 }
 
+/// True when a chosen row is filled with a color of its own.
+///
+/// The own looks of the program tint the chosen row only, and the calm color
+/// of a kind still reads over the tint. The high contrast looks fill it
+/// instead: their selection washes over the calm colors, so the caller gives
+/// the row the color of the text.
+pub fn selection_hides_kind() -> bool {
+    matches!(
+        unsafe { Rlook_get() },
+        R_LOOK_RAVEN_HIGH_CONTRAST_DARK | R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT
+    )
+}
+
 /// Read the theme for `look` into the library and make it the one in use.
 fn load(look: RLook) {
     let xml = if full_overlay(look) {
@@ -467,6 +498,8 @@ fn load(look: RLook) {
             String::new()
         };
         format!("{}\n{}\n{}", head, glass, COMMON)
+    } else if look == R_LOOK_RAVEN_HIGH_CONTRAST_DARK {
+        PLAIN.replace("</Theme>", &format!("{}\n</Theme>", HC_SELECTION_DARK))
     } else {
         PLAIN.to_string()
     };

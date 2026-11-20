@@ -12,6 +12,7 @@ mod instance;
 mod layout;
 mod progress;
 mod settings;
+mod source_icons;
 mod state;
 mod theme;
 #[cfg(test)]
@@ -363,6 +364,9 @@ fn build_app_window() -> Rid {
         lang: widget_find(window, "lang"),
         theme: widget_find(window, "theme"),
         select_all: widget_find(window, "select_all"),
+        sel_count: widget_find(window, "sel_count"),
+        table_note: widget_find(window, "table_note"),
+        details_box: widget_find(window, "details_box"),
         remove: widget_find(window, "remove"),
         old_kernels: widget_find(window, "old_kernels"),
         kind_any: widget_find(window, "kind_any"),
@@ -384,10 +388,13 @@ fn build_app_window() -> Rid {
         confirm_cleanup: widget_find(window, "confirm_cleanup"),
         confirm_note: widget_find(window, "confirm_note"),
         confirm_freed: widget_find(window, "confirm_freed"),
+        confirm_freed_row: widget_find(window, "confirm_freed_row"),
         confirm_warn: widget_find(window, "confirm_warn"),
+        confirm_warn_box: widget_find(window, "confirm_warn_box"),
+        confirm_cmd_panel: widget_find(window, "confirm_cmd_panel"),
+        confirm_show_cmd: widget_find(window, "confirm_show_cmd"),
         confirm_ok: widget_find(window, "confirm_ok"),
         sources: widget_find(window, "sources"),
-        d_none: widget_find(window, "d_none"),
         d_body: widget_find(window, "d_body"),
         d_name: widget_find(window, "d_name"),
         d_kind: widget_find(window, "d_kind"),
@@ -401,6 +408,7 @@ fn build_app_window() -> Rid {
         d_origin: widget_find(window, "d_origin"),
         d_disk: widget_find(window, "d_disk"),
         d_checked: widget_find(window, "d_checked"),
+        d_freed: widget_find(window, "d_freed"),
         d_path: widget_find(window, "d_path"),
         d_flag: widget_find(window, "d_flag"),
     };
@@ -533,6 +541,7 @@ fn bind_actions() {
     action_bind("app.remove", |_, _| request_remove());
     action_bind("app.confirm.purge", |sender, _| change_purge(sender));
     action_bind("app.confirm.deps", |sender, _| change_deps(sender));
+    action_bind("app.confirm.cmd", |sender, _| toggle_confirm_cmd(sender));
     action_bind("app.confirm.ok", |_, _| confirm_pending());
     action_bind("app.confirm.cancel", |_, _| cancel_pending());
     action_bind("app.escape", |_, _| escape());
@@ -550,6 +559,7 @@ fn bind_callbacks() {
         Rtable_set_cell_color_callback(ui.table, Some(on_cell_color), handle);
         Rlist_view_set_selection_changed_callback(ui.sources, Some(on_source_selected), handle);
         Rlist_view_set_item_color_callback(ui.sources, Some(on_source_color), handle);
+        Rlist_view_set_item_icon_callback(ui.sources, Some(on_source_icon), handle);
         Rtext_input_set_changed_callback(ui.search, Some(on_search_changed), handle);
         Rlocale_set_changed_callback(Some(on_language_changed), handle);
     }
@@ -563,28 +573,45 @@ unsafe extern "C" fn on_cell_color(
     _table: Rid,
     row: i32,
     column: i32,
-    rgba: *mut f32,
+    r: *mut f32,
+    g: *mut f32,
+    b: *mut f32,
+    a: *mut f32,
     user_data: *mut c_void,
-) {
-    if column < 0 || row < 0 || rgba.is_null() {
-        return;
+) -> i32 {
+    if column < 0 || row < 0 || r.is_null() || g.is_null() || b.is_null() || a.is_null() {
+        return 0;
     }
     let model = state::visual_to_model(column as usize);
     if model != state::SOURCE_COLUMN && model != state::KIND_COLUMN {
-        return;
+        return 0;
     }
     let state = state::state_from(user_data);
     let color = {
         let guard = state.lock().unwrap();
         let Some(index) = guard.rows.get(row as usize).copied() else {
-            return;
+            return 0;
         };
         let Some(package) = guard.packages.get(index) else {
-            return;
+            return 0;
         };
         if model == state::SOURCE_COLUMN {
             // The words rest on a mix: the mark carries the color.
             state::softened(state::source_style(package.backend).color)
+        } else if guard.selected == Some(index) && theme::selection_hides_kind() {
+            // A solid selected row: the calm color of a kind would fade
+            // into it, so the row speaks with the color of the text.
+            let mut color = [0.0f32; 4];
+            unsafe {
+                Rtheme_get_color(
+                    R_COLOR_TEXT,
+                    &mut color[0],
+                    &mut color[1],
+                    &mut color[2],
+                    &mut color[3],
+                );
+            }
+            color
         } else {
             // The kind of the package: the ones the system needs keep the
             // color of a warning at its full, the rest calm it down.
@@ -596,7 +623,29 @@ unsafe extern "C" fn on_cell_color(
             }
         }
     };
-    unsafe { std::ptr::copy_nonoverlapping(color.as_ptr(), rgba, 4) };
+    unsafe {
+        *r = color[0];
+        *g = color[1];
+        *b = color[2];
+        *a = color[3];
+    }
+    1
+}
+
+/// The icon of a line of the list of the sources.
+///
+/// The line of "all" has no source and keeps no icon; every package manager
+/// shows the picture of its ecosystem, the same one the table shows in the
+/// source column.
+unsafe extern "C" fn on_source_icon(_list: Rid, index: i32, _user_data: *mut c_void) -> Rid {
+    let backend = {
+        let sources = state::sources().lock().unwrap();
+        sources
+            .get(index.max(0) as usize)
+            .map(|source| source.id.clone())
+            .unwrap_or_default()
+    };
+    crate::source_icons::texture(&backend)
 }
 
 /// The color of a line of the list of the sources.
@@ -605,20 +654,29 @@ unsafe extern "C" fn on_cell_color(
 unsafe extern "C" fn on_source_color(
     _list: Rid,
     index: i32,
-    rgba: *mut f32,
+    r: *mut f32,
+    g: *mut f32,
+    b: *mut f32,
+    a: *mut f32,
     _user_data: *mut c_void,
-) {
-    if index < 0 || rgba.is_null() {
-        return;
+) -> i32 {
+    if index < 0 || r.is_null() || g.is_null() || b.is_null() || a.is_null() {
+        return 0;
     }
     let color = {
         let sources = state::sources().lock().unwrap();
         let Some(source) = sources.get(index as usize) else {
-            return;
+            return 0;
         };
         state::source_style(&source.id).color
     };
-    unsafe { std::ptr::copy_nonoverlapping(color.as_ptr(), rgba, 4) };
+    unsafe {
+        *r = color[0];
+        *g = color[1];
+        *b = color[2];
+        *a = color[3];
+    }
+    1
 }
 
 /// The user chose a source in the list of the sources.
@@ -877,7 +935,7 @@ fn reload_packages(announce: bool) {
             let message = match receiver.recv() {
                 Ok(message) => message,
                 Err(_) => {
-                    warnings.push("a package manager did not answer".to_string());
+                    warnings.push(i18n::get("error.backend.silent").to_string());
                     break;
                 }
             };
@@ -886,7 +944,11 @@ fn reload_packages(announce: bool) {
             returned.push(backend);
             match found {
                 Ok(list) => packages.extend(list),
-                Err(error) => warnings.push(format!("{label}: {error}")),
+                Err(error) => warnings.push(
+                    i18n::get("error.backend.failed")
+                        .replace("{name}", &label)
+                        .replace("{error}", &error),
+                ),
             }
             packages.sort_by(|a, b| a.name.cmp(&b.name));
 
@@ -1020,6 +1082,36 @@ fn change_deps(sender: Rid) {
         }
     };
     show_removal(packages, purge, deps);
+}
+
+/// The user asked to see the command that will run, or to put it away.
+///
+/// The command is the truth of the operation, and it stays one press away;
+/// it is not the first thing a person needs to read before a removal.
+fn toggle_confirm_cmd(_sender: Rid) {
+    let ui = state::ui();
+    let shown = unsafe { Rwidget_get_visibility(ui.confirm_cmd_panel) } != R_COLLAPSED;
+    unsafe {
+        Rwidget_set_visibility(
+            ui.confirm_cmd_panel,
+            if shown { R_COLLAPSED } else { R_VISIBLE },
+        );
+    }
+    let label = cstr(i18n::get(if shown {
+        "confirm.show_command"
+    } else {
+        "confirm.hide_command"
+    }));
+    unsafe { Rbutton_set_text(ui.confirm_show_cmd, label.as_ptr()) };
+}
+
+/// Put the command back behind its button: a new question never opens with
+/// the command of the last one on the screen.
+fn hide_confirm_cmd() {
+    let ui = state::ui();
+    unsafe { Rwidget_set_visibility(ui.confirm_cmd_panel, R_COLLAPSED) };
+    let label = cstr(i18n::get("confirm.show_command"));
+    unsafe { Rbutton_set_text(ui.confirm_show_cmd, label.as_ptr()) };
 }
 
 /// Write the question: the commands that will run and what the removal
@@ -1215,18 +1307,34 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             };
             state::set_text(ui.confirm_body, &body);
             let freed_text = if freed_kb > 0 {
-                i18n::get("confirm.frees")
-                    .replace("{size}", &vanish_buster_core::ui::human_size(freed_kb))
+                vanish_buster_core::ui::human_size(freed_kb)
             } else {
                 String::new()
             };
             state::set_text(ui.confirm_freed, &freed_text);
+            unsafe {
+                Rwidget_set_visibility(
+                    ui.confirm_freed_row,
+                    if freed_text.is_empty() {
+                        R_COLLAPSED
+                    } else {
+                        R_VISIBLE
+                    },
+                );
+            }
             // Every command is written: the list scrolls when it is longer
             // than the dialog, so no chosen package is left out of the line.
             let commands_text = if commands.is_empty() {
                 i18n::get("confirm.none").to_string()
             } else {
-                commands.join("\n")
+                // A command can be longer than the box: its words are put
+                // on lines that fit, so no part of it is hidden under an
+                // edge. The command itself is untouched.
+                commands
+                    .iter()
+                    .map(|command| wrap_command(command, 72))
+                    .collect::<Vec<_>>()
+                    .join("\n")
             };
             state::set_text(ui.confirm_cmd, &commands_text);
 
@@ -1301,9 +1409,12 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 if !warning.is_empty() {
                     warning.push('\n');
                 }
-                warning.push_str(
-                    &i18n::get("confirm.warning.risky").replace("{count}", &risky.to_string()),
-                );
+                let key = if risky == 1 {
+                    "confirm.warning.risky.one"
+                } else {
+                    "confirm.warning.risky"
+                };
+                warning.push_str(&i18n::get(key).replace("{count}", &risky.to_string()));
             }
             if !affected.is_empty() {
                 if !warning.is_empty() {
@@ -1354,7 +1465,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                     if deps_changes { R_VISIBLE } else { R_COLLAPSED },
                 );
                 Rwidget_set_visibility(
-                    ui.confirm_warn,
+                    ui.confirm_warn_box,
                     if warning.is_empty() {
                         R_COLLAPSED
                     } else {
@@ -1365,6 +1476,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 Rcheckbox_set_checked(ui.confirm_purge, if purge_changes && purge { 1 } else { 0 });
                 Rcheckbox_set_checked(ui.confirm_deps, if deps_changes && deps { 1 } else { 0 });
             }
+            hide_confirm_cmd();
             show_confirm();
         });
     });
@@ -1555,8 +1667,7 @@ fn build_sources() {
     unsafe { Rlist_view_clear_items(ui.sources) };
     let mut lines: Vec<state::Source> = Vec::new();
     for (index, id) in entries.iter().enumerate() {
-        let style = state::source_style(id);
-        let shown = format!("{} {}", style.symbol, state::source_label(id));
+        let shown = source_text(id);
         let text = cstr(&shown);
         unsafe { Rlist_view_add_item(ui.sources, text.as_ptr()) };
         lines.push(state::Source {
@@ -1598,6 +1709,23 @@ fn action_name(id: &str) -> String {
     }
 }
 
+/// The text of a line of the sources: the name of the source, with its mark
+/// only when no icon is drawn for it.
+///
+/// The list draws the picture of a package manager at the start of its line;
+/// repeating the letter next to the picture would say the same thing twice.
+/// "All" has no picture and keeps its mark, and so does a source that this
+/// copy of the program does not know.
+fn source_text(id: &str) -> String {
+    let style = state::source_style(id);
+    let label = state::source_label(id);
+    if id.is_empty() || source_icons::bytes(id).is_none() {
+        format!("{} {label}", style.symbol)
+    } else {
+        label.to_string()
+    }
+}
+
 /// Write the text of the lines of the sources: the mark of the source, its
 /// name and the number of packages it holds.
 ///
@@ -1605,34 +1733,22 @@ fn action_name(id: &str) -> String {
 /// filters of the program are taken into account, the choice of the source
 /// is not. The two numbers never disagree.
 fn refresh_sources() {
-    let (total, counts, kinds, old_count, old_kb) = {
+    let (total, counts, kinds, old_count) = {
         let guard = state::state().lock().unwrap();
         let (total, counts) = state::counts_by_source(&guard);
         let old = vanish_buster_core::kernels::old_packages(&guard.packages);
-        (
-            total,
-            counts,
-            state::counts_by_kind(&guard),
-            old.len(),
-            old.iter().map(|package| package.size_kb).sum::<u64>(),
-        )
+        (total, counts, state::counts_by_kind(&guard), old.len())
     };
 
     let ui = state::ui();
     let sources = state::sources().lock().unwrap();
     for source in sources.iter() {
-        let style = state::source_style(&source.id);
         let count = if source.id.is_empty() {
             total
         } else {
             counts.get(&source.id).copied().unwrap_or(0)
         };
-        let text = cstr(&format!(
-            "{} {}   {}",
-            style.symbol,
-            state::source_label(&source.id),
-            count,
-        ));
+        let text = cstr(&format!("{}   {}", source_text(&source.id), count));
         unsafe { Rlist_view_set_item_text(ui.sources, source.index, text.as_ptr()) };
     }
     drop(sources);
@@ -1662,15 +1778,10 @@ fn refresh_sources() {
         Rwidget_set_enabled(ui.clear_checked, if selected > 0 { 1 } else { 0 });
     }
 
-    // The maintenance line says how many kernels can go and how much space
-    // they give back; it is only offered when there is one to remove.
+    // The maintenance line says how many kernels can go; the size they give
+    // back is named in the question before they are removed.
     let text = if old_count > 0 {
-        format!(
-            "{}   {} \u{00B7} \u{2066}{}\u{2069}",
-            i18n::get("action.old_kernels"),
-            old_count,
-            vanish_buster_core::ui::human_size(old_kb)
-        )
+        format!("{}   {}", i18n::get("action.old_kernels"), old_count)
     } else {
         i18n::get("action.old_kernels").to_string()
     };
@@ -1774,13 +1885,15 @@ fn request_clean() {
             unsafe {
                 Rwidget_set_visibility(ui.confirm_cleanup, R_COLLAPSED);
                 Rwidget_set_visibility(ui.confirm_note, R_COLLAPSED);
+                Rwidget_set_visibility(ui.confirm_freed_row, R_COLLAPSED);
                 Rwidget_set_visibility(ui.confirm_purge, R_COLLAPSED);
                 Rwidget_set_visibility(ui.confirm_deps, R_COLLAPSED);
-                Rwidget_set_visibility(ui.confirm_warn, R_COLLAPSED);
+                Rwidget_set_visibility(ui.confirm_warn_box, R_COLLAPSED);
                 Rwidget_set_enabled(ui.confirm_ok, 1);
                 Rcheckbox_set_checked(ui.confirm_purge, 0);
                 Rcheckbox_set_checked(ui.confirm_deps, 0);
             }
+            hide_confirm_cmd();
             show_confirm();
         });
     });
@@ -2103,6 +2216,9 @@ static THEME_MENU: OnceLock<ThemeMenuData> = OnceLock::new();
 struct ThemeMenuData {
     menu: Rid,
     items: Vec<Rid>,
+    /// The swatches of the items. They live as long as the menu: a texture
+    /// that is destroyed while an item still draws it is a hole in the menu.
+    _swatches: Vec<Rid>,
 }
 
 /// Open the list of the themes under the circle in the bar of the title.
@@ -2126,7 +2242,8 @@ fn open_theme_menu() {
 fn build_theme_menu() -> ThemeMenuData {
     let menu = unsafe { Rwidget_create(R_WIDGET_MENU) };
     let mut items = Vec::new();
-    for (i, _) in theme::LOOKS.iter().enumerate() {
+    let mut swatches = Vec::new();
+    for (i, entry) in theme::LOOKS.iter().enumerate() {
         // Two pauses in the list: after the own looks of Raven (the first
         // four), and after the high contrast (the first six).
         if i == 4 || i == 6 {
@@ -2134,6 +2251,13 @@ fn build_theme_menu() -> ThemeMenuData {
         }
         let name = cstr("");
         let item = unsafe { Rmenu_add_item(menu, name.as_ptr()) };
+        // The swatch says what the look is made of before its name is read:
+        // the color of the window, and the color that answers the hand.
+        let swatch = swatch_texture(entry.swatch);
+        if swatch != R_INVALID_ID {
+            unsafe { Rmenu_item_set_icon(item, swatch, 0.0, 0.0, 1.0, 1.0, 0) };
+            swatches.push(swatch);
+        }
         unsafe {
             Rmenu_item_set_checkable(item, 1);
             Rmenu_item_set_clicked_callback(
@@ -2144,7 +2268,58 @@ fn build_theme_menu() -> ThemeMenuData {
         }
         items.push(item);
     }
-    ThemeMenuData { menu, items }
+    ThemeMenuData {
+        menu,
+        items,
+        _swatches: swatches,
+    }
+}
+
+/// A round badge for a look: the color of its window and its accent.
+///
+/// The two colors are the ones of the look itself, split along a diagonal so
+/// that both are seen. Three samples per side keep the circle smooth at
+/// sixteen pixels; the samples outside it stay transparent.
+fn swatch_texture(colors: [u32; 2]) -> Rid {
+    const SIZE: usize = 16;
+    const SAMPLES: usize = 3;
+    const CENTER: f32 = SIZE as f32 * 0.5;
+    const RADIUS: f32 = 7.5;
+    let mut pixels = [0u8; SIZE * SIZE * 4];
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let (mut red, mut green, mut blue) = (0.0f32, 0.0f32, 0.0f32);
+            let mut inside = 0u32;
+            for sy in 0..SAMPLES {
+                for sx in 0..SAMPLES {
+                    let px = x as f32 + (sx as f32 + 0.5) / SAMPLES as f32;
+                    let py = y as f32 + (sy as f32 + 0.5) / SAMPLES as f32;
+                    let dx = px - CENTER;
+                    let dy = py - CENTER;
+                    if dx * dx + dy * dy > RADIUS * RADIUS {
+                        continue;
+                    }
+                    let hex = if px + py < SIZE as f32 {
+                        colors[0]
+                    } else {
+                        colors[1]
+                    };
+                    red += ((hex >> 16) & 0xff) as f32;
+                    green += ((hex >> 8) & 0xff) as f32;
+                    blue += (hex & 0xff) as f32;
+                    inside += 1;
+                }
+            }
+            let i = (y * SIZE + x) * 4;
+            if inside > 0 {
+                pixels[i] = (red / inside as f32) as u8;
+                pixels[i + 1] = (green / inside as f32) as u8;
+                pixels[i + 2] = (blue / inside as f32) as u8;
+                pixels[i + 3] = (255 * inside / (SAMPLES * SAMPLES) as u32) as u8;
+            }
+        }
+    }
+    unsafe { Rtexture_create_from_pixels(pixels.as_ptr(), SIZE as i32, SIZE as i32) }
 }
 
 /// One look was chosen: our theme is laid over it.
@@ -2160,6 +2335,12 @@ unsafe extern "C" fn theme_menu_clicked(_item: Rid, user_data: *mut c_void) {
 /// Called at every open, and when the language changes: a free menu does
 /// not follow the table of the texts alone.
 fn refresh_theme_menu(data: &ThemeMenuData) {
+    // The menu is a window of its own while it is open: it is told the
+    // theme in use, or a look with no overlay of its own would leave it in
+    // the colors of the default look of the library.
+    let name = unsafe { text(Rtheme_get_name()) };
+    let name = cstr(&name);
+    unsafe { Rwidget_set_theme(data.menu, name.as_ptr()) };
     let look = unsafe { Rlook_get() };
     for (item, entry) in data.items.iter().zip(theme::LOOKS) {
         let name = cstr(i18n::get(entry.key));
@@ -2191,7 +2372,47 @@ fn show_confirm() {
     unsafe {
         Rwidget_set_visibility(ui.confirm_root, R_VISIBLE);
         Rwidget_set_enabled(ui.main, 0);
+        // The words of the question are written while the panel is hidden.
+        // A fresh layout and paint are needed or a control whose place
+        // changes with the language keeps the pixels of its old place.
+        Rwidget_invalidate(ui.confirm_root);
     }
+}
+
+/// Put the words of a command on lines that fit the box of the command.
+///
+/// The text of the command is not changed: only the places where a line
+/// ends. A word that is longer than a line is cut, so it cannot run under
+/// the edge of the box.
+fn wrap_command(command: &str, max: usize) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for line in command.split('\n') {
+        let mut current = String::new();
+        for word in line.split(' ') {
+            let mut word = word;
+            if !current.is_empty() && current.chars().count() + 1 + word.chars().count() > max {
+                lines.push(std::mem::take(&mut current));
+            }
+            while word.chars().count() > max {
+                let cut = word
+                    .char_indices()
+                    .nth(max)
+                    .map(|(index, _)| index)
+                    .unwrap_or(word.len());
+                if !current.is_empty() {
+                    lines.push(std::mem::take(&mut current));
+                }
+                lines.push(word[..cut].to_string());
+                word = &word[cut..];
+            }
+            if !current.is_empty() {
+                current.push(' ');
+            }
+            current.push_str(word);
+        }
+        lines.push(current);
+    }
+    lines.join("\n")
 }
 
 /// Hide the panel that asks for a confirmation.
@@ -2209,7 +2430,7 @@ fn hide_confirm() {
 /// with them.
 fn refresh_table() {
     let ui = state::ui();
-    let (count, selected) = {
+    let (count, selected, loading, has_query) = {
         let guard = state::state().lock().unwrap();
         let count = guard.rows.len() as i32;
         let selected = guard.selected.and_then(|package| {
@@ -2219,11 +2440,39 @@ fn refresh_table() {
                 .position(|&index| index == package)
                 .map(|row| row as i32)
         });
-        (count, selected)
+        (
+            count,
+            selected,
+            guard.job == Job::Loading,
+            !guard.query.is_empty(),
+        )
     };
     unsafe {
         Rtable_set_virtual_rows(ui.table, count, Some(state::cell_text), state::handle());
+        Rtable_set_cell_icon_callback(ui.table, Some(state::cell_icon), state::handle());
         Rtable_set_selected(ui.table, selected.unwrap_or(-1));
+    }
+    // An empty list says why it is empty: the packages are still being read,
+    // the search found nothing, or the machine holds no package of this kind.
+    let note = if count > 0 {
+        ""
+    } else if loading {
+        i18n::get("table.loading")
+    } else if has_query {
+        i18n::get("table.empty.search")
+    } else {
+        i18n::get("table.empty")
+    };
+    state::set_text(ui.table_note, note);
+    unsafe {
+        Rwidget_set_visibility(
+            ui.table_note,
+            if note.is_empty() {
+                R_COLLAPSED
+            } else {
+                R_VISIBLE
+            },
+        );
     }
     refresh_counts();
 }
@@ -2236,14 +2485,12 @@ fn refresh_table() {
 /// interface needs the widths of the other way round.
 fn refresh_columns() {
     let ui = state::ui();
-    let rtl = state::is_rtl();
     let headers = [
         i18n::get("column.name"),
         i18n::get("column.version"),
         i18n::get("column.source"),
         i18n::get("column.kind"),
         i18n::get("column.size"),
-        i18n::get("column.summary"),
     ];
     for (model, header) in headers.iter().enumerate() {
         // A table draws its columns from the left: the columns are put the
@@ -2252,7 +2499,10 @@ fn refresh_columns() {
         let text = cstr(header);
         unsafe {
             Rtable_set_column_header(ui.table, visual as i32, text.as_ptr());
-            Rtable_set_column_align(ui.table, visual as i32, if rtl { 1.0 } else { 0.0 });
+            // The painter turns the alignment the other way round by
+            // itself in a right-to-left language: 0 is the start of the
+            // column in both languages.
+            Rtable_set_column_align(ui.table, visual as i32, 0.0);
         }
     }
     // The column of the boxes to tick has no name: it is a mark, not a text.
@@ -2325,6 +2575,23 @@ fn refresh_details() {
     unsafe {
         Rwidget_set_enabled(ui.remove, if can_remove { 1 } else { 0 });
         Rwidget_set_enabled(ui.select_all, if !busy && tickable { 1 } else { 0 });
+        Rwidget_set_visibility(
+            ui.clear_checked,
+            if checked > 0 { R_VISIBLE } else { R_COLLAPSED },
+        );
+    }
+    // The footer says how many boxes are ticked; the button of the removal
+    // says how many packages the next removal takes.
+    if checked > 0 {
+        let count = i18n::get("footer.selected").replace("{count}", &checked.to_string());
+        state::set_text(ui.sel_count, &count);
+        let label = i18n::get("action.remove_count").replace("{count}", &checked.to_string());
+        let label = cstr(&label);
+        unsafe { Rbutton_set_text(ui.remove, label.as_ptr()) };
+    } else {
+        state::set_text(ui.sel_count, "");
+        let label = cstr(i18n::get("action.remove"));
+        unsafe { Rbutton_set_text(ui.remove, label.as_ptr()) };
     }
     // The button says what pressing it will do to the boxes of the list.
     let all_checked = state::state().lock().unwrap().all_checked();
@@ -2336,15 +2603,23 @@ fn refresh_details() {
     unsafe { Rbutton_set_text(ui.select_all, text.as_ptr()) };
 
     let Some(package) = package else {
-        state::set_text(ui.d_none, i18n::get("details.none"));
         state::set_text(ui.d_disk, "");
         state::set_text(ui.d_checked, "");
-        unsafe { Rwidget_set_visibility(ui.d_body, R_COLLAPSED) };
+        state::set_text(ui.d_freed, "");
+        unsafe {
+            // Nothing is selected: the details take no room, and the list
+            // keeps the width a panel that says only "select a package"
+            // would waste.
+            Rwidget_set_visibility(ui.details_box, R_COLLAPSED);
+            Rwidget_set_visibility(ui.d_body, R_COLLAPSED);
+        }
         return;
     };
 
-    state::set_text(ui.d_none, "");
-    unsafe { Rwidget_set_visibility(ui.d_body, R_VISIBLE) };
+    unsafe {
+        Rwidget_set_visibility(ui.details_box, R_VISIBLE);
+        Rwidget_set_visibility(ui.d_body, R_VISIBLE);
+    }
     // The display name tells the versions and the architectures apart when
     // two installed packages share the same plain name.
     state::set_text(ui.d_name, &package.display);
@@ -2364,6 +2639,17 @@ fn refresh_details() {
         ui.d_backend,
         &format!("{} {}", style.symbol, state::source_label(package.backend)),
     );
+    // The name of the source carries its color here as it does in the list.
+    unsafe {
+        Rwidget_set_color(
+            ui.d_backend,
+            R_COLOR_TEXT,
+            style.color[0],
+            style.color[1],
+            style.color[2],
+            style.color[3],
+        );
+    }
     // The kind of the package, in the color of its kind: the packages the
     // system needs are never mistaken for the programs.
     let kind = state::package_kind(&package);
@@ -2392,11 +2678,7 @@ fn refresh_details() {
     );
     state::set_text(
         ui.d_size,
-        &format!(
-            "{}: {}",
-            i18n::get("details.size"),
-            vanish_buster_core::ui::human_size(package.size_kb)
-        ),
+        &vanish_buster_core::ui::human_size(package.size_kb),
     );
     state::set_text(
         ui.d_summary,
@@ -2415,17 +2697,28 @@ fn refresh_details() {
         },
     );
     show_disk_usage(&package);
-    let path_text = match &package.path {
-        Some(path) => format!("{}: {path}", i18n::get("details.path")),
-        None => String::new(),
-    };
-    state::set_text(ui.d_path, &path_text);
-    let origin_text = if package.origin.is_empty() {
-        String::new()
-    } else {
-        format!("{}: {}", i18n::get("details.origin"), package.origin)
-    };
-    state::set_text(ui.d_origin, &origin_text);
+    // The label of every fact is written once in the layout; the value is
+    // the answer alone, so a column of labels stays a column.
+    state::set_text(
+        ui.d_freed,
+        &if package.size_kb > 0 {
+            vanish_buster_core::ui::human_size(package.size_kb)
+        } else {
+            String::new()
+        },
+    );
+    state::set_text(
+        ui.d_path,
+        &package.path.clone().unwrap_or_else(|| "-".to_string()),
+    );
+    state::set_text(
+        ui.d_origin,
+        &if package.origin.is_empty() {
+            "-".to_string()
+        } else {
+            package.origin.clone()
+        },
+    );
 
     let flag = match package.protection {
         Some(vanish_buster_core::pkg::Protection::Critical) => i18n::get("details.essential"),
@@ -2460,6 +2753,18 @@ fn show_icon(package: &Package) {
     unsafe {
         Rwidget_set_visibility(ui.d_icon, R_COLLAPSED);
         Rwidget_set_visibility(ui.d_initial, R_VISIBLE);
+    }
+    // A library or a dependency has no icon of its own. Its mark still says
+    // where the package came from: the picture of its package manager.
+    if source_icons::bytes(&package.backend).is_some() {
+        let texture = source_icons::texture(&package.backend);
+        if texture != R_INVALID_ID {
+            unsafe {
+                Rwidget_set_visibility(ui.d_initial, R_COLLAPSED);
+                Rimage_set_texture(ui.d_icon, texture);
+                Rwidget_set_visibility(ui.d_icon, R_VISIBLE);
+            }
+        }
     }
     let wanted = state::AppState::key(package);
     let package = package.clone();
@@ -2545,11 +2850,7 @@ fn show_disk_usage(package: &Package) {
 
 /// The line that says how much room the files of a package take.
 fn disk_text(size: u64) -> String {
-    format!(
-        "{}: {}",
-        i18n::get("details.disk"),
-        vanish_buster_core::ui::human_size(size)
-    )
+    vanish_buster_core::ui::human_size(size)
 }
 
 /// True when the package is the one whose details are on the screen.

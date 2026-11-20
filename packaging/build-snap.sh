@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Build the snap from a staged tree.
+# Build the classic snap from a staged tree.
 #
 #   packaging/build-snap.sh <version> <stage-directory> [output-directory]
 #
-# snapcraft is needed. The snap is classic: it runs the package manager of
-# the host and opens the polkit dialog, which a confined snap cannot do.
+# snapcraft must be installed and the machine must allow its destructive
+# mode (a container or a disposable build host). The staged tree is copied
+# into a temporary project so that the snap never packs the build output of
+# the repository.
 
 set -euo pipefail
 
@@ -13,7 +15,7 @@ if [[ $# -lt 2 || $# -gt 3 ]]; then
     exit 2
 fi
 if ! command -v snapcraft >/dev/null 2>&1; then
-    echo "snapcraft is needed; install it with 'snap install snapcraft --classic'" >&2
+    echo "snapcraft is needed: https://snapcraft.io/snapcraft" >&2
     exit 1
 fi
 
@@ -24,56 +26,28 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/snap" "$work/stage"
-cp -a "$stage/." "$work/stage/"
-# The snap installs the files itself; the tarball installer is not part of it.
-rm -f "$work/stage/install.sh"
-install -m644 "$root/assets/icons/vanishbuster-256.png" "$work/icon.png"
-sed "s/@VERSION@/$version/" "$root/packaging/snap/snapcraft.yaml" \
-    > "$work/snap/snapcraft.yaml"
-
-# snapcraft refuses to build a core24 snap directly on anything but Ubuntu
-# 24.04. Everywhere else it must use its LXD provider (a managed build), so
-# try the direct build first and fall back only for that specific refusal.
-pack_direct() {
-    cd "$work"
-    if snapcraft pack --help >/dev/null 2>&1; then
-        snapcraft pack --destructive-mode
-    else
-        snapcraft --destructive-mode
-    fi
-}
-
-pack_managed() {
-    cd "$work"
-    if snapcraft pack --help >/dev/null 2>&1; then
-        snapcraft pack
-    else
-        snapcraft
-    fi
-}
-
-set +e
-direct_output=$(pack_direct 2>&1)
-direct_status=$?
-set -e
-if [[ $direct_status -eq 0 ]]; then
-    printf '%s\n' "$direct_output"
-elif grep -q "cannot be performed on this" <<<"$direct_output"; then
-    echo "snapcraft cannot build on this distribution; using its LXD provider" >&2
-    pack_managed
-else
-    printf '%s\n' "$direct_output" >&2
-    exit "$direct_status"
-fi
-
-built=$(find "$work" -maxdepth 1 -type f -name '*.snap' | head -n 1)
-if [[ -z $built ]]; then
-    echo "snapcraft finished but no .snap file was written" >&2
-    exit 1
-fi
+# snapcraft resolves every path of the project (`source`, `icon`) relative to
+# the folder of snapcraft.yaml, so the file sits beside the tree and the icon
+# it names.
+sed "s/@VERSION@/$version/g" "$root/packaging/snap/snapcraft.yaml" \
+    > "$work/snapcraft.yaml"
+install -m644 "$root/assets/icons/vanishbuster-256.png" \
+    "$work/io.github.vanishbuster.VanishBuster.png"
+cp -a "$stage" "$work/stage"
+# The desktop file of a snap cannot point at the theme of the host: the
+# picture travels inside the snap, and snapcraft copies the top-level icon to
+# meta/gui/icon.png. Only this copy of the file is changed; the package keeps
+# the name of the icon of the system theme.
+sed -i 's|^Icon=.*|Icon=${SNAP}/meta/gui/icon.png|' \
+    "$work/stage/share/applications/io.github.vanishbuster.VanishBuster.desktop"
 
 mkdir -p "$out"
+# The build runs in the temporary project, so a relative output directory
+# would point inside it and be deleted with it.
+out=$(cd "$out" && pwd)
 target="$out/vanish-buster_${version}_amd64.snap"
-cp "$built" "$target"
+(
+    cd "$work"
+    snapcraft pack --destructive-mode --output "$target" >/dev/null
+)
 printf '%s\n' "$target"

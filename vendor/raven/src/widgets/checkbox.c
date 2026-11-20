@@ -292,9 +292,11 @@ static rvn_color_t rvn_checkbox_raven_mark(const rvn_widget_t* widget, int part,
 static void rvn_checkbox_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_checkbox_t* checkbox = (rvn_checkbox_t*)widget;
 	rvn_vec2_t mark = rvn_checkbox_mark(widget);
-	/* in a right-to-left layout the mark is on the right, as the text is */
-	int rtl = rvn_widget_is_rtl(widget);
-	rvn_rect_t box = rvn_rect(rtl ? widget->rect.w - mark.x : 0.0f, floorf((widget->rect.h - mark.y) * 0.5f), mark.x, mark.y);
+	/* local addition: a right-to-left language puts the mark at the right of
+	   the words, where the eye starts, instead of leaving it alone at the far
+	   left of a row whose words are read from the other side. */
+	float box_x = painter->rtl ? widget->rect.w - mark.x : 0.0f;
+	rvn_rect_t box = rvn_rect(box_x, floorf((widget->rect.h - mark.y) * 0.5f), mark.x, mark.y);
 	int hovered = (widget->flags & RVN_WF_HOVERED) && painter->enabled;
 	int pressed = (widget->flags & RVN_WF_PRESSED) && checkbox->armed;
 	int glass = rvn_widget_glass(widget);
@@ -365,23 +367,31 @@ static void rvn_checkbox_paint(rvn_widget_t* widget, RPainter* painter) {
 	}
 	if (checkbox->text && checkbox->text[0]) {
 		float spacing = rvn_widget_metric(widget, R_METRIC_SPACING);
-		float x, width;
-		if (rtl) {
-			/* the text is on the left of the mark */
-			x = 0.0f;
-			width = rvn_maxf(0.0f, widget->rect.w - mark.x - spacing);
+		if (painter->rtl) {
+			/* the words end a step before the mark, which is at the right */
+			float width = rvn_maxf(0.0f, box.x - spacing);
+			rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
+				rvn_rect(0.0f, 0.0f, width, widget->rect.h), 0.0f, checkbox->text, -1,
+				rvn_widget_text_color(widget, painter));
 		} else {
-			x = mark.x + spacing;
-			width = rvn_maxf(0.0f, widget->rect.w - x);
+			float x = mark.x + spacing;
+			rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
+				rvn_rect(x, 0.0f, rvn_maxf(0.0f, widget->rect.w - x), widget->rect.h), 0.0f, checkbox->text, -1,
+				rvn_widget_text_color(widget, painter));
 		}
-		rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
-			rvn_rect(x, 0.0f, width, widget->rect.h), 0.0f, checkbox->text, -1,
-			rvn_widget_text_color(widget, painter));
 	}
 }
 
 static void rvn_checkbox_paint_overlay(rvn_widget_t* widget, RPainter* painter) {
 	rvn_paint_focus(widget, painter, rvn_widget_glass(widget) ? 10.0f : 3.0f);
+}
+
+/* Calls the application back: it may delete the widget, or others. */
+static void rvn_checkbox_notify(rvn_widget_t* widget, int checked) {
+	rvn_checkbox_t* checkbox = (rvn_checkbox_t*)widget;
+	if (!rvn_widget_alive(widget)) return;
+	if (checkbox->callback) checkbox->callback(widget->id, checked, checkbox->user_data);
+	if (rvn_widget_alive(widget)) rvn_widget_fire_action(widget);
 }
 
 static void rvn_checkbox_set(rvn_widget_t* widget, int checked, int notify) {
@@ -391,21 +401,30 @@ static void rvn_checkbox_set(rvn_widget_t* widget, int checked, int notify) {
 	checkbox->checked = checked;
 	rvn_widget_invalidate_paint(widget);
 
-	/* radio boxes of one parent are exclusive */
+	/*
+	 * Radio boxes of one parent are exclusive. The others are all unchecked
+	 * before any of them is told, by handle: what the application does then
+	 * may rebuild the group.
+	 */
 	if (checked && checkbox->style == R_CHECKBOX_RADIO && widget->parent) {
-		uint32_t i;
-		for (i = 0; i < widget->parent->child_count; i++) {
-			rvn_widget_t* sibling = widget->parent->children[i];
+		rvn_widget_t* parent = widget->parent;
+		Rid* unchecked = notify ? (Rid*)rvn_alloc(sizeof(Rid) * parent->child_count) : NULL;
+		uint32_t i, count = 0;
+		for (i = 0; i < parent->child_count; i++) {
+			rvn_widget_t* sibling = parent->children[i];
 			if (sibling != widget && sibling->cls->type == R_WIDGET_CHECKBOX &&
-				((rvn_checkbox_t*)sibling)->style == R_CHECKBOX_RADIO) {
-				rvn_checkbox_set(sibling, R_FALSE, notify);
+				((rvn_checkbox_t*)sibling)->style == R_CHECKBOX_RADIO && ((rvn_checkbox_t*)sibling)->checked) {
+				rvn_checkbox_set(sibling, R_FALSE, R_FALSE);
+				if (unchecked) unchecked[count++] = sibling->id;
 			}
 		}
+		for (i = 0; i < count; i++) {
+			rvn_widget_t* sibling = rvn_widget_get(unchecked[i]);
+			if (sibling) rvn_checkbox_notify(sibling, R_FALSE);
+		}
+		rvn_free(unchecked);
 	}
-	if (notify && rvn_widget_alive(widget)) {
-		if (checkbox->callback) checkbox->callback(widget->id, checked, checkbox->user_data);
-		if (rvn_widget_alive(widget)) rvn_widget_fire_action(widget);
-	}
+	if (notify) rvn_checkbox_notify(widget, checked);
 }
 
 static void rvn_checkbox_toggle(rvn_widget_t* widget) {

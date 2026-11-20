@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The description of the program for the software centers of the desktop.
+  The identifier is the name of the desktop entry, which is what a session
+  looks for when it shows the program in its menu.
+-->
+<component type="desktop-application">
+  <id>io.github.vanishbuster.VanishBuster</id>
+  <metadata_license>MIT</metadata_license>
+  <name>VanishBuster</name>
+  <summary>Uninstaller app for Linux</summary>
+  <summary xml:lang="ar">برنامج لإزالة التطبيقات على لينكس</summary>
+  <developer id="io.github.vanishbuster">
+    <name>VanishBuster</name>
+  </developer>
+  <url type="homepage">https://github.com/vanish-buster/vanish-buster</url>
+
+  <description>
+    <p>
+      VanishBuster lists the programs installed by the package managers of a
+      Linux system, shows what each one is, and removes the ones you choose.
+      The removal always goes through the real package manager of the
+      distribution; VanishBuster does not delete files behind its back and
+      does not bypass polkit.
+    </p>
+    <p>
+      One list covers APT/DPKG, DNF, YUM, Zypper, Pacman, APK, Flatpak, Snap,
+      AppImage and programs built or installed by hand. Essential packages
+      are protected. Libraries, drivers and dependencies can be removed, but
+      the confirmation card says what that may cost.
+    </p>
+    <p xml:lang="ar">
+      يعرض VanishBuster البرامج المثبتة بواسطة مديري الحزم على لينكس، ويبيّن
+      ما هو كل برنامج، ويزيل ما تختاره. تمرّ الإزالة دائماً عبر مدير الحزم
+      الحقيقي للتوزيعة؛ فلا يحذف البرنامج ملفات من خلفه ولا يتجاوز polkit.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.vanishbuster.VanishBuster.desktop</launchable>
+
+  <categories>
+    <category>System</category>
+    <category>PackageManager</category>
+  </categories>
+
+  <keywords>
+    <keyword>uninstall</keyword>
+    <keyword>remove</keyword>
+    <keyword>package</keyword>
+    <keyword>packages</keyword>
+  </keywords>
+  <icon type="stock">io.github.vanishbuster.VanishBuster</icon>
+
+  <provides>
+    <binary>vanish-buster</binary>
+    <binary>vanish-buster-gui</binary>
+  </provides>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.0" date="2026-11-19">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

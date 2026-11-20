@@ -24,6 +24,10 @@ fi
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 out=${2:-$root/dist}
 stage="$out/vanish-buster-$version-x86_64-linux"
+# The identifier of the application in the desktop and in AppStream: the
+# reverse-DNS name is what the software centers expect, and it is also the
+# name under which the icon is installed.
+app_id="io.github.vanishbuster.VanishBuster"
 
 for binary in vanish-buster vanish-buster-gui; do
     if [[ ! -x "$root/target/release/$binary" ]]; then
@@ -41,10 +45,10 @@ mkdir -p \
 
 install -m755 "$root/target/release/vanish-buster" "$stage/bin/vanish-buster"
 install -m755 "$root/target/release/vanish-buster-gui" "$stage/bin/vanish-buster-gui"
-install -m644 "$root/assets/vanishbuster.desktop" \
-    "$stage/share/applications/vanishbuster.desktop"
-install -m644 "$root/assets/vanishbuster.metainfo.xml" \
-    "$stage/share/metainfo/vanishbuster.metainfo.xml"
+install -m644 "$root/assets/$app_id.desktop" \
+    "$stage/share/applications/$app_id.desktop"
+install -m644 "$root/assets/$app_id.metainfo.xml" \
+    "$stage/share/metainfo/$app_id.metainfo.xml"
 install -m644 "$root/README.md" "$stage/share/doc/vanish-buster/README.md"
 install -m644 "$root/LICENSE" "$stage/share/doc/vanish-buster/LICENSE"
 install -m755 "$root/install.sh" "$stage/install.sh"
@@ -53,7 +57,7 @@ for size in 32 48 64 128 256 512; do
     icon_dir="$stage/share/icons/hicolor/${size}x${size}/apps"
     mkdir -p "$icon_dir"
     install -m644 "$root/assets/icons/vanishbuster-${size}.png" \
-        "$icon_dir/vanishbuster.png"
+        "$icon_dir/$app_id.png"
 done
 
 printf '%s\n' "$stage"

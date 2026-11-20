@@ -200,12 +200,8 @@ static rvn_vec2_t rvn_header_bar_measure(rvn_widget_t* widget) {
 static void rvn_header_bar_arrange(rvn_widget_t* widget) {
 	rvn_header_bar_t* bar = (rvn_header_bar_t*)widget;
 	float buttons = rvn_header_bar_buttons_width(widget);
-	/* The layout of the window mirrors the children of a right-to-left bar:
-	 * the room of the window buttons, which is painted on the side of the
-	 * system, is then at the beginning of the coordinates the children keep. */
-	int rtl = rvn_widget_is_rtl(widget);
-	float x0 = RVN_HB_PADDING + ((rvn_header_bar_side(widget) == R_HALIGN_LEFT) != rtl ? buttons : 0.0f);
-	float x1 = widget->rect.w - RVN_HB_PADDING - ((rvn_header_bar_side(widget) == R_HALIGN_LEFT) == rtl ? buttons : 0.0f);
+	float x0 = RVN_HB_PADDING + (rvn_header_bar_side(widget) == R_HALIGN_LEFT ? buttons : 0.0f);
+	float x1 = widget->rect.w - RVN_HB_PADDING - (rvn_header_bar_side(widget) == R_HALIGN_LEFT ? 0.0f : buttons);
 	float fixed = 0.0f, fill_total = 0.0f, remaining, right_width = 0.0f, x;
 	uint32_t i, visible = 0;
 	int pass;
@@ -420,28 +416,21 @@ static void rvn_header_bar_paint(rvn_widget_t* widget, RPainter* painter) {
 		}
 	}
 
-	float gap_x0 = bar->gap_x0, gap_x1 = bar->gap_x1;
-	if (rvn_widget_is_rtl(widget)) {
-		/* the gap is kept in the coordinates of the children, which are
-		 * mirrored; the title is painted in the coordinates of the screen */
-		gap_x0 = rect.w - bar->gap_x1;
-		gap_x1 = rect.w - bar->gap_x0;
-	}
-	if (title[0] && gap_x1 - gap_x0 > 24.0f) {
+	if (title[0] && bar->gap_x1 - bar->gap_x0 > 24.0f) {
 		rvn_color_t color = rvn_widget_text_color(widget, painter);
 		float width = rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, title);
-		float gap = gap_x1 - gap_x0 - 16.0f;
+		float gap = bar->gap_x1 - bar->gap_x0 - 16.0f;
 		float x;
 		if (bar->title_align == R_HALIGN_LEFT) {
-			x = gap_x0 + 8.0f;
+			x = bar->gap_x0 + 8.0f;
 		} else {
 			/* in the middle of the window when it fits there, else in the middle of the room left */
 			/* (a notch needs room for its sides too) */
 			const float room = bar->notch ? 30.0f : 8.0f;
 			x = floorf((rect.w - width) * 0.5f);
-			if (x < gap_x0 + room || x + width > gap_x1 - room) x = gap_x0 + 8.0f + rvn_maxf(0.0f, floorf((gap - width) * 0.5f));
+			if (x < bar->gap_x0 + room || x + width > bar->gap_x1 - room) x = bar->gap_x0 + 8.0f + rvn_maxf(0.0f, floorf((gap - width) * 0.5f));
 		}
-		rvn_paint_push_clip(painter, rvn_rect(gap_x0 + 8.0f, 0.0f, gap, rect.h));
+		rvn_paint_push_clip(painter, rvn_rect(bar->gap_x0 + 8.0f, 0.0f, gap, rect.h));
 		if (bar->notch) {
 			/* a dark tab hanging from the top edge: slanted sides, round bottom corners */
 			const float pad = 18.0f, slant = 9.0f, radius = 7.0f;
@@ -600,7 +589,11 @@ const rvn_widget_class_t rvn_class_header_bar = {
 	.type = R_WIDGET_HEADER_BAR,
 	.name = "HeaderBar",
 	.size = sizeof(rvn_header_bar_t),
-	.flags = RVN_CF_SURFACE,
+	/* The bar keeps its children where it put them: the window buttons stay
+	 * at the side of the platform, and the box inside mirrors its own
+	 * content. Without this the generic mirror of a right-to-left layout
+	 * moves the children once more, under the buttons. */
+	.flags = RVN_CF_SURFACE | RVN_CF_NO_MIRROR,
 	.init = rvn_header_bar_init,
 	.destroy = rvn_header_bar_destroy,
 	.measure = rvn_header_bar_measure,

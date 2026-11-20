@@ -49,9 +49,11 @@ typedef struct rvn_texture_t {
 	 * An SVG drawn at the size it is shown (no scale asked for): the most
 	 * pixels per logical unit it was painted with during the last frame, and
 	 * R_TRUE while it is being drawn again at a new scale on a worker.
+	 * (svg_wanted holds the bits of a float that is never negative: paint
+	 * jobs on several threads raise it at once, and those bits order like it.)
 	 */
 	int svg_auto;
-	float svg_wanted;
+	rvn_atomic_t svg_wanted;
 	int svg_pending;
 } rvn_texture_t;
 
@@ -77,6 +79,7 @@ typedef struct rvn_shader_t {
 	/** Built-in effect it stands for, or -1. */
 	int effect;
 	/** Its SPIR-V, to make it again after the loss of the device. */
+	char* source_glsl; /* Browser effect source, when supplied instead of SPIR-V. */
 	uint32_t* spirv;
 	size_t spirv_size;
 } rvn_shader_t;
@@ -87,10 +90,14 @@ void rvn_shaders_shutdown(void);
 void rvn_shader_restore(rvn_shader_t* shader);
 /** The shader of a .spv file, made once per path and flags and kept until the end (the Effect attribute). */
 Rid rvn_shader_from_file_cached(const char* path, Ruint flags);
+/** Index of the built-in effect whose SPIR-V this is (REffect - R_EFFECT_AURORA), or -1. Thread-safe. */
+int rvn_effect_index_of(const uint32_t* spirv, size_t size);
 /** The SPIR-V words are rvn_alloc'ed; the renderer takes ownership. */
 void rvn_renderer_create_shader(Rid shader, uint32_t* spirv, size_t size);
 void rvn_renderer_destroy_shader(Rid shader);
 
+/** Encodes RGBA8 pixels as a PNG file (render/image_encode.c). NULL without pixels. Free with rvn_free. */
+uint8_t* rvn_png_encode(const uint8_t* rgba, int width, int height, size_t* size);
 /** Decodes an image file into RGBA8 (render/image_decode.c). Free with rvn_free. */
 uint8_t* rvn_image_decode(const uint8_t* data, size_t size, int* width, int* height);
 /**
@@ -143,6 +150,10 @@ typedef void (*rvn_render_fn)(void* arg);
 void rvn_renderer_call(rvn_render_fn function, void* arg, int wait);
 /** Blocks until every command queued so far has been executed. */
 void rvn_renderer_sync(void);
+/** Blocks until every command queued so far has been executed and the GPU has finished all its work (the application goes to the background). */
+void rvn_renderer_wait_idle(void);
+/** Frees the draw lists kept for the next frames (low memory): they are made again when needed. */
+void rvn_renderer_trim(void);
 
 /** R_TRUE once the backend reported the loss of its device (Rbackend_device_lost). */
 int rvn_renderer_device_lost(void);
@@ -175,9 +186,21 @@ void rvn_renderer_throttle(rvn_atomic_t* frames_in_flight, int max_frames);
 void rvn_renderer_submit_frame(rvn_frame_t* frame);
 
 /* Built-in backends */
+#if defined(RAVEN_BACKEND_WEBGL_ENABLED)
+const RBackendVTable* rvn_backend_webgl(void);
+#endif
 const RBackendVTable* rvn_backend_null(void);
 #if defined(RAVEN_BACKEND_VULKAN_ENABLED)
 const RBackendVTable* rvn_backend_vulkan(void);
+#endif
+#if defined(RAVEN_BACKEND_METAL_ENABLED)
+const RBackendVTable* rvn_backend_metal(void);
+/**
+ * iOS: R_TRUE stops every commit of the Metal backend and waits until the GPU
+ * is idle (the application goes to the background); R_FALSE draws again.
+ * Called by the UIKit platform from the main thread.
+ */
+void rvn_metal_set_suspended(int suspended);
 #endif
 
 #endif /* RVN_RENDERER_H */

@@ -29,7 +29,7 @@ fn main() {
         desc.backend = if test {
             R_BACKEND_NULL
         } else {
-            R_BACKEND_VULKAN
+            R_BACKEND_DEFAULT
         };
         desc.headless = test as i32;
         if Rinit_ex(&desc) == 0 {

@@ -1,52 +1,61 @@
 #!/usr/bin/env bash
-# Build the Arch package from the current tree.
+# Build the Arch package from the working tree.
 #
 #   packaging/build-arch.sh [version] [output-directory]
 #
-# makepkg is needed and must not run as root. The checked-in PKGBUILD points
-# at the GitHub tag; this script makes a source tarball from the tree in
-# front of it, so a release can be tested before it is pushed.
+# Run it as a normal user on Arch (makepkg refuses to run as root). The
+# dependencies of the PKGBUILD must be installed; `pacman -S --needed` the
+# list in makedepends and depends first.
 
 set -euo pipefail
 
-version=${1:-0.1.0}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+version=${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1)}
 out=${2:-$root/dist}
+
 if ! command -v makepkg >/dev/null 2>&1; then
     echo "makepkg is needed; this script runs on Arch Linux" >&2
     exit 1
 fi
 if [[ $(id -u) -eq 0 ]]; then
-    echo "makepkg refuses to run as root; run this script as the package builder" >&2
+    echo "makepkg refuses to run as root; run this script as a normal user" >&2
     exit 1
 fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-tarball="$work/vanish-buster-$version.tar.gz"
-tar -C "$root" \
-    --exclude='./target' \
-    --exclude='./.git' \
-    --exclude='./comparison' \
-    --exclude='./dist' \
-    --exclude='./.opencode' \
-    --exclude='./opencode.json' \
-    --transform "s,^\./,vanish-buster-$version/," \
-    -czf "$tarball" .
+name="vanish-buster-$version"
 
-sum=$(sha256sum "$tarball" | cut -d' ' -f1)
+# The tree as it is, without the folders that are not part of the sources.
+# A copy is made first: `--transform` is a GNU extension and Alpine's tar is
+# BusyBox, where the source recipe also has to work.
+mkdir -p "$work/$name"
+find "$root" -mindepth 1 -maxdepth 1 \
+    ! -name .git \
+    ! -name target \
+    ! -name dist \
+    ! -name comparison \
+    ! -name Raven-main \
+    ! -name opencode.json \
+    ! -name .opencode \
+    ! -name review \
+    ! -name 'Duck-ai-image-*.jpeg' \
+    -exec cp -a {} "$work/$name/" \;
+tar -C "$work" -czf "$work/$name.tar.gz" "$name"
+
 cp "$root/packaging/PKGBUILD" "$work/PKGBUILD"
+hash=$(sha256sum "$work/$name.tar.gz" | cut -d' ' -f1)
 sed -i \
-    -e "s/^pkgver=.*/pkgver=$version/" \
-    -e "s|^source=.*|source=(\"vanish-buster-$version.tar.gz\")|" \
-    -e "s/^sha256sums=.*/sha256sums=('$sum')/" \
+    -e "s|^pkgver=.*|pkgver=$version|" \
+    -e "s|^source=.*|source=(\"$name.tar.gz\")|" \
+    -e "s|^sha256sums=.*|sha256sums=('$hash')|" \
     "$work/PKGBUILD"
 
 (
     cd "$work"
-    SRCDEST="$work" makepkg -sf --noconfirm
+    makepkg --force --noconfirm
 )
 
 mkdir -p "$out"
 find "$work" -maxdepth 1 -type f -name '*.pkg.tar.*' -exec cp {} "$out/" \;
-find "$out" -maxdepth 1 -type f -name "vanish-buster-$version-*.pkg.tar.*" | head -n 1
+find "$out" -maxdepth 1 -type f -name "vanish-buster-$version-*.pkg.tar.*" -print -quit

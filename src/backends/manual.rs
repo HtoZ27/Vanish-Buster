@@ -64,7 +64,9 @@ fn forbidden(path: &Path) -> bool {
 /// True when the path is in the home of the user, where no root is needed.
 fn in_home(path: &str) -> bool {
     match std::env::var("HOME") {
-        Ok(home) if !home.is_empty() => path.starts_with(home.as_str()),
+        // Compared by path components, not by text: a home `/home/user`
+        // must not claim `/home/user2` with it.
+        Ok(home) if !home.is_empty() => Path::new(path).starts_with(Path::new(&home)),
         _ => false,
     }
 }
@@ -340,14 +342,17 @@ impl Backend for ManualBackend {
         let Some(path) = pkg.path.clone() else {
             return cmds;
         };
-        // Root is needed only outside the home of the user.
-        let needs_root = !in_home(&path);
+        // A program in the home is a file of the user: it goes to the
+        // trash, where the desktop can bring it back. One outside the home
+        // belongs to the system and is removed with the privilege of its
+        // folder.
         let is_dir = Path::new(&path).is_dir();
-
-        if is_dir {
-            cmds.push(Cmd::new("rm", &["-rf", "--", path.as_str()], needs_root));
+        if in_home(&path) {
+            cmds.push(Cmd::to_trash(&path));
+        } else if is_dir {
+            cmds.push(Cmd::new("rm", &["-rf", "--", path.as_str()], true));
         } else {
-            cmds.push(Cmd::new("rm", &["-f", "--", path.as_str()], needs_root));
+            cmds.push(Cmd::new("rm", &["-f", "--", path.as_str()], true));
         }
 
         // The desktop entry that launched it, with the privilege of the
@@ -355,12 +360,11 @@ impl Backend for ManualBackend {
         // home must not require root just because the program sits in /opt.
         let mut launcher_dir: Option<String> = None;
         if let Some(desktop) = &pkg.meta {
-            let launcher_root = !in_home(desktop);
-            cmds.push(Cmd::new(
-                "rm",
-                &["-f", "--", desktop.as_str()],
-                launcher_root,
-            ));
+            if in_home(desktop) {
+                cmds.push(Cmd::to_trash(desktop));
+            } else {
+                cmds.push(Cmd::new("rm", &["-f", "--", desktop.as_str()], true));
+            }
             if let Some(parent) = Path::new(desktop).parent() {
                 launcher_dir = Some(parent.to_string_lossy().to_string());
             }
@@ -455,6 +459,26 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn a_folder_that_only_shares_the_name_of_the_home_is_not_the_home() {
+        let home = std::env::var("HOME").expect("the home of the test");
+        assert!(in_home(&format!("{home}/.local/bin/tool")));
+        assert!(!in_home(&format!("{home}2/.local/bin/tool")));
+    }
+
+    #[test]
+    fn a_program_in_the_home_is_moved_to_the_trash() {
+        let home = std::env::var("HOME").expect("the home of the test");
+        let mut package = Package::new("manual", "tool");
+        package.path = Some(format!("{home}/.local/bin/tool"));
+
+        let cmds = ManualBackend.remove_cmds(&package, RemoveOpts::default());
+
+        assert_eq!(cmds.len(), 1);
+        assert!(cmds[0].trash, "a file of the user must go to the trash");
+        assert_eq!(cmds[0].args[0], format!("{home}/.local/bin/tool"));
     }
 
     #[test]

@@ -254,6 +254,11 @@ pub const STRINGS: &[Entry] = &[
         ar: "Snap",
     },
     Entry {
+        key: "source.rpm",
+        en: "RPM",
+        ar: "RPM",
+    },
+    Entry {
         key: "source.dnf",
         en: "DNF",
         ar: "DNF",
@@ -334,6 +339,21 @@ pub const STRINGS: &[Entry] = &[
         ar: "الوصف",
     },
     Entry {
+        key: "details.version",
+        en: "Version",
+        ar: "الإصدار",
+    },
+    Entry {
+        key: "details.removal",
+        en: "Removal",
+        ar: "الإزالة",
+    },
+    Entry {
+        key: "details.freed.hint",
+        en: "Freed when the package is removed.",
+        ar: "يُحرَّر عند إزالة الحزمة.",
+    },
+    Entry {
         key: "details.path",
         en: "Path",
         ar: "المسار",
@@ -345,8 +365,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "details.disk",
-        en: "Space on disk",
-        ar: "المساحة على القرص",
+        en: "On disk",
+        ar: "على القرص",
     },
     Entry {
         key: "details.size",
@@ -412,6 +432,16 @@ pub const STRINGS: &[Entry] = &[
         key: "action.remove",
         en: "Remove",
         ar: "إزالة",
+    },
+    Entry {
+        key: "action.remove_count",
+        en: "Remove {count}",
+        ar: "إزالة {count}",
+    },
+    Entry {
+        key: "footer.selected",
+        en: "{count} selected",
+        ar: "{count} محددة",
     },
     Entry {
         key: "confirm.title",
@@ -499,6 +529,11 @@ pub const STRINGS: &[Entry] = &[
         ar: "تحذير: {count} من الحزم المحددة مكتبات أو تعريفات أو اعتماديات. قد تتوقف برامج أخرى عن العمل.",
     },
     Entry {
+        key: "confirm.warning.risky.one",
+        en: "Warning: 1 of the selected packages is a library, a driver or a dependency. Other programs may stop working.",
+        ar: "تحذير: حزمة واحدة من الحزم المحددة مكتبة أو تعريف أو اعتمادية. قد تتوقف برامج أخرى عن العمل.",
+    },
+    Entry {
         key: "confirm.warning.affected",
         en: "Warning: the removal also removes programs that depend on the selected packages.",
         ar: "تحذير: ستُزال أيضاً برامج تعتمد على الحزم المحددة.",
@@ -555,13 +590,13 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "confirm.note.home",
-        en: "The program and its launcher are deleted. The folders it left in your home move to the Trash.",
-        ar: "يُحذف البرنامج ومشغّله. ومجلداته التي تركها في مجلدك الرئيسي تنتقل إلى سلة المهملات.",
+        en: "The program and its launcher are removed. This option also moves the folders it left in your home to the Trash.",
+        ar: "يُزال البرنامج ومشغّله. يحرّك هذا الخيار أيضاً المجلدات التي تركها في مجلدك الرئيسي إلى سلة المهملات.",
     },
     Entry {
         key: "confirm.note.appdata",
-        en: "Flatpak removes the application. The settings and data it kept in your home move to the Trash.",
-        ar: "يزيل Flatpak التطبيق. وإعداداته وبياناته المحفوظة في مجلدك الرئيسي تنتقل إلى سلة المهملات.",
+        en: "Flatpak removes the application. This option also moves the settings and data it kept in your home to the Trash.",
+        ar: "يزيل Flatpak التطبيق. يحرّك هذا الخيار أيضاً إعداداته وبياناته المحفوظة في مجلدك الرئيسي إلى سلة المهملات.",
     },
     Entry {
         key: "confirm.note.snap",
@@ -572,6 +607,21 @@ pub const STRINGS: &[Entry] = &[
         key: "confirm.frees",
         en: "The selected files take about {size} on the disk; most of it is freed.",
         ar: "تشغل الملفات المحددة نحو {size} على القرص؛ ستُحرَّر معظمها.",
+    },
+    Entry {
+        key: "confirm.frees.label",
+        en: "Frees about",
+        ar: "يُحرَّر نحو",
+    },
+    Entry {
+        key: "confirm.show_command",
+        en: "Show the command that will run",
+        ar: "عرض الأمر الذي سيُنفَّذ",
+    },
+    Entry {
+        key: "confirm.hide_command",
+        en: "Hide the command",
+        ar: "إخفاء الأمر",
     },
     Entry {
         key: "details.hint",
@@ -624,6 +674,21 @@ pub const STRINGS: &[Entry] = &[
         ar: "لا توجد حزمة مطابقة للبحث.",
     },
     Entry {
+        key: "table.loading",
+        en: "Reading the packages…",
+        ar: "جارٍ قراءة الحزم…",
+    },
+    Entry {
+        key: "table.empty",
+        en: "No packages found.",
+        ar: "لم يُعثر على حزم.",
+    },
+    Entry {
+        key: "table.empty.search",
+        en: "No package matches the search.",
+        ar: "لا توجد حزمة مطابقة للبحث.",
+    },
+    Entry {
         key: "status.removed",
         en: "Removed '{}'.",
         ar: "تمت إزالة '{}'.",
@@ -667,6 +732,21 @@ pub const STRINGS: &[Entry] = &[
         key: "error.refused",
         en: "The removal of '{}' was refused: it is a protected package.",
         ar: "رُفض إزالة '{}': حزمة محمية.",
+    },
+    Entry {
+        key: "error.clean.changed",
+        en: "The list of packages to clean up changed while the question was open. Nothing was removed.",
+        ar: "تغيّرت قائمة الحزم المراد تنظيفها أثناء فتح السؤال. لم يُحذف شيء.",
+    },
+    Entry {
+        key: "error.backend.silent",
+        en: "A package manager did not answer.",
+        ar: "أحد مديري الحزم لم يجب.",
+    },
+    Entry {
+        key: "error.backend.failed",
+        en: "{name}: {error}",
+        ar: "{name}: {error}",
     },
     Entry {
         key: "lang.en",

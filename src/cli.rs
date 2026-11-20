@@ -407,10 +407,9 @@ fn print_removal_preview(
         .collect();
 
     if !extras.is_empty() {
-        let title = ui::tr(
-            "The package manager will also remove:",
-            "سيزيل مدير الحزم أيضاً:",
-        );
+        // Not "the package manager" on purpose: a file-based backend has
+        // none, and its own file and launcher are listed here too.
+        let title = ui::tr("The removal will also take:", "ستشمل الإزالة أيضاً:");
         println!("{}", ui::dim(title));
         for name in extras {
             println!("  - {name}");
@@ -461,8 +460,8 @@ fn print_removal_preview(
             }
             "appimage" | "manual" => {
                 let note = ui::tr(
-                    "The program and its launcher are deleted; the folders it left in your home move to the Trash.",
-                    "يُحذف البرنامج ومشغّله؛ ومجلداته في مجلدك الرئيسي تنتقل إلى سلة المهملات.",
+                    "The program, its launcher and the folders it left in your home move to the Trash.",
+                    "ينتقل البرنامج ومشغّله والمجلدات التي تركها في مجلدك الرئيسي إلى سلة المهملات.",
                 );
                 ui::info(note);
             }

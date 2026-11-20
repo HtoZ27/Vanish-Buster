@@ -37,4 +37,4 @@ rpmbuild -bb --define "_topdir $top" "$top/SPECS/vanish-buster.spec"
 
 mkdir -p "$out"
 find "$top/RPMS" -type f -name '*.rpm' -exec cp {} "$out/" \;
-find "$out" -maxdepth 1 -type f -name "vanish-buster-$version-*.rpm" | head -n 1
+find "$out" -maxdepth 1 -type f -name "vanish-buster-$version-*.rpm" -print -quit

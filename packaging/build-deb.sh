@@ -34,7 +34,7 @@ Section: admin
 Priority: optional
 Architecture: amd64
 Installed-Size: $installed_size
-Depends: libc6, libx11-6
+Depends: libc6, libgcc-s1, libx11-6
 Recommends: libvulkan1, pkexec | policykit-1
 Suggests: sudo
 Maintainer: VanishBuster <vanish-buster@users.noreply.github.com>

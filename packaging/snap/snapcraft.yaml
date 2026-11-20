@@ -1,17 +1,13 @@
-# The snap of VanishBuster.
+# The snap is classic: the program runs the package manager of the host and
+# asks polkit for the removal. A strictly confined snap cannot see those
+# sockets, so confinement would break every removal it offers.
 #
-# Classic confinement is deliberate: the program runs the package manager of
-# the host (apt, dnf, zypper, pacman, apk, flatpak, snap) and opens the polkit
-# dialog. A strictly confined snap cannot reach those programs or the system
-# bus. The store needs a manual review for a classic snap; a local
-# `snap install --classic --dangerous` works without one.
-#
-# packaging/build-snap.sh stages the tree and runs snapcraft, so `stage/` and
-# `icon.png` exist next to this file during the build.
-
+# The binaries are built by `cargo build --release`; the build script copies
+# the staged tree next to this file and snapcraft packs it.
 name: vanish-buster
+title: VanishBuster
 base: core24
-version: "@VERSION@"
+version: '@VERSION@'
 summary: Uninstaller app for Linux
 description: |
   VanishBuster lists the programs installed by the package managers of a
@@ -21,20 +17,22 @@ description: |
 
   One list covers APT/DPKG, DNF, YUM, Zypper, Pacman, APK, Flatpak, Snap,
   AppImage and programs built or installed by hand. Essential packages are
-  protected; libraries, drivers and dependencies can be removed with an
-  explicit warning.
-license: MIT
+  protected; libraries and drivers can be removed with a warning.
 grade: stable
 confinement: classic
-icon: icon.png
-platforms:
-  amd64:
+architectures:
+  - build-on: amd64
+    build-for: amd64
+icon: io.github.vanishbuster.VanishBuster.png
+license: MIT
+website: https://github.com/vanish-buster/vanish-buster
+source-code: https://github.com/vanish-buster/vanish-buster
+issues: https://github.com/vanish-buster/vanish-buster/issues
 
 apps:
   vanish-buster-gui:
     command: bin/vanish-buster-gui
-    desktop: share/applications/vanishbuster.desktop
-    common-id: vanishbuster.desktop
+    desktop: share/applications/io.github.vanishbuster.VanishBuster.desktop
   vanish-buster:
     command: bin/vanish-buster
 

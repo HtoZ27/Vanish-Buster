@@ -94,6 +94,7 @@ these attributes change how, for the window (`Rwindow_set_touch_settings`):
 | `Touch.Deceleration` | how fast it slows down, units per second per second (default 2400) |
 | `Touch.Gestures` | boolean (default true): two fingers pinch to zoom and pan |
 | `Touch.PalmRejection` | boolean (default true): fingers are ignored while a pen is near the screen |
+| `Touch.MinSize` | smallest height of what a finger presses: controls and rows are at least this high, check boxes and slider handles half of it; 0 leaves the sizes of the theme (default 44 on iOS, 48 on Android, 0 elsewhere) |
 | `Pen.MouseEmulation` | boolean (default true): the pen drives the widgets as the mouse does; its barrel button is the right button |
 | `Pen.PressureCurve` | the pressure given to the application is the one of the pen to this power: 1 as it is, below 1 softer, above 1 harder |
 | `Pen.PressureThreshold` | pressure, 0 to 1, the tip needs before it presses (default 0) |
@@ -160,6 +161,39 @@ Raction_bind("file.save", on_save, NULL);
 /* or one function for everything that has no binding of its own */
 Raction_set_default_handler(on_any_action, NULL);
 ```
+
+#### Actions written in the document: `<Script>`
+
+The functions of the actions can be written in the document itself, in
+Raven Script (a small typed language with the syntax of TypeScript). A
+`<Script>` holds code (raw text up to `</Script>`: `<` and `&&` are written
+as they are) or names a file with `Src`; it is not a widget.
+
+```xml
+<Window Title="Counter">
+    <Script>
+        let counter: number = 0;
+        fn app.increment() {
+            counter += 1;
+            ui.setText("counter", counter.toString());
+        }
+        fn app.volume(value: number) {
+            app.log("Volume: " + value.toString());
+        }
+    </Script>
+    <Script Src="scripts/more.rvs"/>
+    <VBox>
+        <Label Name="counter" Text="0"/>
+        <Button Text="+1" OnClicked="app.increment"/>
+        <Slider OnChanged="app.volume"/>
+    </VBox>
+</Window>
+```
+
+The event gives its function arguments (the value of a Slider, the state of a
+Checkbox, the text of a TextInput...); a function whose parameters do not fit
+its widget is reported when the document loads. `OnClicked="app.quit()"` is
+the same as `OnClicked="app.quit"`. The whole language: [SCRIPT.md](SCRIPT.md).
 
 #### Actions that need no C
 
@@ -267,7 +301,7 @@ panel uses the attributes that make sense for it.
 | `Checkbox` (`CheckBox`) | `Text`, `Checked`, `Style` (`Check`, `Radio`, `Switch`). Radio boxes of the same parent are exclusive |
 | `Slider` | `Min`, `Max`, `Value`, `Step`, `Orientation` |
 | `ProgressBar` | `Value` (0..1) |
-| `SpinBox` | `Min`, `Max`, `Value`, `Step`, `Decimals` |
+| `SpinBox` | `Min`, `Max`, `Value`, `Step`, `Decimals`, `Buttons` (step buttons in the looks of Raven too) |
 | `TextInput` (`TextBox`, `EditableText`) | `Text`, `Placeholder`, `Password`, `ReadOnly`, `MaxLength` |
 | `ComboBox` | `Selected` (index), items as children `<Item Text="..."/>` or `Items="A|B|C"` |
 | `ListView` | `Selected`, items as children `<Item>` or `Items="A|B|C"` (large lists: `Rlist_view_set_virtual_items`) |
@@ -279,7 +313,7 @@ panel uses the attributes that make sense for it.
 | `MenuItem` | `Text`, `Shortcut`, `Checkable`, `Checked` |
 | `Viewport` | `Source` (image shown until the application sets a texture), `Stretch`, `FlipY`, `Realtime` |
 | `Custom` | drawn by the application: `Rcustom_set_paint_callback` |
-| `TextEditor` (`TextArea`) | `Text` (or the text inside the element), `Language` (`C`, `C++`, `C#`, `Java`, `JavaScript`, `TypeScript`, `Python`, `Rust`, `GLSL`, `JSON`, `CSS`, `XML`, `HTML`, one declared with `Rlanguage_register`, or `None`), `LineNumbers`, `Wrap`, `ReadOnly`, `Placeholder`, `TabSize`, `TabSpaces`, `Completion` (`false`: proposes words only on Ctrl+Space), `AutoPairs` (`false`: does not close brackets and quotes), `TextSize`, `Font`, `Markdown` (`true`: the same as `Language="Markdown"`: the text stays as typed, styled in place) |
+| `TextEditor` (`TextArea`) | `Text` (or the text inside the element), `Language` (`C`, `C++`, `C#`, `Java`, `JavaScript`, `TypeScript`, `Python`, `Rust`, `Zig`, `GLSL`, `JSON`, `CSS`, `XML`, `HTML`, one declared with `Rlanguage_register`, or `None`), `LineNumbers`, `Wrap`, `ReadOnly`, `Placeholder`, `TabSize`, `TabSpaces`, `Completion` (`false`: proposes words only on Ctrl+Space), `AutoPairs` (`false`: does not close brackets and quotes), `TextSize`, `Font`, `Markdown` (`true`: the same as `Language="Markdown"`: the text stays as typed, styled in place) |
 | `FileBrowser` | `Directory`, `Mode` (`Open`, `Save`, `Folder`), `Filter` (`*.png;*.jpg`), `FileName`, `DefaultExtension`, `ShowHidden`, `Multiple`, `Controls` (`false` hides the name, the filter and the buttons), `Places` (`false` hides the list of places) |
 
 A `MenuItem` shortcut works without any `<Shortcut>` element: the window

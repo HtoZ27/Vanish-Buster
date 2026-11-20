@@ -51,6 +51,7 @@ fn main() {
                     "AppKit",
                     "QuartzCore",
                     "Metal",
+                    "UserNotifications",
                     "Foundation",
                     "CoreFoundation",
                 ],

@@ -7,6 +7,9 @@ URL:            https://github.com/vanish-buster/vanish-buster
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      x86_64
 
+# The reverse-DNS identifier of the desktop entry and of AppStream.
+%define app_id io.github.vanishbuster.VanishBuster
+
 # Cargo already builds and strips the binaries. Without this, rpmbuild on
 # openSUSE/Fedora creates an empty vanish-buster-debugsource subpackage.
 %define debug_package %{nil}
@@ -39,12 +42,12 @@ install -m755 bin/vanish-buster %{buildroot}%{_bindir}/vanish-buster
 install -m755 bin/vanish-buster-gui %{buildroot}%{_bindir}/vanish-buster-gui
 
 mkdir -p %{buildroot}%{_datadir}/applications
-install -m644 share/applications/vanishbuster.desktop \
-    %{buildroot}%{_datadir}/applications/vanishbuster.desktop
+install -m644 share/applications/%{app_id}.desktop \
+    %{buildroot}%{_datadir}/applications/%{app_id}.desktop
 
 mkdir -p %{buildroot}%{_datadir}/metainfo
-install -m644 share/metainfo/vanishbuster.metainfo.xml \
-    %{buildroot}%{_datadir}/metainfo/vanishbuster.metainfo.xml
+install -m644 share/metainfo/%{app_id}.metainfo.xml \
+    %{buildroot}%{_datadir}/metainfo/%{app_id}.metainfo.xml
 
 mkdir -p %{buildroot}%{_datadir}/doc/vanish-buster
 install -m644 share/doc/vanish-buster/README.md \
@@ -54,20 +57,20 @@ install -m644 share/doc/vanish-buster/LICENSE \
 
 for size in 32 48 64 128 256 512; do
     mkdir -p %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps
-    install -m644 share/icons/hicolor/${size}x${size}/apps/vanishbuster.png \
-        %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/vanishbuster.png
+    install -m644 share/icons/hicolor/${size}x${size}/apps/%{app_id}.png \
+        %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/%{app_id}.png
 done
 
 %files
 %{_bindir}/vanish-buster
 %{_bindir}/vanish-buster-gui
-%{_datadir}/applications/vanishbuster.desktop
-%{_datadir}/metainfo/vanishbuster.metainfo.xml
+%{_datadir}/applications/%{app_id}.desktop
+%{_datadir}/metainfo/%{app_id}.metainfo.xml
 %{_datadir}/doc/vanish-buster/README.md
 %{_datadir}/doc/vanish-buster/LICENSE
-%{_datadir}/icons/hicolor/32x32/apps/vanishbuster.png
-%{_datadir}/icons/hicolor/48x48/apps/vanishbuster.png
-%{_datadir}/icons/hicolor/64x64/apps/vanishbuster.png
+%{_datadir}/icons/hicolor/32x32/apps/%{app_id}.png
+%{_datadir}/icons/hicolor/48x48/apps/%{app_id}.png
+%{_datadir}/icons/hicolor/64x64/apps/%{app_id}.png
 %{_datadir}/icons/hicolor/128x128/apps/vanishbuster.png
 %{_datadir}/icons/hicolor/256x256/apps/vanishbuster.png
 %{_datadir}/icons/hicolor/512x512/apps/vanishbuster.png

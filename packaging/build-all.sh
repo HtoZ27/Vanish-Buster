@@ -1,71 +1,88 @@
 #!/usr/bin/env bash
-# Build every package this machine has the tools for.
+# Build every package this machine can build.
 #
-#   packaging/build-all.sh [version] [output-directory]
+#   packaging/build-all.sh [version]
 #
-# The tarball, the Debian package, the AppImage and the snap are built here.
-# The RPM is only built when rpmbuild exists, and is valid only for the
-# distribution that built it. The Arch and Alpine packages are built on their
-# own systems, where makepkg and abuild exist:
-#
-#   packaging/build-arch.sh
-#   packaging/build-alpine.sh
+# The binaries are built once, staged once, and every format takes the same
+# tree. A format whose tool is missing is reported and skipped; the same
+# script runs on a workstation, in the release workflow and in the container
+# jobs of the distributions.
 
 set -euo pipefail
 
-version=${1:-0.1.0}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-out=${2:-$root/dist}
-mkdir -p "$out"
+version=${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1)}
+out="$root/dist"
 
 cd "$root"
 cargo build --workspace --release --locked
-stage=$("$root/packaging/stage.sh" "$version" "$out")
 
-# The builders may print progress; only their last line is the file they
-# made. pipefail keeps a failure of the builder, not of tail, visible.
-last_line() {
-    "$@" | tail -n 1
+stage=$("$root/packaging/stage.sh" "$version" "$out")
+echo "staged: $stage"
+
+"$root/packaging/build-tarball.sh" "$version" "$stage" "$out"
+
+# A format whose tool exists must build. A workstation that lacks a tool
+# skips it with a note; a release sets VANISH_STRICT=1, where a failure stops
+# the run instead of publishing a release that misses an asset.
+strict=${VANISH_STRICT:-0}
+build() {
+    local label=$1
+    shift
+    if "$@"; then
+        return 0
+    fi
+    if [[ $strict == 1 ]]; then
+        echo "error: $label failed" >&2
+        exit 1
+    fi
+    echo "warning: $label failed" >&2
 }
 
-built=("$stage")
-built+=("$(last_line "$root/packaging/build-tarball.sh" "$version" "$stage" "$out")")
-
 if command -v dpkg-deb >/dev/null 2>&1; then
-    built+=("$(last_line "$root/packaging/build-deb.sh" "$version" "$stage" "$out")")
+    build "deb" "$root/packaging/build-deb.sh" "$version" "$stage" "$out"
 else
-    echo "skipping the deb: dpkg-deb is missing" >&2
+    echo "skipped deb: dpkg-deb is not installed"
 fi
 
 if command -v rpmbuild >/dev/null 2>&1; then
-    built+=("$(last_line "$root/packaging/build-rpm.sh" "$version" "$stage" "$out")")
+    build "rpm" "$root/packaging/build-rpm.sh" "$version" "$stage" "$out"
 else
-    echo "skipping the rpm: rpmbuild is missing" >&2
+    echo "skipped rpm: rpmbuild is not installed"
 fi
 
-if [[ -n ${APPIMAGETOOL:-} || -n $(command -v appimagetool || true) ]]; then
-    built+=("$(last_line "$root/packaging/build-appimage.sh" "$version" "$stage" "$out")")
+if command -v appimagetool >/dev/null 2>&1 || [[ -n ${APPIMAGETOOL:-} ]]; then
+    build "AppImage" "$root/packaging/build-appimage.sh" "$version" "$stage" "$out"
 else
-    echo "skipping the AppImage: appimagetool is missing" >&2
+    echo "skipped AppImage: appimagetool is not installed"
 fi
 
 if command -v snapcraft >/dev/null 2>&1; then
-    built+=("$(last_line "$root/packaging/build-snap.sh" "$version" "$stage" "$out")")
+    build "snap" "$root/packaging/build-snap.sh" "$version" "$stage" "$out"
 else
-    echo "skipping the snap: snapcraft is missing" >&2
+    echo "skipped snap: snapcraft is not installed"
 fi
 
-# One file of sums for the artifacts of this run only. Globbing the output
-# folder would also sign a file left there by an older version.
-sums="$out/SHA256SUMS"
-: > "$sums"
-for path in "${built[@]}"; do
-    [[ -f $path ]] || continue
-    ( cd "$out" && sha256sum "$(basename "$path")" ) >> "$sums"
-done
-if [[ -s $sums ]]; then
-    built+=("$sums")
+if command -v makepkg >/dev/null 2>&1 && [[ $(id -u) -ne 0 ]]; then
+    build "Arch package" "$root/packaging/build-arch.sh" "$version" "$out"
+elif command -v makepkg >/dev/null 2>&1; then
+    echo "skipped Arch package: makepkg refuses to run as root"
+else
+    echo "skipped Arch package: makepkg is not installed"
 fi
 
-printf '\nBuilt:\n'
-printf '  %s\n' "${built[@]}"
+if command -v abuild >/dev/null 2>&1 && [[ $(id -u) -ne 0 ]]; then
+    build "Alpine package" "$root/packaging/build-alpine.sh" "$version" "$out"
+elif command -v abuild >/dev/null 2>&1; then
+    echo "skipped Alpine package: abuild expects a normal user"
+else
+    echo "skipped Alpine package: abuild is not installed"
+fi
+
+echo
+echo "packages in $out:"
+for pattern in '*.tar.gz' '*.deb' '*.rpm' '*.AppImage' '*.snap' '*.pkg.tar.*' '*.apk'; do
+    for file in "$out"/$pattern; do
+        [[ -f "$file" ]] && printf '  %s\n' "${file##*/}"
+    done
+done | sort
