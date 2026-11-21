@@ -590,8 +590,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "confirm.note.home",
-        en: "The program and its launcher are removed. This option also moves the folders it left in your home to the Trash.",
-        ar: "يُزال البرنامج ومشغّله. يحرّك هذا الخيار أيضاً المجلدات التي تركها في مجلدك الرئيسي إلى سلة المهملات.",
+        en: "A program in your home moves to the Trash, with its launcher when it has one; a program installed system-wide is removed with the privilege of its folder. This option also moves the folders it left in your home to the Trash.",
+        ar: "ينتقل البرنامج الموجود في مجلدك الرئيسي إلى سلة المهملات ومعه مشغّله إن وُجد، أما البرنامج المثبّت على مستوى النظام فيُزال بصلاحية مجلده. يحرّك هذا الخيار أيضاً المجلدات التي تركها في مجلدك الرئيسي إلى سلة المهملات.",
     },
     Entry {
         key: "confirm.note.appdata",

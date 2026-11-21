@@ -71,9 +71,9 @@ done
 %{_datadir}/icons/hicolor/32x32/apps/%{app_id}.png
 %{_datadir}/icons/hicolor/48x48/apps/%{app_id}.png
 %{_datadir}/icons/hicolor/64x64/apps/%{app_id}.png
-%{_datadir}/icons/hicolor/128x128/apps/vanishbuster.png
-%{_datadir}/icons/hicolor/256x256/apps/vanishbuster.png
-%{_datadir}/icons/hicolor/512x512/apps/vanishbuster.png
+%{_datadir}/icons/hicolor/128x128/apps/%{app_id}.png
+%{_datadir}/icons/hicolor/256x256/apps/%{app_id}.png
+%{_datadir}/icons/hicolor/512x512/apps/%{app_id}.png
 
 %changelog
 * Thu Nov 19 2026 VanishBuster <vanish-buster@users.noreply.github.com> - @VERSION@-1

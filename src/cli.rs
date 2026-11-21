@@ -460,8 +460,8 @@ fn print_removal_preview(
             }
             "appimage" | "manual" => {
                 let note = ui::tr(
-                    "The program, its launcher and the folders it left in your home move to the Trash.",
-                    "ينتقل البرنامج ومشغّله والمجلدات التي تركها في مجلدك الرئيسي إلى سلة المهملات.",
+                    "A program in your home moves to the Trash with its launcher when it has one; a program installed system-wide is removed with the privilege of its folder. The folders it left in your home also move to the Trash.",
+                    "ينتقل البرنامج الموجود في مجلدك الرئيسي إلى سلة المهملات ومعه مشغّله إن وُجد، ويُزال البرنامج المثبّت على مستوى النظام بصلاحية مجلده. تنتقل أيضاً المجلدات التي تركها في مجلدك الرئيسي إلى سلة المهملات.",
                 );
                 ui::info(note);
             }

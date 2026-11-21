@@ -31,7 +31,7 @@ package() {
 	install -Dm755 target/release/vanish-buster-gui \
 		"$pkgdir/usr/bin/vanish-buster-gui"
 	install -Dm644 assets/$app_id.desktop \
-		"$pkgdir/usr/share/applications/vanishbuster.desktop"
+		"$pkgdir/usr/share/applications/$app_id.desktop"
 	install -Dm644 assets/$app_id.metainfo.xml \
 		"$pkgdir/usr/share/metainfo/$app_id.metainfo.xml"
 	install -Dm644 LICENSE \

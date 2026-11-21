@@ -53,8 +53,8 @@ own, so a dependency still shows which package manager it came from.
 
 The folders of the home are never deleted with `rm -rf`: they are moved to the
 freedesktop Trash, so a mistaken purge can be undone from the file manager.
-A program that is still running, a mount point and a folder outside the home
-are refused, not removed.
+A folder that belongs to a program that is still running, a mount point and a
+folder outside the home are refused, not removed.
 
 A program installed both as a distribution package and as a Snap is listed as
 two separate entries: the two installations are independent. The same is true
