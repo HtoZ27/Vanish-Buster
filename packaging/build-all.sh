@@ -83,6 +83,11 @@ echo
 echo "packages in $out:"
 for pattern in '*.tar.gz' '*.deb' '*.rpm' '*.AppImage' '*.snap' '*.pkg.tar.*' '*.apk'; do
     for file in "$out"/$pattern; do
-        [[ -f "$file" ]] && printf '  %s\n' "${file##*/}"
+        # A pattern that matched nothing is a name, not a file: the summary
+        # of a run that built some formats must still end well (the release
+        # runs under `pipefail`).
+        if [[ -f "$file" ]]; then
+            printf '  %s\n' "${file##*/}"
+        fi
     done
 done | sort
