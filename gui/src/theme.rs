@@ -61,7 +61,7 @@ use std::os::raw::c_char;
 use raven::{
     cstr, text, RLook, Rid, Rlook_get, Rlook_set, Rtheme_get_color, Rtheme_load_from_memory,
     Rtheme_use, Rwindow_set_backdrop, Rwindow_set_clear_color, R_BACKDROP_BLUR, R_BACKDROP_NONE,
-    R_COLOR_WINDOW, R_LOOK_NATIVE_DARK, R_LOOK_NATIVE_LIGHT, R_LOOK_RAVEN_DARK,
+    R_COLOR_POPUP, R_COLOR_WINDOW, R_LOOK_NATIVE_DARK, R_LOOK_NATIVE_LIGHT, R_LOOK_RAVEN_DARK,
     R_LOOK_RAVEN_GLASS_DARK, R_LOOK_RAVEN_GLASS_LIGHT, R_LOOK_RAVEN_HIGH_CONTRAST_DARK,
     R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT, R_LOOK_RAVEN_LIGHT,
 };
@@ -156,6 +156,23 @@ fn look_is_dark(look: RLook) -> bool {
 /// True when the glass of the look has to shine through our surfaces.
 fn look_is_glass(look: RLook) -> bool {
     matches!(look, R_LOOK_RAVEN_GLASS_DARK | R_LOOK_RAVEN_GLASS_LIGHT)
+}
+
+/// True when a look keeps its own palette and only our geometry lies over it.
+fn plain_look(look: RLook) -> bool {
+    !full_overlay(look)
+}
+
+/// A color of the library as the text a theme reads (`#RRGGBBAA`).
+fn color_hex(r: f32, g: f32, b: f32, a: f32) -> String {
+    let byte = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u32;
+    format!(
+        "#{:02X}{:02X}{:02X}{:02X}",
+        byte(r),
+        byte(g),
+        byte(b),
+        byte(a)
+    )
 }
 
 /// The head of the theme: the colors and the surfaces of one approach.
@@ -377,7 +394,11 @@ const PLAIN: &str = r##"
     <Style Class="code" Panel="#80808026" CornerRadius="9" BorderWidth="0"/>
     <Style Class="chip" Panel="#80808026" CornerRadius="99" BorderWidth="0"/>
     <Style Class="badge" Panel="#80808026" CornerRadius="99" BorderWidth="0"/>
-    <Style Class="dialog" Panel="#8080801A" CornerRadius="18" ShadowColor="#00000040" ShadowSize="56"/>
+    <!-- the question: its shape here, its color from the look, which gives
+         the solid color of its popups (see `load`). A tint of the panel would
+         be a window on the table: the words of the question would be read
+         over the rows behind it. -->
+    <Style Class="dialog" CornerRadius="18" ShadowColor="#00000040" ShadowSize="56"/>
 
     <!-- the removal is a danger in every look -->
     <Style Class="danger-badge" Panel="#3A2328" CornerRadius="14" BorderWidth="0"/>
@@ -433,7 +454,7 @@ const COMMON: &str = r##"
 /// program opens on the glass of Raven, dark: the window is seen through,
 /// and every floating surface frosts the desktop behind it.
 pub fn apply() {
-    load(R_LOOK_RAVEN_GLASS_DARK);
+    load(R_LOOK_RAVEN_GLASS_DARK, None);
 }
 
 /// Lay our theme over the look that is named, and let the window take it.
@@ -445,9 +466,18 @@ pub fn apply() {
 /// there the window keeps no clear color of its own, and the wallpaper of
 /// the look, which the cards frost over, shines instead.
 pub fn use_look(look: RLook, window: Rid) {
-    load(look);
+    // The look goes first: a look that keeps its own palette gives the
+    // question the color of its popups, and that color is read from the look
+    // in use. The color is made solid: a question is never seen through.
+    unsafe { Rlook_set(look) };
+    let question = plain_look(look).then(|| {
+        let (mut r, mut g, mut b) = (0.0, 0.0, 0.0);
+        let mut a = 1.0;
+        unsafe { Rtheme_get_color(R_COLOR_POPUP, &mut r, &mut g, &mut b, &mut a) };
+        color_hex(r, g, b, 1.0)
+    });
+    load(look, question.as_deref());
     unsafe {
-        Rlook_set(look);
         let (mut r, mut g, mut b, mut a) = (0.0, 0.0, 0.0, 1.0);
         Rtheme_get_color(R_COLOR_WINDOW, &mut r, &mut g, &mut b, &mut a);
         if look_is_glass(look) {
@@ -480,7 +510,11 @@ pub fn selection_hides_kind() -> bool {
 }
 
 /// Read the theme for `look` into the library and make it the one in use.
-fn load(look: RLook) {
+///
+/// `question` is the solid color the question takes when the look keeps its
+/// own palette (see `use_look`); the looks of the program name theirs in
+/// their own head, and pass nothing.
+fn load(look: RLook, question: Option<&str>) {
     let xml = if full_overlay(look) {
         let head = if look_is_dark(look) {
             HEAD_DARK
@@ -498,10 +532,21 @@ fn load(look: RLook) {
             String::new()
         };
         format!("{}\n{}\n{}", head, glass, COMMON)
-    } else if look == R_LOOK_RAVEN_HIGH_CONTRAST_DARK {
-        PLAIN.replace("</Theme>", &format!("{}\n</Theme>", HC_SELECTION_DARK))
     } else {
-        PLAIN.to_string()
+        let mut xml = PLAIN.to_string();
+        if let Some(panel) = question {
+            xml = xml.replace(
+                "</Theme>",
+                &format!(
+                    "    <Style Class=\"dialog\" Panel=\"{}\"/>\n</Theme>",
+                    panel
+                ),
+            );
+        }
+        if look == R_LOOK_RAVEN_HIGH_CONTRAST_DARK {
+            xml = xml.replace("</Theme>", &format!("{}\n</Theme>", HC_SELECTION_DARK));
+        }
+        xml
     };
     let given = unsafe { Rtheme_load_from_memory(xml.as_ptr() as *const c_char, xml.len()) };
     let given = unsafe { text(given) };
@@ -512,5 +557,33 @@ fn load(look: RLook) {
     let used = cstr(&given);
     unsafe {
         Rtheme_use(used.as_ptr());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_color_of_the_library_is_the_text_of_a_theme() {
+        assert_eq!(color_hex(0.0, 1.0, 0.5, 1.0), "#00FF80FF");
+        assert_eq!(color_hex(0.2, 0.4, 0.6, 0.0), "#33669900");
+    }
+
+    /// The question of a look that keeps its own palette takes the solid
+    /// color of its popups, never a tint that lets the table read through.
+    #[test]
+    fn a_question_never_takes_a_tint_of_its_own() {
+        assert!(!PLAIN.contains("Class=\"dialog\" Panel=\"#"));
+        let panel = color_hex(54.0 / 255.0, 54.0 / 255.0, 58.0 / 255.0, 1.0);
+        assert_eq!(panel, "#36363AFF");
+        let xml = PLAIN.replace(
+            "</Theme>",
+            &format!(
+                "    <Style Class=\"dialog\" Panel=\"{}\"/>\n</Theme>",
+                panel
+            ),
+        );
+        assert!(xml.contains("<Style Class=\"dialog\" Panel=\"#36363AFF\"/>"));
     }
 }
