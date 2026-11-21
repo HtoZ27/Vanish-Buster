@@ -160,8 +160,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "kind.driver.tip",
-        en: "Kernel modules and hardware drivers: graphics, X, printers and scanners. Firmware is not counted.",
-        ar: "وحدات النواة وتعريفات العتاد: الرسوميات وX والطابعات والماسحات. البرمجيات الثابتة لا تُحتسب.",
+        en: "Kernel modules and hardware drivers: graphics, video acceleration, X, printers and scanners, including vendor packages. Firmware is not counted.",
+        ar: "وحدات النواة وتعريفات العتاد: الرسوميات وتسريع الفيديو وX والطابعات والماسحات، بما فيها حزم الشركات. البرمجيات الثابتة لا تُحتسب.",
     },
     Entry {
         key: "kind.library.tip",

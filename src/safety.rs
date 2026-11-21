@@ -509,8 +509,66 @@ pub fn is_driver(pkg: &Package) -> bool {
         || n.ends_with("-vulkan-drivers")
         || n.ends_with("-vaapi-driver")
         || n.ends_with("-dri-drivers")
+        || n.ends_with("-omx-drivers")
+        || n.ends_with("-dri")
         || n == "mesa-dri"
-        || n.ends_with("-mesa-dri");
+        || n.ends_with("-mesa-dri")
+        // The metapackages that pull in the video-acceleration drivers.
+        || n.starts_with("va-driver-")
+        || n.starts_with("vdpau-driver-")
+        // The printer and scanner drivers that do not use the
+        // `printer-driver-` prefix of Debian: the vendor stacks and the
+        // backends of SANE. Data, tools and the printing system itself are
+        // not drivers.
+        || n == "hplip"
+        || n == "sane-airscan"
+        || n == "libsane-hpaio"
+        || n == "bluez-cups"
+        || n.starts_with("epson-inkjet-printer-")
+        || n.starts_with("canon-cups-")
+        || n.starts_with("canon-lbp")
+        || n.starts_with("canon-print-")
+        || n.starts_with("cnijfilter-")
+        || n.starts_with("scangearmp")
+        || n.starts_with("brother-cups-wrapper-")
+        || n.starts_with("brother-lpr-drivers-")
+        || n.starts_with("brscan")
+        || n.starts_with("samsung-unified-driver")
+        // A biometric reader and the drivers of an LCD panel are drivers of
+        // a device too.
+        || n.starts_with("biometric-driver-")
+        || n == "lcdproc-extra-drivers"
+        // The names that end in `-driver` or `-drivers` are not all drivers:
+        // a database or a browser calls its backend a driver too. The part
+        // before the suffix must name hardware.
+        || driver_suffix_names_hardware(&n)
+        // The vendor packages that do not use the suffix.
+        || n.starts_with("mir-graphics-drivers-")
+        || n == "libvdpau-va-gl"
+        || n == "libvdpau-va-gl1"
+        || n == "libvdpau_va_gl1"
+        || n == "gutenprint"
+        || n == "gutenprint-cups"
+        || n == "splix"
+        || n == "sane"
+        || n.starts_with("sane-backends-drivers-")
+        || n.starts_with("libfprint-2-tod1-")
+        || n == "amdvlk"
+        || n == "lib32-amdvlk"
+        || n.starts_with("intel-media-driver")
+        || n == "mesa-vdpau"
+        || n == "lib32-mesa-vdpau"
+        || n == "xorgxrdp"
+        || n == "r8168"
+        || n == "r8101"
+        || n == "r8125"
+        || n == "acpi_call"
+        || n == "bbswitch"
+        || n == "tp_smapi"
+        || n == "v4l2loopback"
+        || n.starts_with("nvidia-headless-")
+        || n.starts_with("nvidia-legacy-")
+        || n == "ipp-usb";
     if common {
         return true;
     }
@@ -524,6 +582,12 @@ pub fn is_driver(pkg: &Package) -> bool {
                 || n.starts_with("nvidia-kernel-")
                 || n.starts_with("nvidia-open-")
                 || n.starts_with("linux-modules-nvidia-")
+                || n.starts_with("linux-objects-nvidia-")
+                || n.starts_with("linux-signatures-nvidia-")
+                || n.starts_with("linux-main-modules-nvidia-")
+                || n.starts_with("linux-main-modules-v4l2loopback-")
+                || n == "bcmwl-kernel-source"
+                || n.starts_with("virtualbox-guest-x11")
         }
         // Fedora and openSUSE add the X driver of the card to the module.
         "rpm" | "dnf" | "yum" | "zypper" => {
@@ -538,6 +602,10 @@ pub fn is_driver(pkg: &Package) -> bool {
             is_pacman_nvidia(&n)
                 || n == "broadcom-wl"
                 || n.starts_with("broadcom-wl-")
+                // Arch keeps the DRI drivers of the free stacks in `mesa`
+                // itself, so the package is the graphics driver there.
+                || n == "mesa"
+                || n == "lib32-mesa"
                 || is_vulkan_driver(&n)
                 || n.strip_prefix("lib32-").is_some_and(is_vulkan_driver)
         }
@@ -585,16 +653,154 @@ fn is_vulkan_driver(n: &str) -> bool {
     if !n.starts_with("vulkan-") {
         return false;
     }
-    !matches!(
-        n,
-        "vulkan-icd-loader"
-            | "vulkan-headers"
-            | "vulkan-tools"
-            | "vulkan-validation-layers"
-            | "vulkan-validationlayers"
-            | "vulkan-utility-libraries"
-            | "vulkan-loader"
-    )
+    // The loaders, the headers, the tools, the documentation and the layers
+    // are not drivers, whatever the vendor of the card.
+    !n.contains("layer")
+        && !n.contains("loader")
+        && !n.contains("header")
+        && !n.contains("tool")
+        && !n.contains("util")
+        && !n.contains("doc")
+        && !n.contains("sample")
+        && !n.contains("test")
+        && !matches!(n, "vulkan-validationlayers")
+}
+
+/// True when a name that ends in `-driver` or `-drivers` names hardware.
+///
+/// The suffix alone is not enough: a database, a browser or a plotting
+/// library calls its backend a driver too. The part before the suffix must
+/// carry a word of the hardware stacks.
+fn driver_suffix_names_hardware(n: &str) -> bool {
+    let Some(prefix) = n
+        .strip_suffix("-drivers")
+        .or_else(|| n.strip_suffix("-driver"))
+    else {
+        return false;
+    };
+    const HARDWARE: &[&str] = &[
+        "acpi",
+        "alsa",
+        "amd",
+        "amdgpu",
+        "asus",
+        "atheros",
+        "audio",
+        "backlight",
+        "battery",
+        "bcm",
+        "biometric",
+        "bluetooth",
+        "bochs",
+        "broadcom",
+        "brother",
+        "camera",
+        "canon",
+        "catalyst",
+        "cirrus",
+        "clevo",
+        "controller",
+        "corsair",
+        "cuda",
+        "dell",
+        "display",
+        "displaylink",
+        "dri",
+        "drm",
+        "dvb",
+        "elan",
+        "epson",
+        "ethernet",
+        "fbdev",
+        "fglrx",
+        "fingerprint",
+        "gamepad",
+        "gigabyte",
+        "gpio",
+        "gpu",
+        "graphics",
+        "goodix",
+        "hda",
+        "hid",
+        "hp",
+        "hplip",
+        "hwmon",
+        "hyperv",
+        "i2c",
+        "i915",
+        "input",
+        "intel",
+        "joystick",
+        "kernel",
+        "kyocera",
+        "lcd",
+        "lenovo",
+        "lexmark",
+        "logitech",
+        "marvell",
+        "media",
+        "mediatek",
+        "mellanox",
+        "mesa",
+        "msi",
+        "netronome",
+        "network",
+        "nouveau",
+        "nuvoton",
+        "nvidia",
+        "oki",
+        "opengl",
+        "pci",
+        "printer",
+        "qlogic",
+        "qxl",
+        "qualcomm",
+        "radeon",
+        "razer",
+        "realtek",
+        "ricoh",
+        "rocm",
+        "rtl",
+        "rtw",
+        "samsung",
+        "sane",
+        "scanner",
+        "snd",
+        "sof",
+        "sound",
+        "spi",
+        "steelseries",
+        "synaptics",
+        "system76",
+        "tablet",
+        "thermal",
+        "toshiba",
+        "touchpad",
+        "touchscreen",
+        "tuxedo",
+        "usb",
+        "uvc",
+        "v4l",
+        "vaapi",
+        "vdpau",
+        "vesa",
+        "video",
+        "virtio",
+        "vmware",
+        "vulkan",
+        "wacom",
+        "webcam",
+        "wifi",
+        "wireless",
+        "xen",
+        "xf86",
+        "xorg",
+        "xserver",
+        "xerox",
+    ];
+    prefix
+        .split(|c: char| c == '-' || c == '_' || c == '.')
+        .any(|part| HARDWARE.contains(&part))
 }
 
 /// Why removing the package deserves a warning even when it is allowed.
@@ -693,8 +899,30 @@ mod tests {
             "intel-media-va-driver-non-free",
             "mesa-vulkan-drivers",
             "libgl1-mesa-dri",
+            "libgl1-amber-dri",
             "rtl8812au-dkms",
             "linux-modules-nvidia-580-generic",
+            "linux-objects-nvidia-580-generic",
+            "linux-signatures-nvidia-6.8.0-31-generic",
+            "linux-main-modules-v4l2loopback-7.0.0-38-generic",
+            "nvidia-headless-580",
+            "nvidia-legacy-340xx",
+            "bcmwl-kernel-source",
+            "mir-graphics-drivers-desktop",
+            "libvdpau-va-gl1",
+            "libfprint-2-tod1-goodix",
+            "gutenprint",
+            "splix",
+            "sane",
+            "xorgxrdp",
+            "r8168",
+            "virtualbox-guest-x11",
+            "ipp-usb",
+            "bluez-cups",
+            "hplip",
+            "sane-airscan",
+            "libsane-hpaio",
+            "va-driver-all",
         ] {
             assert!(is_driver(&package("apt", name)), "{name} is a driver");
         }
@@ -722,6 +950,16 @@ mod tests {
             "nvidia-driver-G06-kmp-default",
             "nvidia-video-G06",
             "mesa-dri-drivers",
+            "intel-media-driver",
+            "libva-intel-driver",
+            "libva-vdpau-driver",
+            "libva-mesa-driver",
+            "libvdpau-va-gl",
+            "sane-backends-drivers-scanners",
+            "gutenprint",
+            "splix",
+            "ipp-usb",
+            "xorgxrdp",
         ] {
             assert!(is_driver(&package("dnf", name)), "{name} is a driver");
         }
@@ -742,6 +980,28 @@ mod tests {
             "lib32-vulkan-intel",
             "lib32-vulkan-radeon",
             "broadcom-wl",
+            "mesa",
+            "lib32-mesa",
+            "mesa-vdpau",
+            "lib32-mesa-vdpau",
+            "amdvlk",
+            "lib32-amdvlk",
+            "intel-media-driver",
+            "libva-intel-driver",
+            "libva-vdpau-driver",
+            "libva-mesa-driver",
+            "lib32-libva-intel-driver",
+            "lib32-libva-mesa-driver",
+            "sane",
+            "gutenprint",
+            "splix",
+            "ipp-usb",
+            "xorgxrdp",
+            "r8168",
+            "acpi_call",
+            "bbswitch",
+            "tp_smapi",
+            "v4l2loopback",
         ] {
             assert!(is_driver(&package("pacman", name)), "{name} is a driver");
         }
@@ -767,10 +1027,81 @@ mod tests {
         assert!(is_driver(&package("apk", "mesa-vdpau-gallium")));
         assert!(is_driver(&package("apk", "nvidia-open")));
         assert!(is_driver(&package("apk", "xf86-video-sis")));
+        for name in [
+            "intel-media-driver",
+            "libva-intel-driver",
+            "libva-vdpau-driver",
+            "libva-mesa-driver",
+            "libvdpau-va-gl",
+            "sane",
+            "gutenprint",
+            "splix",
+            "ipp-usb",
+            "xorgxrdp",
+        ] {
+            assert!(is_driver(&package("apk", name)), "{name} is a driver");
+        }
 
         // A sandboxed application carries no driver of the machine.
         assert!(!is_driver(&package("flatpak", "org.nvidia.Driver")));
         assert!(!is_driver(&package("snap", "nvidia-driver-580")));
+    }
+
+    /// The word "driver" is not enough: a database, a browser or a plotting
+    /// library uses it for a backend that is not hardware.
+    #[test]
+    fn the_driver_suffix_needs_a_hardware_word() {
+        for name in [
+            "intel-media-driver",
+            "libva-intel-driver",
+            "libva-vdpau-driver",
+            "libva-mesa-driver",
+            "displaylink-driver",
+            "system76-driver",
+            "tuxedo-drivers",
+            "clevo-drivers",
+            "nvidia-drivers",
+            "mesa-vulkan-drivers",
+            "printer-drivers",
+            "scanner-drivers",
+        ] {
+            assert!(is_driver(&package("apt", name)), "{name} is a driver");
+        }
+        for name in [
+            "onedriver",
+            "driverctl",
+            "mintdrivers",
+            "ubuntu-drivers-common",
+            "kexi-mysql-driver",
+            "python3-clickhouse-driver",
+            "node-log-driver",
+            "node-websocket-driver",
+            "libglobus-xio-gridftp-driver",
+            "webkit2gtk-driver",
+            "libvirt-daemon-driver-qemu",
+            "plplot-driver-cairo",
+            "libgutenprint9",
+            "libhpmud0",
+            "mesa-libgallium",
+            "alsa-base",
+            "linux-firmware",
+            "nvidia-utils-580",
+            "nvidia-prime",
+            "libnvidia-gl-580",
+            "nvidia-firmware-580",
+            "cups-core-drivers",
+            "cups-filters-core-drivers",
+            "libsane1",
+            "sane-utils",
+            "libvulkan1",
+            "vulkan-tools",
+            "vulkan-validation-layers",
+            "vulkan-mesa-layers",
+            "vulkan-extensionlayer",
+            "vulkan-samples",
+        ] {
+            assert!(!is_driver(&package("apt", name)), "{name} is not a driver");
+        }
     }
 
     /// A driver that was pulled in automatically is still a driver, and a
