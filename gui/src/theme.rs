@@ -470,13 +470,20 @@ pub fn use_look(look: RLook, window: Rid) {
     // question the color of its popups, and that color is read from the look
     // in use. The color is made solid: a question is never seen through.
     unsafe { Rlook_set(look) };
-    let question = plain_look(look).then(|| {
+    if plain_look(look) {
+        // The overlay is laid before the color is read, and with no color of
+        // its own for the question: the theme that was in use may name a
+        // popup, and the question of this look must take the color of this
+        // look. The second laying names it.
+        load(look, None);
         let (mut r, mut g, mut b) = (0.0, 0.0, 0.0);
         let mut a = 1.0;
         unsafe { Rtheme_get_color(R_COLOR_POPUP, &mut r, &mut g, &mut b, &mut a) };
-        color_hex(r, g, b, 1.0)
-    });
-    load(look, question.as_deref());
+        let question = color_hex(r, g, b, 1.0);
+        load(look, Some(&question));
+    } else {
+        load(look, None);
+    }
     unsafe {
         let (mut r, mut g, mut b, mut a) = (0.0, 0.0, 0.0, 1.0);
         Rtheme_get_color(R_COLOR_WINDOW, &mut r, &mut g, &mut b, &mut a);
