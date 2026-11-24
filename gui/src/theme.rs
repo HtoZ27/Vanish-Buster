@@ -87,57 +87,63 @@ pub struct ThemeColors {
     pub accent_hover: &'static str,
     pub accent_press: &'static str,
     pub accent_text: &'static str,
+    /// The faint tint of the striped rows and of a button under the hand.
+    /// A neutral white would wash the table toward gray in every theme.
+    pub row_hover: &'static str,
 }
 
 /// The blue wallpaper: a deep navy field with electric blue strokes.
 const BLUE: ThemeColors = ThemeColors {
     wallpaper: "#070F1E,#0B2C55,#0066CC,#00A8FF,#08335F,#001F3F",
-    window: "#0A1526",
-    panel: "#101F33",
-    border: "#1E3450",
-    input: "#0C1A2B",
-    control: "#15263C",
-    control_hover: "#1B3250",
-    control_press: "#244064",
-    mid: "#1A2D46",
+    window: "#071830",
+    panel: "#0E2A4A",
+    border: "#1F4A73",
+    input: "#0A1F38",
+    control: "#123256",
+    control_hover: "#19406C",
+    control_press: "#225585",
+    mid: "#173A5E",
     accent: "#2E9BFF",
     accent_hover: "#49AEFF",
     accent_press: "#1E7FD6",
     accent_text: "#04121F",
+    row_hover: "#2E9BFF14",
 };
 
 /// The violet wallpaper: near black with magenta and purple light.
 const VIOLET: ThemeColors = ThemeColors {
     wallpaper: "#0A0410,#2A0A3A,#8B1A6B,#FF2D95,#4A1050,#12061E",
-    window: "#0D0614",
-    panel: "#180B22",
-    border: "#2C1340",
-    input: "#110718",
-    control: "#1E0C2B",
-    control_hover: "#2A103A",
-    control_press: "#3A1650",
-    mid: "#240F32",
+    window: "#150522",
+    panel: "#250A38",
+    border: "#451765",
+    input: "#1B082C",
+    control: "#2E0D45",
+    control_hover: "#3E125C",
+    control_press: "#531B79",
+    mid: "#341047",
     accent: "#FF3D9A",
     accent_hover: "#FF5CAE",
     accent_press: "#D9227E",
     accent_text: "#1A0410",
+    row_hover: "#FF3D9A14",
 };
 
 /// The teal wallpaper: green-black with thin cyan-green light.
 const TEAL: ThemeColors = ThemeColors {
     wallpaper: "#021414,#063A38,#00BFA5,#00E6C3,#0A2A2A,#A8FFF0",
-    window: "#04191A",
-    panel: "#09292A",
-    border: "#144344",
-    input: "#052122",
-    control: "#0B3031",
-    control_hover: "#104140",
-    control_press: "#17514F",
-    mid: "#0D3334",
+    window: "#032628",
+    panel: "#0B3B3C",
+    border: "#1A6364",
+    input: "#063233",
+    control: "#0D4546",
+    control_hover: "#125C5B",
+    control_press: "#1A7774",
+    mid: "#114D4E",
     accent: "#00D9B8",
     accent_hover: "#1AE7C9",
     accent_press: "#00B59A",
     accent_text: "#001A16",
+    row_hover: "#00D9B814",
 };
 
 /// The palette one theme lays over the look of Raven.
@@ -678,6 +684,7 @@ fn recolor(head: &str, c: &ThemeColors) -> String {
         ("#2FC873", c.accent_hover),
         ("#1EA05A", c.accent_press),
         ("#08130D", c.accent_text),
+        ("#FFFFFF12", c.row_hover),
     ];
     for (from, to) in changes {
         out = out.replace(from, to);
@@ -782,7 +789,7 @@ mod tests {
         let blue = recolor(HEAD_DARK, &BLUE);
         assert!(blue.contains("Wallpaper=\"#070F1E,"));
         assert!(blue.contains("Accent=\"#2E9BFF\""));
-        assert!(blue.contains("Window=\"#0A1526\""));
+        assert!(blue.contains("Window=\"#071830\""));
         assert!(!blue.contains("#27B764"));
         assert!(blue.contains("Warning=\"#E0B341\""));
         let teal = recolor(HEAD_DARK, &TEAL);

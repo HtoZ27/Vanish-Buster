@@ -310,6 +310,32 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Put the two pictures of Maintenance on the buttons of the side bar.
+///
+/// The backgrounds of the supplied pictures are cut away before they are
+/// saved, so only the mark is seen on every theme. Both are embedded in the
+/// binary, like the mark of the header: no file is looked for at run time.
+fn apply_maintenance_icons() {
+    let ui = state::ui();
+    let icons = [
+        (
+            ui.oldkernel_icon,
+            include_bytes!("../../assets/icons/vanishbuster-oldkernel.png").as_slice(),
+        ),
+        (
+            ui.cleanorphan_icon,
+            include_bytes!("../../assets/icons/vanishbuster-cleanorphan.png").as_slice(),
+        ),
+    ];
+    for (image, bytes) in icons {
+        let texture =
+            unsafe { Rtexture_create(bytes.as_ptr() as *const std::os::raw::c_char, bytes.len()) };
+        if texture != R_INVALID_ID {
+            unsafe { Rimage_set_texture(image, texture) };
+        }
+    }
+}
+
 /// Put the logo of VanishBuster in the header and in the icon of the window.
 ///
 /// The picture is embedded in the binary, so the program looks the same
@@ -374,6 +400,8 @@ fn build_app_window() -> Rid {
         remove: widget_find(window, "remove"),
         old_kernels: widget_find(window, "old_kernels"),
         clean_orphans: widget_find(window, "clean_orphans"),
+        oldkernel_icon: widget_find(window, "oldkernel_icon"),
+        cleanorphan_icon: widget_find(window, "cleanorphan_icon"),
         kernels_root: widget_find(window, "kernels_root"),
         kernel_list: widget_find(window, "kernel_list"),
         kernel_keep: widget_find(window, "kernel_keep"),
@@ -440,6 +468,7 @@ fn build_app_window() -> Rid {
         d_flag: widget_find(window, "d_flag"),
     };
     state::set_ui(ui);
+    apply_maintenance_icons();
 
     // The mark of the question warns of a removal: it is red.
     let badge = cstr("danger-badge");

@@ -351,6 +351,8 @@ pub struct Ui {
     pub remove: Rid,
     pub old_kernels: Rid,
     pub clean_orphans: Rid,
+    pub oldkernel_icon: Rid,
+    pub cleanorphan_icon: Rid,
     /// The old-kernels dialog.
     pub kernels_root: Rid,
     pub kernel_list: Rid,

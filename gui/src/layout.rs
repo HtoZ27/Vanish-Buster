@@ -88,12 +88,21 @@ pub const WINDOW_XML: &str = r##"
                             <Checkbox Name="kind_essential" Text="@kind.filter.essential" Style="Radio" OnChanged="app.kind"/>
                             <Separator/>
                             <Label Class="eyebrow" Text="@filter.maintenance" Slot.Padding="2,0,2,0"/>
-                            <Button Name="old_kernels" Text="@action.old_kernels" Style="Flat" Class="quiet"
-                                    OnClicked="app.kernels.open" Tooltip="@action.old_kernels.tip"
-                                    Slot.HAlign="Fill"/>
-                            <Button Name="clean_orphans" Text="@action.clean_orphans" Style="Flat" Class="quiet"
-                                    OnClicked="app.orphans.open" Tooltip="@action.clean_orphans.tip"
-                                    Slot.HAlign="Fill"/>
+                            <!-- the two pictures are set on the images after
+                                 the window is built: they are embedded in the
+                                 binary, like the mark in the header -->
+                            <HBox Spacing="8" Slot.HAlign="Fill">
+                                <Image Name="oldkernel_icon" Width="24" Height="24" Stretch="Fit"/>
+                                <Button Name="old_kernels" Text="@action.old_kernels" Style="Flat" Class="quiet"
+                                        OnClicked="app.kernels.open" Tooltip="@action.old_kernels.tip"
+                                        Slot.Fill="1" Slot.VAlign="Center"/>
+                            </HBox>
+                            <HBox Spacing="8" Slot.HAlign="Fill">
+                                <Image Name="cleanorphan_icon" Width="24" Height="24" Stretch="Fit"/>
+                                <Button Name="clean_orphans" Text="@action.clean_orphans" Style="Flat" Class="quiet"
+                                        OnClicked="app.orphans.open" Tooltip="@action.clean_orphans.tip"
+                                        Slot.Fill="1" Slot.VAlign="Center"/>
+                            </HBox>
                         </VBox>
                     </Border>
                     <Spacer Slot.Fill="1"/>
