@@ -129,22 +129,34 @@ impl Backend for ZypperBackend {
         vec![Cmd::new("zypper", &args, true)]
     }
 
+    /// Remove exactly the chosen unused packages.
+    ///
+    /// `--clean-deps` would also take the dependencies that become unused,
+    /// including the ones the user asked to keep. The chosen names are
+    /// removed alone; the next cleanup shows whatever they leave unused.
+    fn cleanup_cmds_for(&self, packages: &[String]) -> Vec<Cmd> {
+        if packages.is_empty() {
+            return Vec::new();
+        }
+        let mut args = vec![
+            "--non-interactive".to_string(),
+            "--no-refresh".to_string(),
+            "remove".to_string(),
+            "--".to_string(),
+        ];
+        args.extend(packages.iter().cloned());
+        vec![Cmd::new("zypper", &args, true)]
+    }
+
     /// The unneeded packages zypper names, which are exactly what the
     /// cleanup takes.
     fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
         let names = unneeded_packages()?;
-        let mut commands = Vec::new();
-        if !names.is_empty() {
-            let mut args = vec![
-                "--non-interactive".to_string(),
-                "--no-refresh".to_string(),
-                "remove".to_string(),
-                "--clean-deps".to_string(),
-                "--".to_string(),
-            ];
-            args.extend(names.iter().cloned());
-            commands.push(Cmd::new("zypper", &args, true).display_full());
-        }
+        let commands = self
+            .cleanup_cmds_for(&names)
+            .iter()
+            .map(|command| command.display_full())
+            .collect();
         Ok(CleanupPlan {
             commands,
             packages: names,
@@ -483,5 +495,22 @@ The following 2 packages are going to be REMOVED:
             "kernel-default"
         ));
         assert!(!token_is_package("kernel-core-6.4.0-1.1.x86_64", "kernel"));
+    }
+
+    #[test]
+    fn a_chosen_cleanup_leaves_the_kept_packages_alone() {
+        let chosen = vec!["cowsay".to_string()];
+        let commands = ZypperBackend.cleanup_cmds_for(&chosen);
+        assert_eq!(commands.len(), 1);
+        assert_eq!(commands[0].program, "zypper");
+        assert!(
+            !commands[0].args.iter().any(|arg| arg == "--clean-deps"),
+            "the cleanup must not take a dependency that was kept"
+        );
+        assert_eq!(
+            &commands[0].args[commands[0].args.len() - 2..],
+            &["--", "cowsay"]
+        );
+        assert!(ZypperBackend.cleanup_cmds_for(&[]).is_empty());
     }
 }

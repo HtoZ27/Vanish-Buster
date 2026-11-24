@@ -44,6 +44,10 @@ static INSTANCE: OnceLock<instance::Guard> = OnceLock::new();
 /// question owns the dialog, so an older answer is dropped.
 static REMOVAL_SEQ: AtomicU64 = AtomicU64::new(0);
 
+/// The number of the current scan of the cleanup dialog. An answer of a
+/// dialog that was closed, or of an older scan, is dropped.
+static ORPHAN_SEQ: AtomicU64 = AtomicU64::new(0);
+
 /// What the command line asks for.
 struct Options {
     lang: Option<String>,
@@ -369,13 +373,36 @@ fn build_app_window() -> Rid {
         details_box: widget_find(window, "details_box"),
         remove: widget_find(window, "remove"),
         old_kernels: widget_find(window, "old_kernels"),
+        clean_orphans: widget_find(window, "clean_orphans"),
+        kernels_root: widget_find(window, "kernels_root"),
+        kernel_list: widget_find(window, "kernel_list"),
+        kernel_keep: widget_find(window, "kernel_keep"),
+        kernel_note: widget_find(window, "kernel_note"),
+        kernel_no: widget_find(window, "kernel_no"),
+        kernel_summary: widget_find(window, "kernel_summary"),
+        kernel_show_cmd: widget_find(window, "kernel_show_cmd"),
+        kernel_cmd_panel: widget_find(window, "kernel_cmd_panel"),
+        kernel_cmd: widget_find(window, "kernel_cmd"),
+        kernel_status: widget_find(window, "kernel_status"),
+        kernel_ok: widget_find(window, "kernel_ok"),
+        orphans_root: widget_find(window, "orphans_root"),
+        orphan_list: widget_find(window, "orphan_list"),
+        orphan_note: widget_find(window, "orphan_note"),
+        orphan_no: widget_find(window, "orphan_no"),
+        orphan_summary: widget_find(window, "orphan_summary"),
+        orphan_show_cmd: widget_find(window, "orphan_show_cmd"),
+        orphan_cmd_panel: widget_find(window, "orphan_cmd_panel"),
+        orphan_cmd: widget_find(window, "orphan_cmd"),
+        orphan_status: widget_find(window, "orphan_status"),
+        orphan_ok: widget_find(window, "orphan_ok"),
         kind_any: widget_find(window, "kind_any"),
         kind_application: widget_find(window, "kind_application"),
         kind_driver: widget_find(window, "kind_driver"),
         kind_library: widget_find(window, "kind_library"),
         kind_dependency: widget_find(window, "kind_dependency"),
         kind_essential: widget_find(window, "kind_essential"),
-        only_checked: widget_find(window, "only_checked"),
+        selected_view: widget_find(window, "selected_view"),
+        view_note: widget_find(window, "view_note"),
         clear_checked: widget_find(window, "clear_checked"),
         confirm_root: widget_find(window, "confirm_root"),
         confirm_title: widget_find(window, "confirm_title"),
@@ -529,14 +556,21 @@ fn selftest() {
 
 fn bind_actions() {
     action_bind("app.reload", |_, _| load_packages());
-    action_bind("app.clean", |_, _| request_clean());
-    action_bind("app.clean.kernels", |_, _| request_clean_kernels());
+    action_bind("app.kernels.open", |_, _| open_kernels());
+    action_bind("app.kernels.keep", |_, _| change_keep_newest());
+    action_bind("app.kernels.cmd", |_, _| toggle_kernel_cmd());
+    action_bind("app.kernels.ok", |_, _| confirm_kernels());
+    action_bind("app.kernels.cancel", |_, _| cancel_kernels());
+    action_bind("app.orphans.open", |_, _| open_orphans());
+    action_bind("app.orphans.cmd", |_, _| toggle_orphan_cmd());
+    action_bind("app.orphans.ok", |_, _| confirm_orphans());
+    action_bind("app.orphans.cancel", |_, _| cancel_orphans());
     action_bind("app.kind", |sender, _| toggle_kind(sender));
     action_bind("app.lang", |_, _| toggle_language());
     action_bind("app.theme", |_, _| open_theme_menu());
     action_bind("app.quit", |_, _| unsafe { Rquit(0) });
     action_bind("app.select.all", |_, _| toggle_select_all());
-    action_bind("app.only_checked", |sender, _| toggle_only_checked(sender));
+    action_bind("app.selected.view", |_, _| toggle_selected_view());
     action_bind("app.clear.checked", |_, _| clear_checked());
     action_bind("app.remove", |_, _| request_remove());
     action_bind("app.confirm.purge", |sender, _| change_purge(sender));
@@ -1532,6 +1566,11 @@ fn estimate_freed_kb(package: &Package) -> u64 {
 fn toggle_select_all() {
     {
         let mut guard = state::state().lock().unwrap();
+        // In the selected view every box of the list is already ticked, so
+        // the key would only empty the selection.
+        if guard.selected_view {
+            return;
+        }
         guard.status.clear();
         guard.toggle_all_checked();
         state::rebuild(&mut guard);
@@ -1541,13 +1580,15 @@ fn toggle_select_all() {
     refresh_status();
 }
 
-/// The user limited the list to the ticked packages, or went back to all of
-/// them.
-fn toggle_only_checked(sender: Rid) {
-    let checked = unsafe { Rcheckbox_is_checked(sender) } != 0;
+/// Open the selected view, or go back to all packages.
+///
+/// The table then names every ticked package: the kind, the source and the
+/// search are paused, so a filter set before a box was ticked cannot hide
+/// that package from the list that says what the next removal would take.
+fn toggle_selected_view() {
     {
         let mut guard = state::state().lock().unwrap();
-        guard.only_checked = checked;
+        guard.selected_view = !guard.selected_view;
         guard.status.clear();
         state::rebuild(&mut guard);
     }
@@ -1563,14 +1604,11 @@ fn clear_checked() {
     {
         let mut guard = state::state().lock().unwrap();
         guard.checked.clear();
-        guard.only_checked = false;
+        guard.selected_view = false;
         guard.status.clear();
         state::rebuild(&mut guard);
     }
-    unsafe {
-        Rcheckbox_set_checked(state::ui().only_checked, 0);
-        Rtable_set_selected(state::ui().table, -1);
-    }
+    unsafe { Rtable_set_selected(state::ui().table, -1) };
     refresh_sources();
     refresh_table();
     refresh_details();
@@ -1733,11 +1771,10 @@ fn source_text(id: &str) -> String {
 /// filters of the program are taken into account, the choice of the source
 /// is not. The two numbers never disagree.
 fn refresh_sources() {
-    let (total, counts, kinds, old_count) = {
+    let (total, counts, kinds) = {
         let guard = state::state().lock().unwrap();
         let (total, counts) = state::counts_by_source(&guard);
-        let old = vanish_buster_core::kernels::old_packages(&guard.packages);
-        (total, counts, state::counts_by_kind(&guard), old.len())
+        (total, counts, state::counts_by_kind(&guard))
     };
 
     let ui = state::ui();
@@ -1769,134 +1806,641 @@ fn refresh_sources() {
         unsafe { Rcheckbox_set_text(checkbox, text.as_ptr()) };
     }
 
-    // The selection filter says how many packages the next removal would
-    // take, including the ones hidden by another filter.
-    let selected = state::state().lock().unwrap().checked.len();
-    let text = cstr(&format!("{}   {selected}", i18n::get("filter.selected")));
+    // The view switch of the action bar: it says what the table shows now,
+    // and the facets are paused while the selection is shown.
+    let (selected, selected_view) = {
+        let guard = state::state().lock().unwrap();
+        (guard.checked.len(), guard.selected_view)
+    };
+    refresh_view_controls(selected, selected_view);
     unsafe {
-        Rcheckbox_set_text(ui.only_checked, text.as_ptr());
         Rwidget_set_enabled(ui.clear_checked, if selected > 0 { 1 } else { 0 });
     }
 
-    // The maintenance line says how many kernels can go; the size they give
-    // back is named in the question before they are removed.
-    let text = if old_count > 0 {
-        format!("{}   {}", i18n::get("action.old_kernels"), old_count)
+    // The maintenance line says what the section can clean before it is
+    // opened: the old kernels of the list, and the orphans of the last scan.
+    refresh_maintenance_buttons();
+}
+
+/// The view switch of the action bar, and the facets it pauses.
+///
+/// "Show selected" opens the selected view: the table then names every
+/// ticked package, whatever the kind, the source or the search said before.
+/// The facets have no say in that view, so they are greyed out and a note
+/// says why; the numbers next to them keep describing the catalog. The
+/// switch becomes the way back to all packages, so it never disappears.
+fn refresh_view_controls(selected: usize, selected_view: bool) {
+    let ui = state::ui();
+    let label = cstr(i18n::get(if selected_view {
+        "filter.show_all"
+    } else {
+        "filter.selected"
+    }));
+    unsafe { Rbutton_set_text(ui.selected_view, label.as_ptr()) };
+    let paused = if selected_view { 0 } else { 1 };
+    let facets = [
+        ui.sources,
+        ui.kind_any,
+        ui.kind_application,
+        ui.kind_driver,
+        ui.kind_library,
+        ui.kind_dependency,
+        ui.kind_essential,
+        ui.search,
+    ];
+    unsafe {
+        // The switch opens the view when something is ticked, and is the
+        // only way back once the view is open.
+        Rwidget_set_enabled(
+            ui.selected_view,
+            if selected_view || selected > 0 { 1 } else { 0 },
+        );
+        for facet in facets {
+            Rwidget_set_enabled(facet, paused);
+        }
+        Rwidget_set_visibility(
+            ui.view_note,
+            if selected_view {
+                R_VISIBLE
+            } else {
+                R_COLLAPSED
+            },
+        );
+    }
+}
+
+/// Write the two buttons of the Maintenance section, with the number of old
+/// kernels and the number of orphaned packages the last scan found.
+fn refresh_maintenance_buttons() {
+    let (kernels, orphans) = {
+        let guard = state::state().lock().unwrap();
+        let kernels = vanish_buster_core::kernels::old_kernel_groups(&guard.packages).len();
+        (kernels, guard.orphan_count)
+    };
+    let ui = state::ui();
+    let kernel_text = if kernels > 0 {
+        format!("{}   {kernels}", i18n::get("action.old_kernels"))
     } else {
         i18n::get("action.old_kernels").to_string()
     };
-    let text = cstr(&text);
+    let orphan_text = match orphans {
+        Some(count) if count > 0 => {
+            format!("{}   {count}", i18n::get("action.clean_orphans"))
+        }
+        _ => i18n::get("action.clean_orphans").to_string(),
+    };
+    let kernel_text = cstr(&kernel_text);
+    let orphan_text = cstr(&orphan_text);
     unsafe {
-        Rbutton_set_text(ui.old_kernels, text.as_ptr());
-        Rwidget_set_enabled(ui.old_kernels, if old_count > 0 { 1 } else { 0 });
+        Rbutton_set_text(ui.old_kernels, kernel_text.as_ptr());
+        Rbutton_set_text(ui.clean_orphans, orphan_text.as_ptr());
     }
 }
 
-/// Ask the user to confirm the removal of the kernels that are not needed
-/// any more.
+/// Empty a box of a dialog: its lines are destroyed, not only taken away.
+fn clear_children(parent: Rid) {
+    unsafe {
+        for index in (0..Rwidget_get_child_count(parent)).rev() {
+            let child = Rwidget_get_child(parent, index);
+            if child != R_INVALID_ID {
+                Rwidget_remove_child(parent, child);
+                Rwidget_destroy(child);
+            }
+        }
+    }
+}
+
+/// Put a command panel behind its button, or take it back.
+fn toggle_cmd_panel(panel: Rid, button: Rid) {
+    let shown = unsafe { Rwidget_get_visibility(panel) == R_VISIBLE };
+    unsafe {
+        Rwidget_set_visibility(panel, if shown { R_COLLAPSED } else { R_VISIBLE });
+    }
+    let label = cstr(i18n::get(if shown {
+        "confirm.show_command"
+    } else {
+        "confirm.hide_command"
+    }));
+    unsafe { Rbutton_set_text(button, label.as_ptr()) };
+}
+
+/// Take a command panel back to its hidden state and its button back to its
+/// first label.
+fn hide_cmd_panel(panel: Rid, button: Rid) {
+    unsafe { Rwidget_set_visibility(panel, R_COLLAPSED) };
+    let label = cstr(i18n::get("confirm.show_command"));
+    unsafe { Rbutton_set_text(button, label.as_ptr()) };
+}
+
+/* ------------------------------ old kernels ------------------------------ */
+
+/// Open the old-kernels dialog.
 ///
-/// The running kernel and the newest one are never in the list: the machine
-/// keeps the one it starts with now and the one it will start with after the
-/// next restart.
-fn request_clean_kernels() {
-    let packages = {
+/// The list is read from the packages that are already loaded: it names the
+/// kernels that are neither running nor the newest of their flavour. Nothing
+/// is removed here; the usual question comes after the user chooses.
+fn open_kernels() {
+    let groups = {
         let guard = state::state().lock().unwrap();
-        vanish_buster_core::kernels::old_packages(&guard.packages)
+        vanish_buster_core::kernels::old_kernel_groups(&guard.packages)
     };
-    if packages.is_empty() {
-        set_status(i18n::get("status.no_kernels").to_string());
+    // The newest old kernel of each flavour is kept by default: the dialog
+    // never offers to take every old kernel of a machine.
+    let keep = 1usize;
+    let kept = vanish_buster_core::kernels::kept_per_flavour(&groups, keep);
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.kernels = Some(state::Kernels {
+            groups,
+            kept,
+            keep_newest: keep,
+        });
+    }
+    fill_kernels();
+    let ui = state::ui();
+    state::set_text(ui.kernel_status, "");
+    unsafe {
+        Rwidget_set_visibility(ui.kernels_root, R_VISIBLE);
+        Rwidget_set_enabled(ui.main, 0);
+        Rwidget_invalidate(ui.kernels_root);
+    }
+}
+
+/// Draw the old-kernels dialog from the state it holds.
+fn fill_kernels() {
+    let ui = state::ui();
+    let (groups, kept, keep_newest) = {
+        let guard = state::state().lock().unwrap();
+        let Some(dialog) = guard.kernels.as_ref() else {
+            return;
+        };
+        (
+            dialog.groups.clone(),
+            dialog.kept.clone(),
+            dialog.keep_newest,
+        )
+    };
+
+    clear_children(ui.kernel_list);
+    unsafe {
+        Rspin_box_set_range(ui.kernel_keep, 0.0, 20.0);
+        Rspin_box_set_value(ui.kernel_keep, keep_newest as f64);
+    }
+    for (index, (group, keep)) in groups.iter().zip(kept.iter()).enumerate() {
+        let text = format!(
+            "{}  \u{00B7}  {}  \u{00B7}  {}",
+            group.release(),
+            i18n::get("kernels.packages").replacen("{}", &group.packages.len().to_string(), 1),
+            vanish_buster_core::ui::human_size(group.size_kb)
+        );
+        let label = cstr(&text);
+        let checkbox = unsafe { Rcheckbox_create(label.as_ptr()) };
+        if checkbox == R_INVALID_ID {
+            continue;
+        }
+        unsafe {
+            Rwidget_add_class(checkbox, cstr("row").as_ptr());
+            Rcheckbox_set_checked(checkbox, if *keep { 0 } else { 1 });
+            Rcheckbox_set_changed_callback(
+                checkbox,
+                Some(on_kernel_toggled),
+                (index + 1) as *mut c_void,
+            );
+            Rwidget_add_child(ui.kernel_list, checkbox);
+        }
+    }
+    unsafe {
+        Rwidget_set_visibility(
+            ui.kernel_no,
+            if groups.is_empty() {
+                R_VISIBLE
+            } else {
+                R_COLLAPSED
+            },
+        );
+    }
+    let note = if groups.is_empty() {
+        String::new()
+    } else {
+        i18n::get("kernels.note").to_string()
+    };
+    state::set_text(ui.kernel_note, &note);
+    refresh_kernel_summary();
+    refresh_maintenance_buttons();
+}
+
+/// The user ticked or unticked one kernel line.
+unsafe extern "C" fn on_kernel_toggled(_checkbox: Rid, checked: i32, user_data: *mut c_void) {
+    let index = user_data as usize;
+    if index == 0 {
         return;
     }
-    // The old kernels are removed one by one, and no autoremove runs with
-    // them: a cleanup the user did not see would take packages that are not
-    // on the card.
-    show_removal(packages, false, false);
+    {
+        let mut guard = state::state().lock().unwrap();
+        if let Some(dialog) = guard.kernels.as_mut() {
+            if let Some(kept) = dialog.kept.get_mut(index - 1) {
+                *kept = checked == 0;
+            }
+        }
+    }
+    refresh_kernel_summary();
 }
 
-/// Ask the user to confirm the cleanup of the orphaned packages.
-fn request_clean() {
-    let seq = REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
-    set_busy(true);
+/// The number of old kernels to keep of each flavour changed.
+///
+/// The lines are drawn again from the new number: a kernel among the newest
+/// is unticked, and an older one is ticked. The user can still untick a line
+/// afterwards; the number is a starting point, not a promise.
+fn change_keep_newest() {
+    let keep = unsafe { Rspin_box_get_value(state::ui().kernel_keep) }
+        .round()
+        .max(0.0) as usize;
+    {
+        let mut guard = state::state().lock().unwrap();
+        let Some(dialog) = guard.kernels.as_mut() else {
+            return;
+        };
+        dialog.keep_newest = keep;
+        dialog.kept = vanish_buster_core::kernels::kept_per_flavour(&dialog.groups, keep);
+    }
+    fill_kernels();
+}
+
+/// The exact commands that remove the chosen kernels, one package manager at
+/// a time.
+fn kernel_commands(packages: &[Package]) -> Vec<String> {
+    let mut commands: Vec<String> = Vec::new();
+    let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
+    for package in packages {
+        match groups.iter_mut().find(|(id, _)| *id == package.backend) {
+            Some((_, list)) => list.push(package.clone()),
+            None => groups.push((package.backend, vec![package.clone()])),
+        }
+    }
+    let guard = state::backends().lock().unwrap();
+    for (id, group) in groups {
+        let Some(backend) = guard.iter().find(|backend| backend.id() == id) else {
+            continue;
+        };
+        let opts = RemoveOpts {
+            purge: false,
+            deps: false,
+            assume_yes: true,
+        };
+        if let Ok(list) = backend.removal_cmds(&group, opts) {
+            commands.extend(list.iter().map(|command| command.display_full()));
+        }
+    }
+    commands
+}
+
+/// Write the sentence of exactly what the chosen kernels will remove.
+fn refresh_kernel_summary() {
+    let dialog = {
+        let guard = state::state().lock().unwrap();
+        guard.kernels.clone()
+    };
+    let Some(dialog) = dialog else {
+        return;
+    };
+    let packages = dialog.selected();
+    let text = if packages.is_empty() {
+        i18n::get("kernels.none").to_string()
+    } else {
+        i18n::get("kernels.summary").replacen("{}", &packages.len().to_string(), 1)
+    };
+    let commands = kernel_commands(&packages);
+    let ui = state::ui();
+    state::set_text(ui.kernel_summary, &text);
+    state::set_text(ui.kernel_cmd, &commands.join("\n"));
+    unsafe {
+        Rwidget_set_enabled(ui.kernel_ok, if packages.is_empty() { 0 } else { 1 });
+    }
+}
+
+/// Put the commands of the old-kernels dialog behind its button, or take
+/// them back.
+fn toggle_kernel_cmd() {
+    toggle_cmd_panel(state::ui().kernel_cmd_panel, state::ui().kernel_show_cmd);
+}
+
+/// Close the old-kernels dialog without removing anything.
+fn cancel_kernels() {
+    state::state().lock().unwrap().kernels = None;
+    hide_kernels();
+}
+
+fn hide_kernels() {
+    let ui = state::ui();
+    unsafe {
+        Rwidget_set_visibility(ui.kernels_root, R_COLLAPSED);
+        Rwidget_set_enabled(ui.main, 1);
+    }
+    hide_cmd_panel(ui.kernel_cmd_panel, ui.kernel_show_cmd);
+}
+
+/// Ask the usual question about the chosen kernels.
+fn confirm_kernels() {
+    let packages = {
+        let guard = state::state().lock().unwrap();
+        let Some(dialog) = guard.kernels.as_ref() else {
+            return;
+        };
+        dialog.selected()
+    };
+    if packages.is_empty() {
+        let ui = state::ui();
+        state::set_text(ui.kernel_status, i18n::get("kernels.none"));
+        return;
+    }
+    let commands = kernel_commands(&packages);
+    let mut lines: Vec<String> = Vec::new();
+    for package in &packages {
+        lines.push(format!("  \u{2022} {}", package.name));
+    }
+    state::state().lock().unwrap().pending = Some(Pending::OldKernels { packages });
+    state::state().lock().unwrap().kernels = None;
+    let ui = state::ui();
+    state::set_text(ui.confirm_title, i18n::get("confirm.kernels.title"));
+    state::set_text(ui.confirm_body, i18n::get("kernels.clean.body"));
+    state::set_text(ui.confirm_cmd, &commands.join("\n"));
+    state::set_text(ui.confirm_sim, &lines.join("\n"));
+    state::set_text(ui.confirm_freed, "");
+    state::set_text(ui.confirm_warn, "");
+    unsafe {
+        Rwidget_set_visibility(ui.confirm_cleanup, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_note, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_freed_row, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_purge, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_deps, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_warn_box, R_COLLAPSED);
+        Rwidget_set_enabled(ui.confirm_ok, 1);
+        Rcheckbox_set_checked(ui.confirm_purge, 0);
+        Rcheckbox_set_checked(ui.confirm_deps, 0);
+    }
+    hide_confirm_cmd();
+    hide_kernels();
+    show_confirm();
+}
+
+/* -------------------------------- orphans -------------------------------- */
+
+/// Open the cleanup dialog: the orphaned packages are asked of every package
+/// manager in the background.
+///
+/// Nothing is removed from this dialog: it only names what can go, with a
+/// box on every line, and the question before the removal comes after it.
+fn open_orphans() {
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.orphans = Some(state::Orphans { list: Vec::new() });
+    }
+    let seq = ORPHAN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     let backends = state::backends().clone();
+    fill_orphans();
+    let ui = state::ui();
+    state::set_text(ui.orphan_note, i18n::get("orphans.scanning"));
+    state::set_text(ui.orphan_status, "");
+    unsafe {
+        // The empty list is not the answer of the scan yet: saying that
+        // nothing is orphaned while the package managers are still asked
+        // would be a promise the program cannot keep.
+        Rwidget_set_visibility(ui.orphan_no, R_COLLAPSED);
+        Rwidget_set_visibility(ui.orphans_root, R_VISIBLE);
+        Rwidget_set_enabled(ui.main, 0);
+        Rwidget_invalidate(ui.orphans_root);
+    }
     in_background(move || {
-        let mut commands: Vec<String> = Vec::new();
-        let mut packages: Vec<String> = Vec::new();
-        let mut plans: Vec<(String, Vec<String>)> = Vec::new();
+        let mut found: Vec<state::Orphan> = Vec::new();
         let mut errors: Vec<String> = Vec::new();
-        let mut incomplete = false;
         {
             let guard = backends.lock().unwrap();
             for backend in guard.iter() {
                 match backend.cleanup_plan() {
                     Ok(plan) => {
-                        if plan.commands.is_empty() {
-                            continue;
+                        for name in plan.packages {
+                            found.push(state::Orphan {
+                                backend: backend.id().to_string(),
+                                name,
+                                kept: false,
+                                incomplete: !plan.complete,
+                            });
                         }
-                        incomplete |= !plan.complete;
-                        commands.extend(plan.commands);
-                        packages.extend(plan.packages.iter().cloned());
-                        plans.push((backend.id().to_string(), plan.packages));
                     }
-                    Err(error) => errors.push(error),
+                    Err(error) => errors.push(format!("{}: {error}", backend.label())),
                 }
             }
         }
-
         post_to_ui(move || {
-            // A newer question owns the dialog.
-            if REMOVAL_SEQ.load(Ordering::SeqCst) != seq {
+            if ORPHAN_SEQ.load(Ordering::SeqCst) != seq {
                 return;
             }
-            set_busy(false);
-            if !errors.is_empty() {
-                // A cleanup that cannot name what it takes is not offered:
-                // the user cannot agree to a list they were never shown.
-                set_status(errors.join("   "));
-                return;
-            }
-            if commands.is_empty() {
-                set_status(i18n::get("status.nothing").to_string());
-                return;
-            }
-            state::state().lock().unwrap().pending = Some(Pending::Clean { plans });
-
-            let ui = state::ui();
-            state::set_text(ui.confirm_title, i18n::get("confirm.clean.title"));
-            state::set_text(ui.confirm_body, i18n::get("clean.body"));
-            state::set_text(ui.confirm_cmd, &commands.join("\n"));
-            let mut lines: Vec<String> = vec![i18n::get("clean.note").to_string()];
-            if !packages.is_empty() {
-                lines.push(String::new());
-                lines.push(i18n::get("clean.list").to_string());
-                for name in &packages {
-                    lines.push(format!("  \u{2022} {name}"));
+            {
+                let mut guard = state::state().lock().unwrap();
+                guard.orphan_count = Some(found.len());
+                if let Some(dialog) = guard.orphans.as_mut() {
+                    dialog.list = found;
                 }
             }
-            if incomplete {
-                lines.push(String::new());
-                lines.push(i18n::get("clean.incomplete").to_string());
+            fill_orphans();
+            if !errors.is_empty() {
+                let ui = state::ui();
+                state::set_text(ui.orphan_status, &errors.join("   "));
             }
-            state::set_text(ui.confirm_sim, &lines.join("\n"));
-            state::set_text(ui.confirm_freed, "");
-            state::set_text(ui.confirm_warn, "");
-            // A cleanup has no settings of its own to keep: the options of a
-            // removal are not offered, and a cleanup is not refused by a
-            // dependency of a removal.
-            unsafe {
-                Rwidget_set_visibility(ui.confirm_cleanup, R_COLLAPSED);
-                Rwidget_set_visibility(ui.confirm_note, R_COLLAPSED);
-                Rwidget_set_visibility(ui.confirm_freed_row, R_COLLAPSED);
-                Rwidget_set_visibility(ui.confirm_purge, R_COLLAPSED);
-                Rwidget_set_visibility(ui.confirm_deps, R_COLLAPSED);
-                Rwidget_set_visibility(ui.confirm_warn_box, R_COLLAPSED);
-                Rwidget_set_enabled(ui.confirm_ok, 1);
-                Rcheckbox_set_checked(ui.confirm_purge, 0);
-                Rcheckbox_set_checked(ui.confirm_deps, 0);
-            }
-            hide_confirm_cmd();
-            show_confirm();
         });
     });
+}
+
+/// Draw the cleanup dialog from the state it holds.
+fn fill_orphans() {
+    let ui = state::ui();
+    let list = {
+        let guard = state::state().lock().unwrap();
+        let Some(dialog) = guard.orphans.as_ref() else {
+            return;
+        };
+        dialog.list.clone()
+    };
+
+    clear_children(ui.orphan_list);
+    for (index, orphan) in list.iter().enumerate() {
+        let text = format!(
+            "{}  \u{00B7}  {}",
+            orphan.name,
+            state::source_label(&orphan.backend)
+        );
+        let label = cstr(&text);
+        let checkbox = unsafe { Rcheckbox_create(label.as_ptr()) };
+        if checkbox == R_INVALID_ID {
+            continue;
+        }
+        unsafe {
+            Rwidget_add_class(checkbox, cstr("row").as_ptr());
+            Rcheckbox_set_checked(checkbox, if orphan.kept { 0 } else { 1 });
+            Rcheckbox_set_changed_callback(
+                checkbox,
+                Some(on_orphan_toggled),
+                (index + 1) as *mut c_void,
+            );
+            Rwidget_add_child(ui.orphan_list, checkbox);
+        }
+    }
+    unsafe {
+        Rwidget_set_visibility(
+            ui.orphan_no,
+            if list.is_empty() {
+                R_VISIBLE
+            } else {
+                R_COLLAPSED
+            },
+        );
+    }
+    let note = if list.is_empty() {
+        String::new()
+    } else {
+        i18n::get("orphans.note").replacen("{}", &list.len().to_string(), 1)
+    };
+    state::set_text(ui.orphan_note, &note);
+    refresh_orphan_summary();
+    refresh_maintenance_buttons();
+}
+
+/// The user ticked or unticked one orphaned package.
+unsafe extern "C" fn on_orphan_toggled(_checkbox: Rid, checked: i32, user_data: *mut c_void) {
+    let index = user_data as usize;
+    if index == 0 {
+        return;
+    }
+    {
+        let mut guard = state::state().lock().unwrap();
+        if let Some(dialog) = guard.orphans.as_mut() {
+            if let Some(orphan) = dialog.list.get_mut(index - 1) {
+                orphan.kept = checked == 0;
+            }
+        }
+    }
+    refresh_orphan_summary();
+}
+
+/// The exact commands that remove the chosen orphaned packages.
+fn orphan_commands(plans: &[(String, Vec<String>)]) -> Vec<String> {
+    let mut commands: Vec<String> = Vec::new();
+    let guard = state::backends().lock().unwrap();
+    for (id, names) in plans {
+        let Some(backend) = guard.iter().find(|backend| backend.id() == id) else {
+            continue;
+        };
+        commands.extend(
+            backend
+                .cleanup_cmds_for(names)
+                .iter()
+                .map(|command| command.display_full()),
+        );
+    }
+    commands
+}
+
+/// Write the sentence of exactly what the chosen lines will clean.
+fn refresh_orphan_summary() {
+    let dialog = {
+        let guard = state::state().lock().unwrap();
+        guard.orphans.clone()
+    };
+    let Some(dialog) = dialog else {
+        return;
+    };
+    let plans = dialog.selected();
+    let count: usize = plans.iter().map(|(_, names)| names.len()).sum();
+    let text = if count == 0 {
+        i18n::get("orphans.none").to_string()
+    } else {
+        i18n::get("orphans.summary").replacen("{}", &count.to_string(), 1)
+    };
+    let commands = orphan_commands(&plans);
+    let ui = state::ui();
+    state::set_text(ui.orphan_summary, &text);
+    state::set_text(ui.orphan_cmd, &commands.join("\n"));
+    unsafe {
+        Rwidget_set_enabled(ui.orphan_ok, if count == 0 { 0 } else { 1 });
+    }
+}
+
+/// Put the commands of the cleanup dialog behind its button, or take them
+/// back.
+fn toggle_orphan_cmd() {
+    toggle_cmd_panel(state::ui().orphan_cmd_panel, state::ui().orphan_show_cmd);
+}
+
+/// Close the cleanup dialog without removing anything.
+fn cancel_orphans() {
+    ORPHAN_SEQ.fetch_add(1, Ordering::SeqCst);
+    state::state().lock().unwrap().orphans = None;
+    hide_orphans();
+}
+
+fn hide_orphans() {
+    let ui = state::ui();
+    unsafe {
+        Rwidget_set_visibility(ui.orphans_root, R_COLLAPSED);
+        Rwidget_set_enabled(ui.main, 1);
+    }
+    hide_cmd_panel(ui.orphan_cmd_panel, ui.orphan_show_cmd);
+}
+
+/// Ask the usual question about the chosen orphaned packages.
+fn confirm_orphans() {
+    let (plans, incomplete) = {
+        let guard = state::state().lock().unwrap();
+        let Some(dialog) = guard.orphans.as_ref() else {
+            return;
+        };
+        (
+            dialog.selected(),
+            dialog
+                .list
+                .iter()
+                .any(|orphan| !orphan.kept && orphan.incomplete),
+        )
+    };
+    if plans.is_empty() {
+        let ui = state::ui();
+        state::set_text(ui.orphan_status, i18n::get("orphans.none"));
+        return;
+    }
+    let commands = orphan_commands(&plans);
+    let mut lines: Vec<String> = Vec::new();
+    for (id, names) in &plans {
+        for name in names {
+            lines.push(format!("  \u{2022} {} ({})", name, state::source_label(id)));
+        }
+    }
+    if incomplete {
+        lines.push(String::new());
+        lines.push(i18n::get("clean.incomplete").to_string());
+    }
+    state::state().lock().unwrap().pending = Some(Pending::Orphans { plans });
+    state::state().lock().unwrap().orphans = None;
+    let ui = state::ui();
+    state::set_text(ui.confirm_title, i18n::get("confirm.clean.title"));
+    state::set_text(ui.confirm_body, i18n::get("orphans.clean.body"));
+    state::set_text(ui.confirm_cmd, &commands.join("\n"));
+    state::set_text(ui.confirm_sim, &lines.join("\n"));
+    state::set_text(ui.confirm_freed, "");
+    state::set_text(ui.confirm_warn, "");
+    unsafe {
+        Rwidget_set_visibility(ui.confirm_cleanup, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_note, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_freed_row, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_purge, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_deps, R_COLLAPSED);
+        Rwidget_set_visibility(ui.confirm_warn_box, R_COLLAPSED);
+        Rwidget_set_enabled(ui.confirm_ok, 1);
+        Rcheckbox_set_checked(ui.confirm_purge, 0);
+        Rcheckbox_set_checked(ui.confirm_deps, 0);
+    }
+    hide_confirm_cmd();
+    hide_orphans();
+    show_confirm();
 }
 
 /// Do what the user confirmed.
@@ -1944,19 +2488,33 @@ fn confirm_pending() {
                 options.join(", "),
             )
         }
-        Pending::Clean { plans } => (
-            "clean".to_string(),
-            plans
-                .iter()
-                .map(|(id, _)| id.clone())
-                .collect::<Vec<_>>()
-                .join(","),
-            plans
+        Pending::OldKernels { packages } => {
+            let mut ids: Vec<String> = Vec::new();
+            for package in packages {
+                if !ids.iter().any(|id| id == package.backend) {
+                    ids.push(package.backend.to_string());
+                }
+            }
+            (
+                "clean".to_string(),
+                ids.join(","),
+                packages.iter().map(|pkg| pkg.name.clone()).collect(),
+                "old kernels".to_string(),
+            )
+        }
+        Pending::Orphans { plans } => {
+            let ids: Vec<String> = plans.iter().map(|(id, _)| id.clone()).collect();
+            let names: Vec<String> = plans
                 .iter()
                 .flat_map(|(_, packages)| packages.iter().cloned())
-                .collect(),
-            String::new(),
-        ),
+                .collect();
+            (
+                "clean".to_string(),
+                ids.join(","),
+                names,
+                "orphaned packages".to_string(),
+            )
+        }
     };
     in_background(move || {
         let result = match pending {
@@ -2058,7 +2616,73 @@ fn confirm_pending() {
                     }
                 }
             }
-            Pending::Clean { plans } => {
+            Pending::OldKernels { packages } => {
+                let guard = backends.lock().unwrap();
+                let mut run = Run::new();
+                let mut last = 0.0f32;
+                let mut error = None;
+                // The rules are enforced again here: a kernel that became
+                // protected after the dialog was read is not removed.
+                if let Some(package) = packages.iter().find(|package| package.is_protected()) {
+                    error = Some(i18n::get("error.refused").replace("{}", &package.name));
+                }
+                if error.is_none() && !packages.is_empty() {
+                    let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
+                    for package in &packages {
+                        match groups.iter_mut().find(|(id, _)| *id == package.backend) {
+                            Some((_, list)) => list.push(package.clone()),
+                            None => groups.push((package.backend, vec![package.clone()])),
+                        }
+                    }
+                    for (id, group) in groups {
+                        let Some(backend) = guard.iter().find(|backend| backend.id() == id) else {
+                            error = Some(i18n::get("error.no_backend").to_string());
+                            break;
+                        };
+                        let opts = RemoveOpts {
+                            purge: false,
+                            deps: false,
+                            assume_yes: true,
+                        };
+                        let outcome = backends::execute_removal_streaming(
+                            backend.as_ref(),
+                            &group,
+                            opts,
+                            |line| {
+                                if let Some((fraction, key)) = progress::phase_of(line) {
+                                    if fraction <= last {
+                                        return;
+                                    }
+                                    last = fraction;
+                                    let now = Instant::now();
+                                    run.step(now, key, fraction);
+                                    let step = i18n::get(key).to_string();
+                                    let time = progress::format_duration(run.elapsed(now));
+                                    post_to_ui(move || {
+                                        set_progress(fraction, &step, &time);
+                                    });
+                                }
+                            },
+                        );
+                        if let Err(e) = outcome {
+                            error = Some(e);
+                            break;
+                        }
+                    }
+                }
+                match error {
+                    Some(error) => Err(error),
+                    None => Ok((
+                        packages
+                            .iter()
+                            .map(|package| package.name.clone())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        run.summary(Instant::now(), i18n::get),
+                    )),
+                }
+            }
+            Pending::Orphans { plans } => {
                 let guard = backends.lock().unwrap();
                 let mut run = Run::new();
                 let mut last = 0.0f32;
@@ -2066,14 +2690,16 @@ fn confirm_pending() {
                 'plans: for (id, approved) in &plans {
                     let Some(backend) = guard.iter().find(|backend| backend.id() == id) else {
                         error = Some(i18n::get("error.no_backend").to_string());
-                        break;
+                        break 'plans;
                     };
-                    // The plan the user saw is the plan that runs. A list
-                    // that changed while the question was open is refused:
-                    // the packages of the new list were never shown.
+                    // A package that is no longer orphaned was never shown
+                    // as something that can go.
                     match backend.cleanup_plan() {
                         Ok(plan) => {
-                            if &plan.packages != approved {
+                            let changed = approved
+                                .iter()
+                                .any(|name| !plan.packages.iter().any(|fresh| fresh == name));
+                            if changed {
                                 error = Some(i18n::get("error.clean.changed").to_string());
                                 break 'plans;
                             }
@@ -2083,7 +2709,7 @@ fn confirm_pending() {
                             break 'plans;
                         }
                     }
-                    for command in backend.cleanup_cmds() {
+                    for command in backend.cleanup_cmds_for(approved) {
                         let outcome = command.run_streaming(|line| {
                             if let Some((fraction, key)) = phase_of(line) {
                                 if fraction <= last {
@@ -2107,7 +2733,14 @@ fn confirm_pending() {
                 }
                 match error {
                     Some(error) => Err(error),
-                    None => Ok((String::new(), run.summary(Instant::now(), i18n::get))),
+                    None => Ok((
+                        plans
+                            .iter()
+                            .flat_map(|(_, packages)| packages.iter().cloned())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        run.summary(Instant::now(), i18n::get),
+                    )),
                 }
             }
         };
@@ -2179,9 +2812,24 @@ fn cancel_pending() {
 /// Nothing dangerous is ever behind the key: it only takes the program a
 /// step back.
 fn escape() {
-    let pending = state::state().lock().unwrap().pending.is_some();
+    let (pending, kernels, orphans) = {
+        let guard = state::state().lock().unwrap();
+        (
+            guard.pending.is_some(),
+            guard.kernels.is_some(),
+            guard.orphans.is_some(),
+        )
+    };
     if pending {
         cancel_pending();
+        return;
+    }
+    if kernels {
+        cancel_kernels();
+        return;
+    }
+    if orphans {
+        cancel_orphans();
         return;
     }
     let ui = state::ui();
@@ -2430,7 +3078,7 @@ fn hide_confirm() {
 /// with them.
 fn refresh_table() {
     let ui = state::ui();
-    let (count, selected, loading, has_query) = {
+    let (count, selected, loading, has_query, selected_view) = {
         let guard = state::state().lock().unwrap();
         let count = guard.rows.len() as i32;
         let selected = guard.selected.and_then(|package| {
@@ -2445,6 +3093,7 @@ fn refresh_table() {
             selected,
             guard.job == Job::Loading,
             !guard.query.is_empty(),
+            guard.selected_view,
         )
     };
     unsafe {
@@ -2458,6 +3107,10 @@ fn refresh_table() {
         ""
     } else if loading {
         i18n::get("table.loading")
+    } else if selected_view {
+        // The selected view is empty because nothing is ticked, not because
+        // a filter found nothing: it says how to leave.
+        i18n::get("table.empty.selected")
     } else if has_query {
         i18n::get("table.empty.search")
     } else {
@@ -2548,7 +3201,7 @@ fn refresh_language_button() {
 /// Write the details of the selected package.
 fn refresh_details() {
     let ui = state::ui();
-    let (package, busy, checked, tickable) = {
+    let (package, busy, checked, tickable, selected_view) = {
         let guard = state::state().lock().unwrap();
         let tickable = guard.rows.iter().any(|&index| {
             guard
@@ -2562,8 +3215,13 @@ fn refresh_details() {
             guard.job != Job::Idle,
             guard.checked.len(),
             tickable,
+            guard.selected_view,
         )
     };
+
+    // Ticking a box changes whether the selected view can be opened and
+    // what the switch says; a tick can also happen while the view is open.
+    refresh_view_controls(checked, selected_view);
 
     // The button of the removal is only for something that can go: a box
     // that is ticked, or a package that is selected and not protected.
@@ -2574,7 +3232,16 @@ fn refresh_details() {
     let can_remove = !busy && (checked > 0 || selected_removable);
     unsafe {
         Rwidget_set_enabled(ui.remove, if can_remove { 1 } else { 0 });
-        Rwidget_set_enabled(ui.select_all, if !busy && tickable { 1 } else { 0 });
+        // Ticking every box means nothing in the selected view: it would
+        // only empty the selection.
+        Rwidget_set_enabled(
+            ui.select_all,
+            if !busy && !selected_view && tickable {
+                1
+            } else {
+                0
+            },
+        );
         Rwidget_set_visibility(
             ui.clear_checked,
             if checked > 0 { R_VISIBLE } else { R_COLLAPSED },
@@ -2595,10 +3262,10 @@ fn refresh_details() {
     }
     // The button says what pressing it will do to the boxes of the list.
     let all_checked = state::state().lock().unwrap().all_checked();
-    let text = cstr(i18n::get(if all_checked {
-        "action.clear_all"
-    } else {
+    let text = cstr(i18n::get(if selected_view || !all_checked {
         "action.select_all"
+    } else {
+        "action.clear_all"
     }));
     unsafe { Rbutton_set_text(ui.select_all, text.as_ptr()) };
 

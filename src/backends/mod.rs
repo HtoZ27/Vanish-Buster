@@ -106,6 +106,15 @@ pub trait Backend: Send {
     fn cleanup_cmds(&self) -> Vec<Cmd> {
         Vec::new()
     }
+    /// Commands that remove exactly the chosen packages of a cleanup.
+    ///
+    /// The interface lists the packages of [`Backend::cleanup_plan`] and lets
+    /// the user keep any of them. A backend that can remove a subset overrides
+    /// this; the empty answer means that the backend can only run its whole
+    /// cleanup, and the interface then offers no choice.
+    fn cleanup_cmds_for(&self, _packages: &[String]) -> Vec<Cmd> {
+        Vec::new()
+    }
     /// What the cleanup would remove, for the confirmation.
     ///
     /// A backend that can name the packages overrides this. The default

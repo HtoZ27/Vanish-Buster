@@ -190,13 +190,158 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "filter.selected",
-        en: "Selected",
-        ar: "المحدد",
+        en: "Show selected",
+        ar: "إظهار المحدد",
+    },
+    Entry {
+        key: "filter.selected.tip",
+        en: "Show every ticked package in the table, whatever the kind, the source or the search says",
+        ar: "إظهار كل حزمة محدّدة في الجدول، أياً كانت بيانات النوع أو المصدر أو البحث",
+    },
+    Entry {
+        key: "filter.show_all",
+        en: "Show all packages",
+        ar: "إظهار كل الحزم",
+    },
+    Entry {
+        key: "filter.paused",
+        en: "Filters paused",
+        ar: "المرشّحات متوقفة",
     },
     Entry {
         key: "action.old_kernels",
+        en: "Old kernels…",
+        ar: "الأنوية القديمة…",
+    },
+    Entry {
+        key: "action.clean_orphans",
+        en: "Clean orphans…",
+        ar: "تنظيف الحزم اليتيمة…",
+    },
+    Entry {
+        key: "action.clean_orphans.tip",
+        en: "Choose exactly which orphaned packages to remove",
+        ar: "اختر بالضبط أي الحزم اليتيمة تريد إزالتها",
+    },
+    Entry {
+        key: "kernels.title",
         en: "Old kernels",
         ar: "الأنوية القديمة",
+    },
+    Entry {
+        key: "kernels.intro",
+        en: "Nothing runs until you press Clean selected. Each line is one kernel, and the exact packages and commands are named below.",
+        ar: "لا شيء يُنفَّذ حتى تضغط «تنظيف المحدد». كل سطر نواة واحدة، والحزم والأوامر مذكورة بالضبط أدناه.",
+    },
+    Entry {
+        key: "kernels.keep",
+        en: "Keep the newest",
+        ar: "احتفظ بأحدث",
+    },
+    Entry {
+        key: "kernels.keep.hint",
+        en: "old kernels of each flavour. The running kernel and the newest one are always kept.",
+        ar: "نواة قديمة من كل نوع. تُحفظ دائماً النواة العاملة وأحدث نواة.",
+    },
+    Entry {
+        key: "kernels.no_kernels",
+        en: "There are no old kernels to remove.",
+        ar: "لا توجد أنوية قديمة لإزالتها.",
+    },
+    Entry {
+        key: "kernels.packages",
+        en: "{} packages",
+        ar: "{} حزم",
+    },
+    Entry {
+        key: "kernels.note",
+        en: "Each line is one kernel: its image, headers and modules are removed together. The running kernel and the newest of each flavour are never listed.",
+        ar: "كل سطر نواة واحدة: تُزال صورتها وملفات رؤوسها ووحداتها معاً. لا تُذكر النواة العاملة ولا الأحدث من كل نوع.",
+    },
+    Entry {
+        key: "kernels.exactly",
+        en: "Exactly what will be removed",
+        ar: "بالضبط ما ستُزال",
+    },
+    Entry {
+        key: "kernels.clean",
+        en: "Clean selected",
+        ar: "تنظيف المحدد",
+    },
+    Entry {
+        key: "kernels.none",
+        en: "Nothing is selected: tick at least one kernel, or cancel.",
+        ar: "لم يُحدَّد شيء: ضع علامة على نواة واحدة على الأقل، أو ألغِ.",
+    },
+    Entry {
+        key: "kernels.summary",
+        en: "{} kernel packages will be removed. The commands below name them exactly.",
+        ar: "ستُزال {} حزمة نواة. الأوامر أدناه تسمّيها بالضبط.",
+    },
+    Entry {
+        key: "kernels.clean.body",
+        en: "The kernel packages named on this card will be removed, and nothing else. The running kernel and the newest one are never on it.",
+        ar: "ستُزال حزم النواة المذكورة في هذه البطاقة، ولا شيء غيرها. النواة العاملة وأحدث نواة ليستا عليها أبداً.",
+    },
+    Entry {
+        key: "confirm.kernels.title",
+        en: "Confirm the kernel removal",
+        ar: "تأكيد إزالة الأنوية",
+    },
+    Entry {
+        key: "orphans.title",
+        en: "Clean orphans",
+        ar: "تنظيف الحزم اليتيمة",
+    },
+    Entry {
+        key: "orphans.intro",
+        en: "Nothing runs until you press Clean selected. Every orphaned package is named below, and every line has a box: untick anything you need and it stays.",
+        ar: "لا شيء يُنفَّذ حتى تضغط «تنظيف المحدد». كل حزمة يتيمة مذكورة أدناه، ولكل سطر مربع: أزل العلامة عن أي شيء تحتاجه فيبقى.",
+    },
+    Entry {
+        key: "orphans.scanning",
+        en: "Reading the orphaned packages…",
+        ar: "جارٍ قراءة الحزم اليتيمة…",
+    },
+    Entry {
+        key: "orphans.note",
+        en: "{} packages that nothing needs any more. Untick any package you need, and it stays.",
+        ar: "{} حزمة لم تعد هناك حاجة إليها. أزل العلامة عن أي حزمة تحتاجها فتبقى.",
+    },
+    Entry {
+        key: "orphans.no_orphans",
+        en: "Nothing is orphaned on this system.",
+        ar: "لا توجد حزم يتيمة على هذا النظام.",
+    },
+    Entry {
+        key: "orphans.exactly",
+        en: "Exactly what will be removed",
+        ar: "بالضبط ما ستُزال",
+    },
+    Entry {
+        key: "orphans.clean",
+        en: "Clean selected",
+        ar: "تنظيف المحدد",
+    },
+    Entry {
+        key: "orphans.none",
+        en: "Nothing is selected: tick at least one package, or cancel.",
+        ar: "لم يُحدَّد شيء: ضع علامة على حزمة واحدة على الأقل، أو ألغِ.",
+    },
+    Entry {
+        key: "orphans.summary",
+        en: "{} packages will be removed, and nothing else. The commands below name them exactly.",
+        ar: "ستُزال {} حزمة، ولا شيء غيرها. الأوامر أدناه تسمّيها بالضبط.",
+    },
+    Entry {
+        key: "orphans.clean.body",
+        en: "The packages named on this card will be removed, and nothing else.",
+        ar: "ستُزال الحزم المذكورة في هذه البطاقة، ولا شيء غيرها.",
+    },
+    Entry {
+        key: "maintenance.note",
+        en: "{} old kernels · {} orphaned packages",
+        ar: "{} نواة قديمة · {} حزمة يتيمة",
     },
     Entry {
         key: "action.old_kernels.tip",
@@ -687,6 +832,11 @@ pub const STRINGS: &[Entry] = &[
         key: "table.empty.search",
         en: "No package matches the search.",
         ar: "لا توجد حزمة مطابقة للبحث.",
+    },
+    Entry {
+        key: "table.empty.selected",
+        en: "No packages are ticked. Show all packages to tick some.",
+        ar: "لا توجد حزم محدّدة. أظهر كل الحزم لتحديد بعضها.",
     },
     Entry {
         key: "status.removed",

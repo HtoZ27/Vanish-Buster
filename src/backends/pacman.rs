@@ -191,6 +191,25 @@ impl Backend for PacmanBackend {
         vec![Cmd::new(tool, &args, true)]
     }
 
+    /// Remove exactly the chosen orphans.
+    ///
+    /// `-R` removes the named packages and nothing else. `-Rns` would also
+    /// take the dependencies that become unused, including the ones the user
+    /// asked to keep; those are left for the next cleanup, where they are
+    /// shown before they go.
+    fn cleanup_cmds_for(&self, packages: &[String]) -> Vec<Cmd> {
+        if packages.is_empty() {
+            return Vec::new();
+        }
+        let mut args: Vec<String> = vec![
+            "-R".to_string(),
+            "--noconfirm".to_string(),
+            "--".to_string(),
+        ];
+        args.extend(packages.iter().cloned());
+        vec![Cmd::new(helper(), &args, true)]
+    }
+
     /// The orphans pacman names, which are exactly what the cleanup takes.
     fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
         let tool = helper();
@@ -203,7 +222,7 @@ impl Backend for PacmanBackend {
             .collect();
         Ok(CleanupPlan {
             commands: self
-                .cleanup_cmds()
+                .cleanup_cmds_for(&packages)
                 .iter()
                 .map(|command| command.display_full())
                 .collect(),
@@ -447,6 +466,19 @@ mod tests {
             .filter(|line| !line.is_empty())
             .collect();
         assert_eq!(names, vec!["nano".to_string(), "vim".to_string()]);
+    }
+
+    #[test]
+    fn a_chosen_cleanup_does_not_take_the_kept_orphans() {
+        let chosen = vec!["nano".to_string()];
+        let commands = PacmanBackend.cleanup_cmds_for(&chosen);
+        assert_eq!(commands.len(), 1);
+        assert_eq!(
+            commands[0].args,
+            vec!["-R", "--noconfirm", "--", "nano"],
+            "the cleanup must not be recursive when a package was kept"
+        );
+        assert!(PacmanBackend.cleanup_cmds_for(&[]).is_empty());
     }
 
     #[test]

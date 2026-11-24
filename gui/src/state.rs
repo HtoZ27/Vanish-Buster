@@ -16,6 +16,7 @@ use raven::{
     Rwidget_get_font, Rwidget_get_metric, R_DIRECTION_RTL, R_INVALID_ID, R_METRIC_FONT_SIZE,
 };
 use vanish_buster_core::backends::Backend;
+use vanish_buster_core::kernels::KernelGroup;
 use vanish_buster_core::pkg::Package;
 
 /// What the program is doing at the moment.
@@ -37,11 +38,75 @@ pub enum Pending {
         /// Remove the dependencies that become unused.
         deps: bool,
     },
-    /// Remove the packages that nothing needs any more.
-    ///
-    /// The plan is the list the user was shown: the backend id and the exact
-    /// packages. A list that changed while the question was open is refused.
-    Clean { plans: Vec<(String, Vec<String>)> },
+    /// Remove the old kernels the user chose in the old-kernels dialog.
+    OldKernels { packages: Vec<Package> },
+    /// Remove the orphaned packages the user chose in the cleanup dialog.
+    Orphans { plans: Vec<(String, Vec<String>)> },
+}
+
+/// One orphaned package, with the choice of the user.
+#[derive(Clone, Debug)]
+pub struct Orphan {
+    /// The package manager that holds it.
+    pub backend: String,
+    /// The name the package manager knows.
+    pub name: String,
+    /// True when the user keeps it.
+    pub kept: bool,
+    /// True when the package manager may keep a package of this cleanup.
+    pub incomplete: bool,
+}
+
+/// What the old-kernels dialog shows.
+///
+/// The kernels are grouped by version and flavour, newest first. The user
+/// says how many of the newest old kernels each flavour keeps, and can then
+/// untick or tick any line of its own.
+#[derive(Clone, Debug)]
+pub struct Kernels {
+    /// The old kernels, newest first.
+    pub groups: Vec<KernelGroup>,
+    /// True for every kernel the user keeps.
+    pub kept: Vec<bool>,
+    /// How many of the newest old kernels each flavour keeps.
+    pub keep_newest: usize,
+}
+
+impl Kernels {
+    /// The kernel packages the user chose to remove.
+    pub fn selected(&self) -> Vec<Package> {
+        self.groups
+            .iter()
+            .zip(self.kept.iter())
+            .filter(|(_, kept)| !**kept)
+            .flat_map(|(group, _)| group.packages.iter().cloned())
+            .collect()
+    }
+}
+
+/// What the cleanup dialog shows: the orphaned packages and the choice of
+/// the user. Nothing is removed unless its line is ticked.
+#[derive(Clone, Debug)]
+pub struct Orphans {
+    /// The orphaned packages, one line each.
+    pub list: Vec<Orphan>,
+}
+
+impl Orphans {
+    /// The orphaned packages the user chose to remove, grouped by backend.
+    pub fn selected(&self) -> Vec<(String, Vec<String>)> {
+        let mut plans: Vec<(String, Vec<String>)> = Vec::new();
+        for orphan in &self.list {
+            if orphan.kept {
+                continue;
+            }
+            match plans.iter_mut().find(|(id, _)| *id == orphan.backend) {
+                Some((_, list)) => list.push(orphan.name.clone()),
+                None => plans.push((orphan.backend.clone(), vec![orphan.name.clone()])),
+            }
+        }
+        plans
+    }
 }
 
 /// The box that is ticked in the first column of a row.
@@ -105,8 +170,9 @@ pub struct AppState {
     pub source: Option<String>,
     /// The kind of package the rows are limited to.
     pub kind: KindFilter,
-    /// True when the list shows only the packages whose box is ticked.
-    pub only_checked: bool,
+    /// True when the table shows every ticked package, with the other
+    /// filters paused.
+    pub selected_view: bool,
     /// The package that is selected: its place in `packages`.
     pub selected: Option<usize>,
     /// The packages whose box is ticked, by their key.
@@ -122,6 +188,13 @@ pub struct AppState {
     pub status: String,
     /// The operation waiting for a confirmation.
     pub pending: Option<Pending>,
+    /// What the old-kernels dialog holds while it is open.
+    pub kernels: Option<Kernels>,
+    /// What the cleanup dialog holds while it is open.
+    pub orphans: Option<Orphans>,
+    /// How many orphaned packages the last scan found, so that the button
+    /// can say it before the dialog is opened again.
+    pub orphan_count: Option<usize>,
     /// The column the rows are sorted by, and the way.
     pub sort: Option<(usize, bool)>,
 }
@@ -135,12 +208,15 @@ impl AppState {
             query: String::new(),
             source: None,
             kind: KindFilter::Any,
-            only_checked: false,
+            selected_view: false,
             selected: None,
             checked: HashSet::new(),
             job: Job::Idle,
             status: String::new(),
             pending: None,
+            kernels: None,
+            orphans: None,
+            orphan_count: None,
             sort: None,
         }
     }
@@ -274,13 +350,38 @@ pub struct Ui {
     pub details_box: Rid,
     pub remove: Rid,
     pub old_kernels: Rid,
+    pub clean_orphans: Rid,
+    /// The old-kernels dialog.
+    pub kernels_root: Rid,
+    pub kernel_list: Rid,
+    pub kernel_keep: Rid,
+    pub kernel_note: Rid,
+    pub kernel_no: Rid,
+    pub kernel_summary: Rid,
+    pub kernel_show_cmd: Rid,
+    pub kernel_cmd_panel: Rid,
+    pub kernel_cmd: Rid,
+    pub kernel_status: Rid,
+    pub kernel_ok: Rid,
+    /// The cleanup dialog.
+    pub orphans_root: Rid,
+    pub orphan_list: Rid,
+    pub orphan_note: Rid,
+    pub orphan_no: Rid,
+    pub orphan_summary: Rid,
+    pub orphan_show_cmd: Rid,
+    pub orphan_cmd_panel: Rid,
+    pub orphan_cmd: Rid,
+    pub orphan_status: Rid,
+    pub orphan_ok: Rid,
     pub kind_any: Rid,
     pub kind_application: Rid,
     pub kind_driver: Rid,
     pub kind_library: Rid,
     pub kind_dependency: Rid,
     pub kind_essential: Rid,
-    pub only_checked: Rid,
+    pub selected_view: Rid,
+    pub view_note: Rid,
     pub clear_checked: Rid,
     pub confirm_root: Rid,
     pub confirm_title: Rid,
@@ -573,7 +674,7 @@ impl<'a> Filters<'a> {
     pub fn of(state: &'a AppState) -> Filters<'a> {
         Filters {
             kind: state.kind,
-            checked: if state.only_checked {
+            checked: if state.selected_view {
                 Some(&state.checked)
             } else {
                 None
@@ -586,11 +687,15 @@ impl<'a> Filters<'a> {
     /// `source` is the package manager the rows are limited to; nothing means
     /// that every package manager is allowed. `needle` is the text the user
     /// is looking for.
+    ///
+    /// The selected view is not another facet: when it is on, it shows every
+    /// ticked package and the kind, the source and the search are paused.
+    /// Anything else would hide a ticked package behind a filter the user
+    /// set before ticking it, and the view would not show what the next
+    /// removal takes.
     pub fn matches(&self, package: &Package, source: Option<&str>, needle: &str) -> bool {
         if let Some(checked) = self.checked {
-            if !checked.contains(&package.identity()) {
-                return false;
-            }
+            return checked.contains(&package.identity());
         }
         // The kind of package the user asked for.
         match self.kind {
@@ -641,8 +746,14 @@ impl<'a> Filters<'a> {
 /// The filters of the program are taken into account, the choice of the
 /// source is not: the number written next to a source is exactly the number
 /// of rows the list shows when that source is chosen.
+///
+/// The selected view is left out: it pauses the facets, so their numbers
+/// must keep describing the catalog and not jump when the view is opened.
 pub fn counts_by_source(state: &AppState) -> (usize, HashMap<String, usize>) {
-    let filters = Filters::of(state);
+    let filters = Filters {
+        kind: state.kind,
+        checked: None,
+    };
     let needle = state.query.to_lowercase();
     let mut counts: HashMap<String, usize> = HashMap::new();
     let mut total = 0;
@@ -662,17 +773,16 @@ pub fn counts_by_source(state: &AppState) -> (usize, HashMap<String, usize>) {
 /// The number written next to a kind is exactly the number of rows the list
 /// shows when that kind is chosen, so the two never disagree.
 ///
+/// The selected view is left out for the same reason as in
+/// [`counts_by_source`]: the facets are paused while it is open.
+///
 /// The counts are in the order application, driver, library, dependency,
 /// essential.
 pub fn counts_by_kind(state: &AppState) -> [usize; 5] {
     let needle = state.query.to_lowercase();
     let filters = Filters {
         kind: KindFilter::Any,
-        checked: if state.only_checked {
-            Some(&state.checked)
-        } else {
-            None
-        },
+        checked: None,
     };
     let mut counts = [0usize; 5];
     for package in &state.packages {
@@ -743,9 +853,9 @@ pub fn rebuild(state: &mut AppState) {
     // The boxes are kept when a filter changes: a package ticked under one
     // view stays ticked under the next, and the confirmation names it. The
     // bar counts every ticked package, not only the visible ones, and the
-    // "Selected" filter shows exactly what the next removal would take. The
-    // boxes of packages that are no longer installed are dropped by
-    // `reconcile` after a reload.
+    // selected view shows exactly what the next removal would take, with
+    // the other filters paused. The boxes of packages that are no longer
+    // installed are dropped by `reconcile` after a reload.
     state.cells = state
         .rows
         .iter()
@@ -956,5 +1066,95 @@ mod tests {
             );
             assert!(seen.insert(key), "{id} has the color of another source");
         }
+    }
+
+    /// The selected view shows every ticked package: a kind, a source or a
+    /// search set before the box was ticked cannot hide it, or the view
+    /// would not name what the next removal takes.
+    #[test]
+    fn the_selected_view_ignores_the_other_filters() {
+        use std::collections::HashSet;
+        let ticked = Package::new("apt", "firefox");
+        let other = Package::new("flatpak", "org.gnome.Calculator");
+        let mut checked = HashSet::new();
+        checked.insert(ticked.identity());
+        let filters = Filters {
+            kind: KindFilter::Driver,
+            checked: Some(&checked),
+        };
+        // The ticked package passes even though its kind, its source and the
+        // search all say no.
+        assert!(filters.matches(&ticked, Some("flatpak"), "zzz"));
+        assert!(!filters.matches(&other, Some("flatpak"), "zzz"));
+    }
+
+    fn group(release: &str, package: &str) -> KernelGroup {
+        KernelGroup {
+            version: release.to_string(),
+            flavor: "generic".to_string(),
+            packages: vec![Package::new("apt", package)],
+            size_kb: 10,
+        }
+    }
+
+    /// The old-kernels dialog removes only the kernels the user ticked: the
+    /// kept one stays on the machine.
+    #[test]
+    fn the_kernels_dialog_removes_only_the_chosen_lines() {
+        let dialog = Kernels {
+            groups: vec![
+                group("7.0.0-28", "linux-image-7.0.0-28-generic"),
+                group("6.14.0-37", "linux-image-6.14.0-37-generic"),
+            ],
+            kept: vec![true, false],
+            keep_newest: 1,
+        };
+
+        let kernels = dialog.selected();
+        assert_eq!(kernels.len(), 1);
+        assert_eq!(kernels[0].name, "linux-image-6.14.0-37-generic");
+    }
+
+    /// The cleanup dialog removes only the orphaned packages the user did
+    /// not keep, grouped by the package manager that holds them.
+    #[test]
+    fn the_cleanup_dialog_removes_only_the_chosen_lines() {
+        let dialog = Orphans {
+            list: vec![
+                Orphan {
+                    backend: "apt".to_string(),
+                    name: "libold".to_string(),
+                    kept: false,
+                    incomplete: false,
+                },
+                Orphan {
+                    backend: "apt".to_string(),
+                    name: "libkept".to_string(),
+                    kept: true,
+                    incomplete: false,
+                },
+                Orphan {
+                    backend: "flatpak".to_string(),
+                    name: "org.example.Runtime (system)".to_string(),
+                    kept: false,
+                    incomplete: true,
+                },
+            ],
+        };
+
+        let plans = dialog.selected();
+        assert_eq!(plans.len(), 2);
+        assert_eq!(plans[0], ("apt".to_string(), vec!["libold".to_string()]));
+        assert_eq!(
+            plans[1],
+            (
+                "flatpak".to_string(),
+                vec!["org.example.Runtime (system)".to_string()]
+            )
+        );
+        assert!(!plans
+            .iter()
+            .flat_map(|(_, names)| names)
+            .any(|name| name == "libkept"));
     }
 }

@@ -52,6 +52,7 @@ fn the_window_works_without_a_desktop() {
     the_program_itself_survives_the_change_of_the_language();
     the_boxes_of_the_rows_can_be_ticked();
     a_click_outside_the_box_column_does_not_tick_anything();
+    the_selected_view_names_every_ticked_package();
     every_box_can_be_ticked_at_once();
     the_boxes_of_the_packages_the_system_needs_are_ticked_too();
     a_library_can_be_removed_after_a_warning();
@@ -121,6 +122,21 @@ fn the_numbers_of_the_sources_are_the_numbers_of_the_list() {
         unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
         let window = crate::build_app_window();
         assert_ne!(window, R_INVALID_ID);
+        // Maintenance lives in its own section of the side bar: the header
+        // no longer offers a cleanup of its own, and the old kernels and the
+        // orphaned packages are two separate dialogs.
+        assert_eq!(
+            widget_find(window, "clean"),
+            R_INVALID_ID,
+            "the header still holds a cleanup button"
+        );
+        assert_ne!(widget_find(window, "old_kernels"), R_INVALID_ID);
+        assert_ne!(widget_find(window, "clean_orphans"), R_INVALID_ID);
+        assert_ne!(widget_find(window, "kernels_root"), R_INVALID_ID);
+        assert_ne!(widget_find(window, "kernel_list"), R_INVALID_ID);
+        assert_ne!(widget_find(window, "kernel_keep"), R_INVALID_ID);
+        assert_ne!(widget_find(window, "orphans_root"), R_INVALID_ID);
+        assert_ne!(widget_find(window, "orphan_list"), R_INVALID_ID);
 
         // Two package managers of the test.
         {
@@ -522,6 +538,7 @@ fn fake_packages() {
     guard.source = None;
     guard.kind = crate::state::KindFilter::Any;
     guard.selected = None;
+    guard.selected_view = false;
     guard.checked.clear();
     guard.packages = vec![
         vanish_buster_core::pkg::Package::new("apt", "tuxpaint"),
@@ -612,6 +629,75 @@ fn a_click_outside_the_box_column_does_not_tick_anything() {
         let guard = crate::state::state().lock().unwrap();
         assert_eq!(guard.checked.len(), 0, "a click on the name ticked a box");
         drop(guard);
+
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+fn the_selected_view_names_every_ticked_package() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        fake_packages();
+
+        crate::toggle_select_all();
+        {
+            let mut guard = crate::state::state().lock().unwrap();
+            // Filters that hide every row of the list.
+            guard.kind = crate::state::KindFilter::Dependency;
+            guard.source = Some("snap".to_string());
+            guard.query = "firefox".to_string();
+            crate::state::rebuild(&mut guard);
+        }
+        crate::refresh_table();
+        {
+            let guard = crate::state::state().lock().unwrap();
+            assert_eq!(guard.rows.len(), 0, "the filters hid every row");
+            assert_eq!(guard.checked.len(), 3, "not every box was ticked");
+        }
+
+        crate::toggle_selected_view();
+        {
+            let guard = crate::state::state().lock().unwrap();
+            assert!(guard.selected_view, "the view did not open");
+            assert_eq!(
+                guard.rows.len(),
+                3,
+                "the view hid a ticked package behind another filter"
+            );
+        }
+        // The facets have no say in that view: they are paused.
+        assert_eq!(
+            unsafe { Rwidget_is_enabled(widget_find(window, "sources")) },
+            0,
+            "the sources were not paused"
+        );
+        assert_eq!(
+            unsafe { Rwidget_is_enabled(widget_find(window, "search")) },
+            0,
+            "the search was not paused"
+        );
+        // Ticking every box means nothing while every row is already ticked.
+        assert_eq!(
+            unsafe { Rwidget_is_enabled(widget_find(window, "select_all")) },
+            0,
+            "selecting all was left on in the selected view"
+        );
+
+        // The same switch takes the list back to all packages.
+        crate::toggle_selected_view();
+        {
+            let guard = crate::state::state().lock().unwrap();
+            assert!(!guard.selected_view, "the view did not close");
+            assert_eq!(guard.rows.len(), 0, "the filters did not come back");
+        }
+        assert_eq!(
+            unsafe { Rwidget_is_enabled(widget_find(window, "sources")) },
+            1,
+            "the sources were not given back"
+        );
 
         unsafe { Rwindow_destroy(window) };
     });

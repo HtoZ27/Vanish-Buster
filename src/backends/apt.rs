@@ -200,6 +200,31 @@ impl Backend for AptBackend {
         .with_env("LC_ALL", "C")]
     }
 
+    /// Remove exactly the chosen unused packages.
+    ///
+    /// `autoremove` would take every package that is unused, including the
+    /// ones the user asked to keep. A plain `remove` takes only the names on
+    /// the list; a dependency that becomes unused is left for the next
+    /// cleanup, where the user sees it before it goes.
+    fn cleanup_cmds_for(&self, packages: &[String]) -> Vec<Cmd> {
+        if packages.is_empty() {
+            return Vec::new();
+        }
+        let mut args: Vec<String> = vec![
+            "remove".to_string(),
+            "-y".to_string(),
+            "-o".to_string(),
+            "Dpkg::Options::=--force-confdef".to_string(),
+            "-o".to_string(),
+            "Dpkg::Options::=--force-confold".to_string(),
+            "--".to_string(),
+        ];
+        args.extend(packages.iter().cloned());
+        vec![Cmd::new("apt-get", &args, true)
+            .with_env("DEBIAN_FRONTEND", "noninteractive")
+            .with_env("LC_ALL", "C")]
+    }
+
     /// Ask apt which packages an autoremove would take, without touching the
     /// system.
     fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
@@ -213,7 +238,7 @@ impl Backend for AptBackend {
         let packages = parse_removals(&out);
         Ok(CleanupPlan {
             commands: self
-                .cleanup_cmds()
+                .cleanup_cmds_for(&packages)
                 .iter()
                 .map(|command| command.display_full())
                 .collect(),
@@ -735,5 +760,26 @@ mod tests {
     fn a_simulation_line_names_one_package_once() {
         let out = "Remv git [1:2.43]\nPurg git-man [1:2.43]\nRemv git [1:2.43]\nInst something\n";
         assert_eq!(parse_removals(out), vec!["git", "git-man"]);
+    }
+
+    #[test]
+    fn a_chosen_cleanup_removes_only_the_chosen_packages() {
+        let chosen = vec!["git-man".to_string(), "liberror-perl".to_string()];
+        let commands = AptBackend.cleanup_cmds_for(&chosen);
+        assert_eq!(commands.len(), 1);
+        let command = &commands[0];
+        assert_eq!(command.program, "apt-get");
+        assert!(
+            !command.args.iter().any(|arg| arg == "autoremove"),
+            "the chosen list must not turn into an autoremove: {:?}",
+            command.args
+        );
+        let separator = command
+            .args
+            .iter()
+            .position(|arg| arg == "--")
+            .expect("the names must follow `--`");
+        assert_eq!(&command.args[separator + 1..], &chosen);
+        assert!(AptBackend.cleanup_cmds_for(&[]).is_empty());
     }
 }

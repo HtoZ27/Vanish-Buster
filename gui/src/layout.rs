@@ -51,8 +51,6 @@ pub const WINDOW_XML: &str = r##"
                     <HBox Spacing="2" Slot.VAlign="Center">
                         <Button Name="reload" Text="@toolbar.reload" Style="Flat" Class="quiet"
                                 OnClicked="app.reload" Tooltip="@toolbar.reload.tip" Slot.HAlign="Right"/>
-                        <Button Name="clean" Text="@toolbar.clean" Style="Flat" Class="quiet"
-                                OnClicked="app.clean" Tooltip="@toolbar.clean.tip" Slot.HAlign="Right"/>
                     </HBox>
                     <Separator Orientation="Vertical" Height="20" Slot.VAlign="Center"/>
                     <!-- the look of the window: a circle of two halves opens
@@ -89,11 +87,12 @@ pub const WINDOW_XML: &str = r##"
                             <Checkbox Name="kind_dependency" Text="@kind.filter.dependency" Style="Radio" OnChanged="app.kind"/>
                             <Checkbox Name="kind_essential" Text="@kind.filter.essential" Style="Radio" OnChanged="app.kind"/>
                             <Separator/>
-                            <Checkbox Name="only_checked" Text="@filter.selected" OnChanged="app.only_checked"/>
-                            <Separator/>
                             <Label Class="eyebrow" Text="@filter.maintenance" Slot.Padding="2,0,2,0"/>
                             <Button Name="old_kernels" Text="@action.old_kernels" Style="Flat" Class="quiet"
-                                    OnClicked="app.clean.kernels" Tooltip="@action.old_kernels.tip"
+                                    OnClicked="app.kernels.open" Tooltip="@action.old_kernels.tip"
+                                    Slot.HAlign="Fill"/>
+                            <Button Name="clean_orphans" Text="@action.clean_orphans" Style="Flat" Class="quiet"
+                                    OnClicked="app.orphans.open" Tooltip="@action.clean_orphans.tip"
                                     Slot.HAlign="Fill"/>
                         </VBox>
                     </Border>
@@ -123,6 +122,16 @@ pub const WINDOW_XML: &str = r##"
                         <HBox Spacing="10">
                             <Button Name="select_all" Text="@action.select_all" Style="Flat" Class="quiet"
                                     OnClicked="app.select.all"/>
+                            <!-- The ticked packages are a view of their own,
+                                 not a kind of package. The switch opens it
+                                 and then becomes the way back to all
+                                 packages, so the state of the table is
+                                 always one press away. -->
+                            <Button Name="selected_view" Text="@filter.selected" Style="Flat" Class="quiet"
+                                    OnClicked="app.selected.view" Slot.VAlign="Center"
+                                    Tooltip="@filter.selected.tip"/>
+                            <Label Name="view_note" Class="hint" Text="@filter.paused" Slot.VAlign="Center"
+                                   Visibility="Collapsed"/>
                             <Label Name="sel_count" Class="count" Text="" Slot.VAlign="Center"/>
                             <Spacer Slot.Fill="1"/>
                             <Button Name="clear_checked" Text="@action.clear" Style="Flat" Class="quiet"
@@ -222,6 +231,114 @@ pub const WINDOW_XML: &str = r##"
                 </HBox>
             </Border>
         </VBox>
+
+        <!-- Old kernels: how many of the newest each flavour keeps, and a box
+             on every line so that any kernel the user needs stays -->
+        <Overlay Name="kernels_root" Visibility="Collapsed">
+            <Border Name="kernels_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Border Name="kernels_dialog" Class="dialog" Width="640" Padding="22"
+                    Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
+                <VBox Spacing="12">
+                    <HBox Spacing="12">
+                        <Border Class="badge" Width="46" Height="46">
+                            <Label Class="badge-text" TextSize="19" Text="&#9881;"
+                                   Slot.HAlign="Center" Slot.VAlign="Center"/>
+                        </Border>
+                        <VBox Slot.Fill="1" Spacing="4" Slot.VAlign="Center">
+                            <Label Class="title" TextSize="20" Text="@kernels.title" Wrap="true"/>
+                            <Label Class="row" Text="@kernels.intro" Wrap="true"/>
+                        </VBox>
+                    </HBox>
+                    <!-- Only the list scrolls. The exact sentence and the
+                         commands stay in view: the user must be able to read
+                         what will be removed without hunting for it. -->
+                    <ScrollBox Name="kernels_content" MaxHeight="430">
+                        <VBox Spacing="10">
+                            <Label Name="kernel_note" Class="hint" Text="" Wrap="true"/>
+                            <HBox Spacing="8">
+                                <Label Class="row" Text="@kernels.keep" Slot.VAlign="Center"/>
+                                <SpinBox Name="kernel_keep" Min="0" Max="20" Step="1" Decimals="0"
+                                         Width="92" OnChanged="app.kernels.keep"/>
+                                <Label Class="hint" Text="@kernels.keep.hint" Wrap="true"
+                                       Slot.Fill="1" Slot.VAlign="Center"/>
+                            </HBox>
+                            <VBox Name="kernel_list" Spacing="4"/>
+                            <Label Name="kernel_no" Class="hint" Text="@kernels.no_kernels" Wrap="true"/>
+                        </VBox>
+                    </ScrollBox>
+                    <Separator/>
+                    <Label Class="eyebrow" Text="@kernels.exactly"/>
+                    <Label Name="kernel_summary" Class="row" Text="" Wrap="true"/>
+                    <Button Name="kernel_show_cmd" Text="@confirm.show_command" Style="Flat" Class="quiet"
+                            OnClicked="app.kernels.cmd" Slot.HAlign="Right"/>
+                    <Border Name="kernel_cmd_panel" Class="code" Padding="10" Visibility="Collapsed">
+                        <ScrollBox Name="kernel_cmd_box" MaxHeight="110">
+                            <VBox Spacing="3">
+                                <Label Name="kernel_cmd" Class="path" Text="" Wrap="true"
+                                       Font="monospace" Selectable="true"/>
+                            </VBox>
+                        </ScrollBox>
+                    </Border>
+                    <HBox Spacing="8">
+                        <Label Name="kernel_status" Class="hint" Text="" Wrap="true" Slot.Fill="1"
+                               Slot.VAlign="Center"/>
+                        <Button Name="kernel_cancel" Text="@confirm.cancel" Style="Flat" Class="quiet"
+                                OnClicked="app.kernels.cancel"/>
+                        <Button Name="kernel_ok" Text="@kernels.clean" Style="Primary" Class="danger"
+                                OnClicked="app.kernels.ok" Slot.Padding="18,8,18,8"/>
+                    </HBox>
+                </VBox>
+            </Border>
+        </Overlay>
+
+        <!-- Clean orphans: every package named exactly, with a box on every
+             line so that anything the user needs stays -->
+        <Overlay Name="orphans_root" Visibility="Collapsed">
+            <Border Name="orphans_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Border Name="orphans_dialog" Class="dialog" Width="680" Padding="22"
+                    Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
+                <VBox Spacing="12">
+                    <HBox Spacing="12">
+                        <Border Class="badge" Width="46" Height="46">
+                            <Label Class="badge-text" TextSize="19" Text="&#9881;"
+                                   Slot.HAlign="Center" Slot.VAlign="Center"/>
+                        </Border>
+                        <VBox Slot.Fill="1" Spacing="4" Slot.VAlign="Center">
+                            <Label Class="title" TextSize="20" Text="@orphans.title" Wrap="true"/>
+                            <Label Class="row" Text="@orphans.intro" Wrap="true"/>
+                        </VBox>
+                    </HBox>
+                    <ScrollBox Name="orphans_content" MaxHeight="470">
+                        <VBox Spacing="10">
+                            <Label Name="orphan_note" Class="hint" Text="" Wrap="true"/>
+                            <VBox Name="orphan_list" Spacing="4"/>
+                            <Label Name="orphan_no" Class="hint" Text="@orphans.no_orphans" Wrap="true"/>
+                        </VBox>
+                    </ScrollBox>
+                    <Separator/>
+                    <Label Class="eyebrow" Text="@orphans.exactly"/>
+                    <Label Name="orphan_summary" Class="row" Text="" Wrap="true"/>
+                    <Button Name="orphan_show_cmd" Text="@confirm.show_command" Style="Flat" Class="quiet"
+                            OnClicked="app.orphans.cmd" Slot.HAlign="Right"/>
+                    <Border Name="orphan_cmd_panel" Class="code" Padding="10" Visibility="Collapsed">
+                        <ScrollBox Name="orphan_cmd_box" MaxHeight="110">
+                            <VBox Spacing="3">
+                                <Label Name="orphan_cmd" Class="path" Text="" Wrap="true"
+                                       Font="monospace" Selectable="true"/>
+                            </VBox>
+                        </ScrollBox>
+                    </Border>
+                    <HBox Spacing="8">
+                        <Label Name="orphan_status" Class="hint" Text="" Wrap="true" Slot.Fill="1"
+                               Slot.VAlign="Center"/>
+                        <Button Name="orphan_cancel" Text="@confirm.cancel" Style="Flat" Class="quiet"
+                                OnClicked="app.orphans.cancel"/>
+                        <Button Name="orphan_ok" Text="@orphans.clean" Style="Primary" Class="danger"
+                                OnClicked="app.orphans.ok" Slot.Padding="18,8,18,8"/>
+                    </HBox>
+                </VBox>
+            </Border>
+        </Overlay>
 
         <!-- the question before removing anything -->
         <Overlay Name="confirm_root" Visibility="Collapsed">

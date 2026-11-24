@@ -907,8 +907,20 @@ fn cmd_clean(args: &Args) -> Result<i32, String> {
                 continue;
             }
         }
+        let commands = backend.cleanup_cmds_for(&target.packages);
+        if commands.is_empty() && !target.packages.is_empty() {
+            let changed = ui::tr(
+                "this package manager cannot remove only the chosen packages",
+                "مدير الحزم هذا لا يستطيع إزالة الحزم المختارة وحدها",
+            );
+            ui::err(&format!("{}: {changed}", backend.label()));
+            let _ = crate::history::log("clean", backend.id(), &logged, "failed", changed);
+            results.push((backend.id().to_string(), false, changed.to_string()));
+            failed = true;
+            continue;
+        }
         let mut detail = String::new();
-        for command in backend.cleanup_cmds() {
+        for command in commands {
             // The command line of a json caller must stay one document: the
             // output of the package manager is collected, never inherited.
             let outcome = if args.opts.json {

@@ -242,6 +242,49 @@ impl Backend for FlatpakBackend {
         cmds
     }
 
+    /// Remove exactly the chosen unused runtimes.
+    ///
+    /// The plan writes each runtime as `reference (scope)`, because the same
+    /// runtime can be installed for the system and for the user. The chosen
+    /// references are removed in one command for each scope, so that a
+    /// runtime the user kept is not touched.
+    fn cleanup_cmds_for(&self, packages: &[String]) -> Vec<Cmd> {
+        let mut system: Vec<String> = Vec::new();
+        let mut user: Vec<String> = Vec::new();
+        for entry in packages {
+            let Some((reference, scope)) = split_flatpak_package(entry) else {
+                continue;
+            };
+            match scope {
+                "system" => system.push(reference.to_string()),
+                "user" => user.push(reference.to_string()),
+                _ => {}
+            }
+        }
+        let mut cmds = Vec::new();
+        if !system.is_empty() {
+            let mut args = vec![
+                "uninstall".to_string(),
+                "-y".to_string(),
+                "--noninteractive".to_string(),
+                "--system".to_string(),
+            ];
+            args.extend(system);
+            cmds.push(Cmd::new("flatpak", &args, true));
+        }
+        if !user.is_empty() {
+            let mut args = vec![
+                "uninstall".to_string(),
+                "-y".to_string(),
+                "--noninteractive".to_string(),
+                "--user".to_string(),
+            ];
+            args.extend(user);
+            cmds.push(Cmd::new("flatpak", &args, false));
+        }
+        cmds
+    }
+
     /// The runtimes no installed application of the same scope names.
     ///
     /// A runtime can depend on another runtime, and flatpak knows that
@@ -288,7 +331,7 @@ impl Backend for FlatpakBackend {
         }
         Ok(CleanupPlan {
             commands: self
-                .cleanup_cmds()
+                .cleanup_cmds_for(&packages)
                 .iter()
                 .map(|command| command.display_full())
                 .collect(),
@@ -347,6 +390,17 @@ fn size_kb(text: &str) -> u64 {
         _ => 0.0,
     };
     (bytes / 1024.0).round() as u64
+}
+
+/// Split the `reference (scope)` line that [`CleanupPlan`] shows.
+fn split_flatpak_package(entry: &str) -> Option<(&str, &str)> {
+    let entry = entry.trim();
+    let (reference, scope) = entry.rsplit_once(" (")?;
+    let scope = scope.strip_suffix(')')?;
+    if reference.is_empty() || scope.is_empty() {
+        return None;
+    }
+    Some((reference, scope))
 }
 
 #[cfg(test)]
@@ -438,5 +492,46 @@ mod tests {
 
         assert!(preview.affected.is_empty());
         assert_eq!(preview.cleanup.len(), 1);
+    }
+
+    #[test]
+    fn a_chosen_cleanup_names_the_runtime_and_its_scope() {
+        let chosen = vec![
+            "org.freedesktop.Platform/x86_64/24.08 (system)".to_string(),
+            "org.example.Runtime/x86_64/1.0 (user)".to_string(),
+            "org.example.Kept/x86_64/1.0 (user)".to_string(),
+        ];
+        let commands = FlatpakBackend.cleanup_cmds_for(&chosen[..2]);
+        assert_eq!(commands.len(), 2);
+
+        assert!(commands[0].args.contains(&"--system".to_string()));
+        assert!(commands[0]
+            .args
+            .contains(&"org.freedesktop.Platform/x86_64/24.08".to_string()));
+        assert!(!commands[0]
+            .args
+            .contains(&"org.example.Kept/x86_64/1.0".to_string()));
+
+        assert!(commands[1].args.contains(&"--user".to_string()));
+        assert!(commands[1]
+            .args
+            .contains(&"org.example.Runtime/x86_64/1.0".to_string()));
+        assert!(!commands.iter().any(|cmd| cmd
+            .args
+            .iter()
+            .any(|arg| arg == "org.example.Kept/x86_64/1.0")));
+    }
+
+    #[test]
+    fn a_scope_is_read_from_the_end_of_the_line() {
+        assert_eq!(
+            split_flatpak_package("org.example.App/x86_64/1.0 (system)"),
+            Some(("org.example.App/x86_64/1.0", "system"))
+        );
+        assert_eq!(split_flatpak_package("no scope"), None);
+        assert_eq!(
+            split_flatpak_package("org.example.App (unknown)"),
+            Some(("org.example.App", "unknown"))
+        );
     }
 }

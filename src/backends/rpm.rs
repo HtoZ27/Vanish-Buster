@@ -363,6 +363,16 @@ impl Backend for DnfBackend {
         vec![Cmd::new("dnf", &["autoremove", "-y"], true)]
     }
 
+    /// Remove exactly the chosen unneeded packages.
+    fn cleanup_cmds_for(&self, packages: &[String]) -> Vec<Cmd> {
+        if packages.is_empty() {
+            return Vec::new();
+        }
+        let mut args: Vec<String> = vec!["remove".to_string(), "-y".to_string(), "--".to_string()];
+        args.extend(packages.iter().cloned());
+        vec![Cmd::new("dnf", &args, true)]
+    }
+
     /// The packages dnf calls unneeded, which are what its autoremove takes.
     fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
         let out = capture_timeout_env(
@@ -387,7 +397,7 @@ impl Backend for DnfBackend {
         }
         Ok(CleanupPlan {
             commands: self
-                .cleanup_cmds()
+                .cleanup_cmds_for(&packages)
                 .iter()
                 .map(|command| command.display_full())
                 .collect(),
@@ -469,5 +479,22 @@ Transaction Summary:
             vec!["cowsay", "perl-Getopt-Long", "perl-File-Find"]
         );
         assert_eq!(plan.cleanup, vec!["perl-File-Find"]);
+    }
+
+    #[test]
+    fn a_chosen_dnf_cleanup_names_only_the_chosen_packages() {
+        let chosen = vec!["perl-File-Find".to_string(), "perl-Getopt-Long".to_string()];
+        let commands = DnfBackend.cleanup_cmds_for(&chosen);
+        assert_eq!(commands.len(), 1);
+        assert_eq!(commands[0].program, "dnf");
+        assert!(
+            !commands[0].args.iter().any(|arg| arg == "autoremove"),
+            "a chosen list must not become an autoremove"
+        );
+        assert_eq!(
+            &commands[0].args[commands[0].args.len() - 3..],
+            &["--", "perl-File-Find", "perl-Getopt-Long"]
+        );
+        assert!(DnfBackend.cleanup_cmds_for(&[]).is_empty());
     }
 }

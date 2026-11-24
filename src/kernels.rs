@@ -229,33 +229,131 @@ pub fn known_kernel(name: &str) -> Option<bool> {
     None
 }
 
+/// One old kernel, with every package that belongs to it.
+///
+/// The image, its headers and its modules are one thing to the person who
+/// chooses what to keep: a kernel is removed as a whole, or it stays as a
+/// whole. The packages are kept together so that the interface can show one
+/// line for each kernel and still name every package that will go.
+#[derive(Clone, Debug)]
+pub struct KernelGroup {
+    /// The version the packages share, such as `6.14.0-37`.
+    pub version: String,
+    /// What the kernel is made for, such as `generic`.
+    pub flavor: String,
+    /// The packages of this kernel: the image, the headers and the modules.
+    pub packages: Vec<Package>,
+    /// The disk space of the packages, in KiB.
+    pub size_kb: u64,
+}
+
+impl KernelGroup {
+    /// The name of the kernel as a person reads it: `6.14.0-37-generic`.
+    pub fn release(&self) -> String {
+        format!("{}-{}", self.version, self.flavor)
+    }
+}
+
+/// The old kernels of the machine, one group for each version and flavour.
+///
+/// The newest kernel of every flavour and the running kernel are never in the
+/// list. The groups are sorted newest first, so that a count of kernels to
+/// keep always keeps the newest ones.
+///
+/// Only the backends that can tell the kernels apart take part: Debian and
+/// Ubuntu today. A package the program knows nothing about is never old.
+pub fn old_kernel_groups(packages: &[Package]) -> Vec<KernelGroup> {
+    let release = running_release();
+    let Some(running) = id_from_versioned(&release) else {
+        return Vec::new();
+    };
+    groups_for(packages, &running)
+}
+
+/// The old kernels for a known running kernel.
+///
+/// The running kernel is a parameter so that the tests can describe a machine
+/// without reading the kernel of the machine that runs them.
+fn groups_for(packages: &[Package], running: &KernelId) -> Vec<KernelGroup> {
+    let needed = needed(packages, running);
+    let mut groups: Vec<KernelGroup> = Vec::new();
+    for package in packages {
+        if package.backend != "apt" || package.is_protected() {
+            continue;
+        }
+        let Some(id) = kernel_id(&package.name) else {
+            continue;
+        };
+        if needed.contains(&id) {
+            continue;
+        }
+        if let Some(group) = groups
+            .iter_mut()
+            .find(|group| group.version == id.version && group.flavor == id.flavor)
+        {
+            group.size_kb += package.size_kb;
+            group.packages.push(package.clone());
+        } else {
+            groups.push(KernelGroup {
+                version: id.version,
+                flavor: id.flavor,
+                packages: vec![package.clone()],
+                size_kb: package.size_kb,
+            });
+        }
+    }
+    groups.sort_by(|left, right| {
+        compare_versions(&right.version, &left.version).then_with(|| left.flavor.cmp(&right.flavor))
+    });
+    for group in &mut groups {
+        group
+            .packages
+            .sort_by(|left, right| left.name.cmp(&right.name));
+    }
+    groups
+}
+
+/// The packages of the groups that are not among the newest `keep`.
+///
+/// The groups must be sorted newest first, as [`old_kernel_groups`] returns
+/// them. `keep` larger than the list keeps everything.
+pub fn kept_newest(groups: &[KernelGroup], keep: usize) -> Vec<Package> {
+    groups
+        .iter()
+        .skip(keep)
+        .flat_map(|group| group.packages.iter().cloned())
+        .collect()
+}
+
+/// Which groups to keep when the newest `keep` of each flavour stay.
+///
+/// The groups must be sorted newest first, as [`old_kernel_groups`] returns
+/// them. The answer has one flag for every group: true means that the group
+/// is kept. A `keep` larger than the list keeps everything.
+pub fn kept_per_flavour(groups: &[KernelGroup], keep: usize) -> Vec<bool> {
+    groups
+        .iter()
+        .enumerate()
+        .map(|(index, group)| {
+            groups[..index]
+                .iter()
+                .filter(|seen| seen.flavor == group.flavor)
+                .count()
+                < keep
+        })
+        .collect()
+}
+
 /// The old kernels of the machine, ready to be removed.
 ///
 /// Every package of an old version comes back: the image, its headers and
 /// its modules, so that the disk space of the whole kernel is won back and
 /// no piece of it stays behind.
-///
-/// Only the backends that can tell the kernels apart take part: Debian and
-/// Ubuntu today. A package the program knows nothing about is never old.
 pub fn old_packages(packages: &[Package]) -> Vec<Package> {
-    let release = running_release();
-    let Some(running) = id_from_versioned(&release) else {
-        return Vec::new();
-    };
-    let needed = needed(packages, &running);
-    let mut old: Vec<Package> = packages
-        .iter()
-        .filter(|package| package.backend == "apt")
-        .filter(|package| !package.is_protected())
-        .filter(|package| {
-            kernel_id(&package.name)
-                .map(|id| !needed.contains(&id))
-                .unwrap_or(false)
-        })
-        .cloned()
-        .collect();
-    old.sort_by(|a, b| a.name.cmp(&b.name));
-    old
+    old_kernel_groups(packages)
+        .into_iter()
+        .flat_map(|group| group.packages)
+        .collect()
 }
 
 /// The space the old kernels take, in KiB.
@@ -314,5 +412,88 @@ mod tests {
         assert!(compare_versions("6.14.0-37", "7.0.0-28").is_lt());
         assert!(compare_versions("7.0.0-38", "7.0.0-31").is_gt());
         assert!(compare_versions("6.8.0-45", "6.8.0-45").is_eq());
+    }
+
+    fn sized(name: &str, size_kb: u64) -> Package {
+        let mut package = package(name);
+        package.size_kb = size_kb;
+        package
+    }
+
+    #[test]
+    fn every_package_of_a_kernel_is_one_group() {
+        let packages = vec![
+            sized("linux-image-6.14.0-37-generic", 100),
+            sized("linux-headers-6.14.0-37-generic", 10),
+            sized("linux-image-7.0.0-28-generic", 200),
+            sized("linux-headers-7.0.0-28-generic", 20),
+            sized("linux-image-7.0.0-31-generic", 300),
+            sized("linux-image-7.0.0-38-generic", 400),
+            sized("linux-image-generic-hwe-24.04", 1),
+        ];
+        let running = id_from_versioned("7.0.0-31-generic").unwrap();
+        let groups = groups_for(&packages, &running);
+
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0].release(), "7.0.0-28-generic");
+        assert_eq!(groups[0].size_kb, 220);
+        assert_eq!(groups[0].packages.len(), 2);
+        assert_eq!(groups[1].release(), "6.14.0-37-generic");
+        assert_eq!(groups[1].size_kb, 110);
+        assert_eq!(groups[1].packages.len(), 2);
+    }
+
+    #[test]
+    fn the_newest_of_every_flavour_is_kept() {
+        let packages = vec![
+            sized("linux-image-6.14.0-37-generic", 100),
+            sized("linux-image-7.0.0-28-generic", 200),
+            sized("linux-image-7.0.0-31-generic", 300),
+            sized("linux-image-7.0.0-38-generic", 400),
+            sized("linux-image-7.0.0-28-azure", 500),
+            sized("linux-image-7.0.0-31-azure", 600),
+            sized("linux-image-7.0.0-38-azure", 700),
+        ];
+        let running = id_from_versioned("7.0.0-38-generic").unwrap();
+        let groups = groups_for(&packages, &running);
+        // newest first: 31 azure, 31 generic, 28 azure, 28 generic, 37 generic
+        let kept = kept_per_flavour(&groups, 1);
+        let kept_releases: Vec<String> = groups
+            .iter()
+            .zip(kept.iter())
+            .filter(|(_, keep)| **keep)
+            .map(|(group, _)| group.release())
+            .collect();
+        assert_eq!(
+            kept_releases,
+            vec!["7.0.0-31-azure".to_string(), "7.0.0-31-generic".to_string()],
+            "the newest old kernel of each flavour must stay"
+        );
+        assert!(kept_per_flavour(&groups, 0).iter().all(|keep| !keep));
+        assert!(kept_per_flavour(&groups, 9).iter().all(|keep| *keep));
+    }
+
+    #[test]
+    fn keeping_the_newest_kernels_leaves_the_older_ones() {
+        let packages = vec![
+            sized("linux-image-6.14.0-37-generic", 100),
+            sized("linux-headers-6.14.0-37-generic", 10),
+            sized("linux-image-7.0.0-28-generic", 200),
+            sized("linux-headers-7.0.0-28-generic", 20),
+            sized("linux-image-7.0.0-31-generic", 300),
+            sized("linux-image-7.0.0-38-generic", 400),
+        ];
+        let running = id_from_versioned("7.0.0-31-generic").unwrap();
+        let groups = groups_for(&packages, &running);
+
+        let kept = kept_newest(&groups, 1);
+        assert_eq!(kept.len(), 2);
+        assert!(kept
+            .iter()
+            .all(|package| package.name.contains("6.14.0-37")));
+
+        let all = kept_newest(&groups, 0);
+        assert_eq!(all.len(), 4);
+        assert!(kept_newest(&groups, 9).is_empty());
     }
 }
