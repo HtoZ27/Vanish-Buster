@@ -339,8 +339,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "orphans.possible",
-        en: "A folder marked ? is only a guess: a cache folder alone does not prove which application owns it.",
-        ar: "المجلد المعلَّم بـ؟ مجرد تخمين: مجلد الذاكرة المؤقتة وحده لا يثبت أي تطبيق يملكه.",
+        en: "An item marked ? is never ticked by itself: it may still hold data that you need.",
+        ar: "العنصر المعلَّم بـ؟ لا يُحدَّد تلقائيًا: قد يحتوي على بيانات تحتاجها.",
     },
     Entry {
         key: "orphans.no_orphans",

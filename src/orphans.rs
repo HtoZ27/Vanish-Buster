@@ -3,8 +3,10 @@
 //! A package manager removes the files it owns, and a Flatpak removes the
 //! sandbox it made. What stays is the configuration, the data and the cache
 //! that the program wrote in the home of the user: `~/.config/name`,
-//! `~/.local/share/name`, `~/.cache/name`. When the program is gone those
-//! folders stay for ever, because no package owns them.
+//! `~/.local/share/name`, `~/.cache/name`, the private home of a Flatpak
+//! application in `~/.var/app/id`, and the data of a snap in `~/snap/name`.
+//! When the program is gone those folders stay for ever, because no package
+//! owns them.
 //!
 //! The scan is deliberately conservative. It names a folder only when **no
 //! installed application claims the name**: the names of the packages, of the
@@ -67,6 +69,7 @@ impl Installed {
         for package in packages {
             installed.add_package(package);
         }
+        installed.add_flatpak_installations();
         installed.add_desktop_entries();
         installed.add_programs();
         installed.add_portable_apps();
@@ -178,6 +181,13 @@ impl Installed {
         if let Some(name) = trim_known_suffix(raw) {
             self.insert(&name);
         }
+        // A package named with its architecture keeps the folder of its
+        // plain name: `libkf5activities5:amd64` owns `libkf5activities5`.
+        if let Some((name, architecture)) = raw.rsplit_once(':') {
+            if looks_like_architecture(architecture) {
+                self.insert(name);
+            }
+        }
         // A Flatpak names its application with the vendor in front:
         // `org.gnome.Nautilus` keeps its data in `~/.config/nautilus`, and
         // `org.azahar_emu.Azahar` in `~/.config/azahar-emu`. Every part is
@@ -205,6 +215,34 @@ impl Installed {
             .and_then(|name| name.to_str())
         {
             self.add_name(name);
+        }
+    }
+
+    /// The Flatpak applications that are installed on disk.
+    ///
+    /// The command of Flatpak may be missing while its applications stay,
+    /// and its list can fail; the folders of the installations are the
+    /// ground truth of which application ID is installed, so the private
+    /// home of a Flatpak in `~/.var/app` is never offered while its
+    /// application is still there.
+    fn add_flatpak_installations(&mut self) {
+        let mut directories = vec![PathBuf::from("/var/lib/flatpak/app")];
+        if let Some(data) = data_root() {
+            directories.push(data.join("flatpak/app"));
+        }
+        for directory in directories {
+            let Ok(entries) = fs::read_dir(&directory) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+                    continue;
+                };
+                if name.starts_with('.') || !entry.path().is_dir() {
+                    continue;
+                }
+                self.add_name(&name);
+            }
         }
     }
 
@@ -365,7 +403,26 @@ pub fn roots() -> Vec<PathBuf> {
             roots.push(path);
         }
     }
+    // The private home of a Flatpak application. Its name is the application
+    // ID, so ownership is exact: an installed Flatpak claims it, and the
+    // folder of an application that is gone is left behind like the others.
+    let sandboxes = home.join(".var/app");
+    if sandboxes.is_dir() && !roots.contains(&sandboxes) {
+        roots.push(sandboxes);
+    }
+    // Snap keeps the data of every snap in a folder under `~/snap`, and
+    // `snap remove` without `--purge` leaves that folder behind.
+    let snap = home.join("snap");
+    if snap.is_dir() && !roots.contains(&snap) {
+        roots.push(snap);
+    }
     roots
+}
+
+/// The folder of the data of the user, whether it exists or not.
+fn data_root() -> Option<PathBuf> {
+    let home = home()?;
+    Some(xdg_root("XDG_DATA_HOME", home.join(".local/share")))
 }
 
 /// The folder of the cache, whether it exists or not.
@@ -386,18 +443,25 @@ struct Candidate {
     path: PathBuf,
     name: String,
     cache: bool,
+    /// A private home of a Flatpak application (`~/.var/app/<id>`) or the
+    /// data folder of a snap (`~/snap/<name>`).
+    guarded: bool,
 }
 
-/// Scan the three folders of the home.
+/// Scan the folders of the home that no package manager owns.
 pub fn scan(packages: &[Package]) -> Scan {
     let installed = Installed::new(packages);
     let cache = cache_root();
+    let sandboxes = home().map(|home| home.join(".var/app"));
+    let snap = home().map(|home| home.join("snap"));
     let mut scan = Scan::default();
     let mut candidates: Vec<Candidate> = Vec::new();
     let mut data_names: HashSet<String> = HashSet::new();
 
     for root in roots() {
         let is_cache = cache.as_deref() == Some(root.as_path());
+        let guarded =
+            sandboxes.as_deref() == Some(root.as_path()) || snap.as_deref() == Some(root.as_path());
         let entries = match fs::read_dir(&root) {
             Ok(entries) => entries,
             Err(error) => {
@@ -422,13 +486,17 @@ pub fn scan(packages: &[Package]) -> Scan {
                 continue;
             }
             let name = name.to_string();
-            if !is_cache {
+            // Only the configuration and the data prove that a cache folder
+            // belongs to an application. A leftover sandbox or snap folder
+            // proves nothing while its application is gone.
+            if !is_cache && !guarded {
                 data_names.insert(normalize(&name));
             }
             candidates.push(Candidate {
                 path,
                 name,
                 cache: is_cache,
+                guarded,
             });
         }
     }
@@ -439,10 +507,14 @@ pub fn scan(packages: &[Package]) -> Scan {
         }
         // A cache folder with a folder of the same name among the
         // configuration or the data is a folder of an application; a cache
-        // folder alone can be a work folder, and is only a guess.
-        let possible = candidate.cache
-            && !data_names.contains(&normalize(&candidate.name))
-            && !known_cache_app(&candidate.name);
+        // folder alone can be a work folder, and is only a guess. The private
+        // home of a Flatpak and the data of a snap can hold the saves and the
+        // profile of an application: they are shown, but never ticked by
+        // themselves, so a second look is needed before they go to the trash.
+        let possible = candidate.guarded
+            || (candidate.cache
+                && !data_names.contains(&normalize(&candidate.name))
+                && !known_cache_app(&candidate.name));
         let size_kb = dir_size_kb(&candidate.path);
         scan.leftovers.push(Leftover {
             app: pretty_name(&candidate.name),
@@ -834,6 +906,26 @@ fn is_appimage(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// True when the word after a colon is the architecture of a package.
+fn looks_like_architecture(word: &str) -> bool {
+    matches!(
+        word.to_ascii_lowercase().as_str(),
+        "all"
+            | "amd64"
+            | "arm64"
+            | "armel"
+            | "armhf"
+            | "aarch64"
+            | "i386"
+            | "i686"
+            | "noarch"
+            | "ppc64le"
+            | "riscv64"
+            | "s390x"
+            | "x86_64"
+    )
+}
+
 /// True when the part of a dotted name is the vendor, not the application.
 fn vendor(part: &str) -> bool {
     matches!(
@@ -1190,6 +1282,28 @@ mod tests {
         assert!(found.contains(&"hydra".to_string()));
         assert!(!found.contains(&"linux".to_string()));
         assert!(!found.contains(&"amd64".to_string()));
+    }
+
+    /// A package named with its architecture keeps the folder of its plain
+    /// name, and a colon that is not an architecture changes nothing.
+    #[test]
+    fn a_package_with_an_architecture_claims_the_plain_folder() {
+        let installed = installed(&["libkf5activities5:amd64", "foo:bar"]);
+        assert!(installed.claims("libkf5activities5"));
+        assert!(installed.claims("libkf5activities5:amd64"));
+        assert!(!installed.claims("libkf5activities5:i386"));
+        assert!(!installed.claims("foo"));
+        assert!(installed.claims("foo:bar"));
+    }
+
+    /// A Flatpak keeps its private home in `~/.var/app`, under its exact
+    /// application ID, and keeps the folders named after it as well.
+    #[test]
+    fn a_flatpak_keeps_its_private_home() {
+        let installed = installed(&["net.lutris.Lutris"]);
+        assert!(installed.claims("net.lutris.Lutris"));
+        assert!(installed.claims("lutris"));
+        assert!(!installed.claims("net.lutris.Lutris.old"));
     }
 
     /// The folder of the program itself is never offered.
