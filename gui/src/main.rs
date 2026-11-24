@@ -250,12 +250,12 @@ fn main() -> ExitCode {
     // the look is laid once over it, with its color of the window. The
     // program opens on the look of the last run, or on the dark glass of
     // Raven, the look of the program.
-    let opening_look = saved
+    let opening = saved
         .look
         .as_deref()
-        .and_then(theme::look_for_key)
-        .unwrap_or(R_LOOK_RAVEN_GLASS_DARK);
-    theme::use_look(opening_look, state::ui().window);
+        .and_then(theme::entry_for_key)
+        .unwrap_or(&theme::LOOKS[2]);
+    theme::use_theme(opening, state::ui().window);
     start_stats_sampler(state::ui().window);
 
     // The package managers of this machine.
@@ -2892,9 +2892,10 @@ fn build_theme_menu() -> ThemeMenuData {
     let mut items = Vec::new();
     let mut swatches = Vec::new();
     for (i, entry) in theme::LOOKS.iter().enumerate() {
-        // Two pauses in the list: after the own looks of Raven (the first
-        // four), and after the high contrast (the first six).
-        if i == 4 || i == 6 {
+        // Three pauses in the list: after the own looks of Raven (the first
+        // four), after the high contrast (the first six), and before the
+        // three wallpapers (the last three).
+        if i == 4 || i == 6 || i == 8 {
             unsafe { Rmenu_add_separator(menu) };
         }
         let name = cstr("");
@@ -2973,7 +2974,7 @@ fn swatch_texture(colors: [u32; 2]) -> Rid {
 /// One look was chosen: our theme is laid over it.
 unsafe extern "C" fn theme_menu_clicked(_item: Rid, user_data: *mut c_void) {
     if let Some(entry) = theme::LOOKS.get(user_data as usize) {
-        theme::use_look(entry.look, state::ui().window);
+        theme::use_theme(entry, state::ui().window);
         settings::set_look(entry.key);
     }
 }
@@ -2989,12 +2990,12 @@ fn refresh_theme_menu(data: &ThemeMenuData) {
     let name = unsafe { text(Rtheme_get_name()) };
     let name = cstr(&name);
     unsafe { Rwidget_set_theme(data.menu, name.as_ptr()) };
-    let look = unsafe { Rlook_get() };
+    let current = theme::current_key();
     for (item, entry) in data.items.iter().zip(theme::LOOKS) {
         let name = cstr(i18n::get(entry.key));
         unsafe {
             Rmenu_item_set_text(*item, name.as_ptr());
-            Rmenu_item_set_checked(*item, if look == entry.look { 1 } else { 0 });
+            Rmenu_item_set_checked(*item, if current == entry.key { 1 } else { 0 });
         }
     }
 }

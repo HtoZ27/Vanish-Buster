@@ -57,6 +57,7 @@
 // ---------------------------------------------------------------------------
 
 use std::os::raw::c_char;
+use std::sync::Mutex;
 
 use raven::{
     cstr, text, RLook, Rid, Rlook_get, Rlook_set, Rtheme_get_color, Rtheme_load_from_memory,
@@ -66,6 +67,99 @@ use raven::{
     R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT, R_LOOK_RAVEN_LIGHT,
 };
 
+/// The palette of one of the wallpaper themes.
+///
+/// The three wallpapers in the picture share one shape: a dark field with
+/// a few wide strokes of one colour. Raven makes such a wallpaper from a
+/// base and up to five colours of light, so the field and its light stay
+/// in the program, with no picture file beside the binary.
+pub struct ThemeColors {
+    pub wallpaper: &'static str,
+    pub window: &'static str,
+    pub panel: &'static str,
+    pub border: &'static str,
+    pub input: &'static str,
+    pub control: &'static str,
+    pub control_hover: &'static str,
+    pub control_press: &'static str,
+    pub mid: &'static str,
+    pub accent: &'static str,
+    pub accent_hover: &'static str,
+    pub accent_press: &'static str,
+    pub accent_text: &'static str,
+}
+
+/// The blue wallpaper: a deep navy field with electric blue strokes.
+const BLUE: ThemeColors = ThemeColors {
+    wallpaper: "#070F1E,#0B2C55,#0066CC,#00A8FF,#08335F,#001F3F",
+    window: "#0A1526",
+    panel: "#101F33",
+    border: "#1E3450",
+    input: "#0C1A2B",
+    control: "#15263C",
+    control_hover: "#1B3250",
+    control_press: "#244064",
+    mid: "#1A2D46",
+    accent: "#2E9BFF",
+    accent_hover: "#49AEFF",
+    accent_press: "#1E7FD6",
+    accent_text: "#04121F",
+};
+
+/// The violet wallpaper: near black with magenta and purple light.
+const VIOLET: ThemeColors = ThemeColors {
+    wallpaper: "#0A0410,#2A0A3A,#8B1A6B,#FF2D95,#4A1050,#12061E",
+    window: "#0D0614",
+    panel: "#180B22",
+    border: "#2C1340",
+    input: "#110718",
+    control: "#1E0C2B",
+    control_hover: "#2A103A",
+    control_press: "#3A1650",
+    mid: "#240F32",
+    accent: "#FF3D9A",
+    accent_hover: "#FF5CAE",
+    accent_press: "#D9227E",
+    accent_text: "#1A0410",
+};
+
+/// The teal wallpaper: green-black with thin cyan-green light.
+const TEAL: ThemeColors = ThemeColors {
+    wallpaper: "#021414,#063A38,#00BFA5,#00E6C3,#0A2A2A,#A8FFF0",
+    window: "#04191A",
+    panel: "#09292A",
+    border: "#144344",
+    input: "#052122",
+    control: "#0B3031",
+    control_hover: "#104140",
+    control_press: "#17514F",
+    mid: "#0D3334",
+    accent: "#00D9B8",
+    accent_hover: "#1AE7C9",
+    accent_press: "#00B59A",
+    accent_text: "#001A16",
+};
+
+/// The palette one theme lays over the look of Raven.
+pub enum ThemeVariant {
+    /// The design of the program: the green of Raven.
+    Default,
+    Blue,
+    Violet,
+    Teal,
+}
+
+impl ThemeVariant {
+    fn colors(&self) -> Option<&'static ThemeColors> {
+        match self {
+            Self::Default => None,
+            Self::Blue => Some(&BLUE),
+            Self::Violet => Some(&VIOLET),
+            Self::Teal => Some(&TEAL),
+        }
+    }
+}
+
 /// One theme of the ones Raven carries, for the list of themes.
 pub struct LookEntry {
     /// The tag of the look, the one Rlook_set takes.
@@ -74,6 +168,9 @@ pub struct LookEntry {
     pub key: &'static str,
     /// The colors of its swatch in the menu: the window and the accent.
     pub swatch: [u32; 2],
+    /// The palette laid over the look: the wallpaper themes share the
+    /// glass of Raven but differ in colour and in what floats behind it.
+    pub variant: ThemeVariant,
 }
 
 /// The themes Raven carries, in the order of the list of themes.
@@ -93,50 +190,91 @@ pub const LOOKS: &[LookEntry] = &[
         look: R_LOOK_RAVEN_DARK,
         key: "theme.raven.dark",
         swatch: [0x121821, 0x27B764],
+        variant: ThemeVariant::Default,
     },
     LookEntry {
         look: R_LOOK_RAVEN_LIGHT,
         key: "theme.raven.light",
         swatch: [0xE9EDF2, 0x1E9E52],
+        variant: ThemeVariant::Default,
     },
     LookEntry {
         look: R_LOOK_RAVEN_GLASS_DARK,
         key: "theme.raven.glass.dark",
         swatch: [0x0E1420, 0x27B764],
+        variant: ThemeVariant::Default,
     },
     LookEntry {
         look: R_LOOK_RAVEN_GLASS_LIGHT,
         key: "theme.raven.glass.light",
         swatch: [0xEAF0F7, 0x1E9E52],
+        variant: ThemeVariant::Default,
     },
     LookEntry {
         look: R_LOOK_RAVEN_HIGH_CONTRAST_DARK,
         key: "theme.raven.high_contrast.dark",
         swatch: [0x000000, 0xFFFF00],
+        variant: ThemeVariant::Default,
     },
     LookEntry {
         look: R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT,
         key: "theme.raven.high_contrast.light",
         swatch: [0xFFFFFF, 0x0000CC],
+        variant: ThemeVariant::Default,
     },
     LookEntry {
         look: R_LOOK_NATIVE_DARK,
         key: "theme.system.dark",
         swatch: [0x222226, 0x3584E4],
+        variant: ThemeVariant::Default,
     },
     LookEntry {
         look: R_LOOK_NATIVE_LIGHT,
         key: "theme.system.light",
         swatch: [0xF3F3F3, 0x3584E4],
+        variant: ThemeVariant::Default,
+    },
+    // The three wallpapers: the same glass of Raven under three fields of
+    // light. They are named apart, not three copies of the green look.
+    LookEntry {
+        look: R_LOOK_RAVEN_GLASS_DARK,
+        key: "theme.wallpaper.blue",
+        swatch: [0x0A1526, 0x2E9BFF],
+        variant: ThemeVariant::Blue,
+    },
+    LookEntry {
+        look: R_LOOK_RAVEN_GLASS_DARK,
+        key: "theme.wallpaper.violet",
+        swatch: [0x0D0614, 0xFF3D9A],
+        variant: ThemeVariant::Violet,
+    },
+    LookEntry {
+        look: R_LOOK_RAVEN_GLASS_DARK,
+        key: "theme.wallpaper.teal",
+        swatch: [0x04191A, 0x00D9B8],
+        variant: ThemeVariant::Teal,
     },
 ];
 
-/// The look a saved key names, when the key is one of the list.
-pub fn look_for_key(key: &str) -> Option<RLook> {
-    LOOKS
-        .iter()
-        .find(|entry| entry.key == key)
-        .map(|entry| entry.look)
+/// The theme a saved key names, when the key is one of the list.
+pub fn entry_for_key(key: &str) -> Option<&'static LookEntry> {
+    LOOKS.iter().find(|entry| entry.key == key)
+}
+
+/// The key of the theme in use. The menu checks its own entry by this key:
+/// the three wallpapers share one look, so the look alone cannot tell them
+/// apart.
+static CURRENT_KEY: Mutex<&'static str> = Mutex::new("theme.raven.glass.dark");
+
+/// The key of the theme that is on the window now.
+pub fn current_key() -> &'static str {
+    *CURRENT_KEY.lock().unwrap()
+}
+
+/// Lay one theme of the list over one look of Raven.
+pub fn use_theme(entry: &LookEntry, window: Rid) {
+    *CURRENT_KEY.lock().unwrap() = entry.key;
+    use_look_variant(entry.look, &entry.variant, window);
 }
 
 /// True when a look takes our whole design over it: the four own looks of
@@ -454,7 +592,7 @@ const COMMON: &str = r##"
 /// program opens on the glass of Raven, dark: the window is seen through,
 /// and every floating surface frosts the desktop behind it.
 pub fn apply() {
-    load(R_LOOK_RAVEN_GLASS_DARK, None);
+    load(R_LOOK_RAVEN_GLASS_DARK, &ThemeVariant::Default, None);
 }
 
 /// Lay our theme over the look that is named, and let the window take it.
@@ -465,7 +603,7 @@ pub fn apply() {
 /// look's own where we keep our hands off — except under a glass look:
 /// there the window keeps no clear color of its own, and the wallpaper of
 /// the look, which the cards frost over, shines instead.
-pub fn use_look(look: RLook, window: Rid) {
+fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
     // The look goes first: a look that keeps its own palette gives the
     // question the color of its popups, and that color is read from the look
     // in use. The color is made solid: a question is never seen through.
@@ -475,14 +613,14 @@ pub fn use_look(look: RLook, window: Rid) {
         // its own for the question: the theme that was in use may name a
         // popup, and the question of this look must take the color of this
         // look. The second laying names it.
-        load(look, None);
+        load(look, variant, None);
         let (mut r, mut g, mut b) = (0.0, 0.0, 0.0);
         let mut a = 1.0;
         unsafe { Rtheme_get_color(R_COLOR_POPUP, &mut r, &mut g, &mut b, &mut a) };
         let question = color_hex(r, g, b, 1.0);
-        load(look, Some(&question));
+        load(look, variant, Some(&question));
     } else {
-        load(look, None);
+        load(look, variant, None);
     }
     unsafe {
         let (mut r, mut g, mut b, mut a) = (0.0, 0.0, 0.0, 1.0);
@@ -516,17 +654,56 @@ pub fn selection_hides_kind() -> bool {
     )
 }
 
+/// Lay the palette of a wallpaper over the dark head of the program.
+///
+/// The head is one piece of text, so its own words are changed in place:
+/// the field of the window, the surfaces that float on it and the color
+/// that answers the hand. The light text and the colors of danger and of
+/// warning are kept: they are the same on every dark field, and changing
+/// them would make the question less clear, not more like the picture.
+/// The wallpaper is written in the head before the library reads it: Raven
+/// makes the field and its strokes from the colors, with no file on disk.
+fn recolor(head: &str, c: &ThemeColors) -> String {
+    let mut out = head.to_string();
+    let changes = [
+        ("#121821", c.window),
+        ("#1C2632", c.panel),
+        ("#2C3846", c.border),
+        ("#161D28", c.input),
+        ("#212C38", c.control),
+        ("#2A3746", c.control_hover),
+        ("#333F4F", c.control_press),
+        ("#232F3D", c.mid),
+        ("#27B764", c.accent),
+        ("#2FC873", c.accent_hover),
+        ("#1EA05A", c.accent_press),
+        ("#08130D", c.accent_text),
+    ];
+    for (from, to) in changes {
+        out = out.replace(from, to);
+    }
+    // The accent of the head carries the wallpaper; the one in Colors does
+    // not, and a theme may be written out and read back by the library.
+    let from = format!("Accent=\"{}\">", c.accent);
+    let to = format!("Accent=\"{}\" Wallpaper=\"{}\">", c.accent, c.wallpaper);
+    out.replacen(&from, &to, 1)
+}
+
 /// Read the theme for `look` into the library and make it the one in use.
 ///
 /// `question` is the solid color the question takes when the look keeps its
 /// own palette (see `use_look`); the looks of the program name theirs in
 /// their own head, and pass nothing.
-fn load(look: RLook, question: Option<&str>) {
+fn load(look: RLook, variant: &ThemeVariant, question: Option<&str>) {
     let xml = if full_overlay(look) {
         let head = if look_is_dark(look) {
             HEAD_DARK
         } else {
             HEAD_LIGHT
+        };
+        let head = match variant.colors() {
+            Some(colors) => recolor(head, colors),
+            None => head.to_string(),
         };
         let glass = if look_is_glass(look) {
             let tint = if look_is_dark(look) {
@@ -575,6 +752,42 @@ mod tests {
     fn a_color_of_the_library_is_the_text_of_a_theme() {
         assert_eq!(color_hex(0.0, 1.0, 0.5, 1.0), "#00FF80FF");
         assert_eq!(color_hex(0.2, 0.4, 0.6, 0.0), "#33669900");
+    }
+
+    /// The three wallpapers are named apart: the menu cannot tell them by
+    /// their look, because all three use the glass of Raven.
+    #[test]
+    fn the_wallpapers_are_their_own_themes() {
+        let wallpapers: Vec<_> = LOOKS
+            .iter()
+            .filter(|entry| !matches!(entry.variant, ThemeVariant::Default))
+            .collect();
+        assert_eq!(wallpapers.len(), 3);
+        let mut keys = std::collections::HashSet::new();
+        for entry in wallpapers {
+            assert_eq!(entry.look, R_LOOK_RAVEN_GLASS_DARK);
+            assert!(keys.insert(entry.key), "two wallpapers share a key");
+        }
+        assert_eq!(
+            entry_for_key("theme.wallpaper.teal").unwrap().key,
+            "theme.wallpaper.teal"
+        );
+        assert!(entry_for_key("theme.wallpaper.missing").is_none());
+    }
+
+    /// A wallpaper theme keeps the words of the program but changes its
+    /// field, its accent and the wallpaper Raven draws behind the glass.
+    #[test]
+    fn a_wallpaper_changes_the_field_and_the_accent() {
+        let blue = recolor(HEAD_DARK, &BLUE);
+        assert!(blue.contains("Wallpaper=\"#070F1E,"));
+        assert!(blue.contains("Accent=\"#2E9BFF\""));
+        assert!(blue.contains("Window=\"#0A1526\""));
+        assert!(!blue.contains("#27B764"));
+        assert!(blue.contains("Warning=\"#E0B341\""));
+        let teal = recolor(HEAD_DARK, &TEAL);
+        assert!(teal.contains("Accent=\"#00D9B8\""));
+        assert!(teal.contains("Wallpaper=\"#021414,"));
     }
 
     /// The question of a look that keeps its own palette takes the solid

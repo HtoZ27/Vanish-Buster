@@ -980,6 +980,21 @@ pub const STRINGS: &[Entry] = &[
         en: "System light",
         ar: "فاتح النظام",
     },
+    Entry {
+        key: "theme.wallpaper.blue",
+        en: "Midnight blue",
+        ar: "أزرق الليل",
+    },
+    Entry {
+        key: "theme.wallpaper.violet",
+        en: "Neon violet",
+        ar: "بنفسجي نيون",
+    },
+    Entry {
+        key: "theme.wallpaper.teal",
+        en: "Deep teal",
+        ar: "تركوازي عميق",
+    },
 ];
 
 /// The text of a key, in the language of the moment.
