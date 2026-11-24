@@ -274,6 +274,11 @@ fn main() -> ExitCode {
     refresh_details();
     load_packages();
 
+    // The guard of the exit starts before the loop: a close that lands while
+    // the first frames are still being drawn must leave as surely as one
+    // that lands on an idle window.
+    watch_exit();
+
     // The loop of the window.
     loop {
         // While work is in progress the window wakes a few times a second,
@@ -292,6 +297,10 @@ fn main() -> ExitCode {
             }
         };
         if unsafe { Rwait_frame(timeout) } == 0 {
+            // The window is gone: the loop is over, and the guard may end
+            // the process if the library needs more than a few seconds to
+            // let go of it.
+            begin_close();
             break;
         }
         if !options.selftest {
@@ -309,6 +318,13 @@ fn main() -> ExitCode {
         selftest();
     }
 
+    // After the loop of the window ends, the program must leave no matter
+    // what the library is still doing. Every environment asks for the close
+    // in its own way (a button of the header, a message of the window
+    // manager, a click of the window list) and one of them can leave a
+    // frame of the library waiting for a picture that never comes. The
+    // guard, started before the loop, ends the process: a window that is
+    // gone must not be able to hold the computer.
     unsafe { Rshutdown() };
     ExitCode::SUCCESS
 }
@@ -373,6 +389,22 @@ fn apply_brand(window: Rid) {
     }
 }
 
+/// The user asked to close the window, so the program is over.
+///
+/// Every desktop asks for a close in its own way: the button of the header
+/// of the program, the X of the window manager, an entry of the window list
+/// or of the taskbar. `Rquit` answers them all the same, and it is the only
+/// answer that ends the loop even when the window itself is not freed (a
+/// frame that is still being drawn, a manager that has already taken the
+/// surface away). Without it a window that is gone could leave the process
+/// running for ever, holding the memory of the whole package list.
+unsafe extern "C" fn on_window_close(window: Rid, _user_data: *mut c_void) -> i32 {
+    begin_close();
+    Rquit(0);
+    let _ = window;
+    1
+}
+
 /// Build the window of the program and prepare it.
 ///
 /// The window comes from the XML of `layout.rs`, the texts of the two
@@ -384,6 +416,9 @@ fn build_app_window() -> Rid {
     if window == R_INVALID_ID {
         return R_INVALID_ID;
     }
+    // The close of every environment ends the program, not only the button
+    // of the header of the program.
+    unsafe { Rwindow_set_close_callback(window, Some(on_window_close), std::ptr::null_mut()) };
 
     let ui = Ui {
         window,
@@ -995,6 +1030,96 @@ unsafe extern "C" fn on_language_changed(
 }
 
 // ------------------------------------------------------------------- work
+
+/// True once the program was asked to end: a close of the window, a quit,
+/// or a window that is gone.
+static CLOSING: AtomicBool = AtomicBool::new(false);
+
+/// How many commands that change the system are running right now.
+///
+/// A removal that is cut in the middle leaves the package database half
+/// done, and the next command of any package manager then asks for a repair
+/// before it works. The guard of the exit therefore waits for such a
+/// command instead of ending the process under it. A count, not a flag:
+/// two uses can never clear the mark of each other.
+static REMOVING: AtomicU64 = AtomicU64::new(0);
+
+/// The program was asked to end: the window is closing, whatever comes next.
+fn begin_close() {
+    CLOSING.store(true, Ordering::Relaxed);
+}
+
+/// Watch the program: a window that is gone must not be able to hold it.
+///
+/// Every desktop asks for the close in its own way, and the library answers
+/// each of them by closing its window. While a package is still being read
+/// the program keeps drawing frames, and a close that lands while one of
+/// them is in flight can leave the thread that draws waiting for a picture
+/// of a surface that is already gone. `Rwait_frame` then never returns, the
+/// loop of the window never ends, and the process goes on holding the
+/// memory of every package it has read (and, on a slow machine, a whole
+/// processor) with no window to show any of it.
+///
+/// The guard makes that impossible: once the close was asked for, the
+/// process leaves by itself after a few seconds. A command that changes the
+/// system is given the time it needs, because cutting one in the middle
+/// costs more than waiting.
+fn watch_exit() {
+    use std::time::Duration;
+    std::thread::spawn(move || {
+        // Short enough that a closed window is never seen again; long enough
+        // that the library frees what it still owns, which takes a moment
+        // on a large package list.
+        const PATIENCE: Duration = Duration::from_secs(5);
+        // The budget of a removal (see `src/proc.rs`) plus room to finish.
+        const REMOVAL_PATIENCE: Duration = Duration::from_secs(31 * 60);
+        const STEP: Duration = Duration::from_millis(100);
+        // The wait is counted from the close, not from the start of the
+        // program: a window closed after an hour of work leaves as fast as
+        // one closed a second after it opened.
+        let mut closing_since: Option<std::time::Instant> = None;
+        loop {
+            if !CLOSING.load(Ordering::Relaxed) {
+                closing_since = None;
+                std::thread::sleep(STEP);
+                continue;
+            }
+            let since = *closing_since.get_or_insert_with(std::time::Instant::now);
+            let patience = if REMOVING.load(Ordering::Relaxed) > 0 {
+                REMOVAL_PATIENCE
+            } else {
+                PATIENCE
+            };
+            if since.elapsed() >= patience {
+                // The library stuck: the window is gone and the work of the
+                // close is done, so the process leaves now. `exit` goes
+                // around the destructors, which are the ones waiting.
+                std::process::exit(0);
+            }
+            std::thread::sleep(STEP);
+        }
+    });
+}
+
+/// Marks a command that changes the system while it runs.
+///
+/// The mark is dropped on every way out of the block it is made in,
+/// including an error or a panic, so a failed removal never keeps the exit
+/// waiting for a command that is not running.
+struct Removal;
+
+impl Removal {
+    fn new() -> Removal {
+        REMOVING.fetch_add(1, Ordering::Relaxed);
+        Removal
+    }
+}
+
+impl Drop for Removal {
+    fn drop(&mut self) {
+        REMOVING.fetch_sub(1, Ordering::Relaxed);
+    }
+}
 
 /// Run something in a thread of its own.
 fn in_background<F: FnOnce() + Send + 'static>(work: F) {
@@ -2634,6 +2759,7 @@ fn confirm_pending() {
                 // would break the system is refused whatever happened in
                 // between. Only the essential packages are refused; a library
                 // or a dependency was already confirmed with a warning.
+                let _removal = Removal::new();
                 let mut refused = None;
                 for package in &packages {
                     if package.is_protected() {
@@ -2723,6 +2849,7 @@ fn confirm_pending() {
                 }
             }
             Pending::OldKernels { packages } => {
+                let _removal = Removal::new();
                 let guard = backends.lock().unwrap();
                 let mut run = Run::new();
                 let mut last = 0.0f32;
@@ -2789,6 +2916,7 @@ fn confirm_pending() {
                 }
             }
             Pending::Orphans { paths } => {
+                let _removal = Removal::new();
                 // The folders are checked again before they are moved: an
                 // application may have been installed while the dialog was
                 // open, or the user may have removed the folder by hand.

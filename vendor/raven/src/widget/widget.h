@@ -960,6 +960,8 @@ void rvn_window_on_platform_event(const rvn_pevent_t* event);
 rvn_pregion_t rvn_window_region_at(void* user, int x, int y);
 /** Asks to close the window as the user would: the close callback may refuse. */
 void rvn_window_request_close(rvn_window_t* window);
+/** The platform says the window is gone (the server no longer has it): close it. */
+void rvn_window_set_gone(rvn_window_t* window);
 /** Maximizes the window, or restores it when it is maximized. */
 void rvn_window_toggle_maximized(rvn_window_t* window);
 /** Lays out and paints the window when something changed. */

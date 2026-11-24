@@ -57,6 +57,8 @@ typedef struct rvn_x11_transfer_t {
 struct rvn_pwindow_t {
 	Window handle;
 	void* user;
+	/* the server no longer has the window (DestroyNotify): never touch it again */
+	int gone;
 	XIC input_context;
 	int width, height;
 	int is_child;
@@ -744,11 +746,19 @@ static void rvn_x11_window_destroy(rvn_pwindow_t* window) {
 	if (window->input_context) XDestroyIC(window->input_context);
 	rvn_free(window->preedit);
 	rvn_free(window->preedit_marks);
-	if (!window->is_child) XDeleteContext(g_x11.display, window->handle, g_x11.context);
 	if (g_x11.pen_window == window) g_x11.pen_window = NULL;
-	XDestroyWindow(g_x11.display, window->handle);
-	if (window->colormap) XFreeColormap(g_x11.display, window->colormap);
-	XFlush(g_x11.display);
+	/*
+	 * A window the server already took away must not be destroyed again:
+	 * XDestroyWindow on it raises BadWindow, and the default handler of
+	 * Xlib ends the whole program on the spot. The server freed what it
+	 * held; only what this side owns is freed here.
+	 */
+	if (!window->gone) {
+		if (!window->is_child) XDeleteContext(g_x11.display, window->handle, g_x11.context);
+		XDestroyWindow(g_x11.display, window->handle);
+		if (window->colormap) XFreeColormap(g_x11.display, window->colormap);
+		XFlush(g_x11.display);
+	}
 	rvn_free(window);
 }
 
@@ -1905,6 +1915,20 @@ static void rvn_x11_process(XEvent* xevent) {
 	memset(&event, 0, sizeof(event));
 
 	switch (xevent->type) {
+		/*
+		 * The window manager took the window away without asking: a
+		 * compositor that restarts, a session that ends, a close of a
+		 * window that is not ours to ask for. The application would then
+		 * go on waiting for events of a window the server no longer
+		 * knows, holding everything it owns for ever. Answer the way a
+		 * close request is answered: the window of the program closes,
+		 * and the program ends when it was its last one.
+		 */
+		case DestroyNotify:
+			if (xevent->xdestroywindow.window != window->handle) break;
+			window->gone = 1;
+			rvn_window_set_gone(window->user);
+			return;
 		case ClientMessage:
 			if (xevent->xclient.message_type == g_x11.wm_protocols &&
 				(Atom)xevent->xclient.data.l[0] == g_x11.wm_delete_window) {

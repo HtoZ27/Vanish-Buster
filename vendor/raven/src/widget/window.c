@@ -1427,6 +1427,23 @@ void rvn_window_request_close(rvn_window_t* window) {
 	rvn_dispatch_end();
 }
 
+/*
+ * The platform says the window is gone: the server no longer has it (a
+ * compositor that restarts, a session that ends, a close the window system
+ * did itself). Nothing can be drawn into it any more and no event will
+ * come from it, so the window of the program is closed the same way a
+ * close request closes it: the callback is asked, the widgets are freed,
+ * and the program ends when it was the last window. Without it the
+ * application would go on waiting for events of a window that is not there,
+ * holding its memory (a package list, the pictures of its whole look) for
+ * ever.
+ */
+void rvn_window_set_gone(rvn_window_t* window) {
+	rvn_dispatch_begin();
+	if (!window->dead) rvn_window_destroy(window);
+	rvn_dispatch_end();
+}
+
 /* The window system took the pointer (it moves or resizes the window): nothing is pressed any more. */
 static void rvn_window_lose_pointer(rvn_window_t* window) {
 	window->capture = NULL;
