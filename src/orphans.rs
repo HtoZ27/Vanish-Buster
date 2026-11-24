@@ -841,11 +841,12 @@ fn shared_name(name: &str) -> bool {
 ///
 /// The entry of an AppImage points into `/tmp/.mount_...`, which is gone
 /// after the program closes. Such an entry is not proof that the application
-/// is installed, and the folder it names may be a leftover.
+/// is installed, and the folder it names may be a leftover. A hidden entry
+/// is still an entry of an installed application: `Hidden=true` only takes
+/// the icon out of the menu.
 fn desktop_entry_is_alive(text: &str) -> bool {
     let mut exec: Option<&str> = None;
     let mut try_exec: Option<&str> = None;
-    let mut hidden = false;
     for line in text.lines() {
         let line = line.trim();
         let Some((key, value)) = line.split_once('=') else {
@@ -854,12 +855,8 @@ fn desktop_entry_is_alive(text: &str) -> bool {
         match key {
             "Exec" => exec = Some(value),
             "TryExec" => try_exec = Some(value),
-            "Hidden" => hidden = value.trim().eq_ignore_ascii_case("true"),
             _ => {}
         }
-    }
-    if hidden {
-        return false;
     }
     if let Some(program) = try_exec.map(str::trim).filter(|value| !value.is_empty()) {
         if program_exists(program) {
@@ -1332,6 +1329,18 @@ mod tests {
         assert!(installed.claims("net.lutris.Lutris"));
         assert!(installed.claims("lutris"));
         assert!(!installed.claims("net.lutris.Lutris.old"));
+    }
+
+    /// A hidden entry with a program that still exists belongs to an
+    /// installed application; only an entry whose program is gone is stale.
+    #[test]
+    fn a_hidden_entry_with_a_program_is_not_stale() {
+        let program = std::env::current_exe().expect("a test binary has a path");
+        let text = format!("[Desktop Entry]\nHidden=true\nExec={}\n", program.display());
+        assert!(desktop_entry_is_alive(&text));
+        assert!(!desktop_entry_is_alive(
+            "[Desktop Entry]\nExec=/nonexistent/vanish-buster-test\n"
+        ));
     }
 
     /// The folder of the program itself is never offered.
