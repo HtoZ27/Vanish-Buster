@@ -460,9 +460,24 @@ fn the_program_itself_survives_the_change_of_the_language() {
         assert_ne!(window, R_INVALID_ID, "the window was not built");
         crate::build_sources();
 
-        // The user asks for the other language: the button of the language
-        // fires "app.lang".
+        // The button opens one popup with all the languages in four columns,
+        // and Cancel closes it without changing anything.
+        let ui = crate::state::ui();
         unsafe { Raction_fire(cstr("app.lang").as_ptr(), R_INVALID_ID) };
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.lang_root) },
+            R_VISIBLE,
+            "the languages did not open"
+        );
+        unsafe { Raction_fire(cstr("app.lang.cancel").as_ptr(), R_INVALID_ID) };
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.lang_root) },
+            R_COLLAPSED,
+            "the languages did not close"
+        );
+
+        // The user chooses Arabic from the list of thirty languages.
+        crate::i18n::select("ar");
 
         // The window is still there, and the interface is now in Arabic.
         let title = unsafe { text(Rwindow_get_title(window)) };
@@ -482,7 +497,7 @@ fn the_program_itself_survives_the_change_of_the_language() {
         assert_eq!(search_text(window), "مرحب");
 
         // And back to English.
-        unsafe { Raction_fire(cstr("app.lang").as_ptr(), R_INVALID_ID) };
+        crate::i18n::select("en");
         assert_eq!(unsafe { Rget_layout_direction() }, R_DIRECTION_LTR);
 
         unsafe { Rwindow_destroy(window) };

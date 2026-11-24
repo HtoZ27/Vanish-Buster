@@ -108,7 +108,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
                 i += 1;
                 let v = argv
                     .get(i)
-                    .ok_or_else(|| "--lang requires a value (ar or en)".to_string())?;
+                    .ok_or_else(|| "--lang requires a language code".to_string())?;
                 opts.lang = Some(v.clone());
             }
             "-b" | "--backend" => {
@@ -1251,7 +1251,7 @@ fn print_help() {
     println!("      --dry-run        show what would happen, change nothing");
     println!("      --json           machine readable output");
     println!("      --no-color       disable colored output");
-    println!("      --lang <ar|en>   interface language");
+    println!("      --lang <code>   interface language (30 in the window; en/ar here)");
     println!("  -h, --help           show this help");
     println!("  -V, --version        show the version");
     println!();

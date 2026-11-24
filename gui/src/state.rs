@@ -350,6 +350,8 @@ pub struct Ui {
     pub counts: Rid,
     pub progress: Rid,
     pub lang: Rid,
+    pub lang_root: Rid,
+    pub lang_columns: Rid,
     pub theme: Rid,
     pub select_all: Rid,
     pub sel_count: Rid,

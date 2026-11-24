@@ -1,4 +1,4 @@
-//! The texts of the interface, in English and in Arabic.
+//! The texts of the interface, in thirty languages.
 //!
 //! Every string is registered in the translation tables of Raven, so a
 //! widget whose text is written `@key` in the XML follows the language of the
@@ -6,10 +6,18 @@
 //! which is mirrored when the language is read from right to left.
 //!
 //! The texts that the program writes itself (the status bar, the details of
-//! a package) are taken from the same table with [`get`].
+//! a package) are taken from the same table with [`get`]. A language that
+//! does not translate a text falls back to English, both in the window and
+//! in [`get`].
 
-use raven::{cstr, Rlocale_set_text};
-use vanish_buster_core::ui;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use raven::{
+    cstr, Rlocale_get_language, Rlocale_load_csv_from_memory, Rlocale_set_fallback_language,
+    Rlocale_set_language,
+};
+
+use crate::i18n_data::{Language, LANGUAGES, TRANSLATIONS};
 
 /// One translated text.
 pub struct Entry {
@@ -17,7 +25,8 @@ pub struct Entry {
     pub key: &'static str,
     /// The English text.
     pub en: &'static str,
-    /// The Arabic text.
+    /// The Arabic text, kept as the source of the generated table.
+    #[allow(dead_code)]
     pub ar: &'static str,
 }
 
@@ -1033,28 +1042,179 @@ pub const STRINGS: &[Entry] = &[
     },
 ];
 
-/// The text of a key, in the language of the moment.
+// A row of the generated table belongs to exactly one text of this table.
+const _: () = assert!(TRANSLATIONS.len() == STRINGS.len());
+
+/// The column of the language in use. English is the first one.
+static CURRENT: AtomicUsize = AtomicUsize::new(0);
+
+/// The thirty languages the program can show.
+pub fn languages() -> &'static [Language] {
+    LANGUAGES
+}
+
+/// True when a language reads from right to left.
 ///
-/// A key that is not in the table is returned as it is, so that a missing
-/// text is visible but harmless.
-pub fn get(key: &str) -> &'static str {
-    match STRINGS.iter().find(|entry| entry.key == key) {
-        Some(entry) => ui::tr(entry.en, entry.ar),
-        None => "",
+/// Raven mirrors its own window from the language code; this copy of the
+/// table lets the program check a code before it is handed to the library.
+#[allow(dead_code)]
+pub fn is_rtl(code: &str) -> bool {
+    LANGUAGES
+        .iter()
+        .any(|language| language.code == code && language.rtl)
+}
+
+/// The code of the language in use.
+pub fn current_code() -> &'static str {
+    LANGUAGES[CURRENT.load(Ordering::Relaxed)].code
+}
+
+/// Find a language by its code, accepting a regional form such as `pt-BR`
+/// and the bare `zh` of a Chinese locale.
+fn find(code: &str) -> Option<usize> {
+    if let Some(index) = LANGUAGES
+        .iter()
+        .position(|language| language.code.eq_ignore_ascii_case(code))
+    {
+        return Some(index);
+    }
+    let base = code.split(['-', '_']).next().unwrap_or("");
+    if let Some(index) = LANGUAGES
+        .iter()
+        .position(|language| language.code.eq_ignore_ascii_case(base))
+    {
+        return Some(index);
+    }
+    if base.eq_ignore_ascii_case("zh") {
+        return LANGUAGES
+            .iter()
+            .position(|language| language.code == "zh-CN");
+    }
+    None
+}
+
+/// Load a language without asking Raven to change it.
+///
+/// Raven sends a message when it changes its language; the message arrives
+/// through `on_language_changed`, which calls this function. Keeping the two
+/// steps apart avoids a question that answers itself.
+pub fn sync_current() {
+    let code = unsafe {
+        let pointer = Rlocale_get_language();
+        if pointer.is_null() {
+            ""
+        } else {
+            std::ffi::CStr::from_ptr(pointer).to_str().unwrap_or("")
+        }
+    };
+    if let Some(index) = find(code) {
+        CURRENT.store(index, Ordering::Relaxed);
     }
 }
 
+/// Choose a language. Raven then tells the window, through its callback, to
+/// redraw itself and the settings file is written there.
+pub fn select(code: &str) {
+    let index = find(code).unwrap_or(0);
+    CURRENT.store(index, Ordering::Relaxed);
+    let code = cstr(LANGUAGES[index].code);
+    unsafe {
+        Rlocale_set_language(code.as_ptr());
+    }
+}
+
+/// The text of a key, in the language of the moment.
+///
+/// A text that a language does not translate is written in English. A key
+/// that is not in the table at all is empty: a missing text is visible but
+/// harmless.
+pub fn get(key: &str) -> &'static str {
+    let Some(index) = STRINGS.iter().position(|entry| entry.key == key) else {
+        return "";
+    };
+    let row = TRANSLATIONS[index];
+    let column = CURRENT.load(Ordering::Relaxed).min(row.len() - 1);
+    if row[column].is_empty() {
+        entry_or_empty(index)
+    } else {
+        row[column]
+    }
+}
+
+fn entry_or_empty(index: usize) -> &'static str {
+    STRINGS.get(index).map(|entry| entry.en).unwrap_or("")
+}
+
+/// Quote one field of the CSV that Raven reads.
+fn csv_field(value: &str) -> String {
+    format!("\"{}\"", value.replace('"', "\"\""))
+}
+
 /// Register every text in the translation tables of Raven.
+///
+/// One CSV is handed to the library instead of thousands of single calls:
+/// the window then reads the table already complete, and every widget whose
+/// text is written `@key` follows the language from the first frame on.
 pub fn register() {
-    for entry in STRINGS {
-        let language_en = cstr("en");
-        let language_ar = cstr("ar");
-        let key = cstr(entry.key);
-        let en = cstr(entry.en);
-        let ar = cstr(entry.ar);
-        unsafe {
-            Rlocale_set_text(language_en.as_ptr(), key.as_ptr(), en.as_ptr());
-            Rlocale_set_text(language_ar.as_ptr(), key.as_ptr(), ar.as_ptr());
+    let mut csv = String::with_capacity(24_000);
+    csv.push_str("key");
+    for language in LANGUAGES {
+        csv.push(',');
+        csv.push_str(&csv_field(language.code));
+    }
+    csv.push('\n');
+    for (entry, row) in STRINGS.iter().zip(TRANSLATIONS) {
+        csv.push_str(&csv_field(entry.key));
+        for value in *row {
+            csv.push(',');
+            csv.push_str(&csv_field(value));
+        }
+        csv.push('\n');
+    }
+    unsafe {
+        Rlocale_set_fallback_language(cstr("en").as_ptr());
+        if Rlocale_load_csv_from_memory(csv.as_ptr() as *const std::os::raw::c_char, csv.len()) < 0
+        {
+            // The table is still usable from `get`, so a bad CSV must not
+            // stop the window from opening.
+            eprintln!("vanish-buster-gui: the translation table was not loaded");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The menu offers thirty languages, and every text has one cell for
+    /// each of them.
+    #[test]
+    fn thirty_languages_cover_every_text() {
+        assert_eq!(languages().len(), 30);
+        assert_eq!(TRANSLATIONS.len(), STRINGS.len());
+        for row in TRANSLATIONS {
+            assert_eq!(row.len(), 30);
+            assert!(!row[0].is_empty(), "every text has English");
+        }
+    }
+
+    /// A regional locale still selects one of the thirty languages.
+    #[test]
+    fn a_regional_code_finds_its_language() {
+        assert_eq!(find("pt-BR"), Some(5));
+        assert_eq!(find("zh"), Some(2));
+        assert_eq!(find("de_DE"), Some(10));
+        assert_eq!(find("not-a-language"), None);
+    }
+
+    /// The languages that read right to left are the ones Raven mirrors.
+    #[test]
+    fn the_right_to_left_languages_are_marked() {
+        for code in ["ar", "ur", "fa"] {
+            assert!(is_rtl(code));
+        }
+        for code in ["en", "zh-CN", "es", "hi"] {
+            assert!(!is_rtl(code));
         }
     }
 }

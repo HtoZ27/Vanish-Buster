@@ -349,6 +349,23 @@ pub const WINDOW_XML: &str = r##"
             </Border>
         </Overlay>
 
+        <!-- One popup with all thirty languages, in four columns -->
+        <Overlay Name="lang_root" Visibility="Collapsed">
+            <Border Name="lang_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Border Name="lang_dialog" Class="dialog" Width="720" Padding="22"
+                    Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
+                <VBox Spacing="12">
+                    <Label Class="title" TextSize="20" Text="@toolbar.lang.tip" Wrap="true"/>
+                    <HBox Name="lang_columns" Spacing="8"/>
+                    <HBox Spacing="8">
+                        <Label Slot.Fill="1" Text=""/>
+                        <Button Name="lang_close" Text="@confirm.cancel" Style="Flat" Class="quiet"
+                                OnClicked="app.lang.cancel"/>
+                    </HBox>
+                </VBox>
+            </Border>
+        </Overlay>
+
         <!-- the question before removing anything -->
         <Overlay Name="confirm_root" Visibility="Collapsed">
             <Border Name="scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>

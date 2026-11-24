@@ -7,6 +7,7 @@
 //! window.
 
 mod i18n;
+mod i18n_data;
 mod icons;
 mod instance;
 mod layout;
@@ -71,7 +72,7 @@ impl Options {
                     i += 1;
                     let value = args
                         .get(i)
-                        .ok_or_else(|| "--lang needs a value (ar or en)".to_string())?;
+                        .ok_or_else(|| "--lang needs a language code".to_string())?;
                     options.lang = Some(value.clone());
                 }
                 "--headless" => options.headless = true,
@@ -86,7 +87,7 @@ impl Options {
                         "VanishBuster — the graphical interface of the uninstaller\n\n\
                          Usage: vanish-buster-gui [options]\n\n\
                          Options:\n  \
-                         --lang <ar|en>  the language of the interface\n  \
+                         --lang <code>   one of thirty languages (en, ar, zh-CN, es…)\n  \
                          --headless       run without a window (for the tests)\n  \
                          --selftest       load the packages, print a summary and leave\n  \
                          -h, --help       show this help"
@@ -236,7 +237,7 @@ fn main() -> ExitCode {
         }
     };
     vanish_buster_core::ui::init_lang(Some(&language));
-    unsafe { Rlocale_set_language(cstr(&language).as_ptr()) };
+    i18n::select(&language);
 
     // The window.
     let window = build_app_window();
@@ -394,6 +395,8 @@ fn build_app_window() -> Rid {
         counts: widget_find(window, "counts"),
         progress: widget_find(window, "progress"),
         lang: widget_find(window, "lang"),
+        lang_root: widget_find(window, "lang_root"),
+        lang_columns: widget_find(window, "lang_columns"),
         theme: widget_find(window, "theme"),
         select_all: widget_find(window, "select_all"),
         sel_count: widget_find(window, "sel_count"),
@@ -599,7 +602,8 @@ fn bind_actions() {
     action_bind("app.orphans.ok", |_, _| confirm_orphans());
     action_bind("app.orphans.cancel", |_, _| cancel_orphans());
     action_bind("app.kind", |sender, _| toggle_kind(sender));
-    action_bind("app.lang", |_, _| toggle_language());
+    action_bind("app.lang", |_, _| open_languages());
+    action_bind("app.lang.cancel", |_, _| hide_languages());
     action_bind("app.theme", |_, _| open_theme_menu());
     action_bind("app.quit", |_, _| unsafe { Rquit(0) });
     action_bind("app.select.all", |_, _| toggle_select_all());
@@ -962,8 +966,14 @@ unsafe extern "C" fn on_language_changed(
 ) {
     let code = unsafe { text(language) };
     if !code.is_empty() {
+        i18n::sync_current();
         vanish_buster_core::ui::init_lang(Some(&code));
         settings::set_language(&code);
+        refresh_language_grid();
+        hide_languages();
+        if let Some(data) = THEME_MENU.get() {
+            refresh_theme_menu(data);
+        }
     }
     // The texts are the texts of the cells: the list is built again, or it
     // keeps the words of the language that was left behind.
@@ -2914,6 +2924,10 @@ fn escape() {
         return;
     }
     let ui = state::ui();
+    if unsafe { Rwidget_get_visibility(ui.lang_root) } == R_VISIBLE {
+        hide_languages();
+        return;
+    }
     let text = unsafe { text(Rtext_input_get_text(ui.search)) };
     if text.is_empty() {
         return;
@@ -3081,16 +3095,83 @@ fn refresh_theme_menu(data: &ThemeMenuData) {
     }
 }
 
-/// Change the language of the interface.
-fn toggle_language() {
-    let arabic = vanish_buster_core::ui::is_arabic();
-    let code = if arabic { "en" } else { "ar" };
-    vanish_buster_core::ui::init_lang(Some(code));
-    unsafe { Rlocale_set_language(cstr(code).as_ptr()) };
-    settings::set_language(code);
-    // The texts of the menu of the themes live in this table too.
-    if let Some(data) = THEME_MENU.get() {
-        refresh_theme_menu(data);
+/// One popup with all thirty languages, in four columns. A small button per
+/// language is easier to read than a long menu and fits on every screen.
+static LANG_BUTTONS: OnceLock<Vec<Rid>> = OnceLock::new();
+
+/// Open the popup of the languages.
+fn open_languages() {
+    let ui = state::ui();
+    LANG_BUTTONS.get_or_init(build_language_grid);
+    refresh_language_grid();
+    unsafe {
+        Rwidget_set_visibility(ui.lang_root, R_VISIBLE);
+        Rwidget_set_enabled(ui.main, 0);
+        Rwidget_invalidate(ui.lang_root);
+    }
+}
+
+/// Build the four columns once. The languages are in the same order as in
+/// the table of texts, read down each column.
+fn build_language_grid() -> Vec<Rid> {
+    let ui = state::ui();
+    let mut columns = Vec::new();
+    for _ in 0..4 {
+        let column = unsafe { Rwidget_create(R_WIDGET_VBOX) };
+        unsafe {
+            Rwidget_set_attribute(column, cstr("Spacing").as_ptr(), cstr("2").as_ptr());
+            Rwidget_add_child(ui.lang_columns, column);
+        }
+        columns.push(column);
+    }
+    let mut buttons = Vec::new();
+    for (index, language) in i18n::languages().iter().enumerate() {
+        let name = cstr(language.label);
+        let button = unsafe { Rbutton_create(name.as_ptr()) };
+        unsafe {
+            Rbutton_set_style(button, R_BUTTON_FLAT);
+            Rwidget_add_class(button, cstr("quiet").as_ptr());
+            Rbutton_set_clicked_callback(button, Some(lang_button_clicked), index as *mut c_void);
+            Rwidget_add_child(columns[index % 4], button);
+        }
+        buttons.push(button);
+    }
+    buttons
+}
+
+/// One language was chosen: Raven tells the window to redraw itself, and the
+/// callback below closes the popup.
+unsafe extern "C" fn lang_button_clicked(_button: Rid, user_data: *mut c_void) {
+    if let Some(language) = i18n::languages().get(user_data as usize) {
+        i18n::select(language.code);
+    }
+}
+
+/// Write the names again and mark the language in use.
+fn refresh_language_grid() {
+    let Some(buttons) = LANG_BUTTONS.get() else {
+        return;
+    };
+    let current = i18n::current_code();
+    for (button, language) in buttons.iter().zip(i18n::languages()) {
+        let text = cstr(&format!(
+            "{}  {}",
+            if language.code == current { "✓" } else { " " },
+            language.label
+        ));
+        unsafe { Rbutton_set_text(*button, text.as_ptr()) };
+    }
+}
+
+/// Close the popup without changing the language.
+fn hide_languages() {
+    let ui = state::ui();
+    if unsafe { Rwidget_get_visibility(ui.lang_root) } == R_COLLAPSED {
+        return;
+    }
+    unsafe {
+        Rwidget_set_visibility(ui.lang_root, R_COLLAPSED);
+        Rwidget_set_enabled(ui.main, 1);
     }
 }
 
@@ -3266,16 +3347,17 @@ fn refresh_title() {
     unsafe { Rwindow_set_title(ui.window, title.as_ptr()) };
 }
 
-/// The button of the language shows the other language.
+/// The button of the language shows the language in use, and opens the list
+/// of all thirty when it is pressed.
 fn refresh_language_button() {
     let ui = state::ui();
-    let text = if vanish_buster_core::ui::is_arabic() {
-        i18n::get("lang.en")
-    } else {
-        i18n::get("lang.ar")
-    };
-    // The button of the language shows the other language. A button keeps its
-    // text itself: `Rlabel_set_text` would leave the old word in place.
+    let text = i18n::languages()
+        .iter()
+        .find(|language| language.code == i18n::current_code())
+        .map(|language| language.label)
+        .unwrap_or("English");
+    // A button keeps its text itself: `Rlabel_set_text` would leave the old
+    // word in place.
     let text = cstr(text);
     unsafe { Rbutton_set_text(ui.lang, text.as_ptr()) };
 }

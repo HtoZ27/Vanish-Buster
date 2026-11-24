@@ -24,10 +24,12 @@ does not delete files behind its back, and it does not bypass polkit.
 - Purge, dependency cleanup and old-kernel actions only where the package
   manager really supports them. The text of each option says what it really
   removes for that backend.
-- A cleanup that shows the packages it will take before it runs; a list that
-  changed while the question was open is refused.
-- A Raven interface with eight themes (glass dark by default), Arabic and
-  English with right-to-left layout, and Western digits in both languages.
+- A cleanup that names every leftover folder it will move to the Trash before
+  it runs; a folder that became owned again is refused.
+- A Raven interface with eight themes (glass dark by default) and thirty
+  languages, including right-to-left Arabic, Urdu and Persian. Western digits
+  are used in every language. Texts a language does not translate fall back
+  to English.
 - The language and the theme are remembered between runs; a second window of
   the same user is refused, so two windows never remove at the same time.
 - A local history of removals and cleanups: `vanish-buster history`.
