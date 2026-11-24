@@ -193,13 +193,27 @@ impl Installed {
         // `org.azahar_emu.Azahar` in `~/.config/azahar-emu`. Every part is
         // taken except the vendor and the words that say what kind of
         // application it is; the vendor is never used, because `gnome` is
-        // not the folder of one program.
+        // not the folder of one program. The parts without the vendor are
+        // also joined, because `org.telegram.desktop` keeps its data in
+        // `TelegramDesktop` and `com.google.Chrome` in `google-chrome`.
         if raw.contains('.') {
-            for part in raw.split('.') {
-                if part.is_empty() || part.contains('-') || vendor(part) || generic(part) {
+            let mut joined = String::new();
+            for (position, part) in raw.split('.').enumerate() {
+                if part.is_empty() {
+                    continue;
+                }
+                // Only the first part is the vendor of the identifier; a
+                // later `desktop` belongs to the name of the application.
+                if position > 0 || !vendor(part) {
+                    joined.push_str(part);
+                }
+                if position == 0 || part.contains('-') || vendor(part) || generic(part) {
                     continue;
                 }
                 self.insert(part);
+            }
+            if !joined.is_empty() {
+                self.insert(&joined);
             }
         }
     }
@@ -1294,6 +1308,20 @@ mod tests {
         assert!(!installed.claims("libkf5activities5:i386"));
         assert!(!installed.claims("foo"));
         assert!(installed.claims("foo:bar"));
+    }
+
+    /// A Flatpak whose folder joins the parts of its application ID keeps
+    /// that folder as well: `TelegramDesktop`, `google-chrome`.
+    #[test]
+    fn a_flatpak_claims_the_joined_name_of_its_parts() {
+        let installed = installed(&[
+            "org.telegram.desktop",
+            "com.google.Chrome",
+            "com.microsoft.Edge",
+        ]);
+        assert!(installed.claims("TelegramDesktop"));
+        assert!(installed.claims("google-chrome"));
+        assert!(installed.claims("microsoft-edge"));
     }
 
     /// A Flatpak keeps its private home in `~/.var/app`, under its exact
