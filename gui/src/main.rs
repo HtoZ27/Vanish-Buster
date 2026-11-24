@@ -2452,14 +2452,18 @@ fn open_orphans() {
         let found: Vec<state::Orphan> = scan
             .leftovers
             .into_iter()
-            .map(|leftover| state::Orphan {
-                app: leftover.app,
-                path: leftover.path,
-                size_kb: leftover.size_kb,
+            .map(|leftover| {
                 // A folder that is only a guess stays unticked: the user
                 // must choose it after reading what it is.
-                kept: leftover.possible,
-                possible: leftover.possible,
+                let possible = leftover.possible.is_some();
+                state::Orphan {
+                    app: leftover.app,
+                    path: leftover.path,
+                    size_kb: leftover.size_kb,
+                    kept: possible,
+                    possible,
+                    reason: leftover.possible,
+                }
             })
             .collect();
         let errors = scan.errors;
@@ -2497,14 +2501,26 @@ fn fill_orphans() {
     clear_children(ui.orphan_list);
     for (index, orphan) in list.iter().enumerate() {
         // The exact folder is named, not just the application: the user must
-        // be able to see what will be moved before anything is ticked.
-        let text = format!(
-            "{}{}  \u{00B7}  {}  \u{00B7}  {}",
-            if orphan.possible { "? " } else { "" },
-            orphan.app,
-            vanish_buster_core::ui::human_size(orphan.size_kb),
-            orphan.path.display()
-        );
+        // be able to see what will be moved before anything is ticked. A
+        // folder marked `?` carries the reason for the mark on its own row:
+        // "Flatpak sandbox", "Snap data" or "cache only" is a fact the user
+        // can act on, while a bare `?` is not.
+        let size = vanish_buster_core::ui::human_size(orphan.size_kb);
+        let text = match orphan.reason {
+            Some(reason) => format!(
+                "?  {}  \u{00B7}  {}  \u{00B7}  {}  \u{00B7}  {}",
+                i18n::get(reason.key()),
+                orphan.app,
+                size,
+                orphan.path.display()
+            ),
+            None => format!(
+                "{}  \u{00B7}  {}  \u{00B7}  {}",
+                orphan.app,
+                size,
+                orphan.path.display()
+            ),
+        };
         let label = cstr(&text);
         let checkbox = unsafe { Rcheckbox_create(label.as_ptr()) };
         if checkbox == R_INVALID_ID {
@@ -2622,28 +2638,41 @@ fn hide_orphans() {
 
 /// Ask the usual question about the chosen leftover folders.
 fn confirm_orphans() {
-    let (paths, possible) = {
+    let (selected, possible) = {
         let guard = state::state().lock().unwrap();
         let Some(dialog) = guard.orphans.as_ref() else {
             return;
         };
-        (
-            dialog.selected(),
-            dialog
-                .list
-                .iter()
-                .any(|orphan| !orphan.kept && orphan.possible),
-        )
+        let selected: Vec<state::Orphan> = dialog
+            .list
+            .iter()
+            .filter(|orphan| !orphan.kept)
+            .cloned()
+            .collect();
+        let possible = selected.iter().any(|orphan| orphan.possible);
+        (selected, possible)
     };
-    if paths.is_empty() {
+    if selected.is_empty() {
         let ui = state::ui();
         state::set_text(ui.orphan_status, i18n::get("orphans.none"));
         return;
     }
+    let paths: Vec<std::path::PathBuf> =
+        selected.iter().map(|orphan| orphan.path.clone()).collect();
     let commands = orphan_commands(&paths);
-    let mut lines: Vec<String> = paths
+    let mut lines: Vec<String> = selected
         .iter()
-        .map(|path| format!("  \u{2022} {}", path.display()))
+        .map(|orphan| match orphan.reason {
+            // The reason travels with the row into the question, so the
+            // last screen before the trash still says why the folder is
+            // only a guess.
+            Some(reason) => format!(
+                "  \u{2022} {}  \u{2014}  {}",
+                orphan.path.display(),
+                i18n::get(reason.key())
+            ),
+            None => format!("  \u{2022} {}", orphan.path.display()),
+        })
         .collect();
     if possible {
         lines.push(String::new());

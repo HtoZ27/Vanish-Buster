@@ -18,6 +18,7 @@ use raven::{
 };
 use vanish_buster_core::backends::Backend;
 use vanish_buster_core::kernels::KernelGroup;
+use vanish_buster_core::orphans::Doubt;
 use vanish_buster_core::pkg::Package;
 
 /// What the program is doing at the moment.
@@ -59,6 +60,9 @@ pub struct Orphan {
     pub kept: bool,
     /// True when the folder may belong to something the user still uses.
     pub possible: bool,
+    /// Why the folder is only a guess. The dialog writes the reason beside
+    /// the row, so the `?` is never left undefined.
+    pub reason: Option<Doubt>,
 }
 
 /// What the old-kernels dialog shows.
@@ -1141,6 +1145,7 @@ mod tests {
                     size_kb: 100,
                     kept: false,
                     possible: false,
+                    reason: None,
                 },
                 Orphan {
                     app: "Kept app".to_string(),
@@ -1148,6 +1153,7 @@ mod tests {
                     size_kb: 200,
                     kept: true,
                     possible: false,
+                    reason: None,
                 },
                 Orphan {
                     app: "Shared app".to_string(),
@@ -1155,6 +1161,7 @@ mod tests {
                     size_kb: 300,
                     kept: false,
                     possible: true,
+                    reason: Some(Doubt::Cache),
                 },
             ],
         };

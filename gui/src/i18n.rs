@@ -339,8 +339,23 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "orphans.possible",
-        en: "An item marked ? is never ticked by itself: it may still hold data that you need.",
-        ar: "العنصر المعلَّم بـ؟ لا يُحدَّد تلقائيًا: قد يحتوي على بيانات تحتاجها.",
+        en: "? Flatpak sandbox = the app is gone but its saves may remain · Snap data = its settings may remain · Cache only = no settings or data folder has this name. A marked row is never ticked by itself.",
+        ar: "؟ صندوق Flatpak = التطبيق غير مثبَّت وقد تبقى حفظاته · بيانات Snap = قد تبقى إعداداته · ذاكرة مؤقتة فقط = لا يوجد مجلد إعدادات أو بيانات بهذا الاسم. السطر المعلَّم لا يُحدَّد تلقائيًا.",
+    },
+    Entry {
+        key: "orphans.reason.flatpak",
+        en: "Flatpak sandbox",
+        ar: "صندوق Flatpak",
+    },
+    Entry {
+        key: "orphans.reason.snap",
+        en: "Snap data",
+        ar: "بيانات Snap",
+    },
+    Entry {
+        key: "orphans.reason.cache",
+        en: "Cache only",
+        ar: "ذاكرة مؤقتة فقط",
     },
     Entry {
         key: "orphans.no_orphans",

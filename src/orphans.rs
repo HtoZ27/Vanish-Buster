@@ -26,6 +26,32 @@ use std::process::Command;
 
 use crate::pkg::Package;
 
+/// Why a folder is only a guess, and not a proven leftover.
+///
+/// The distinction matters to the user: a bare `?` says that the folder is
+/// uncertain, but not why. The graphical interface writes the matching
+/// sentence beside the folder, so every mark has a reason.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Doubt {
+    /// The private home of a Flatpak application that is not installed.
+    Flatpak,
+    /// The data folder of a snap that is not installed.
+    Snap,
+    /// A cache folder with no configuration or data folder of the same name.
+    Cache,
+}
+
+impl Doubt {
+    /// The translation key of the sentence that explains the mark.
+    pub fn key(self) -> &'static str {
+        match self {
+            Doubt::Flatpak => "orphans.reason.flatpak",
+            Doubt::Snap => "orphans.reason.snap",
+            Doubt::Cache => "orphans.reason.cache",
+        }
+    }
+}
+
 /// One folder of the home that no installed application claims.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Leftover {
@@ -35,13 +61,16 @@ pub struct Leftover {
     pub path: PathBuf,
     /// The size on disk in KiB, 0 when it could not be measured.
     pub size_kb: u64,
-    /// True when the folder may belong to something the user still uses.
+    /// The reason the folder is only a guess, or nothing when it is a proven
+    /// leftover.
     ///
     /// A folder of the cache that has no folder of the same name among the
     /// configuration and the data of the applications is only a guess: a
     /// work folder and a cache of an application look the same there. The
-    /// guess is shown, and it is never ticked by itself.
-    pub possible: bool,
+    /// same is true of a Flatpak sandbox and of the data of a snap, which may
+    /// hold saves or sign-ins. Such a folder is shown with its reason, and it
+    /// is never ticked by itself.
+    pub possible: Option<Doubt>,
 }
 
 /// What one scan found.
@@ -60,6 +89,11 @@ pub struct Scan {
 #[derive(Clone, Debug, Default)]
 pub struct Installed {
     names: HashSet<String>,
+    /// The same names with their separators kept, lower case. They are used
+    /// for the boundary-aware prefix match: `libreoffice-writer` and the
+    /// folder `libreoffice` share a name at a separator, while `code` and
+    /// the folder `codeblocks` do not.
+    folded: HashSet<String>,
 }
 
 impl Installed {
@@ -70,6 +104,7 @@ impl Installed {
             installed.add_package(package);
         }
         installed.add_flatpak_installations();
+        installed.add_snap_installations();
         installed.add_desktop_entries();
         installed.add_programs();
         installed.add_portable_apps();
@@ -81,7 +116,10 @@ impl Installed {
     /// The comparison is on the name alone, never on the content: a folder
     /// named `Vita3K` belongs to Vita3K, whatever it holds. A name shorter
     /// than four letters is only accepted when it matches exactly, so that a
-    /// folder called `ice` is not hidden by a program called `service`.
+    /// folder called `ice` is not hidden by a program called `service`. A
+    /// longer name is also accepted when one name begins the other at a
+    /// separator: `libreoffice` keeps `libreoffice-writer`, and the other way
+    /// round, while `code` never keeps `codeblocks`.
     pub fn claims(&self, name: &str) -> bool {
         self.owner(name).is_some()
     }
@@ -100,6 +138,46 @@ impl Installed {
         }
         if self.alias_claims(&candidate) {
             return Some("an application that shares the folder".to_string());
+        }
+        // A colon in a folder name is the architecture of a package, not a
+        // word boundary: `libkf5activities5:amd64` must not keep the folder
+        // of `libkf5activities5:i386`. Exact matching above handles the same
+        // package; a prefix would hide another architecture.
+        if name.contains(':') {
+            return None;
+        }
+        self.prefix_owner(&fold(name))
+    }
+
+    /// The installed name that begins the folder name, or that the folder
+    /// name begins, at a separator.
+    ///
+    /// The shorter name must have at least four letters, as in the reference
+    /// script; the character after it must be a separator or the end of the
+    /// name. This keeps the useful matches (`firefox` / `firefox-esr`,
+    /// `libreoffice` / `libreoffice-writer`) and rejects the accidental ones
+    /// (`code` / `codeblocks`). An umbrella name such as `gnome` or `google`
+    /// never keeps every folder that starts with it: the meta package may be
+    /// installed while the application itself is gone.
+    fn prefix_owner(&self, candidate: &str) -> Option<String> {
+        if candidate.chars().count() < 4 {
+            return None;
+        }
+        for known in &self.folded {
+            let known_len = known.chars().count();
+            if known_len < 4 {
+                continue;
+            }
+            if let Some(rest) = candidate.strip_prefix(known.as_str()) {
+                if (rest.is_empty() || rest.starts_with('-')) && !umbrella(known) {
+                    return Some(known.clone());
+                }
+            }
+            if let Some(rest) = known.strip_prefix(candidate) {
+                if rest.is_empty() || rest.starts_with('-') {
+                    return Some(known.clone());
+                }
+            }
         }
         None
     }
@@ -260,6 +338,40 @@ impl Installed {
         }
     }
 
+    /// The Snap applications that are installed on disk.
+    ///
+    /// The `snap` command may be missing while its applications stay, and its
+    /// list can fail. The snap files and the mounted snap folders are the
+    /// ground truth, so the data of a snap in `~/snap` is never offered while
+    /// its application is still there.
+    fn add_snap_installations(&mut self) {
+        if let Ok(entries) = fs::read_dir("/var/lib/snapd/snaps") {
+            for entry in entries.flatten() {
+                if let Some(name) = entry.file_name().to_str() {
+                    if let Some(snap) = snap_name_from_file(name) {
+                        self.add_name(snap);
+                    }
+                }
+            }
+        }
+        if let Ok(entries) = fs::read_dir("/snap") {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+                    continue;
+                };
+                if name.starts_with('.') || !path.is_dir() {
+                    continue;
+                }
+                // A mounted snap has a `current` link to its revision. The
+                // `bin` directory and the empty mount points do not.
+                if path.join("current").exists() {
+                    self.add_name(&name);
+                }
+            }
+        }
+    }
+
     /// The desktop entries of the machine, installed and user made.
     ///
     /// A desktop entry is the proof that an application is installed even
@@ -273,7 +385,7 @@ impl Installed {
             };
             for entry in entries.flatten() {
                 let path = entry.path();
-                if path.extension().and_then(|ext| ext.to_str()) != Some("desktop") {
+                if !is_desktop_file(&path) {
                     continue;
                 }
                 let Ok(text) = fs::read_to_string(&path) else {
@@ -395,7 +507,13 @@ impl Installed {
 
     fn insert(&mut self, raw: &str) {
         let name = normalize(raw);
-        if name.len() >= 3 {
+        let count = name.chars().count();
+        // Three letters keep the accidental matches away. A name in a script
+        // that does not separate words (Arabic, Chinese) has no length to
+        // spare: one character there is a whole word, so every such name is
+        // kept and compared exactly.
+        if count >= 3 || !name.is_ascii() {
+            self.folded.insert(fold(raw));
             self.names.insert(name);
         }
     }
@@ -413,7 +531,7 @@ pub fn roots() -> Vec<PathBuf> {
         ("XDG_CACHE_HOME", home.join(".cache")),
     ] {
         let path = xdg_root(key, fallback);
-        if path.is_dir() && !roots.contains(&path) {
+        if real_dir(&path) && !roots.contains(&path) {
             roots.push(path);
         }
     }
@@ -421,16 +539,26 @@ pub fn roots() -> Vec<PathBuf> {
     // ID, so ownership is exact: an installed Flatpak claims it, and the
     // folder of an application that is gone is left behind like the others.
     let sandboxes = home.join(".var/app");
-    if sandboxes.is_dir() && !roots.contains(&sandboxes) {
+    if real_dir(&sandboxes) && !roots.contains(&sandboxes) {
         roots.push(sandboxes);
     }
     // Snap keeps the data of every snap in a folder under `~/snap`, and
     // `snap remove` without `--purge` leaves that folder behind.
     let snap = home.join("snap");
-    if snap.is_dir() && !roots.contains(&snap) {
+    if real_dir(&snap) && !roots.contains(&snap) {
         roots.push(snap);
     }
     roots
+}
+
+/// True when the path is a directory and not a link to one.
+///
+/// A linked root is left alone, as in the reference script: moving a folder
+/// through it would clean a place that is not the home of this user.
+fn real_dir(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|meta| meta.file_type().is_dir())
+        .unwrap_or(false)
 }
 
 /// The folder of the data of the user, whether it exists or not.
@@ -459,7 +587,14 @@ struct Candidate {
     cache: bool,
     /// A private home of a Flatpak application (`~/.var/app/<id>`) or the
     /// data folder of a snap (`~/snap/<name>`).
-    guarded: bool,
+    guarded: Option<Guarded>,
+}
+
+/// The kind of guarded root a candidate came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Guarded {
+    Flatpak,
+    Snap,
 }
 
 /// Scan the folders of the home that no package manager owns.
@@ -474,8 +609,13 @@ pub fn scan(packages: &[Package]) -> Scan {
 
     for root in roots() {
         let is_cache = cache.as_deref() == Some(root.as_path());
-        let guarded =
-            sandboxes.as_deref() == Some(root.as_path()) || snap.as_deref() == Some(root.as_path());
+        let guarded = if sandboxes.as_deref() == Some(root.as_path()) {
+            Some(Guarded::Flatpak)
+        } else if snap.as_deref() == Some(root.as_path()) {
+            Some(Guarded::Snap)
+        } else {
+            None
+        };
         let entries = match fs::read_dir(&root) {
             Ok(entries) => entries,
             Err(error) => {
@@ -503,7 +643,7 @@ pub fn scan(packages: &[Package]) -> Scan {
             // Only the configuration and the data prove that a cache folder
             // belongs to an application. A leftover sandbox or snap folder
             // proves nothing while its application is gone.
-            if !is_cache && !guarded {
+            if !is_cache && guarded.is_none() {
                 data_names.insert(normalize(&name));
             }
             candidates.push(Candidate {
@@ -525,10 +665,19 @@ pub fn scan(packages: &[Package]) -> Scan {
         // home of a Flatpak and the data of a snap can hold the saves and the
         // profile of an application: they are shown, but never ticked by
         // themselves, so a second look is needed before they go to the trash.
-        let possible = candidate.guarded
-            || (candidate.cache
+        // The reason is kept with the folder, and the interface writes it
+        // beside the row: a bare `?` does not tell the user what is uncertain.
+        let possible = match candidate.guarded {
+            Some(Guarded::Flatpak) => Some(Doubt::Flatpak),
+            Some(Guarded::Snap) => Some(Doubt::Snap),
+            None if candidate.cache
                 && !data_names.contains(&normalize(&candidate.name))
-                && !known_cache_app(&candidate.name));
+                && !known_cache_app(&candidate.name) =>
+            {
+                Some(Doubt::Cache)
+            }
+            None => None,
+        };
         let size_kb = dir_size_kb(&candidate.path);
         scan.leftovers.push(Leftover {
             app: pretty_name(&candidate.name),
@@ -539,7 +688,8 @@ pub fn scan(packages: &[Package]) -> Scan {
     }
     scan.leftovers.sort_by(|left, right| {
         left.possible
-            .cmp(&right.possible)
+            .is_some()
+            .cmp(&right.possible.is_some())
             .then_with(|| right.size_kb.cmp(&left.size_kb))
             .then_with(|| left.path.cmp(&right.path))
     });
@@ -585,6 +735,22 @@ pub fn still_leftover(path: &Path, installed: &Installed) -> Result<(), String> 
     if !meta.file_type().is_dir() {
         return Err(format!("{}: not a folder", path.display()));
     }
+    // The path was checked at the scan; check it again now. A link that
+    // replaced a folder, or a root that became a link, must stop the move.
+    let Some(root) = path.parent() else {
+        return Err(format!("{}: not inside a scanned folder", path.display()));
+    };
+    let canonical_root =
+        fs::canonicalize(root).map_err(|error| format!("{}: {error}", root.display()))?;
+    let canonical_path =
+        fs::canonicalize(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    if canonical_path.parent() != Some(canonical_root.as_path()) {
+        return Err(format!(
+            "{}: the path is no longer directly inside {}",
+            path.display(),
+            root.display()
+        ));
+    }
     if installed.claims(name) {
         return Err(format!(
             "{}: an installed application claims it now",
@@ -602,7 +768,7 @@ pub fn is_scan_root(path: &Path) -> bool {
     let Some(parent) = path.parent() else {
         return false;
     };
-    roots().iter().any(|root| root == parent)
+    roots().iter().any(|root| root == parent && real_dir(root))
 }
 
 /// The size of a folder in KiB.
@@ -704,6 +870,7 @@ fn pretty_name(name: &str) -> String {
 fn shared_name(name: &str) -> bool {
     const SHARED: &[&str] = &[
         "applications",
+        "appinfo",
         "apps",
         "autostart",
         "autoupdatespolicy",
@@ -716,11 +883,14 @@ fn shared_name(name: &str) -> bool {
         "contacts",
         "cosmictext",
         "dconf",
+        "dbus",
         "desktopdirectories",
         "discover",
         "electron",
         "enchant",
+        "environmentd",
         "evolution",
+        "fcitx",
         "flatpak",
         "flutter",
         "fna3d",
@@ -730,6 +900,7 @@ fn shared_name(name: &str) -> bool {
         "gnomesession",
         "gnomesettingsdaemon",
         "gnomeshell",
+        "gnupg",
         "goa10",
         "gobuild",
         "goldbergsteamemusaves",
@@ -755,10 +926,12 @@ fn shared_name(name: &str) -> bool {
         "krunner",
         "libaccountsglib",
         "localmail",
+        "locale",
         "mail",
         "maliitkeyboard",
         "man",
         "menus",
+        "metainfo",
         "mesashadercache",
         "metacity",
         "mime",
@@ -771,14 +944,21 @@ fn shared_name(name: &str) -> bool {
         "obexd",
         "opentui",
         "opentunnel",
+        "pipewire",
         "pki",
         "pip",
+        "plasma",
+        "plasmaworkspace",
+        "portals",
         "procps",
         "pulse",
+        "pulseaudio",
         "rattler",
         "recentdocuments",
         "sessions",
+        "sharedmimeinfo",
         "sounds",
+        "ssh",
         "steam",
         "systemd",
         "systemsettings",
@@ -793,12 +973,14 @@ fn shared_name(name: &str) -> bool {
         "vanishbuster",
         "vulkan",
         "wallpaper",
+        "wayland",
         "wine",
         "wine64",
         "wireplumber",
         "wohidrun",
         "xdgdesktopportalkde",
         "xfce4",
+        "xorg",
         "xsettingsd",
     ];
     const SHARED_PREFIXES: &[&str] = &[
@@ -835,6 +1017,13 @@ fn shared_name(name: &str) -> bool {
         || SHARED_PREFIXES
             .iter()
             .any(|prefix| name.starts_with(prefix))
+}
+
+/// True when the file is a desktop entry, whatever the case of its extension.
+fn is_desktop_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("desktop"))
 }
 
 /// True when a desktop entry names a program that is still on the machine.
@@ -891,6 +1080,18 @@ fn program_exists(program: &str) -> bool {
     if program.is_empty() {
         return false;
     }
+    // A desktop entry may name the program with the home of the user in
+    // front. `Path::exists` does not expand either form, and treating a live
+    // entry as stale would offer the folder of an installed program.
+    if let Some(rest) = program
+        .strip_prefix("~/")
+        .or_else(|| program.strip_prefix("$HOME/"))
+    {
+        return home().is_some_and(|home| home.join(rest).exists());
+    }
+    if program == "~" || program == "$HOME" {
+        return home().is_some();
+    }
     if program.contains('/') {
         return Path::new(program).exists();
     }
@@ -915,6 +1116,22 @@ fn is_appimage(path: &Path) -> bool {
         .and_then(|extension| extension.to_str())
         .map(|extension| extension.eq_ignore_ascii_case("appimage"))
         .unwrap_or(false)
+}
+
+/// The snap name in a file such as `firefox_4500.snap`.
+///
+/// Snap keeps one file per installed revision; the number after the last
+/// underscore is the revision, not part of the name.
+fn snap_name_from_file(file: &str) -> Option<&str> {
+    let stem = file.strip_suffix(".snap")?;
+    let (name, revision) = stem.rsplit_once('_')?;
+    if name.is_empty()
+        || revision.is_empty()
+        || !revision.chars().all(|character| character.is_ascii_digit())
+    {
+        return None;
+    }
+    Some(name)
 }
 
 /// True when the word after a colon is the architecture of a package.
@@ -967,6 +1184,33 @@ fn vendor(part: &str) -> bool {
             | "uk"
             | "me"
     )
+}
+
+/// True when the name is an umbrella, not one application.
+///
+/// A meta package such as `gnome` or a vendor folder such as `google` must
+/// not keep every folder whose name begins with it. The application that is
+/// gone still leaves its own folder, and the scan must be able to offer it.
+fn umbrella(name: &str) -> bool {
+    vendor(name)
+        || matches!(
+            name,
+            "google"
+                | "microsoft"
+                | "brave"
+                | "jetbrains"
+                | "steam"
+                | "wine"
+                | "electron"
+                | "qt"
+                | "gtk"
+                | "nvidia"
+                | "intel"
+                | "amd"
+                | "oracle"
+                | "apache"
+                | "gnu"
+        )
 }
 
 /// True when the name is not the name of an application folder at all.
@@ -1044,12 +1288,41 @@ fn looks_like_file(name: &str) -> bool {
         .any(|extension| lower.ends_with(extension))
 }
 
-/// Lower case letters and digits only.
+/// Lower case letters and digits only, in every script.
+///
+/// The comparison must not depend on the case of a letter: `Vita3K` and
+/// `vita3k` are the same application. It must not drop a name written in
+/// Arabic, Chinese or any other script either: such a folder is a folder of
+/// an application like any other.
 fn normalize(name: &str) -> String {
     name.chars()
-        .filter(|character| character.is_ascii_alphanumeric())
+        .filter(|character| character.is_alphanumeric())
         .flat_map(|character| character.to_lowercase())
         .collect()
+}
+
+/// The lower-case name with its separators kept, as one `-`.
+///
+/// `normalize` joins the words of a name, which is right for an exact match
+/// but loses the place where one name ends and the next begins. The folded
+/// form keeps that place, so a prefix match can require a separator:
+/// `libreoffice-writer` begins `libreoffice-`, while `codeblocks` does not
+/// begin `code-`.
+fn fold(name: &str) -> String {
+    let mut folded = String::new();
+    let mut separator = false;
+    for character in name.chars() {
+        if character.is_alphanumeric() {
+            if separator && !folded.is_empty() {
+                folded.push('-');
+            }
+            separator = false;
+            folded.extend(character.to_lowercase());
+        } else {
+            separator = true;
+        }
+    }
+    folded
 }
 
 /// The words of a bundle name, in the form the matcher uses.
@@ -1272,6 +1545,11 @@ mod tests {
             "Trash",
             "gtk-3.0",
             "qtshadercache-x86_64",
+            "dbus",
+            "pipewire",
+            "pulseaudio",
+            "shared-mime-info",
+            "ssh",
         ] {
             assert!(installed.claims(name), "{name} must stay");
         }
@@ -1328,7 +1606,10 @@ mod tests {
         let installed = installed(&["net.lutris.Lutris"]);
         assert!(installed.claims("net.lutris.Lutris"));
         assert!(installed.claims("lutris"));
-        assert!(!installed.claims("net.lutris.Lutris.old"));
+        // A dotted suffix is an older sandbox of the same application. The
+        // scan keeps it rather than offering data that the installed
+        // application may still use.
+        assert!(installed.claims("net.lutris.Lutris.old"));
     }
 
     /// A hidden entry with a program that still exists belongs to an
@@ -1348,5 +1629,82 @@ mod tests {
     fn the_folder_of_this_program_is_never_offered() {
         let installed = Installed::default();
         assert!(installed.claims("vanish-buster"));
+    }
+
+    /// A longer package name keeps the plain folder, and a longer folder is
+    /// kept by the plain package, as long as the names meet at a separator.
+    #[test]
+    fn a_name_is_matched_in_both_directions_at_a_separator() {
+        let installed = installed(&[
+            "libreoffice-writer",
+            "firefox-esr",
+            "slack-desktop",
+            "code",
+            "virtualbox-7.0",
+        ]);
+        assert!(installed.claims("libreoffice"));
+        assert!(installed.claims("firefox"));
+        assert!(installed.claims("slack"));
+        assert!(installed.claims("code-insiders"));
+        assert!(installed.claims("virtualbox"));
+        assert!(!installed.claims("codeblocks"));
+    }
+
+    /// A short package name is not a prefix of a longer word.
+    #[test]
+    fn a_short_name_does_not_keep_a_longer_word() {
+        let installed = installed(&["git", "vim", "ice"]);
+        assert!(!installed.claims("github-desktop"));
+        assert!(!installed.claims("vim-config"));
+        assert!(!installed.claims("iceberg"));
+        assert!(installed.claims("ice"));
+    }
+
+    /// A meta package or a vendor does not keep every application folder
+    /// that begins with its name.
+    #[test]
+    fn an_umbrella_does_not_keep_every_folder() {
+        let installed = installed(&["gnome", "google", "microsoft", "mozilla"]);
+        assert!(!installed.claims("gnome-software"));
+        assert!(!installed.claims("google-chrome"));
+        assert!(!installed.claims("microsoft-edge"));
+        assert!(!installed.claims("mozilla-thunderbird"));
+    }
+
+    /// Names in a script that is not ASCII are compared, not dropped.
+    #[test]
+    fn a_unicode_name_is_matched() {
+        let installed = installed(&["Приложение", "云"]);
+        assert!(installed.claims("приложение"));
+        assert!(installed.claims("ПРИЛОЖЕНИЕ-НОВОЕ"));
+        assert!(!installed.claims("Программа"));
+        assert!(installed.claims("云"));
+        assert_eq!(normalize("تطبيق"), "تطبيق");
+    }
+
+    /// The folded name keeps the place where one word ends.
+    #[test]
+    fn the_folded_name_keeps_the_word_boundary() {
+        assert_eq!(fold("LibreOffice Writer"), "libreoffice-writer");
+        assert_eq!(fold("codeblocks"), "codeblocks");
+        assert_eq!(fold("--My__App--"), "my-app");
+    }
+
+    /// The file of a snap carries its revision after the last underscore.
+    #[test]
+    fn the_snap_file_names_the_installed_snap() {
+        assert_eq!(snap_name_from_file("firefox_4500.snap"), Some("firefox"));
+        assert_eq!(snap_name_from_file("my-snap_12.snap"), Some("my-snap"));
+        assert_eq!(snap_name_from_file("firefox.snap"), None);
+        assert_eq!(snap_name_from_file("firefox_latest.snap"), None);
+    }
+
+    /// The extension of a desktop entry is not case sensitive, as in the
+    /// reference script. An entry written `Foo.DESKTOP` is still an entry.
+    #[test]
+    fn the_extension_of_a_desktop_entry_is_not_case_sensitive() {
+        assert!(is_desktop_file(Path::new("/tmp/Foo.desktop")));
+        assert!(is_desktop_file(Path::new("/tmp/Foo.DESKTOP")));
+        assert!(!is_desktop_file(Path::new("/tmp/Foo.desktop.bak")));
     }
 }
