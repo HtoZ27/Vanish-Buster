@@ -115,6 +115,15 @@ pub trait Backend: Send {
     fn cleanup_cmds_for(&self, _packages: &[String]) -> Vec<Cmd> {
         Vec::new()
     }
+    /// The commands that run a cleanup the backend alone knows how to choose.
+    ///
+    /// Most backends remove exactly the packages named in the plan. Flatpak
+    /// cannot name the runtimes `--unused` will take, so it overrides this
+    /// with the command that asks Flatpak itself, and the plan names no
+    /// package at all.
+    fn cleanup_actions(&self, packages: &[String]) -> Vec<Cmd> {
+        self.cleanup_cmds_for(packages)
+    }
     /// What the cleanup would remove, for the confirmation.
     ///
     /// A backend that can name the packages overrides this. The default

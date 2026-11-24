@@ -26,7 +26,9 @@ use std::time::Instant;
 
 use raven::*;
 use vanish_buster_core::backends;
+use vanish_buster_core::orphans;
 use vanish_buster_core::pkg::{Package, RemoveOpts};
+use vanish_buster_core::proc::Cmd;
 
 use progress::{phase_of, Run};
 use state::{Job, Pending, Ui};
@@ -434,6 +436,7 @@ fn build_app_window() -> Rid {
         clear_checked: widget_find(window, "clear_checked"),
         confirm_root: widget_find(window, "confirm_root"),
         confirm_title: widget_find(window, "confirm_title"),
+        confirm_selected: widget_find(window, "confirm_selected"),
         confirm_body: widget_find(window, "confirm_body"),
         confirm_cmd: widget_find(window, "confirm_cmd"),
         confirm_sim: widget_find(window, "confirm_sim"),
@@ -476,6 +479,7 @@ fn build_app_window() -> Rid {
 
     bind_actions();
     bind_callbacks();
+    bind_search_menu();
     // The list of the themes also answers Ctrl+T, in case no mouse stands
     // for the circle in the bar of the title.
     let action = cstr("app.theme");
@@ -625,6 +629,73 @@ fn bind_callbacks() {
         Rlist_view_set_item_icon_callback(ui.sources, Some(on_source_icon), handle);
         Rtext_input_set_changed_callback(ui.search, Some(on_search_changed), handle);
         Rlocale_set_changed_callback(Some(on_language_changed), handle);
+    }
+}
+
+/// The menu of the search field, opened with the right button.
+static SEARCH_MENU: OnceLock<Rid> = OnceLock::new();
+
+/// Build the menu once. Its items keep their texts in the language in which
+/// the window started; the words are short and do not change while the menu
+/// is open.
+fn build_search_menu() -> Rid {
+    let menu = unsafe { Rwidget_create(R_WIDGET_MENU) };
+    for (key, action) in [
+        ("search.copy", 1usize),
+        ("search.cut", 2usize),
+        ("search.paste", 3usize),
+        ("search.select_all", 4usize),
+    ] {
+        let name = cstr(i18n::get(key));
+        let item = unsafe { Rmenu_add_item(menu, name.as_ptr()) };
+        unsafe {
+            Rmenu_item_set_clicked_callback(
+                item,
+                Some(on_search_menu_clicked),
+                action as *mut c_void,
+            );
+        }
+    }
+    menu
+}
+
+/// Give the search field its menu, once the window has been built.
+fn bind_search_menu() {
+    let menu = *SEARCH_MENU.get_or_init(build_search_menu);
+    unsafe { Rwidget_set_context_menu(state::ui().search, menu) };
+}
+
+/// One of the items of the menu of the search field was clicked.
+unsafe extern "C" fn on_search_menu_clicked(_item: Rid, user_data: *mut c_void) {
+    let ui = state::ui();
+    unsafe {
+        match user_data as usize {
+            1 => {
+                let value = Rtext_input_get_text(ui.search);
+                if !value.is_null() {
+                    Rclipboard_set_text(value);
+                }
+            }
+            2 => {
+                let value = Rtext_input_get_text(ui.search);
+                if !value.is_null() {
+                    Rclipboard_set_text(value);
+                }
+                let empty = cstr("");
+                Rtext_input_set_text(ui.search, empty.as_ptr());
+                on_search_changed(ui.search, empty.as_ptr(), state::handle());
+            }
+            3 => {
+                let value = Rclipboard_get_text();
+                if !value.is_null() && *value != 0 {
+                    Rtext_input_set_text(ui.search, value);
+                    Rwidget_focus(ui.search);
+                    on_search_changed(ui.search, value, state::handle());
+                }
+            }
+            4 => Rtext_input_select_all(ui.search),
+            _ => {}
+        }
     }
 }
 
@@ -1358,6 +1429,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
 
             let ui = state::ui();
             state::set_text(ui.confirm_title, i18n::get("confirm.title"));
+            state::set_text(ui.confirm_selected, i18n::get("confirm.selected"));
             let body = match (count > 1, purge) {
                 (false, false) => i18n::get("confirm.body.remove").to_string(),
                 (false, true) => i18n::get("confirm.body.purge").to_string(),
@@ -2191,6 +2263,7 @@ fn confirm_kernels() {
     state::state().lock().unwrap().kernels = None;
     let ui = state::ui();
     state::set_text(ui.confirm_title, i18n::get("confirm.kernels.title"));
+    state::set_text(ui.confirm_selected, i18n::get("confirm.selected_kernels"));
     state::set_text(ui.confirm_body, i18n::get("kernels.clean.body"));
     state::set_text(ui.confirm_cmd, &commands.join("\n"));
     state::set_text(ui.confirm_sim, &lines.join("\n"));
@@ -2214,52 +2287,47 @@ fn confirm_kernels() {
 
 /* -------------------------------- orphans -------------------------------- */
 
-/// Open the cleanup dialog: the orphaned packages are asked of every package
-/// manager in the background.
+/// Open the cleanup dialog: the folders left behind in the home are found in
+/// the background.
 ///
-/// Nothing is removed from this dialog: it only names what can go, with a
-/// box on every line, and the question before the removal comes after it.
+/// Nothing is moved from this dialog: it only names what can go, with a box
+/// on every line, and the question before the cleanup comes after it.
 fn open_orphans() {
+    let packages = state::state().lock().unwrap().packages.clone();
     {
         let mut guard = state::state().lock().unwrap();
         guard.orphans = Some(state::Orphans { list: Vec::new() });
     }
     let seq = ORPHAN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
-    let backends = state::backends().clone();
     fill_orphans();
     let ui = state::ui();
     state::set_text(ui.orphan_note, i18n::get("orphans.scanning"));
     state::set_text(ui.orphan_status, "");
     unsafe {
         // The empty list is not the answer of the scan yet: saying that
-        // nothing is orphaned while the package managers are still asked
-        // would be a promise the program cannot keep.
+        // nothing is left over while the home is still being read would be a
+        // promise the program cannot keep.
         Rwidget_set_visibility(ui.orphan_no, R_COLLAPSED);
         Rwidget_set_visibility(ui.orphans_root, R_VISIBLE);
         Rwidget_set_enabled(ui.main, 0);
         Rwidget_invalidate(ui.orphans_root);
     }
     in_background(move || {
-        let mut found: Vec<state::Orphan> = Vec::new();
-        let mut errors: Vec<String> = Vec::new();
-        {
-            let guard = backends.lock().unwrap();
-            for backend in guard.iter() {
-                match backend.cleanup_plan() {
-                    Ok(plan) => {
-                        for name in plan.packages {
-                            found.push(state::Orphan {
-                                backend: backend.id().to_string(),
-                                name,
-                                kept: false,
-                                incomplete: !plan.complete,
-                            });
-                        }
-                    }
-                    Err(error) => errors.push(format!("{}: {error}", backend.label())),
-                }
-            }
-        }
+        let scan = orphans::scan(&packages);
+        let found: Vec<state::Orphan> = scan
+            .leftovers
+            .into_iter()
+            .map(|leftover| state::Orphan {
+                app: leftover.app,
+                path: leftover.path,
+                size_kb: leftover.size_kb,
+                // A folder that is only a guess stays unticked: the user
+                // must choose it after reading what it is.
+                kept: leftover.possible,
+                possible: leftover.possible,
+            })
+            .collect();
+        let errors = scan.errors;
         post_to_ui(move || {
             if ORPHAN_SEQ.load(Ordering::SeqCst) != seq {
                 return;
@@ -2293,10 +2361,14 @@ fn fill_orphans() {
 
     clear_children(ui.orphan_list);
     for (index, orphan) in list.iter().enumerate() {
+        // The exact folder is named, not just the application: the user must
+        // be able to see what will be moved before anything is ticked.
         let text = format!(
-            "{}  \u{00B7}  {}",
-            orphan.name,
-            state::source_label(&orphan.backend)
+            "{}{}  \u{00B7}  {}  \u{00B7}  {}",
+            if orphan.possible { "? " } else { "" },
+            orphan.app,
+            vanish_buster_core::ui::human_size(orphan.size_kb),
+            orphan.path.display()
         );
         let label = cstr(&text);
         let checkbox = unsafe { Rcheckbox_create(label.as_ptr()) };
@@ -2324,11 +2396,15 @@ fn fill_orphans() {
             },
         );
     }
-    let note = if list.is_empty() {
+    let mut note = if list.is_empty() {
         String::new()
     } else {
         i18n::get("orphans.note").replacen("{}", &list.len().to_string(), 1)
     };
+    if list.iter().any(|orphan| orphan.possible) {
+        note.push('\n');
+        note.push_str(i18n::get("orphans.possible"));
+    }
     state::set_text(ui.orphan_note, &note);
     refresh_orphan_summary();
     refresh_maintenance_buttons();
@@ -2351,22 +2427,12 @@ unsafe extern "C" fn on_orphan_toggled(_checkbox: Rid, checked: i32, user_data: 
     refresh_orphan_summary();
 }
 
-/// The exact commands that remove the chosen orphaned packages.
-fn orphan_commands(plans: &[(String, Vec<String>)]) -> Vec<String> {
-    let mut commands: Vec<String> = Vec::new();
-    let guard = state::backends().lock().unwrap();
-    for (id, names) in plans {
-        let Some(backend) = guard.iter().find(|backend| backend.id() == id) else {
-            continue;
-        };
-        commands.extend(
-            backend
-                .cleanup_cmds_for(names)
-                .iter()
-                .map(|command| command.display_full()),
-        );
-    }
-    commands
+/// The exact commands that move the chosen folders to the trash.
+fn orphan_commands(paths: &[std::path::PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .map(|path| Cmd::to_trash(&path.to_string_lossy()).display_full())
+        .collect()
 }
 
 /// Write the sentence of exactly what the chosen lines will clean.
@@ -2378,14 +2444,17 @@ fn refresh_orphan_summary() {
     let Some(dialog) = dialog else {
         return;
     };
-    let plans = dialog.selected();
-    let count: usize = plans.iter().map(|(_, names)| names.len()).sum();
+    let paths = dialog.selected();
+    let count = paths.len();
+    let size = vanish_buster_core::ui::human_size(dialog.selected_kb());
     let text = if count == 0 {
         i18n::get("orphans.none").to_string()
     } else {
-        i18n::get("orphans.summary").replacen("{}", &count.to_string(), 1)
+        i18n::get("orphans.summary")
+            .replace("{count}", &count.to_string())
+            .replace("{size}", &size)
     };
-    let commands = orphan_commands(&plans);
+    let commands = orphan_commands(&paths);
     let ui = state::ui();
     state::set_text(ui.orphan_summary, &text);
     state::set_text(ui.orphan_cmd, &commands.join("\n"));
@@ -2416,9 +2485,9 @@ fn hide_orphans() {
     hide_cmd_panel(ui.orphan_cmd_panel, ui.orphan_show_cmd);
 }
 
-/// Ask the usual question about the chosen orphaned packages.
+/// Ask the usual question about the chosen leftover folders.
 fn confirm_orphans() {
-    let (plans, incomplete) = {
+    let (paths, possible) = {
         let guard = state::state().lock().unwrap();
         let Some(dialog) = guard.orphans.as_ref() else {
             return;
@@ -2428,29 +2497,31 @@ fn confirm_orphans() {
             dialog
                 .list
                 .iter()
-                .any(|orphan| !orphan.kept && orphan.incomplete),
+                .any(|orphan| !orphan.kept && orphan.possible),
         )
     };
-    if plans.is_empty() {
+    if paths.is_empty() {
         let ui = state::ui();
         state::set_text(ui.orphan_status, i18n::get("orphans.none"));
         return;
     }
-    let commands = orphan_commands(&plans);
-    let mut lines: Vec<String> = Vec::new();
-    for (id, names) in &plans {
-        for name in names {
-            lines.push(format!("  \u{2022} {} ({})", name, state::source_label(id)));
-        }
-    }
-    if incomplete {
+    let commands = orphan_commands(&paths);
+    let mut lines: Vec<String> = paths
+        .iter()
+        .map(|path| format!("  \u{2022} {}", path.display()))
+        .collect();
+    if possible {
         lines.push(String::new());
-        lines.push(i18n::get("clean.incomplete").to_string());
+        lines.push(i18n::get("orphans.possible").to_string());
     }
-    state::state().lock().unwrap().pending = Some(Pending::Orphans { plans });
-    state::state().lock().unwrap().orphans = None;
+    {
+        let mut guard = state::state().lock().unwrap();
+        guard.pending = Some(Pending::Orphans { paths });
+        guard.orphans = None;
+    }
     let ui = state::ui();
     state::set_text(ui.confirm_title, i18n::get("confirm.clean.title"));
+    state::set_text(ui.confirm_selected, i18n::get("confirm.selected_folders"));
     state::set_text(ui.confirm_body, i18n::get("orphans.clean.body"));
     state::set_text(ui.confirm_cmd, &commands.join("\n"));
     state::set_text(ui.confirm_sim, &lines.join("\n"));
@@ -2531,19 +2602,15 @@ fn confirm_pending() {
                 "old kernels".to_string(),
             )
         }
-        Pending::Orphans { plans } => {
-            let ids: Vec<String> = plans.iter().map(|(id, _)| id.clone()).collect();
-            let names: Vec<String> = plans
+        Pending::Orphans { paths } => (
+            "clean".to_string(),
+            "home".to_string(),
+            paths
                 .iter()
-                .flat_map(|(_, packages)| packages.iter().cloned())
-                .collect();
-            (
-                "clean".to_string(),
-                ids.join(","),
-                names,
-                "orphaned packages".to_string(),
-            )
-        }
+                .map(|path| path.display().to_string())
+                .collect(),
+            "leftover folders".to_string(),
+        ),
     };
     in_background(move || {
         let result = match pending {
@@ -2711,61 +2778,46 @@ fn confirm_pending() {
                     )),
                 }
             }
-            Pending::Orphans { plans } => {
-                let guard = backends.lock().unwrap();
+            Pending::Orphans { paths } => {
+                // The folders are checked again before they are moved: an
+                // application may have been installed while the dialog was
+                // open, or the user may have removed the folder by hand.
+                let installed = orphans::Installed::new(&state::state().lock().unwrap().packages);
                 let mut run = Run::new();
-                let mut last = 0.0f32;
                 let mut error = None;
-                'plans: for (id, approved) in &plans {
-                    let Some(backend) = guard.iter().find(|backend| backend.id() == id) else {
-                        error = Some(i18n::get("error.no_backend").to_string());
-                        break 'plans;
-                    };
-                    // A package that is no longer orphaned was never shown
-                    // as something that can go.
-                    match backend.cleanup_plan() {
-                        Ok(plan) => {
-                            let changed = approved
-                                .iter()
-                                .any(|name| !plan.packages.iter().any(|fresh| fresh == name));
-                            if changed {
-                                error = Some(i18n::get("error.clean.changed").to_string());
-                                break 'plans;
-                            }
-                        }
-                        Err(e) => {
-                            error = Some(e);
-                            break 'plans;
-                        }
+                let total = paths.len().max(1);
+                for (position, path) in paths.iter().enumerate() {
+                    if let Err(e) = orphans::still_leftover(path, &installed) {
+                        error = Some(e);
+                        break;
                     }
-                    for command in backend.cleanup_cmds_for(approved) {
-                        let outcome = command.run_streaming(|line| {
-                            if let Some((fraction, key)) = phase_of(line) {
-                                if fraction <= last {
-                                    return;
-                                }
-                                last = fraction;
-                                let now = Instant::now();
-                                run.step(now, key, fraction);
-                                let step = i18n::get(key).to_string();
-                                let time = progress::format_duration(run.elapsed(now));
-                                post_to_ui(move || {
-                                    set_progress(fraction, &step, &time);
-                                });
-                            }
-                        });
-                        if let Err(e) = outcome {
-                            error = Some(e);
-                            break 'plans;
+                    let command = Cmd::to_trash(&path.to_string_lossy());
+                    let outcome = command.run_streaming(|line| {
+                        if let Some((fraction, key)) = phase_of(line) {
+                            let now = Instant::now();
+                            run.step(now, key, fraction);
+                            let step = i18n::get(key).to_string();
+                            let time = progress::format_duration(run.elapsed(now));
+                            post_to_ui(move || set_progress(fraction, &step, &time));
                         }
+                    });
+                    if let Err(e) = outcome {
+                        error = Some(e);
+                        break;
                     }
+                    let fraction = (position + 1) as f32 / total as f32;
+                    let now = Instant::now();
+                    run.step(now, "progress.remove", fraction);
+                    let step = i18n::get("progress.done").to_string();
+                    let time = progress::format_duration(run.elapsed(now));
+                    post_to_ui(move || set_progress(fraction, &step, &time));
                 }
                 match error {
                     Some(error) => Err(error),
                     None => Ok((
-                        plans
+                        paths
                             .iter()
-                            .flat_map(|(_, packages)| packages.iter().cloned())
+                            .map(|path| path.display().to_string())
                             .collect::<Vec<_>>()
                             .join(", "),
                         run.summary(Instant::now(), i18n::get),

@@ -907,7 +907,7 @@ fn cmd_clean(args: &Args) -> Result<i32, String> {
                 continue;
             }
         }
-        let commands = backend.cleanup_cmds_for(&target.packages);
+        let commands = backend.cleanup_actions(&target.packages);
         if commands.is_empty() && !target.packages.is_empty() {
             let changed = ui::tr(
                 "this package manager cannot remove only the chosen packages",

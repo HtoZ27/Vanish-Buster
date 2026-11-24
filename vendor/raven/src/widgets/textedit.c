@@ -173,7 +173,7 @@ static void rvn_te_copy(const rvn_textedit_t* edit) {
 	rvn_free(copy);
 }
 
-static int rvn_te_paste(rvn_textedit_t* edit) {
+int rvn_textedit_paste(rvn_textedit_t* edit) {
 	const char* clip = Rclipboard_get_text();
 	char* line;
 	size_t i, length;
@@ -262,7 +262,10 @@ int rvn_textedit_key(rvn_textedit_t* edit, const REvent* event) {
 			break;
 		case R_KEY_V:
 			if (!command) goto printable;
-			if (!edit->read_only && rvn_te_paste(edit)) result |= RVN_TEXTEDIT_CHANGED;
+			/* Ctrl+V and Ctrl+Shift+V both paste. Shift is not taken away by
+			 * this branch: a field must accept the paste of a terminal as
+			 * well as the paste of the clipboard. */
+			if (!edit->read_only && rvn_textedit_paste(edit)) result |= RVN_TEXTEDIT_CHANGED;
 			break;
 		default:
 		printable:

@@ -12,6 +12,7 @@ pub mod history;
 pub mod json;
 pub mod kernels;
 pub mod leftovers;
+pub mod orphans;
 pub mod ownership;
 pub mod picker;
 pub mod pkg;

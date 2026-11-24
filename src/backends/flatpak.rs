@@ -285,59 +285,51 @@ impl Backend for FlatpakBackend {
         cmds
     }
 
-    /// The runtimes no installed application of the same scope names.
+    /// The runtimes nothing needs, chosen by Flatpak itself.
     ///
-    /// A runtime can depend on another runtime, and flatpak knows that
-    /// graph; this list may therefore name a runtime that `--unused` keeps.
-    /// The plan says so instead of promising that every line will go.
+    /// Comparing the runtimes with the runtimes the installed applications
+    /// name directly is wrong: extensions, locales and SDKs are named by the
+    /// runtimes, not by the applications, and a runtime can depend on another
+    /// one. Flatpak owns that graph, so the plan asks it with `--unused` and
+    /// names no package: the command is exact even when the list cannot be.
     fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
-        let runtimes = capture(
-            "flatpak",
-            &["list", "--runtime", "--columns=ref,installation"],
-        )
-        .map_err(|e| format!("the list of runtimes could not be read: {e}"))?;
-        let apps = capture(
-            "flatpak",
-            &["list", "--app", "--columns=runtime,installation"],
-        )
-        .unwrap_or_default();
-        let used: Vec<(String, String)> = apps
-            .lines()
-            .filter_map(|line| {
-                let mut fields = line.split('\t');
-                let runtime = fields.next()?.trim();
-                let scope = fields.next().unwrap_or("").trim();
-                if runtime.is_empty() {
-                    None
-                } else {
-                    Some((runtime.to_string(), scope.to_string()))
-                }
-            })
-            .collect();
-        let mut packages = Vec::new();
-        for line in runtimes.lines() {
-            let mut fields = line.split('\t');
-            let reference = fields.next().unwrap_or("").trim();
-            let scope = fields.next().unwrap_or("").trim();
-            if reference.is_empty() {
-                continue;
-            }
-            if !used
-                .iter()
-                .any(|(runtime, installed)| runtime == reference && installed == scope)
-            {
-                packages.push(format!("{reference} ({scope})"));
-            }
-        }
         Ok(CleanupPlan {
             commands: self
-                .cleanup_cmds_for(&packages)
+                .cleanup_actions(&[])
                 .iter()
                 .map(|command| command.display_full())
                 .collect(),
-            packages,
-            complete: false,
+            packages: Vec::new(),
+            complete: true,
         })
+    }
+
+    fn cleanup_actions(&self, _packages: &[String]) -> Vec<Cmd> {
+        let out = match capture("flatpak", &["list", "--columns=installation"]) {
+            Ok(out) => out,
+            // No list means no proof of an installation: the system scope is
+            // the one every Flatpak machine has.
+            Err(_) => return vec![unused_command(true)],
+        };
+        let mut scopes: Vec<&str> = Vec::new();
+        for line in out.lines() {
+            let scope = line.trim();
+            if !scope.is_empty() && !scopes.contains(&scope) {
+                scopes.push(scope);
+            }
+        }
+        let mut cmds = Vec::new();
+        for scope in scopes {
+            match scope {
+                "system" => cmds.push(unused_command(true)),
+                "user" => cmds.push(unused_command(false)),
+                _ => {}
+            }
+        }
+        if cmds.is_empty() {
+            cmds.push(unused_command(true));
+        }
+        cmds
     }
 
     fn purge_scope(&self) -> super::PurgeScope {
@@ -354,6 +346,18 @@ impl Backend for FlatpakBackend {
         }
         Ok(lines)
     }
+}
+
+/// The one command that asks Flatpak to remove the runtimes nothing needs.
+fn unused_command(system: bool) -> Cmd {
+    let mut args = vec![
+        "uninstall".to_string(),
+        "--unused".to_string(),
+        "-y".to_string(),
+        "--noninteractive".to_string(),
+    ];
+    args.push(if system { "--system" } else { "--user" }.to_string());
+    Cmd::new("flatpak", &args, system)
 }
 
 /// XDG runtime directory, if the session provides one.

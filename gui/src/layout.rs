@@ -377,7 +377,7 @@ pub const WINDOW_XML: &str = r##"
                                 <Label Name="confirm_freed" Class="number" Text=""/>
                             </HBox>
                             <Separator/>
-                            <Label Class="eyebrow" Text="@confirm.selected"/>
+                            <Label Name="confirm_selected" Class="eyebrow" Text="@confirm.selected"/>
                             <ScrollBox Name="confirm_sim_box" MaxHeight="120">
                                 <VBox Spacing="3">
                                     <Label Name="confirm_sim" Class="row" Text="" Wrap="true"/>

@@ -9,6 +9,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{c_void, CString};
 use std::os::raw::c_char;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use raven::{
@@ -40,21 +41,24 @@ pub enum Pending {
     },
     /// Remove the old kernels the user chose in the old-kernels dialog.
     OldKernels { packages: Vec<Package> },
-    /// Remove the orphaned packages the user chose in the cleanup dialog.
-    Orphans { plans: Vec<(String, Vec<String>)> },
+    /// Move the leftover folders the user chose in the cleanup dialog to the
+    /// trash.
+    Orphans { paths: Vec<PathBuf> },
 }
 
-/// One orphaned package, with the choice of the user.
+/// One leftover folder, with the choice of the user.
 #[derive(Clone, Debug)]
 pub struct Orphan {
-    /// The package manager that holds it.
-    pub backend: String,
-    /// The name the package manager knows.
-    pub name: String,
+    /// The name shown to the user.
+    pub app: String,
+    /// The folder itself.
+    pub path: PathBuf,
+    /// The size on disk in KiB, 0 when it could not be measured.
+    pub size_kb: u64,
     /// True when the user keeps it.
     pub kept: bool,
-    /// True when the package manager may keep a package of this cleanup.
-    pub incomplete: bool,
+    /// True when the folder may belong to something the user still uses.
+    pub possible: bool,
 }
 
 /// What the old-kernels dialog shows.
@@ -84,28 +88,31 @@ impl Kernels {
     }
 }
 
-/// What the cleanup dialog shows: the orphaned packages and the choice of
-/// the user. Nothing is removed unless its line is ticked.
+/// What the cleanup dialog shows: the leftover folders and the choice of
+/// the user. Nothing is moved unless its line is ticked.
 #[derive(Clone, Debug)]
 pub struct Orphans {
-    /// The orphaned packages, one line each.
+    /// The leftover folders, one line each.
     pub list: Vec<Orphan>,
 }
 
 impl Orphans {
-    /// The orphaned packages the user chose to remove, grouped by backend.
-    pub fn selected(&self) -> Vec<(String, Vec<String>)> {
-        let mut plans: Vec<(String, Vec<String>)> = Vec::new();
-        for orphan in &self.list {
-            if orphan.kept {
-                continue;
-            }
-            match plans.iter_mut().find(|(id, _)| *id == orphan.backend) {
-                Some((_, list)) => list.push(orphan.name.clone()),
-                None => plans.push((orphan.backend.clone(), vec![orphan.name.clone()])),
-            }
-        }
-        plans
+    /// The folders the user chose to move to the trash.
+    pub fn selected(&self) -> Vec<PathBuf> {
+        self.list
+            .iter()
+            .filter(|orphan| !orphan.kept)
+            .map(|orphan| orphan.path.clone())
+            .collect()
+    }
+
+    /// The size on disk of the chosen folders, in KiB.
+    pub fn selected_kb(&self) -> u64 {
+        self.list
+            .iter()
+            .filter(|orphan| !orphan.kept)
+            .map(|orphan| orphan.size_kb)
+            .sum()
     }
 }
 
@@ -192,8 +199,8 @@ pub struct AppState {
     pub kernels: Option<Kernels>,
     /// What the cleanup dialog holds while it is open.
     pub orphans: Option<Orphans>,
-    /// How many orphaned packages the last scan found, so that the button
-    /// can say it before the dialog is opened again.
+    /// How many leftover folders the last scan found, so that the button can
+    /// say it before the dialog is opened again.
     pub orphan_count: Option<usize>,
     /// The column the rows are sorted by, and the way.
     pub sort: Option<(usize, bool)>,
@@ -387,6 +394,7 @@ pub struct Ui {
     pub clear_checked: Rid,
     pub confirm_root: Rid,
     pub confirm_title: Rid,
+    pub confirm_selected: Rid,
     pub confirm_body: Rid,
     pub confirm_cmd: Rid,
     pub confirm_sim: Rid,
@@ -1117,46 +1125,41 @@ mod tests {
         assert_eq!(kernels[0].name, "linux-image-6.14.0-37-generic");
     }
 
-    /// The cleanup dialog removes only the orphaned packages the user did
-    /// not keep, grouped by the package manager that holds them.
+    /// The cleanup dialog moves only the folders the user did not keep.
     #[test]
-    fn the_cleanup_dialog_removes_only_the_chosen_lines() {
+    fn the_cleanup_dialog_removes_only_the_chosen_folders() {
+        let old = PathBuf::from("/home/user/.local/share/old-app");
+        let kept = PathBuf::from("/home/user/.config/kept-app");
+        let shared = PathBuf::from("/home/user/.cache/shared-app");
         let dialog = Orphans {
             list: vec![
                 Orphan {
-                    backend: "apt".to_string(),
-                    name: "libold".to_string(),
+                    app: "Old app".to_string(),
+                    path: old.clone(),
+                    size_kb: 100,
                     kept: false,
-                    incomplete: false,
+                    possible: false,
                 },
                 Orphan {
-                    backend: "apt".to_string(),
-                    name: "libkept".to_string(),
+                    app: "Kept app".to_string(),
+                    path: kept.clone(),
+                    size_kb: 200,
                     kept: true,
-                    incomplete: false,
+                    possible: false,
                 },
                 Orphan {
-                    backend: "flatpak".to_string(),
-                    name: "org.example.Runtime (system)".to_string(),
+                    app: "Shared app".to_string(),
+                    path: shared.clone(),
+                    size_kb: 300,
                     kept: false,
-                    incomplete: true,
+                    possible: true,
                 },
             ],
         };
 
-        let plans = dialog.selected();
-        assert_eq!(plans.len(), 2);
-        assert_eq!(plans[0], ("apt".to_string(), vec!["libold".to_string()]));
-        assert_eq!(
-            plans[1],
-            (
-                "flatpak".to_string(),
-                vec!["org.example.Runtime (system)".to_string()]
-            )
-        );
-        assert!(!plans
-            .iter()
-            .flat_map(|(_, names)| names)
-            .any(|name| name == "libkept"));
+        let selected = dialog.selected();
+        assert_eq!(selected, vec![old, shared]);
+        assert_eq!(dialog.selected_kb(), 400);
+        assert!(!selected.contains(&kept));
     }
 }

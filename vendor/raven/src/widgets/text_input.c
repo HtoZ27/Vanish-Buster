@@ -134,6 +134,16 @@ static int rvn_text_input_event(rvn_widget_t* widget, const REvent* event) {
 			rvn_textedit_set_focused(&input->edit, widget, R_FALSE);
 			return R_TRUE;
 		case R_EVENT_MOUSE_DOWN:
+			/* Middle click pastes, as it does in a terminal and in most X
+			 * applications. The right button is left to the window, which
+			 * opens the context menu of the widget on it. */
+			if (event->button == R_MOUSE_MIDDLE) {
+				if (!input->edit.read_only && rvn_textedit_paste(&input->edit)) {
+					rvn_widget_invalidate_paint(widget);
+					rvn_text_input_notify(widget, RVN_TEXTEDIT_CHANGED);
+				}
+				return R_TRUE;
+			}
 			if (event->button != R_MOUSE_LEFT) return R_FALSE;
 			rvn_textedit_mouse_down(&input->edit, widget, R_INVALID_ID, 0.0f, event->local_x - area.x,
 				event->clicks, (event->modifiers & R_MOD_SHIFT) != 0);

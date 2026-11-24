@@ -39,6 +39,26 @@ pub const STRINGS: &[Entry] = &[
         ar: "ابحث في الحزم…",
     },
     Entry {
+        key: "search.copy",
+        en: "Copy",
+        ar: "نسخ",
+    },
+    Entry {
+        key: "search.cut",
+        en: "Cut",
+        ar: "قص",
+    },
+    Entry {
+        key: "search.paste",
+        en: "Paste",
+        ar: "لصق",
+    },
+    Entry {
+        key: "search.select_all",
+        en: "Select all",
+        ar: "تحديد الكل",
+    },
+    Entry {
         key: "toolbar.reload",
         en: "Reload",
         ar: "تحديث",
@@ -216,12 +236,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "action.clean_orphans",
         en: "Clean orphans…",
-        ar: "تنظيف الحزم اليتيمة…",
+        ar: "تنظيف المخلفات…",
     },
     Entry {
         key: "action.clean_orphans.tip",
-        en: "Choose exactly which orphaned packages to remove",
-        ar: "اختر بالضبط أي الحزم اليتيمة تريد إزالتها",
+        en: "Find and clean folders left behind by apps you removed",
+        ar: "ابحث عن مجلدات تركتها التطبيقات التي أزلتها ونظّفها",
     },
     Entry {
         key: "kernels.title",
@@ -291,32 +311,37 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "orphans.title",
         en: "Clean orphans",
-        ar: "تنظيف الحزم اليتيمة",
+        ar: "تنظيف المخلفات",
     },
     Entry {
         key: "orphans.intro",
-        en: "Nothing runs until you press Clean selected. Every orphaned package is named below, and every line has a box: untick anything you need and it stays.",
-        ar: "لا شيء يُنفَّذ حتى تضغط «تنظيف المحدد». كل حزمة يتيمة مذكورة أدناه، ولكل سطر مربع: أزل العلامة عن أي شيء تحتاجه فيبقى.",
+        en: "Nothing runs until you press Clean selected. Every folder left behind by an app you removed is named below with its size, and every line has a box: untick anything you need and it stays.",
+        ar: "لا شيء يُنفَّذ حتى تضغط «تنظيف المحدد». كل مجلد تركه تطبيق أزلته مذكور أدناه مع حجمه، ولكل سطر مربع: أزل العلامة عن أي شيء تحتاجه فيبقى.",
     },
     Entry {
         key: "orphans.scanning",
-        en: "Reading the orphaned packages…",
-        ar: "جارٍ قراءة الحزم اليتيمة…",
+        en: "Reading the folders left behind in your home…",
+        ar: "جارٍ قراءة المجلدات المتبقية في منزلك…",
     },
     Entry {
         key: "orphans.note",
-        en: "{} packages that nothing needs any more. Untick any package you need, and it stays.",
-        ar: "{} حزمة لم تعد هناك حاجة إليها. أزل العلامة عن أي حزمة تحتاجها فتبقى.",
+        en: "{} folders are left behind by applications that are not installed. Untick any folder you need, and it stays.",
+        ar: "{} مجلدًا تركتها تطبيقات غير مثبتة. أزل العلامة عن أي مجلد تحتاجه فيبقى.",
+    },
+    Entry {
+        key: "orphans.possible",
+        en: "A folder marked ? is only a guess: a cache folder alone does not prove which application owns it.",
+        ar: "المجلد المعلَّم بـ؟ مجرد تخمين: مجلد الذاكرة المؤقتة وحده لا يثبت أي تطبيق يملكه.",
     },
     Entry {
         key: "orphans.no_orphans",
-        en: "Nothing is orphaned on this system.",
-        ar: "لا توجد حزم يتيمة على هذا النظام.",
+        en: "No leftover folders were found in your home.",
+        ar: "لم يُعثر على مجلدات متبقية في منزلك.",
     },
     Entry {
         key: "orphans.exactly",
-        en: "Exactly what will be removed",
-        ar: "بالضبط ما ستُزال",
+        en: "Exactly what will be moved to the trash",
+        ar: "بالضبط ما سيُنقل إلى سلة المهملات",
     },
     Entry {
         key: "orphans.clean",
@@ -325,23 +350,23 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "orphans.none",
-        en: "Nothing is selected: tick at least one package, or cancel.",
-        ar: "لم يُحدَّد شيء: ضع علامة على حزمة واحدة على الأقل، أو ألغِ.",
+        en: "Nothing is selected: tick at least one folder, or cancel.",
+        ar: "لم يُحدَّد شيء: ضع علامة على مجلد واحد على الأقل، أو ألغِ.",
     },
     Entry {
         key: "orphans.summary",
-        en: "{} packages will be removed, and nothing else. The commands below name them exactly.",
-        ar: "ستُزال {} حزمة، ولا شيء غيرها. الأوامر أدناه تسمّيها بالضبط.",
+        en: "{count} folders will be moved to the trash ({size}), and nothing else. The exact folders are named below.",
+        ar: "سيُنقل {count} مجلدًا إلى سلة المهملات ({size})، ولا شيء غيرها. المجلدات المحددة مذكورة أدناه.",
     },
     Entry {
         key: "orphans.clean.body",
-        en: "The packages named on this card will be removed, and nothing else.",
-        ar: "ستُزال الحزم المذكورة في هذه البطاقة، ولا شيء غيرها.",
+        en: "The folders named on this card will be moved to the Trash, and nothing else. Nothing is deleted permanently.",
+        ar: "المجلدات المذكورة في هذه البطاقة ستُنقل إلى سلة المهملات، ولا شيء غيرها. لا يُحذف شيء نهائيًا.",
     },
     Entry {
         key: "maintenance.note",
-        en: "{} old kernels · {} orphaned packages",
-        ar: "{} نواة قديمة · {} حزمة يتيمة",
+        en: "{} old kernels · {} leftover folders",
+        ar: "{} نواة قديمة · {} مجلدًا متبقيًا",
     },
     Entry {
         key: "action.old_kernels.tip",
@@ -627,6 +652,16 @@ pub const STRINGS: &[Entry] = &[
         key: "confirm.selected",
         en: "The selected programs:",
         ar: "البرامج المحددة:",
+    },
+    Entry {
+        key: "confirm.selected_kernels",
+        en: "The selected kernels:",
+        ar: "الأنوية المحددة:",
+    },
+    Entry {
+        key: "confirm.selected_folders",
+        en: "The selected folders:",
+        ar: "المجلدات المحددة:",
     },
     Entry {
         key: "confirm.command",
@@ -938,37 +973,38 @@ pub const STRINGS: &[Entry] = &[
         en: "done",
         ar: "تم",
     },
-    // The themes the menu of the theme names. Raven is not said in the
-    // dark and the light: they are the first two, the own ones of Raven.
+    // The themes the menu names. The keys keep their old names so that the
+    // themes people already chose are still found, but the labels shown in
+    // the menu do not name the library that draws them.
     Entry {
         key: "theme.raven.dark",
-        en: "Raven dark",
-        ar: "ريڤن داكن",
+        en: "Deep dark",
+        ar: "داكن عميق",
     },
     Entry {
         key: "theme.raven.light",
-        en: "Raven light",
-        ar: "ريڤن فاتح",
+        en: "Soft light",
+        ar: "فاتح ناعم",
     },
     Entry {
         key: "theme.raven.glass.dark",
-        en: "Raven glass, dark",
-        ar: "ريڤن زجاجي داكن",
+        en: "Glass dark",
+        ar: "زجاجي داكن",
     },
     Entry {
         key: "theme.raven.glass.light",
-        en: "Raven glass, light",
-        ar: "ريڤن زجاجي فاتح",
+        en: "Glass light",
+        ar: "زجاجي فاتح",
     },
     Entry {
         key: "theme.raven.high_contrast.dark",
-        en: "Raven, high contrast dark",
-        ar: "ريڤن تباين عالٍ داكن",
+        en: "High contrast dark",
+        ar: "تباين عالٍ داكن",
     },
     Entry {
         key: "theme.raven.high_contrast.light",
-        en: "Raven, high contrast light",
-        ar: "ريڤن تباين عالٍ فاتح",
+        en: "High contrast light",
+        ar: "تباين عالٍ فاتح",
     },
     Entry {
         key: "theme.system.dark",

@@ -501,6 +501,8 @@ void rvn_textedit_set_focused(rvn_textedit_t* edit, rvn_widget_t* widget, int fo
 /** Key and text events. Returns a combination of RVN_TEXTEDIT_... flags. */
 int  rvn_textedit_key(rvn_textedit_t* edit, const REvent* event);
 int  rvn_textedit_input(rvn_textedit_t* edit, uint32_t codepoint);
+/** Pastes the clipboard into the editor. Returns R_TRUE when the text changed. */
+int  rvn_textedit_paste(rvn_textedit_t* edit);
 /** Mouse press / drag at a horizontal position relative to the left of the text area. */
 void rvn_textedit_mouse_down(rvn_textedit_t* edit, const rvn_widget_t* widget, Rid font, float size,
 	float x, int clicks, int extend);
