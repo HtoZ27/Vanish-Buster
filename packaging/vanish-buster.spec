@@ -2,7 +2,7 @@ Name:           vanish-buster
 Version:        @VERSION@
 Release:        1%{?dist}
 Summary:        Uninstaller app for Linux
-License:        MIT
+License:        GPL-3.0-or-later
 URL:            https://github.com/vanish-buster/vanish-buster
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      x86_64

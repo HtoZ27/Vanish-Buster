@@ -458,6 +458,7 @@ fn build_app_window() -> Rid {
         orphan_note: widget_find(window, "orphan_note"),
         orphan_no: widget_find(window, "orphan_no"),
         orphan_summary: widget_find(window, "orphan_summary"),
+        orphan_all: widget_find(window, "orphan_all"),
         orphan_show_cmd: widget_find(window, "orphan_show_cmd"),
         orphan_cmd_panel: widget_find(window, "orphan_cmd_panel"),
         orphan_cmd: widget_find(window, "orphan_cmd"),
@@ -634,6 +635,7 @@ fn bind_actions() {
     action_bind("app.kernels.cancel", |_, _| cancel_kernels());
     action_bind("app.orphans.open", |_, _| open_orphans());
     action_bind("app.orphans.cmd", |_, _| toggle_orphan_cmd());
+    action_bind("app.orphans.all", |_, _| toggle_orphans_all());
     action_bind("app.orphans.ok", |_, _| confirm_orphans());
     action_bind("app.orphans.cancel", |_, _| cancel_orphans());
     action_bind("app.kind", |sender, _| toggle_kind(sender));
@@ -2608,10 +2610,45 @@ fn refresh_orphan_summary() {
     let commands = orphan_commands(&paths);
     let ui = state::ui();
     state::set_text(ui.orphan_summary, &text);
+    // The button says what the next press does: with every line already
+    // ticked, its work is to clear them.
+    let all = !dialog.list.is_empty() && dialog.list.iter().all(|orphan| !orphan.kept);
+    let label = cstr(i18n::get(if all {
+        "orphans.deselect_all"
+    } else {
+        "orphans.select_all"
+    }));
+    unsafe {
+        Rbutton_set_text(ui.orphan_all, label.as_ptr());
+        Rwidget_set_enabled(ui.orphan_all, if dialog.list.is_empty() { 0 } else { 1 });
+    }
     state::set_text(ui.orphan_cmd, &commands.join("\n"));
     unsafe {
         Rwidget_set_enabled(ui.orphan_ok, if count == 0 { 0 } else { 1 });
     }
+}
+
+/// Tick every line, or clear every line.
+///
+/// A row marked `?` is still shown with its reason and still unticked when
+/// the dialog opens; this button is the user's own decision, so it takes
+/// every row. The reason stays visible beside the row, and the question
+/// before the trash names it again.
+fn toggle_orphans_all() {
+    {
+        let mut guard = state::state().lock().unwrap();
+        let Some(dialog) = guard.orphans.as_mut() else {
+            return;
+        };
+        if dialog.list.is_empty() {
+            return;
+        }
+        let all = dialog.list.iter().all(|orphan| !orphan.kept);
+        for orphan in &mut dialog.list {
+            orphan.kept = all;
+        }
+    }
+    fill_orphans();
 }
 
 /// Put the commands of the cleanup dialog behind its button, or take them

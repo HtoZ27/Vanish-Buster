@@ -24,7 +24,7 @@ architectures:
   - build-on: amd64
     build-for: amd64
 icon: io.github.vanishbuster.VanishBuster.png
-license: MIT
+license: GPL-3.0-or-later
 website: https://github.com/vanish-buster/vanish-buster
 source-code: https://github.com/vanish-buster/vanish-buster
 issues: https://github.com/vanish-buster/vanish-buster/issues

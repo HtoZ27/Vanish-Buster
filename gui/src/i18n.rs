@@ -75,17 +75,17 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "toolbar.reload.tip",
         en: "Ask the package managers again",
-        ar: "سؤال مديري الحزم مرة أخرى",
+        ar: "إعادة سؤال مديري الحزم",
     },
     Entry {
         key: "toolbar.clean",
         en: "Clean orphans",
-        ar: "تنظيف الحزم اليتيمة",
+        ar: "تنظيف المخلفات",
     },
     Entry {
         key: "toolbar.clean.tip",
-        en: "Remove the packages that nothing needs any more",
-        ar: "إزالة الحزم التي لم يعد هناك حاجة إليها",
+        en: "Find and clean the folders that apps you removed left behind",
+        ar: "ابحث عن المجلدات التي خلفتها التطبيقات التي أزلتها ونظّفها",
     },
     Entry {
         key: "toolbar.lang.tip",
@@ -95,7 +95,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "toolbar.theme.tip",
         en: "Change the theme of the interface",
-        ar: "تغيير ثيم الواجهة",
+        ar: "تغيير سمة الواجهة",
     },
     Entry {
         key: "toolbar.quit",
@@ -125,7 +125,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kind.filter.driver",
         en: "Drivers",
-        ar: "برامج التعريفات",
+        ar: "تعريفات العتاد",
     },
     Entry {
         key: "kind.filter.library",
@@ -135,7 +135,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kind.filter.dependency",
         en: "Dependencies",
-        ar: "الاعتماديات",
+        ar: "التبعيات",
     },
     Entry {
         key: "kind.filter.essential",
@@ -160,7 +160,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kind.dependency",
         en: "Dependency",
-        ar: "اعتماد",
+        ar: "تبعية",
     },
     Entry {
         key: "kind.essential",
@@ -180,17 +180,17 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kind.essential.tip",
         en: "The packages the system needs: they are never removed.",
-        ar: "الحزم التي يحتاجها النظام: لا تُزال أبداً.",
+        ar: "الحزم التي يحتاجها النظام: لا تُزال أبدًا.",
     },
     Entry {
         key: "kind.application.tip",
         en: "The programs that were asked for.",
-        ar: "البرامج التي طُلبت.",
+        ar: "البرامج التي طلبتها بنفسك.",
     },
     Entry {
         key: "kind.driver.tip",
         en: "Kernel modules and hardware drivers: graphics, video acceleration, X, printers and scanners, including vendor packages. Firmware is not counted.",
-        ar: "وحدات النواة وتعريفات العتاد: الرسوميات وتسريع الفيديو وX والطابعات والماسحات، بما فيها حزم الشركات. البرمجيات الثابتة لا تُحتسب.",
+        ar: "وحدات النواة وتعريفات العتاد: الرسوميات وتسريع الفيديو ونظام X والطابعات والماسحات، بما فيها حزم الشركات. ولا تُحتسب البرامج الثابتة (firmware).",
     },
     Entry {
         key: "kind.library.tip",
@@ -200,7 +200,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kind.dependency.tip",
         en: "The packages that were pulled in automatically.",
-        ar: "الحزم التي جُلبت تلقائياً.",
+        ar: "الحزم التي جُلبت تلقائيًا كتبعيات.",
     },
     Entry {
         key: "kind.any.tip",
@@ -225,7 +225,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "filter.selected.tip",
         en: "Show every ticked package in the table, whatever the kind, the source or the search says",
-        ar: "إظهار كل حزمة محدّدة في الجدول، أياً كانت بيانات النوع أو المصدر أو البحث",
+        ar: "إظهار كل حزمة محدَّدة في الجدول، أيًّا كان النوع أو المصدر أو نص البحث",
     },
     Entry {
         key: "filter.show_all",
@@ -235,12 +235,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "filter.paused",
         en: "Filters paused",
-        ar: "المرشّحات متوقفة",
+        ar: "عوامل التصفية متوقفة",
     },
     Entry {
         key: "action.old_kernels",
         en: "Old kernels…",
-        ar: "الأنوية القديمة…",
+        ar: "النوى القديمة…",
     },
     Entry {
         key: "action.clean_orphans",
@@ -255,12 +255,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kernels.title",
         en: "Old kernels",
-        ar: "الأنوية القديمة",
+        ar: "النوى القديمة",
     },
     Entry {
         key: "kernels.intro",
-        en: "Nothing runs until you press Clean selected. Each line is one kernel, and the exact packages and commands are named below.",
-        ar: "لا شيء يُنفَّذ حتى تضغط «تنظيف المحدد». كل سطر نواة واحدة، والحزم والأوامر مذكورة بالضبط أدناه.",
+        en: "Nothing runs until you press the clean button. Each line is one kernel, and the exact packages and commands are named below.",
+        ar: "لا شيء يُنفَّذ حتى تضغط زر التنظيف. كل سطر نواة واحدة، والحزم والأوامر المذكورة بالضبط أدناه.",
     },
     Entry {
         key: "kernels.keep",
@@ -270,17 +270,17 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kernels.keep.hint",
         en: "old kernels of each flavour. The running kernel and the newest one are always kept.",
-        ar: "نواة قديمة من كل نوع. تُحفظ دائماً النواة العاملة وأحدث نواة.",
+        ar: "نواة قديمة من كل نوع. تُحفظ النواة العاملة وأحدث نواة دائمًا.",
     },
     Entry {
         key: "kernels.no_kernels",
         en: "There are no old kernels to remove.",
-        ar: "لا توجد أنوية قديمة لإزالتها.",
+        ar: "لا توجد نوى قديمة لإزالتها.",
     },
     Entry {
         key: "kernels.packages",
         en: "{} packages",
-        ar: "{} حزم",
+        ar: "{} حزمة",
     },
     Entry {
         key: "kernels.note",
@@ -290,7 +290,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kernels.exactly",
         en: "Exactly what will be removed",
-        ar: "بالضبط ما ستُزال",
+        ar: "بالضبط ما سيُزال",
     },
     Entry {
         key: "kernels.clean",
@@ -300,7 +300,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kernels.none",
         en: "Nothing is selected: tick at least one kernel, or cancel.",
-        ar: "لم يُحدَّد شيء: ضع علامة على نواة واحدة على الأقل، أو ألغِ.",
+        ar: "لم يُحدَّد شيء: ضع علامة على نواة واحدة على الأقل، أو ألغِ العملية.",
     },
     Entry {
         key: "kernels.summary",
@@ -310,12 +310,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kernels.clean.body",
         en: "The kernel packages named on this card will be removed, and nothing else. The running kernel and the newest one are never on it.",
-        ar: "ستُزال حزم النواة المذكورة في هذه البطاقة، ولا شيء غيرها. النواة العاملة وأحدث نواة ليستا عليها أبداً.",
+        ar: "ستُزال حزم النواة المذكورة في هذه البطاقة، ولا شيء غيرها. لا تظهر النواة العاملة وأحدث نواة في هذه البطاقة أبدًا.",
     },
     Entry {
         key: "confirm.kernels.title",
         en: "Confirm the kernel removal",
-        ar: "تأكيد إزالة الأنوية",
+        ar: "تأكيد إزالة النوى",
     },
     Entry {
         key: "orphans.title",
@@ -324,8 +324,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "orphans.intro",
-        en: "Nothing runs until you press Clean selected. Every folder left behind by an app you removed is named below with its size, and every line has a box: untick anything you need and it stays.",
-        ar: "لا شيء يُنفَّذ حتى تضغط «تنظيف المحدد». كل مجلد تركه تطبيق أزلته مذكور أدناه مع حجمه، ولكل سطر مربع: أزل العلامة عن أي شيء تحتاجه فيبقى.",
+        en: "Nothing runs until you press the clean button. Every folder left behind by an app you removed is named below with its size, and every line has a box: untick anything you need and it stays.",
+        ar: "لا شيء يُنفَّذ حتى تضغط زر التنظيف. كل مجلد خلفه تطبيق أزلته مذكور أدناه مع حجمه، ولكل سطر مربع: أزل العلامة عن أي مجلد تحتاجه فيبقى.",
     },
     Entry {
         key: "orphans.scanning",
@@ -335,12 +335,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "orphans.note",
         en: "{} folders are left behind by applications that are not installed. Untick any folder you need, and it stays.",
-        ar: "{} مجلدًا تركتها تطبيقات غير مثبتة. أزل العلامة عن أي مجلد تحتاجه فيبقى.",
+        ar: "{} مجلدًا خلفتها تطبيقات غير مثبَّتة. أزل العلامة عن أي مجلد تحتاجه فيبقى.",
     },
     Entry {
         key: "orphans.possible",
         en: "? Flatpak sandbox = the app is gone but its saves may remain · Snap data = its settings may remain · Cache only = no settings or data folder has this name. A marked row is never ticked by itself.",
-        ar: "؟ صندوق Flatpak = التطبيق غير مثبَّت وقد تبقى حفظاته · بيانات Snap = قد تبقى إعداداته · ذاكرة مؤقتة فقط = لا يوجد مجلد إعدادات أو بيانات بهذا الاسم. السطر المعلَّم لا يُحدَّد تلقائيًا.",
+        ar: "؟ صندوق Flatpak = التطبيق غير موجود وقد تبقى ملفات حفظه · بيانات Snap = قد تبقى إعداداته · ذاكرة مؤقتة فقط = لا يوجد مجلد إعدادات أو بيانات بهذا الاسم. السطر المعلَّم لا يُحدَّد تلقائيًا.",
     },
     Entry {
         key: "orphans.reason.flatpak",
@@ -356,6 +356,16 @@ pub const STRINGS: &[Entry] = &[
         key: "orphans.reason.cache",
         en: "Cache only",
         ar: "ذاكرة مؤقتة فقط",
+    },
+    Entry {
+        key: "orphans.select_all",
+        en: "Select all",
+        ar: "تحديد الكل",
+    },
+    Entry {
+        key: "orphans.deselect_all",
+        en: "Deselect all",
+        ar: "إلغاء تحديد الكل",
     },
     Entry {
         key: "orphans.no_orphans",
@@ -375,17 +385,17 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "orphans.none",
         en: "Nothing is selected: tick at least one folder, or cancel.",
-        ar: "لم يُحدَّد شيء: ضع علامة على مجلد واحد على الأقل، أو ألغِ.",
+        ar: "لم يُحدَّد شيء: ضع علامة على مجلد واحد على الأقل، أو ألغِ العملية.",
     },
     Entry {
         key: "orphans.summary",
         en: "{count} folders will be moved to the trash ({size}), and nothing else. The exact folders are named below.",
-        ar: "سيُنقل {count} مجلدًا إلى سلة المهملات ({size})، ولا شيء غيرها. المجلدات المحددة مذكورة أدناه.",
+        ar: "سيُنقل {count} من المجلدات إلى سلة المهملات ({size})، ولا شيء غيرها. المجلدات المذكورة أدناه هي المقصودة بالضبط.",
     },
     Entry {
         key: "orphans.clean.body",
         en: "The folders named on this card will be moved to the Trash, and nothing else. Nothing is deleted permanently.",
-        ar: "المجلدات المذكورة في هذه البطاقة ستُنقل إلى سلة المهملات، ولا شيء غيرها. لا يُحذف شيء نهائيًا.",
+        ar: "ستُنقل المجلدات المذكورة في هذه البطاقة إلى سلة المهملات، ولا شيء غيرها. لا يُحذف شيء نهائيًا.",
     },
     Entry {
         key: "maintenance.note",
@@ -395,7 +405,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "action.old_kernels.tip",
         en: "Remove the kernels that are neither running nor the newest",
-        ar: "إزالة الأنوية التي لا تعمل الآن وليست الأحدث",
+        ar: "إزالة النوى غير العاملة حاليًا والتي ليست الأحدث",
     },
     Entry {
         key: "scope.any",
@@ -570,7 +580,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "details.dependency",
         en: "installed as a dependency",
-        ar: "مثبَّتة كاعتماد",
+        ar: "مثبَّتة كتبعية",
     },
     Entry {
         key: "details.library",
@@ -600,12 +610,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "details.running",
         en: "The running copy of the program: removing it affects this session.",
-        ar: "نسخة البرنامج العاملة حالياً: إزالتها تؤثر على هذه الجلسة.",
+        ar: "النسخة العاملة من البرنامج: إزالتها تؤثر على هذه الجلسة.",
     },
     Entry {
         key: "details.checked",
         en: "Ticked: {} — they will be removed together.",
-        ar: "المحدد: {} — ستُحذف معاً.",
+        ar: "المحدد: {} — ستُزال معًا.",
     },
     Entry {
         key: "action.select_all",
@@ -615,12 +625,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "action.clear",
         en: "Clear selection",
-        ar: "مسح الاختيار",
+        ar: "إلغاء التحديد",
     },
     Entry {
         key: "action.clear_all",
         en: "Clear all",
-        ar: "إلغاء التحديد",
+        ar: "إلغاء تحديد الكل",
     },
     Entry {
         key: "action.remove",
@@ -670,7 +680,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.more",
         en: "… and {count} more commands",
-        ar: "… و{count} أوامر أخرى",
+        ar: "… و{count} من الأوامر الأخرى",
     },
     Entry {
         key: "confirm.selected",
@@ -680,7 +690,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.selected_kernels",
         en: "The selected kernels:",
-        ar: "الأنوية المحددة:",
+        ar: "النوى المحددة:",
     },
     Entry {
         key: "confirm.selected_folders",
@@ -695,7 +705,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.also",
         en: "Also removed:",
-        ar: "سيُزال أيضاً:",
+        ar: "سيُزال أيضًا:",
     },
     Entry {
         key: "confirm.also.title",
@@ -715,12 +725,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.cleanup.list",
         en: "Unused dependencies that will be removed:",
-        ar: "اعتماديات غير مستخدمة ستُزال:",
+        ar: "تبعيات غير مستخدمة ستُزال:",
     },
     Entry {
         key: "confirm.data.list",
         en: "These folders of your home move to the Trash:",
-        ar: "هذه المجلدات من مجلدك الرئيسي تنتقل إلى سلة المهملات:",
+        ar: "ستنتقل هذه المجلدات من مجلد المنزل إلى سلة المهملات:",
     },
     Entry {
         key: "confirm.incomplete",
@@ -730,12 +740,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.warning.risky",
         en: "Warning: {count} of the selected packages are libraries, drivers or dependencies. Other programs may stop working.",
-        ar: "تحذير: {count} من الحزم المحددة مكتبات أو تعريفات أو اعتماديات. قد تتوقف برامج أخرى عن العمل.",
+        ar: "تحذير: {count} من الحزم المحددة مكتبات أو تعريفات أو تبعيات. قد تتوقف برامج أخرى عن العمل.",
     },
     Entry {
         key: "confirm.warning.risky.one",
         en: "Warning: 1 of the selected packages is a library, a driver or a dependency. Other programs may stop working.",
-        ar: "تحذير: حزمة واحدة من الحزم المحددة مكتبة أو تعريف أو اعتمادية. قد تتوقف برامج أخرى عن العمل.",
+        ar: "تحذير: إحدى الحزم المحددة مكتبة أو تعريف أو تبعية. قد تتوقف برامج أخرى عن العمل.",
     },
     Entry {
         key: "confirm.warning.affected",
@@ -770,7 +780,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.deps",
         en: "Clean up the unused dependencies",
-        ar: "تنظيف الاعتماديات غير المستخدمة",
+        ar: "تنظيف التبعيات غير المستخدمة",
     },
     Entry {
         key: "confirm.cleanup",
@@ -780,22 +790,22 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.note",
         en: "The package manager removes the files it owns. These options also remove the dependencies, settings and data that it would otherwise keep.",
-        ar: "مدير الحزم يحذف الملفات التي يملكها. تزيل هذه الخيارات أيضاً الاعتماديات والإعدادات والبيانات التي كان سيُبقيها.",
+        ar: "مدير الحزم يحذف الملفات التي يملكها. تزيل هذه الخيارات أيضًا التبعيات والإعدادات والبيانات التي كان سيُبقيها.",
     },
     Entry {
         key: "confirm.note.purge",
         en: "The package manager removes the files it owns. This option also removes the settings and the data it would otherwise keep.",
-        ar: "مدير الحزم يحذف الملفات التي يملكها. يزيل هذا الخيار أيضاً الإعدادات والبيانات التي كان سيُبقيها.",
+        ar: "مدير الحزم يحذف الملفات التي يملكها. يزيل هذا الخيار أيضًا الإعدادات والبيانات التي كان سيُبقيها.",
     },
     Entry {
         key: "confirm.note.deps",
         en: "The package manager removes the files it owns. This option also removes the dependencies that the removal leaves unused.",
-        ar: "مدير الحزم يحذف الملفات التي يملكها. يزيل هذا الخيار أيضاً الاعتماديات التي تصبح غير مستخدمة بعد الإزالة.",
+        ar: "مدير الحزم يحذف الملفات التي يملكها. يزيل هذا الخيار أيضًا التبعيات التي تصبح غير مستخدمة بعد الإزالة.",
     },
     Entry {
         key: "confirm.note.home",
         en: "A program in your home moves to the Trash, with its launcher when it has one; a program installed system-wide is removed with the privilege of its folder. This option also moves the folders it left in your home to the Trash.",
-        ar: "ينتقل البرنامج الموجود في مجلدك الرئيسي إلى سلة المهملات ومعه مشغّله إن وُجد، أما البرنامج المثبّت على مستوى النظام فيُزال بصلاحية مجلده. يحرّك هذا الخيار أيضاً المجلدات التي تركها في مجلدك الرئيسي إلى سلة المهملات.",
+        ar: "ينتقل البرنامج الموجود في مجلدك الرئيسي إلى سلة المهملات ومعه مشغّله إن وُجد، أما البرنامج المثبّت على مستوى النظام فيُزال بالصلاحية التي يتطلبها مجلده. يحرّك هذا الخيار أيضًا المجلدات التي تركها في مجلدك الرئيسي إلى سلة المهملات.",
     },
     Entry {
         key: "confirm.note.appdata",
@@ -805,12 +815,12 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.note.snap",
         en: "Snap removes every revision and the data of the snap by default; this option skips the automatic snapshot.",
-        ar: "يزيل Snap كل المراجعات وبيانات الحزمة افتراضياً؛ يتخطى هذا الخيار اللقطة التلقائية.",
+        ar: "يزيل Snap كل المراجعات وبيانات الحزمة افتراضيًا؛ يتخطى هذا الخيار النسخة الاحتياطية التلقائية.",
     },
     Entry {
         key: "confirm.frees",
         en: "The selected files take about {size} on the disk; most of it is freed.",
-        ar: "تشغل الملفات المحددة نحو {size} على القرص؛ ستُحرَّر معظمها.",
+        ar: "تحتل الملفات المحددة نحو {size} على القرص؛ سيُحرَّر معظمها.",
     },
     Entry {
         key: "confirm.frees.label",
@@ -829,8 +839,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "details.hint",
-        en: "Tick the boxes of the packages to remove, then press Remove.",
-        ar: "ضع علامة على الحزم التي تريد إزالتها ثم اضغط «إزالة».",
+        en: "Tick the boxes of the packages to remove, then press the remove button.",
+        ar: "ضع علامة على الحزم التي تريد إزالتها ثم اضغط زر «إزالة».",
     },
     Entry {
         key: "clean.body",
@@ -850,7 +860,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "clean.incomplete",
         en: "The list may also name a runtime that flatpak keeps; only the runtimes nothing needs are removed.",
-        ar: "قد تتضمن القائمة رندرة يحتفظ بها Flatpak؛ لا تُزال إلا الرندرات التي لا تحتاجها أي حزمة.",
+        ar: "قد تتضمن القائمة بيئة تشغيل يحتفظ بها Flatpak؛ لا تُزال إلا بيئات التشغيل التي لا تحتاجها أي حزمة.",
     },
     Entry {
         key: "status.loading",
@@ -900,7 +910,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "status.removed",
         en: "Removed '{}'.",
-        ar: "تمت إزالة '{}'.",
+        ar: "أُزيلت «{}».",
     },
     Entry {
         key: "status.cleaned",
@@ -915,7 +925,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "status.no_kernels",
         en: "There are no old kernels to remove.",
-        ar: "لا توجد أنوية قديمة لإزالتها.",
+        ar: "لا توجد نوى قديمة لإزالتها.",
     },
     Entry {
         key: "status.protected",
@@ -940,17 +950,17 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "error.refused",
         en: "The removal of '{}' was refused: it is a protected package.",
-        ar: "رُفض إزالة '{}': حزمة محمية.",
+        ar: "رُفضت إزالة «{}»: إنها من الحزم المحمية.",
     },
     Entry {
         key: "error.clean.changed",
         en: "The list of packages to clean up changed while the question was open. Nothing was removed.",
-        ar: "تغيّرت قائمة الحزم المراد تنظيفها أثناء فتح السؤال. لم يُحذف شيء.",
+        ar: "تغيّرت قائمة الحزم المراد تنظيفها بينما كان السؤال معروضًا. لم يُزل شيء.",
     },
     Entry {
         key: "error.backend.silent",
         en: "A package manager did not answer.",
-        ar: "أحد مديري الحزم لم يجب.",
+        ar: "لم يستجب أحد مديري الحزم.",
     },
     Entry {
         key: "error.backend.failed",
@@ -960,7 +970,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "lang.en",
         en: "English",
-        ar: "English",
+        ar: "الإنجليزية",
     },
     Entry {
         key: "lang.ar",
@@ -970,27 +980,27 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "progress.check",
         en: "checking",
-        ar: "تحقق",
+        ar: "جارٍ التحقق",
     },
     Entry {
         key: "progress.resolve",
         en: "resolving dependencies",
-        ar: "حل الاعتماديات",
+        ar: "جارٍ حل التبعيات",
     },
     Entry {
         key: "progress.select",
         en: "selecting what to remove",
-        ar: "اختيار ما سيُزال",
+        ar: "جارٍ اختيار ما سيُزال",
     },
     Entry {
         key: "progress.remove",
         en: "removing",
-        ar: "إزالة",
+        ar: "جارٍ الإزالة",
     },
     Entry {
         key: "progress.clean",
         en: "cleaning up",
-        ar: "تنظيف",
+        ar: "جارٍ التنظيف",
     },
     Entry {
         key: "progress.done",
@@ -1033,17 +1043,17 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "theme.system.dark",
         en: "System dark",
-        ar: "داكن النظام",
+        ar: "داكن حسب النظام",
     },
     Entry {
         key: "theme.system.light",
         en: "System light",
-        ar: "فاتح النظام",
+        ar: "فاتح حسب النظام",
     },
     Entry {
         key: "theme.wallpaper.blue",
         en: "Midnight blue",
-        ar: "أزرق الليل",
+        ar: "أزرق منتصف الليل",
     },
     Entry {
         key: "theme.wallpaper.violet",
@@ -1207,9 +1217,11 @@ mod tests {
     fn thirty_languages_cover_every_text() {
         assert_eq!(languages().len(), 30);
         assert_eq!(TRANSLATIONS.len(), STRINGS.len());
-        for row in TRANSLATIONS {
+        for (row, entry) in TRANSLATIONS.iter().zip(STRINGS) {
             assert_eq!(row.len(), 30);
             assert!(!row[0].is_empty(), "every text has English");
+            assert_eq!(row[0], entry.en, "English cell of {}", entry.key);
+            assert_eq!(row[1], entry.ar, "Arabic cell of {}", entry.key);
         }
     }
 

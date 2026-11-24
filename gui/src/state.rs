@@ -384,6 +384,7 @@ pub struct Ui {
     pub orphan_note: Rid,
     pub orphan_no: Rid,
     pub orphan_summary: Rid,
+    pub orphan_all: Rid,
     pub orphan_show_cmd: Rid,
     pub orphan_cmd_panel: Rid,
     pub orphan_cmd: Rid,

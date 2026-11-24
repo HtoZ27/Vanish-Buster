@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.70"
 description = "VanishBuster — a lightweight unified uninstaller for Linux package ecosystems"
-license = "MIT"
+license = "GPL-3.0-or-later"
 
 [lib]
 name = "vanish_buster_core"

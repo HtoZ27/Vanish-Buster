@@ -317,7 +317,7 @@ pub const WINDOW_XML: &str = r##"
                             <Label Class="row" Text="@orphans.intro" Wrap="true"/>
                         </VBox>
                     </HBox>
-                    <ScrollBox Name="orphans_content" MaxHeight="470">
+                    <ScrollBox Name="orphans_content" MaxHeight="380">
                         <VBox Spacing="10">
                             <Label Name="orphan_note" Class="hint" Text="" Wrap="true"/>
                             <VBox Name="orphan_list" Spacing="4"/>
@@ -325,7 +325,12 @@ pub const WINDOW_XML: &str = r##"
                         </VBox>
                     </ScrollBox>
                     <Separator/>
-                    <Label Class="eyebrow" Text="@orphans.exactly"/>
+                    <HBox Spacing="8">
+                        <Label Class="eyebrow" Text="@orphans.exactly" Slot.Fill="1"
+                               Slot.VAlign="Center"/>
+                        <Button Name="orphan_all" Text="@orphans.select_all" Style="Flat"
+                                Class="quiet" OnClicked="app.orphans.all"/>
+                    </HBox>
                     <Label Name="orphan_summary" Class="row" Text="" Wrap="true"/>
                     <Button Name="orphan_show_cmd" Text="@confirm.show_command" Style="Flat" Class="quiet"
                             OnClicked="app.orphans.cmd" Slot.HAlign="Right"/>

@@ -7,6 +7,7 @@
 <component type="desktop-application">
   <id>io.github.vanishbuster.VanishBuster</id>
   <metadata_license>MIT</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>VanishBuster</name>
   <summary>Uninstaller app for Linux</summary>
   <summary xml:lang="ar">برنامج لإزالة التطبيقات على لينكس</summary>

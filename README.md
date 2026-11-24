@@ -208,4 +208,5 @@ known packaging problems.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+VanishBuster is free software, released under the GNU General Public
+License version 3 or any later version. See [LICENSE](LICENSE).
