@@ -150,7 +150,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "kind.driver",
         en: "Driver",
-        ar: "تعريف",
+        ar: "تعريف العتاد",
     },
     Entry {
         key: "kind.library",
@@ -210,7 +210,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "filter.scope",
         en: "Installed for",
-        ar: "مثبَّتة لـ",
+        ar: "مثبتة لـ",
     },
     Entry {
         key: "filter.maintenance",
@@ -580,7 +580,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "details.dependency",
         en: "installed as a dependency",
-        ar: "مثبَّتة كتبعية",
+        ar: "مثبتة كتبعية",
     },
     Entry {
         key: "details.library",
@@ -605,7 +605,7 @@ pub const STRINGS: &[Entry] = &[
     Entry {
         key: "details.application",
         en: "installed as an application",
-        ar: "مثبَّتة كتطبيق",
+        ar: "مثبتة كتطبيق",
     },
     Entry {
         key: "details.running",
