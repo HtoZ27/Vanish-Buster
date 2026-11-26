@@ -4,12 +4,12 @@ app_id="io.github.vanishbuster.VanishBuster"
 pkgver=0.1.0
 pkgrel=0
 pkgdesc="Uninstaller app for Linux"
-url="https://github.com/HtoZ27/vanish-buster"
+url="https://github.com/HtoZ27/Vanish-Buster"
 arch="x86_64"
 license="GPL-3.0-or-later"
 depends="libx11"
-makedepends="cargo cmake gcc musl-dev libx11-dev vulkan-headers"
-source="$pkgname-$pkgver.tar.gz::https://github.com/HtoZ27/vanish-buster/archive/refs/tags/v$pkgver.tar.gz"
+makedepends="cargo cmake gcc musl-dev libx11-dev ninja vulkan-headers"
+source="$pkgname-$pkgver.tar.gz::https://github.com/HtoZ27/Vanish-Buster/archive/refs/tags/v$pkgver.tar.gz"
 builddir="$srcdir/$pkgname-$pkgver"
 # Fill this with the output of `abuild checksum` before publishing.
 sha512sums="SKIP"

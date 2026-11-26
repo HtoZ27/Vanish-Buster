@@ -5,7 +5,7 @@ pkgver=0.1.0
 pkgrel=1
 pkgdesc='Uninstaller app for Linux'
 arch=('x86_64')
-url='https://github.com/HtoZ27/vanish-buster'
+url='https://github.com/HtoZ27/Vanish-Buster'
 license=('GPL-3.0-or-later')
 # The vendored Raven library is a C archive linked by rustc, and rustc does
 # not pass the LDFLAGS that carry -flto. Objects built with CFLAGS=-flto end
@@ -18,7 +18,7 @@ optdepends=(
   'polkit: ask for the administrator password with the system dialog'
   'sudo: ask for the administrator password in the terminal'
 )
-source=("$pkgname-$pkgver.tar.gz::https://github.com/HtoZ27/vanish-buster/archive/refs/tags/v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::https://github.com/HtoZ27/Vanish-Buster/archive/refs/tags/v$pkgver.tar.gz")
 # Fill this with the output of `updpkgsums` before publishing the package.
 sha256sums=('SKIP')
 

@@ -56,7 +56,7 @@ Depends: libc6, libgcc-s1, libx11-6
 Recommends: libvulkan1, pkexec | policykit-1
 Suggests: sudo
 Maintainer: HtoZ27 <HtoZ27@users.noreply.github.com>
-Homepage: https://github.com/HtoZ27/vanish-buster
+Homepage: https://github.com/HtoZ27/Vanish-Buster
 Description: Uninstaller app for Linux
  VanishBuster lists the programs installed by the package managers of a
  Linux system and removes the ones you choose through the real package
