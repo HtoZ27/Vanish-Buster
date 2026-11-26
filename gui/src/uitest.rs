@@ -11,6 +11,7 @@
 
 use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use raven::*;
 
@@ -63,6 +64,8 @@ fn the_window_works_without_a_desktop() {
     the_question_names_every_package_it_will_remove();
     the_mouse_of_the_user_ticks_the_boxes_of_the_question();
     a_removal_that_would_take_another_program_is_refused();
+    the_cleanup_names_every_dependency_it_will_remove();
+    a_kernel_box_answers_before_the_command_is_worked_out();
 }
 
 /// A package manager of the tests: it holds the packages it is given.
@@ -154,6 +157,92 @@ impl vanish_buster_core::backends::Backend for DependentBackend {
             paths: Vec::new(),
             complete: true,
         })
+    }
+}
+
+/// A package manager that removes two unused dependencies only when the
+/// cleanup is asked for.
+struct CleanupBackend;
+
+impl vanish_buster_core::backends::Backend for CleanupBackend {
+    fn id(&self) -> &'static str {
+        "apt"
+    }
+    fn label(&self) -> &'static str {
+        "APT"
+    }
+    fn available(&self) -> bool {
+        true
+    }
+    fn list(&self) -> Result<Vec<vanish_buster_core::pkg::Package>, String> {
+        Ok(Vec::new())
+    }
+    fn remove_cmds(
+        &self,
+        _pkg: &vanish_buster_core::pkg::Package,
+        _opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Vec<vanish_buster_core::proc::Cmd> {
+        Vec::new()
+    }
+    fn removal_preview(
+        &self,
+        packages: &[vanish_buster_core::pkg::Package],
+        opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Result<vanish_buster_core::backends::RemovalPreview, String> {
+        Ok(vanish_buster_core::backends::RemovalPreview {
+            commands: packages
+                .iter()
+                .map(|package| format!("remove {}", package.name))
+                .collect(),
+            affected: Vec::new(),
+            dependents: Vec::new(),
+            cleanup: if opts.deps {
+                vec!["libfoo".to_string(), "libbar".to_string()]
+            } else {
+                Vec::new()
+            },
+            paths: Vec::new(),
+            complete: true,
+        })
+    }
+}
+
+/// A package manager that takes a while to say what a removal would run.
+/// The dialog of the old kernels must not wait for that answer before its
+/// boxes answer to a click.
+struct SlowBackend;
+
+impl vanish_buster_core::backends::Backend for SlowBackend {
+    fn id(&self) -> &'static str {
+        "apt"
+    }
+    fn label(&self) -> &'static str {
+        "APT"
+    }
+    fn available(&self) -> bool {
+        true
+    }
+    fn list(&self) -> Result<Vec<vanish_buster_core::pkg::Package>, String> {
+        Ok(Vec::new())
+    }
+    fn remove_cmds(
+        &self,
+        _pkg: &vanish_buster_core::pkg::Package,
+        _opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Vec<vanish_buster_core::proc::Cmd> {
+        Vec::new()
+    }
+    fn removal_cmds(
+        &self,
+        _packages: &[vanish_buster_core::pkg::Package],
+        _opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Result<Vec<vanish_buster_core::proc::Cmd>, String> {
+        std::thread::sleep(Duration::from_millis(300));
+        Ok(vec![vanish_buster_core::proc::Cmd::new(
+            "true",
+            &[] as &[&str],
+            false,
+        )])
     }
 }
 
@@ -1243,18 +1332,31 @@ fn a_removal_that_would_take_another_program_is_refused() {
             "the question does not name the chosen package: {sim}"
         );
         assert!(
-            sim.contains("xfce4-goodies"),
-            "the question does not name the dependent: {sim}"
-        );
-        assert!(
-            sim.contains("depend on the choice"),
-            "the dependent is not explained: {sim}"
+            !sim.contains("xfce4-goodies"),
+            "the dependent is listed as if the user had selected it: {sim}"
         );
 
         let warning = unsafe { text(Rlabel_get_text(ui.confirm_warn)) };
         assert!(
+            warning.contains("xfce4-goodies"),
+            "the question does not name the program that would go with it: {warning}"
+        );
+        assert!(
+            warning.contains("did not select"),
+            "the question does not say that the dependent was not chosen: {warning}"
+        );
+        assert!(
             warning.contains("refused"),
             "the question does not refuse the removal: {warning}"
+        );
+        assert!(
+            warning.contains("Nothing has been removed"),
+            "the question does not say that nothing was removed: {warning}"
+        );
+        assert_eq!(
+            unsafe { text(Rlabel_get_text(ui.confirm_title)) },
+            "Removal refused",
+            "the title still asks to confirm a removal that is refused"
         );
         assert_eq!(
             unsafe { Rwidget_is_enabled(ui.confirm_ok) },
@@ -1264,6 +1366,155 @@ fn a_removal_that_would_take_another_program_is_refused() {
 
         crate::cancel_pending();
         for _ in 0..4 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// When the cleanup is ticked, the question names every dependency that will
+/// go with the removal, so the user never approves an unnamed deletion.
+/// Unticking it takes the names away again.
+fn the_cleanup_names_every_dependency_it_will_remove() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+
+        {
+            let mut guard = crate::state::backends().lock().unwrap();
+            guard.clear();
+            guard.push(Box::new(CleanupBackend));
+        }
+        {
+            let mut guard = crate::state::state().lock().unwrap();
+            guard.query.clear();
+            guard.source = None;
+            guard.kind = crate::state::KindFilter::Any;
+            guard.selected = None;
+            guard.selected_view = false;
+            guard.checked.clear();
+            guard.packages = vec![vanish_buster_core::pkg::Package::new("apt", "mousepad")];
+            let package = guard.packages[0].clone();
+            guard.toggle_checked(&package);
+            crate::state::rebuild(&mut guard);
+        }
+        crate::request_remove();
+        for _ in 0..12 {
+            unsafe { Rwait_frame(0.02) };
+        }
+
+        let ui = crate::state::ui();
+        let before = unsafe { text(Rlabel_get_text(ui.confirm_note)) };
+        assert!(
+            !before.contains("libfoo"),
+            "a dependency is named before the cleanup is asked for: {before}"
+        );
+
+        unsafe { Rcheckbox_set_checked(ui.confirm_deps, 1) };
+        crate::change_deps(ui.confirm_deps);
+        for _ in 0..12 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        let note = unsafe { text(Rlabel_get_text(ui.confirm_note)) };
+        assert!(
+            note.contains("libfoo") && note.contains("libbar"),
+            "the cleanup does not name every dependency it will remove: {note}"
+        );
+        assert!(
+            note.contains("This option also removes"),
+            "the cleanup list has no sentence that explains it: {note}"
+        );
+        let sim = unsafe { text(Rlabel_get_text(ui.confirm_sim)) };
+        assert!(
+            sim.contains("libfoo") && sim.contains("libbar"),
+            "the question does not name the cleanup that will run: {sim}"
+        );
+
+        unsafe { Rcheckbox_set_checked(ui.confirm_deps, 0) };
+        crate::change_deps(ui.confirm_deps);
+        for _ in 0..12 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        let after = unsafe { text(Rlabel_get_text(ui.confirm_note)) };
+        assert!(
+            !after.contains("libfoo"),
+            "a dependency is still named after the cleanup was turned off: {after}"
+        );
+
+        crate::cancel_pending();
+        for _ in 0..4 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// Ticking a kernel must change the choice at once. The command that names
+/// the packages may take time to work out; it is written afterwards, and it
+/// must never hold the window while a box is pressed.
+fn a_kernel_box_answers_before_the_command_is_worked_out() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+
+        {
+            let mut guard = crate::state::backends().lock().unwrap();
+            guard.clear();
+            guard.push(Box::new(SlowBackend));
+        }
+        {
+            let mut guard = crate::state::state().lock().unwrap();
+            guard.query.clear();
+            guard.source = None;
+            guard.kind = crate::state::KindFilter::Any;
+            guard.selected = None;
+            guard.selected_view = false;
+            guard.checked.clear();
+            guard.packages = vec![
+                vanish_buster_core::pkg::Package::new("apt", "linux-image-1.0.0-1-generic"),
+                vanish_buster_core::pkg::Package::new("apt", "linux-image-1.0.0-2-generic"),
+                vanish_buster_core::pkg::Package::new("apt", "linux-image-1.0.0-3-generic"),
+            ];
+            crate::state::rebuild(&mut guard);
+        }
+        crate::open_kernels();
+        for _ in 0..6 {
+            unsafe { Rwait_frame(0.02) };
+        }
+
+        let ui = crate::state::ui();
+        let note = unsafe { text(Rlabel_get_text(ui.kernel_note)) };
+        assert!(
+            note.contains("The running kernel is"),
+            "the dialog does not say which kernel is in use: {note}"
+        );
+        let before = unsafe { text(Rlabel_get_text(ui.kernel_summary)) };
+        assert!(
+            before.contains("1.0.0-") && before.contains("-generic"),
+            "the summary does not name the versions it will remove: {before}"
+        );
+        let started = Instant::now();
+        // The second line is unticked, which keeps that kernel.
+        unsafe { crate::on_kernel_toggled(R_INVALID_ID, 0, 2 as *mut c_void) };
+        let waited = started.elapsed();
+        assert!(
+            waited < Duration::from_millis(150),
+            "the box waited {waited:?} for the package manager"
+        );
+        let after = unsafe { text(Rlabel_get_text(ui.kernel_summary)) };
+        assert_ne!(
+            before, after,
+            "the choice did not change when the box was pressed"
+        );
+
+        crate::cancel_kernels();
+        // Let the answers of the background threads arrive before the
+        // library is shut down; they belong to a dialog that is gone.
+        for _ in 0..30 {
             unsafe { Rwait_frame(0.02) };
         }
         unsafe { Rwindow_destroy(window) };

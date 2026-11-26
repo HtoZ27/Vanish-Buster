@@ -51,6 +51,14 @@ static REMOVAL_SEQ: AtomicU64 = AtomicU64::new(0);
 /// dialog that was closed, or of an older scan, is dropped.
 static ORPHAN_SEQ: AtomicU64 = AtomicU64::new(0);
 
+/// The number of the current summary of the old-kernels dialog.
+///
+/// The command of the chosen kernels is worked out in the background: a
+/// package manager may take a while to answer, and the boxes of the dialog
+/// must keep working while it does. The number says which answer belongs to
+/// the choice on the screen, so an older answer is dropped.
+static KERNEL_SEQ: AtomicU64 = AtomicU64::new(0);
+
 /// What the command line asks for.
 struct Options {
     lang: Option<String>,
@@ -621,6 +629,27 @@ fn selftest() {
             );
             assert!(ok, "the filter of {id} did not give the rows of {id}");
         }
+    }
+    // The scan of the leftovers is the part of the program that depends on
+    // the home of the user. Printing it here tells a package that ran with
+    // another home apart from a scan that really found nothing.
+    let packages = state::state().lock().unwrap().packages.clone();
+    let scan = vanish_buster_core::orphans::scan(&packages);
+    println!(
+        "orphans: {} leftovers, {} errors",
+        scan.leftovers.len(),
+        scan.errors.len()
+    );
+    for leftover in scan.leftovers.iter().take(20) {
+        println!(
+            "  orphan: {} ({} KiB) {}",
+            leftover.app,
+            leftover.size_kb,
+            leftover.path.display()
+        );
+    }
+    for error in &scan.errors {
+        println!("  orphan error: {error}");
     }
 }
 
@@ -1602,6 +1631,13 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 }
             };
             state::set_text(ui.confirm_body, &body);
+            if !dependents.is_empty() {
+                // The title and the first line must not ask to confirm a
+                // removal that is refused: the card says at once that the
+                // removal will not run and why.
+                state::set_text(ui.confirm_title, i18n::get("confirm.dependents.title"));
+                state::set_text(ui.confirm_body, i18n::get("confirm.dependents.body"));
+            }
             let freed_text = if freed_kb > 0 {
                 vanish_buster_core::ui::human_size(freed_kb)
             } else {
@@ -1652,15 +1688,6 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 lines.push(String::new());
                 lines.push(i18n::get("confirm.also").to_string());
                 for name in &affected {
-                    lines.push(format!("  \u{2022} {name}"));
-                }
-            }
-            if !dependents.is_empty() {
-                // These are other programs, not dependencies. They are named
-                // apart so that the card never calls them part of the choice.
-                lines.push(String::new());
-                lines.push(i18n::get("confirm.dependents.list").to_string());
-                for name in &dependents {
                     lines.push(format!("  \u{2022} {name}"));
                 }
             }
@@ -1721,19 +1748,19 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 };
                 warning.push_str(&i18n::get(key).replace("{count}", &risky.to_string()));
             }
-            if !affected.is_empty() {
-                if !warning.is_empty() {
-                    warning.push('\n');
-                }
-                warning.push_str(i18n::get("confirm.warning.affected"));
-            }
             if !dependents.is_empty() {
                 // The removal is not allowed to take a program the user did
-                // not choose. The card says why the button is disabled and
-                // how to go on: choose the dependent too, or keep this one.
+                // not choose. The red box names every program that would go
+                // with it, so the refusal is explicit and unambiguous.
                 if !warning.is_empty() {
                     warning.push('\n');
                 }
+                warning.push_str(i18n::get("confirm.dependents.list"));
+                for name in &dependents {
+                    warning.push_str("\n  \u{2022} ");
+                    warning.push_str(name);
+                }
+                warning.push('\n');
                 warning.push_str(i18n::get("confirm.dependents.blocked"));
             }
             state::set_text(ui.confirm_warn, &warning);
@@ -1742,21 +1769,37 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             // The cleanup options stay where they are: a box is never taken
             // away under the pointer of the user. The command line says what
             // the chosen options really do.
-            let cleanup = purge_changes || deps_changes;
+            let cleanup_options = purge_changes || deps_changes;
             // The note tells what the options really do: a backend without a
             // purge option must not be told that settings and data would be
-            // removed.
-            let note = match (purge_changes, deps_changes) {
-                (true, true) => i18n::get("confirm.note").to_string(),
-                (true, false) => purge_note(&scopes).to_string(),
-                (false, true) => i18n::get("confirm.note.deps").to_string(),
-                (false, false) => String::new(),
-            };
+            // removed. When the cleanup of the dependencies is ticked, the
+            // note names every dependency that goes with the removal, so the
+            // user sees the list next to the option that asks for it.
+            let mut note_parts: Vec<String> = Vec::new();
+            if purge && purge_changes {
+                note_parts.push(purge_note(&scopes).to_string());
+            }
+            if deps && deps_changes {
+                if cleanup.is_empty() {
+                    note_parts.push(i18n::get("confirm.note.deps.none").to_string());
+                } else {
+                    note_parts.push(format!(
+                        "{} {}",
+                        i18n::get("confirm.note.deps.list"),
+                        cleanup.join(", ")
+                    ));
+                }
+            }
+            let note = note_parts.join("\n");
             state::set_text(ui.confirm_note, &note);
             unsafe {
                 Rwidget_set_visibility(
                     ui.confirm_cleanup,
-                    if cleanup { R_VISIBLE } else { R_COLLAPSED },
+                    if cleanup_options {
+                        R_VISIBLE
+                    } else {
+                        R_COLLAPSED
+                    },
                 );
                 Rwidget_set_visibility(
                     ui.confirm_note,
@@ -2302,7 +2345,15 @@ fn fill_kernels() {
     let note = if groups.is_empty() {
         String::new()
     } else {
-        i18n::get("kernels.note").to_string()
+        let mut note = i18n::get("kernels.note").to_string();
+        // The user also needs to know which kernel is running now: that is
+        // the version that stays on the machine whatever is ticked here.
+        let running = vanish_buster_core::kernels::running_release();
+        if !running.is_empty() {
+            note.push('\n');
+            note.push_str(&i18n::get("kernels.running").replacen("{}", &running, 1));
+        }
+        note
     };
     state::set_text(ui.kernel_note, &note);
     refresh_kernel_summary();
@@ -2375,6 +2426,12 @@ fn kernel_commands(packages: &[Package]) -> Vec<String> {
 }
 
 /// Write the sentence of exactly what the chosen kernels will remove.
+///
+/// The count and the button are updated at once, on the thread of the window,
+/// so a box answers as soon as it is pressed. The command of the choice is
+/// worked out in the background: asking a package manager what it would do
+/// can take seconds, and doing it here stopped the whole window while a box
+/// was ticked.
 fn refresh_kernel_summary() {
     let dialog = {
         let guard = state::state().lock().unwrap();
@@ -2387,15 +2444,46 @@ fn refresh_kernel_summary() {
     let text = if packages.is_empty() {
         i18n::get("kernels.none").to_string()
     } else {
-        i18n::get("kernels.summary").replacen("{}", &packages.len().to_string(), 1)
+        // Name every version that is going, not only how many packages it
+        // has: a person recognises a kernel by its version, not by a count.
+        let releases: Vec<String> = dialog
+            .groups
+            .iter()
+            .zip(dialog.kept.iter())
+            .filter(|(_, kept)| !**kept)
+            .map(|(group, _)| group.release())
+            .collect();
+        i18n::get("kernels.summary.named")
+            .replacen("{}", &packages.len().to_string(), 1)
+            .replacen("{}", &releases.join(", "), 1)
     };
-    let commands = kernel_commands(&packages);
     let ui = state::ui();
     state::set_text(ui.kernel_summary, &text);
-    state::set_text(ui.kernel_cmd, &commands.join("\n"));
     unsafe {
         Rwidget_set_enabled(ui.kernel_ok, if packages.is_empty() { 0 } else { 1 });
     }
+
+    let seq = KERNEL_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
+    if packages.is_empty() {
+        state::set_text(ui.kernel_cmd, "");
+        return;
+    }
+    in_background(move || {
+        // A choice that was changed again before this thread started needs no
+        // answer: the newer choice owns the panel already.
+        if KERNEL_SEQ.load(Ordering::SeqCst) != seq {
+            return;
+        }
+        let commands = kernel_commands(&packages);
+        post_to_ui(move || {
+            // A newer choice owns the panel now: an old answer must not
+            // write the command of a choice the user has already changed.
+            if KERNEL_SEQ.load(Ordering::SeqCst) != seq {
+                return;
+            }
+            state::set_text(state::ui().kernel_cmd, &commands.join("\n"));
+        });
+    });
 }
 
 /// Put the commands of the old-kernels dialog behind its button, or take
@@ -2411,6 +2499,8 @@ fn cancel_kernels() {
 }
 
 fn hide_kernels() {
+    // An answer that arrives after the dialog was closed belongs to nobody.
+    KERNEL_SEQ.fetch_add(1, Ordering::SeqCst);
     let ui = state::ui();
     unsafe {
         Rwidget_set_visibility(ui.kernels_root, R_COLLAPSED);
@@ -2433,18 +2523,22 @@ fn confirm_kernels() {
         state::set_text(ui.kernel_status, i18n::get("kernels.none"));
         return;
     }
-    let commands = kernel_commands(&packages);
     let mut lines: Vec<String> = Vec::new();
     for package in &packages {
         lines.push(format!("  \u{2022} {}", package.name));
     }
+    let command_packages = packages.clone();
     state::state().lock().unwrap().pending = Some(Pending::OldKernels { packages });
     state::state().lock().unwrap().kernels = None;
+    hide_kernels();
+    // The command of the question is worked out in the background too: the
+    // button of the dialog must not wait for a package manager to answer.
+    let seq = KERNEL_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     let ui = state::ui();
     state::set_text(ui.confirm_title, i18n::get("confirm.kernels.title"));
     state::set_text(ui.confirm_selected, i18n::get("confirm.selected_kernels"));
     state::set_text(ui.confirm_body, i18n::get("kernels.clean.body"));
-    state::set_text(ui.confirm_cmd, &commands.join("\n"));
+    state::set_text(ui.confirm_cmd, "");
     state::set_text(ui.confirm_sim, &lines.join("\n"));
     state::set_text(ui.confirm_freed, "");
     state::set_text(ui.confirm_warn, "");
@@ -2460,7 +2554,15 @@ fn confirm_kernels() {
         Rcheckbox_set_checked(ui.confirm_deps, 0);
     }
     hide_confirm_cmd();
-    hide_kernels();
+    in_background(move || {
+        let commands = kernel_commands(&command_packages);
+        post_to_ui(move || {
+            if KERNEL_SEQ.load(Ordering::SeqCst) != seq {
+                return;
+            }
+            state::set_text(state::ui().confirm_cmd, &commands.join("\n"));
+        });
+    });
     show_confirm();
 }
 

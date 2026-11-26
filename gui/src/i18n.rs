@@ -34,13 +34,13 @@ pub struct Entry {
 pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.dependents.list",
-        en: "These installed programs depend on the choice and would be removed with it:",
-        ar: "هذه البرامج المثبتة تعتمد على الاختيار وستُزال معه:",
+        en: "Removal refused: these programs would be removed with it even though you did not select them:",
+        ar: "رُفضت الإزالة: ستُزال هذه البرامج معها رغم أنك لم تخترها:",
     },
     Entry {
         key: "confirm.dependents.blocked",
-        en: "This removal is refused: it would also remove these installed programs, which you did not choose. Select them as well if you really want to remove them, or keep the package.",
-        ar: "رُفضت الإزالة: ستُزال معها هذه البرامج المثبتة التي لم تخترها. اخترها أيضاً إن كنت تريد إزالتها فعلاً، أو أبقِ الحزمة.",
+        en: "Nothing has been removed. To remove them too, select them as well; otherwise keep this package.",
+        ar: "لم يُزل شيء. لإزالتها أيضاً اخترها معها، وإلا فأبقِ هذه الحزمة.",
     },
     Entry {
         key: "app.title",
@@ -694,8 +694,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "confirm.selected",
-        en: "The selected programs:",
-        ar: "البرامج المحددة:",
+        en: "Programs you selected (these will be removed):",
+        ar: "البرامج التي اخترتها (ستُزال هذه):",
     },
     Entry {
         key: "confirm.selected_kernels",
@@ -714,8 +714,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "confirm.also",
-        en: "Also removed:",
-        ar: "سيُزال أيضًا:",
+        en: "Also removed as part of this program:",
+        ar: "تُزال أيضاً كجزء من هذا البرنامج:",
     },
     Entry {
         key: "confirm.also.title",
@@ -759,8 +759,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "confirm.warning.affected",
-        en: "Warning: the removal also removes programs that depend on the selected packages.",
-        ar: "تحذير: ستُزال أيضاً برامج تعتمد على الحزم المحددة.",
+        en: "Warning: the removal also takes the extra items listed above.",
+        ar: "تحذير: ستشمل الإزالة العناصر الإضافية المذكورة أعلاه.",
     },
     Entry {
         key: "confirm.none",
@@ -1074,6 +1074,36 @@ pub const STRINGS: &[Entry] = &[
         key: "theme.wallpaper.teal",
         en: "Deep teal",
         ar: "تركوازي عميق",
+    },
+    Entry {
+        key: "confirm.dependents.title",
+        en: "Removal refused",
+        ar: "رُفضت الإزالة",
+    },
+    Entry {
+        key: "confirm.dependents.body",
+        en: "This removal is not allowed: it would also remove programs you did not select.",
+        ar: "لا يُسمح بهذه الإزالة: ستُزيل أيضاً برامج لم تخترها.",
+    },
+    Entry {
+        key: "confirm.note.deps.list",
+        en: "This option also removes these unused dependencies:",
+        ar: "يزيل هذا الخيار أيضاً هذه التبعيات غير المستخدمة:",
+    },
+    Entry {
+        key: "confirm.note.deps.none",
+        en: "This option is on, but this program leaves no unused dependency.",
+        ar: "هذا الخيار مفعّل، لكن هذا البرنامج لا يترك أي تبعية غير مستخدمة.",
+    },
+    Entry {
+        key: "kernels.summary.named",
+        en: "{} kernel packages will be removed: {}. The commands below name them exactly.",
+        ar: "ستُزال {} حزمة من حزم النواة: {}. تذكر الأوامر أدناه أسماءها بالضبط.",
+    },
+    Entry {
+        key: "kernels.running",
+        en: "The running kernel is {}. It is never offered.",
+        ar: "النواة المُشغّلة هي {}. لا تُعرض أبداً.",
     },
 ];
 
