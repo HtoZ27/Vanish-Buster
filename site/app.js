@@ -141,7 +141,7 @@
   const releaseList = $("[data-releases]");
   if (releaseList) {
     const cacheKey = "vanishbuster-releases-v1";
-    const releasesUrl = "https://github.com/HtoZ27/vanish-buster/releases";
+    const releasesUrl = "https://github.com/HtoZ27/Vanish-Buster/releases";
     const isReleaseUrl = (value) => {
       if (typeof value !== "string") return false;
       try {
@@ -149,7 +149,7 @@
         return (
           url.protocol === "https:" &&
           url.hostname === "github.com" &&
-          url.pathname.startsWith("/HtoZ27/vanish-buster/releases/")
+          url.pathname.toLowerCase().startsWith("/htoz27/vanish-buster/releases/")
         );
       } catch {
         return false;
@@ -158,8 +158,8 @@
     const isAssetUrl = (value) => {
       if (!isReleaseUrl(value)) return false;
       try {
-        return new URL(value).pathname.startsWith(
-          "/HtoZ27/vanish-buster/releases/download/",
+        return new URL(value).pathname.toLowerCase().startsWith(
+          "/htoz27/vanish-buster/releases/download/",
         );
       } catch {
         return false;
@@ -358,7 +358,7 @@
     } else {
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 8000);
-      fetch("https://api.github.com/repos/HtoZ27/vanish-buster/releases?per_page=6", {
+      fetch("https://api.github.com/repos/HtoZ27/Vanish-Buster/releases?per_page=6", {
         headers: { Accept: "application/vnd.github+json" },
         signal: controller.signal,
       })
