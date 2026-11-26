@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/vanishbuster-logo.jpeg" alt="VanishBuster" width="760">
+  <img src="assets/vanishbuster-logo.png" alt="VanishBuster" width="880">
 </p>
 
 <h1 align="center">VanishBuster</h1>
