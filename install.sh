@@ -44,7 +44,9 @@ uninstall() {
     rm -f "$root/share/doc/vanish-buster/NOTICE.md"
     rm -f "$root/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md"
     for license in "$root/share/doc/vanish-buster/licenses/"*; do
-        [ -e "$license" ] && rm -f "$license"
+        if [ -e "$license" ]; then
+            rm -f "$license"
+        fi
     done
     rmdir "$root/share/doc/vanish-buster/licenses" 2>/dev/null || true
     for size in $SIZES; do
