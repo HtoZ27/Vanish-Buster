@@ -963,6 +963,7 @@ fn a_library_can_be_removed_after_a_warning() {
         // The answer of the question is prepared in the background.
         for _ in 0..12 {
             unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
         }
         let ui = crate::state::ui();
         let warning = unsafe { raven::text(Rlabel_get_text(ui.confirm_warn)) };
@@ -1086,6 +1087,7 @@ fn the_question_names_every_package_it_will_remove() {
         crate::request_remove();
         for _ in 0..12 {
             unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
         }
 
         let ui = crate::state::ui();
@@ -1333,6 +1335,7 @@ fn a_removal_that_would_take_another_program_is_refused() {
         crate::request_remove();
         for _ in 0..12 {
             unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
         }
 
         let ui = crate::state::ui();
@@ -1412,6 +1415,7 @@ fn the_cleanup_names_every_dependency_it_will_remove() {
         crate::request_remove();
         for _ in 0..12 {
             unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
         }
 
         let ui = crate::state::ui();
@@ -1425,6 +1429,7 @@ fn the_cleanup_names_every_dependency_it_will_remove() {
         crate::change_deps(ui.confirm_deps);
         for _ in 0..12 {
             unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
         }
         let note = unsafe { text(Rlabel_get_text(ui.confirm_note)) };
         assert!(
@@ -1445,6 +1450,7 @@ fn the_cleanup_names_every_dependency_it_will_remove() {
         crate::change_deps(ui.confirm_deps);
         for _ in 0..12 {
             unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
         }
         let after = unsafe { text(Rlabel_get_text(ui.confirm_note)) };
         assert!(
@@ -1673,6 +1679,7 @@ fn a_program_that_needs_the_choice_stays_installed_with_a_warning() {
         crate::request_remove();
         for _ in 0..12 {
             unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
         }
         let ui = crate::state::ui();
         let warning = unsafe { text(Rlabel_get_text(ui.confirm_warn)) };
