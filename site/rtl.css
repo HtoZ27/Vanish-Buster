@@ -206,3 +206,14 @@
     border-right: 0;
   }
 }
+
+[dir="rtl"] .download-format {
+  direction: ltr;
+  text-align: right;
+  unicode-bidi: isolate;
+}
+
+[dir="rtl"] .download-size {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

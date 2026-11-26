@@ -223,6 +223,27 @@
           (a, b) =>
             assetRank(a.name) - assetRank(b.name) || a.name.localeCompare(b.name),
         );
+    const applyDownloadLinks = (item) => {
+      const cards = $$("[data-download-kind]");
+      if (cards.length === 0) return;
+      const files = releaseAssets(item);
+      const byKind = new Map();
+      for (const asset of files) {
+        const kind = assetKind(asset.name);
+        if (!byKind.has(kind)) byKind.set(kind, asset);
+      }
+      const downloadLabel = localText("download", "Download");
+      for (const card of cards) {
+        const asset = byKind.get(card.getAttribute("data-download-kind"));
+        if (!asset) continue;
+        card.href = asset.browser_download_url;
+        card.classList.add("is-ready");
+        card.title = asset.name;
+        card.setAttribute("aria-label", `${downloadLabel} ${asset.name}`);
+        const size = $("[data-download-size]", card);
+        if (size) size.textContent = formatSize(asset.size);
+      }
+    };
     const fallback = () => {
       releaseList.hidden = false;
       const note = $("[data-releases-note]");
@@ -324,6 +345,8 @@
       releaseList.hidden = false;
       const note = $("[data-releases-note]");
       if (note) note.hidden = true;
+      const latest = items.find((item) => item && typeof item === "object");
+      if (latest) applyDownloadLinks(latest);
       if (versionPill) {
         const first = items.find((item) => item && item.tag_name);
         if (first) versionPill.textContent = first.tag_name;

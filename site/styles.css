@@ -1254,6 +1254,116 @@ pre code {
 
 /* Install */
 
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.download-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 18px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: var(--panel-2);
+  box-shadow:
+    var(--shadow-soft),
+    inset 0 1px 0 var(--glass-highlight);
+  text-decoration: none;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.download-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity: 0.35;
+  transition: opacity 180ms ease;
+}
+
+.download-card:hover,
+.download-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--cyan);
+  background: var(--glass-3);
+  box-shadow:
+    var(--shadow-soft),
+    var(--neon-cyan);
+}
+
+.download-card:hover::before,
+.download-card:focus-visible::before {
+  opacity: 1;
+}
+
+.download-card.is-ready::before {
+  opacity: 0.8;
+}
+
+.download-format {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.download-target {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.download-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.download-action {
+  white-space: nowrap;
+}
+
+.download-action::after {
+  content: " ↓";
+  font-weight: 400;
+}
+
+.download-size {
+  color: var(--faint);
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.download-size:empty {
+  display: none;
+}
+
 .install-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1917,7 +2027,7 @@ pre code {
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1024px) {
   .nav-toggle {
     display: block;
   }
@@ -1939,7 +2049,8 @@ pre code {
     padding: 14px;
     border: 1px solid var(--glass-border);
     border-radius: 18px;
-    background: var(--panel);
+    background-color: var(--bg);
+    background-image: var(--panel);
     box-shadow: var(--shadow);
     backdrop-filter: blur(26px) saturate(150%);
     -webkit-backdrop-filter: blur(26px) saturate(150%);
