@@ -8,6 +8,65 @@
       Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match,
     );
 
+  const themeToggle = $("[data-theme-toggle]");
+  const themeKey = "vanishbuster-theme";
+  const systemDark = window.matchMedia
+    ? window.matchMedia("(prefers-color-scheme: dark)")
+    : null;
+  const readTheme = () => {
+    try {
+      const value = localStorage.getItem(themeKey);
+      return value === "dark" || value === "light" ? value : null;
+    } catch {
+      return null;
+    }
+  };
+  const themeLabel = (dark) =>
+    localText(
+      dark ? "theme-light" : "theme-dark",
+      dark ? "Switch to light theme" : "Switch to dark theme",
+    );
+  const paintTheme = (mode) => {
+    if (mode === "dark" || mode === "light") {
+      root.dataset.theme = mode;
+    } else {
+      root.removeAttribute("data-theme");
+    }
+    const dark =
+      mode === "dark" || (mode !== "light" && Boolean(systemDark?.matches));
+    if (themeToggle) {
+      themeToggle.setAttribute("aria-label", themeLabel(dark));
+      themeToggle.setAttribute("title", themeLabel(dark));
+      themeToggle.setAttribute("aria-pressed", String(dark));
+      themeToggle.dataset.mode = dark ? "dark" : "light";
+    }
+  };
+  paintTheme(readTheme());
+  if (themeToggle) {
+    themeToggle.addEventListener("click", () => {
+      const dark = root.dataset.theme
+        ? root.dataset.theme === "dark"
+        : Boolean(systemDark?.matches);
+      const next = dark ? "light" : "dark";
+      try {
+        localStorage.setItem(themeKey, next);
+      } catch {
+        void 0;
+      }
+      paintTheme(next);
+    });
+  }
+  if (systemDark) {
+    const onSystemTheme = () => {
+      if (!root.dataset.theme) paintTheme(null);
+    };
+    if (typeof systemDark.addEventListener === "function") {
+      systemDark.addEventListener("change", onSystemTheme);
+    } else if (typeof systemDark.addListener === "function") {
+      systemDark.addListener(onSystemTheme);
+    }
+  }
+
   const navToggle = $("[data-nav-toggle]");
   const nav = $("[data-nav]");
   if (navToggle && nav) {
@@ -39,8 +98,13 @@
 
   const copyText = async (text) => {
     if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return;
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch {
+        // Some browsers expose the clipboard but refuse it without a grant;
+        // the selection path below still works there.
+      }
     }
     const area = document.createElement("textarea");
     area.value = text;
@@ -91,6 +155,74 @@
         return false;
       }
     };
+    const isAssetUrl = (value) => {
+      if (!isReleaseUrl(value)) return false;
+      try {
+        return new URL(value).pathname.startsWith(
+          "/HtoZ27/vanish-buster/releases/download/",
+        );
+      } catch {
+        return false;
+      }
+    };
+    const assetKind = (name) => {
+      const lower = String(name).toLowerCase();
+      if (lower.endsWith(".deb")) return "DEB";
+      if (lower.endsWith(".opensuse.rpm")) return "SUSE RPM";
+      if (lower.endsWith(".rpm")) return "RPM";
+      if (lower.includes(".pkg.tar.")) return "Arch";
+      if (lower.endsWith(".apk")) return "Alpine";
+      if (lower.endsWith(".snap")) return "Snap";
+      if (lower.endsWith(".appimage")) return "AppImage";
+      if (lower.endsWith(".tar.gz") || lower.endsWith(".tgz")) return "tar.gz";
+      if (
+        lower === "sha256sums" ||
+        lower.endsWith(".sha256") ||
+        lower.endsWith(".sha256sum")
+      ) {
+        return "SHA256";
+      }
+      return "File";
+    };
+    const assetRank = (name) =>
+      ({
+        DEB: 0,
+        RPM: 1,
+        "SUSE RPM": 2,
+        Arch: 3,
+        Alpine: 4,
+        Snap: 5,
+        AppImage: 6,
+        "tar.gz": 7,
+        SHA256: 8,
+      })[assetKind(name)] ?? 9;
+    const formatSize = (bytes) => {
+      if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) {
+        return "";
+      }
+      const units = ["B", "KB", "MB", "GB"];
+      let value = bytes;
+      let unit = 0;
+      while (value >= 1024 && unit < units.length - 1) {
+        value /= 1024;
+        unit += 1;
+      }
+      const rounded = value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1);
+      return `${rounded} ${units[unit]}`;
+    };
+    const releaseAssets = (item) =>
+      (Array.isArray(item.assets) ? item.assets : [])
+        .filter(
+          (asset) =>
+            asset &&
+            typeof asset === "object" &&
+            typeof asset.name === "string" &&
+            isAssetUrl(asset.browser_download_url),
+        )
+        .sort(
+          (a, b) =>
+            assetRank(a.name) - assetRank(b.name) || a.name.localeCompare(b.name),
+        );
     const fallback = () => {
       releaseList.hidden = false;
       const note = $("[data-releases-note]");
@@ -113,10 +245,12 @@
         return;
       }
       releaseList.textContent = "";
-      for (const item of items) {
+      for (const [index, item] of items.entries()) {
         if (!item || typeof item !== "object") continue;
         const article = document.createElement("article");
         article.className = "release";
+        const head = document.createElement("div");
+        head.className = "release-head";
         const body = document.createElement("div");
         const name = document.createElement("p");
         name.className = "release-name";
@@ -149,7 +283,42 @@
         link.className = "btn btn--ghost btn--small";
         link.href = isReleaseUrl(item.html_url) ? item.html_url : releasesUrl;
         link.textContent = localText("open", "Open");
-        article.append(body, link);
+        head.append(body, link);
+        article.append(head);
+        if (index === 0) {
+          const files = releaseAssets(item);
+          if (files.length > 0) {
+            const grid = document.createElement("div");
+            grid.className = "release-assets";
+            grid.setAttribute("role", "group");
+            grid.setAttribute(
+              "aria-label",
+              localText("downloads", "Direct downloads"),
+            );
+            for (const asset of files) {
+              const chip = document.createElement("a");
+              chip.className = "asset";
+              chip.href = asset.browser_download_url;
+              chip.title = asset.name;
+              chip.setAttribute(
+                "aria-label",
+                `${localText("download", "Download")} ${asset.name}`,
+              );
+              const format = document.createElement("span");
+              format.className = "asset-format";
+              format.textContent = assetKind(asset.name);
+              const size = document.createElement("span");
+              size.className = "asset-size";
+              size.textContent = formatSize(asset.size);
+              const filename = document.createElement("span");
+              filename.className = "asset-name";
+              filename.textContent = asset.name;
+              chip.append(format, size, filename);
+              grid.append(chip);
+            }
+            article.append(grid);
+          }
+        }
         releaseList.append(article);
       }
       releaseList.hidden = false;

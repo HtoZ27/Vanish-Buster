@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-i18n-copied="تم النسخ" data-i18n-copy-failed="تعذّر النسخ" data-i18n-pages="{shown} من {total} صفحة" data-i18n-release="إصدار" data-i18n-prerelease="تجريبي" data-i18n-assets="{n} ملف" data-i18n-undated="بلا تاريخ" data-i18n-open="فتح" data-i18n-lightbox="صورة مكبّرة" data-i18n-close="إغلاق">
+<html lang="ar" dir="rtl" data-i18n-copied="تم النسخ" data-i18n-copy-failed="تعذّر النسخ" data-i18n-pages="{shown} من {total} صفحة" data-i18n-release="إصدار" data-i18n-prerelease="تجريبي" data-i18n-assets="{n} ملف" data-i18n-undated="بلا تاريخ" data-i18n-open="فتح" data-i18n-lightbox="صورة مكبّرة" data-i18n-close="إغلاق" data-i18n-theme-light="التبديل إلى الوضع الفاتح" data-i18n-theme-dark="التبديل إلى الوضع الداكن">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,8 +21,9 @@
   <meta name="twitter:title" content="التوثيق — VanishBuster">
   <meta name="twitter:description" content="البنية، وسطر الأوامر، والواجهات الخلفية، والأمان، والاعتماديات، والاختبار، والتغليف، والإشعارات القانونية.">
   <meta name="twitter:image" content="https://htoz27.github.io/vanish-buster/assets/og.png">
-  <meta name="theme-color" content="#05070f">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="../favicon-180.png">
@@ -39,9 +40,6 @@
         <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
         <span>VanishBuster</span>
       </a>
-      <button class="nav-toggle" type="button" aria-label="افتح التنقل" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
-        <span></span><span></span><span></span>
-      </button>
       <nav class="nav" id="site-nav" aria-label="التنقل الرئيسي" data-nav>
         <a href="./index.html#themes">الثيمات</a>
         <a href="./index.html#safety">الأمان</a>
@@ -54,6 +52,12 @@
           <a href="../docs.html" hreflang="en" lang="en">English</a>
         </div>
       </nav>
+      <button class="theme-toggle" type="button" aria-label="تبديل المظهر" title="تبديل المظهر" data-theme-toggle>
+        <span class="theme-toggle-dot" aria-hidden="true"></span>
+      </button>
+      <button class="nav-toggle" type="button" aria-label="افتح التنقل" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
     </div>
   </header>
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-theme-light="Switch to light theme" data-i18n-theme-dark="Switch to dark theme" data-i18n-download="Download" data-i18n-downloads="Direct downloads">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,8 +21,9 @@
   <meta name="twitter:title" content="VanishBuster — uninstaller for Linux">
   <meta name="twitter:description" content="Nine backends, one transaction per package manager, and a Trash instead of rm -rf.">
   <meta name="twitter:image" content="https://htoz27.github.io/vanish-buster/assets/og.png">
-  <meta name="theme-color" content="#05070f">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="./favicon-180.png">
@@ -38,9 +39,6 @@
         <img src="./assets/brand-mark.webp" alt="" width="32" height="32">
         <span>VanishBuster</span>
       </a>
-      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
-        <span></span><span></span><span></span>
-      </button>
       <nav class="nav" id="site-nav" aria-label="Primary" data-nav>
         <a href="#themes">Themes</a>
         <a href="#safety">Safety</a>
@@ -54,6 +52,12 @@
           <a href="./ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
         </div>
       </nav>
+      <button class="theme-toggle" type="button" aria-label="Toggle theme" title="Toggle theme" data-theme-toggle>
+        <span class="theme-toggle-dot" aria-hidden="true"></span>
+      </button>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
     </div>
   </header>
 
@@ -62,7 +66,7 @@
       <div class="wrap hero-grid">
         <div class="hero-copy">
           <p class="eyebrow">Uninstaller for Linux</p>
-          <h1>Remove what you chose. Keep what the system needs.</h1>
+          <h1><span class="quiet">Remove what you chose.</span> Keep what the system needs.</h1>
           <p class="lede">VanishBuster reads the package managers of your distribution, shows what every removal will really take with it, and leaves the decision to you. Libraries and drivers stay removable; only the essential packages are locked. Leftovers go to the Trash, not to <code>rm -rf</code>.</p>
           <div class="hero-pills">
             <span class="pill">GPL-3.0-or-later</span>
@@ -77,8 +81,8 @@
           </div>
         </div>
         <div class="hero-art">
-          <div class="hero-glow" aria-hidden="true"></div>
           <figure class="shot-frame">
+            <span class="stamp">Current build</span>
             <img src="./assets/shots/main-teal.webp" alt="The VanishBuster main window in the deep teal theme: package rows grouped by APT, DNF, Flatpak and Snap, a search field, and a Remove button." width="1280" height="760" fetchpriority="high">
           </figure>
           <p class="shot-caption"><strong>Deep teal</strong> <span>current build</span> <span>26 November 2026</span> <span>no mockup</span></p>
@@ -90,8 +94,8 @@
       <div class="wrap">
         <div class="section-head">
           <p class="eyebrow">Themes</p>
-          <h2>Three wallpapers, eleven looks.</h2>
-          <p>The glass dark layout is the default. The three newer looks add an electric blue, a neon violet and a deep teal wash without changing the text or the contrast of the dialogs. Every screenshot on this page comes from the current build.</p>
+          <h2>Three wallpapers, eleven themes.</h2>
+          <p>The glass dark layout is the default. The three newer themes add an electric blue, a neon violet and a deep teal wash without changing the text or the contrast of the dialogs. Every screenshot on this page comes from the current build.</p>
         </div>
         <div class="theme-grid">
           <article class="theme-card">

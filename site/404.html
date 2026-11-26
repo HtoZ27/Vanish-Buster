@@ -1,33 +1,41 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-theme-light="Switch to light theme" data-i18n-theme-dark="Switch to dark theme">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Page not found — VanishBuster</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#05070f">
-  <meta name="color-scheme" content="dark">
-  <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="./favicon-180.png">
-  <link rel="stylesheet" href="./styles.css">
-  <script src="./app.js" defer></script>
+  <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="/vanish-buster/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/vanish-buster/favicon-180.png">
+  <link rel="stylesheet" href="/vanish-buster/styles.css">
+  <script src="/vanish-buster/app.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="./index.html">
-        <img src="./assets/brand-mark.webp" alt="" width="32" height="32">
+      <a class="brand" href="/vanish-buster/index.html">
+        <img src="/vanish-buster/assets/brand-mark.webp" alt="" width="32" height="32">
         <span>VanishBuster</span>
       </a>
+      <nav class="nav" id="site-nav" aria-label="Primary" data-nav>
+        <a href="/vanish-buster/index.html#install">Install</a>
+        <a href="/vanish-buster/docs.html">Docs</a>
+        <a href="https://github.com/HtoZ27/vanish-buster">GitHub</a>
+        <a href="/vanish-buster/ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Toggle theme" title="Toggle theme" data-theme-toggle>
+        <span class="theme-toggle-dot" aria-hidden="true"></span>
+      </button>
       <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
         <span></span><span></span><span></span>
       </button>
-      <nav class="nav" id="site-nav" aria-label="Primary" data-nav>
-        <a href="./index.html#install">Install</a>
-        <a href="./docs.html">Docs</a>
-        <a href="https://github.com/HtoZ27/vanish-buster">GitHub</a>
-        <a href="./ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
-      </nav>
     </div>
   </header>
 
@@ -37,15 +45,15 @@
       <h2>This page was removed too.</h2>
       <p>The address does not exist. The program, the documentation and the release list are still where they should be.</p>
       <div class="hero-cta center-actions">
-        <a class="btn" href="./index.html">Go to the home page</a>
-        <a class="btn btn--ghost" href="./docs.html">Open the docs</a>
+        <a class="btn" href="/vanish-buster/index.html">Go to the home page</a>
+        <a class="btn btn--ghost" href="/vanish-buster/docs.html">Open the docs</a>
       </div>
     </div>
   </main>
 
   <footer class="site-footer">
     <div class="wrap footer-bottom">
-      <span>© 2026 VanishBuster · GPL-3.0-or-later</span>
+      <span>© <span data-year>2026</span> VanishBuster · GPL-3.0-or-later</span>
       <span>Not affiliated with any distribution or package manager.</span>
     </div>
   </footer>

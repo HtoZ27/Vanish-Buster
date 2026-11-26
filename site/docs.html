@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-i18n-pages="{shown} of {total} pages">
+<html lang="en" data-i18n-pages="{shown} of {total} pages" data-i18n-theme-light="Switch to light theme" data-i18n-theme-dark="Switch to dark theme">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,8 +21,9 @@
   <meta name="twitter:title" content="Documentation — VanishBuster">
   <meta name="twitter:description" content="Architecture, command line, backends, safety, dependencies, testing, packaging and legal notices.">
   <meta name="twitter:image" content="https://htoz27.github.io/vanish-buster/assets/og.png">
-  <meta name="theme-color" content="#05070f">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="./favicon-180.png">
@@ -38,9 +39,6 @@
         <img src="./assets/brand-mark.webp" alt="" width="32" height="32">
         <span>VanishBuster</span>
       </a>
-      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
-        <span></span><span></span><span></span>
-      </button>
       <nav class="nav" id="site-nav" aria-label="Primary" data-nav>
         <a href="./index.html#themes">Themes</a>
         <a href="./index.html#safety">Safety</a>
@@ -53,6 +51,12 @@
           <a href="./ar/docs.html" hreflang="ar" lang="ar" dir="rtl">العربية</a>
         </div>
       </nav>
+      <button class="theme-toggle" type="button" aria-label="Toggle theme" title="Toggle theme" data-theme-toggle>
+        <span class="theme-toggle-dot" aria-hidden="true"></span>
+      </button>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
     </div>
   </header>
 

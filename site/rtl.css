@@ -1,41 +1,59 @@
-/* Right-to-left adjustments for the Arabic pages. */
+/* Right-to-left pages: the same neon glass, read from the right. */
+
+[dir="rtl"] {
+  --font-sans: "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma,
+    sans-serif;
+  --font-display: "Noto Sans Arabic", "Noto Kufi Arabic", "Segoe UI", Tahoma,
+    sans-serif;
+}
 
 [dir="rtl"] body {
-  font-family: system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic",
-    "Noto Naskh Arabic", "Noto Sans", sans-serif;
-  line-height: 1.75;
+  line-height: 1.8;
 }
 
 [dir="rtl"] h1,
 [dir="rtl"] h2,
 [dir="rtl"] h3,
-[dir="rtl"] h4,
-[dir="rtl"] .brand span {
+[dir="rtl"] h4 {
+  line-height: 1.28;
   letter-spacing: 0;
 }
 
-[dir="rtl"] .eyebrow {
-  font-family: var(--sans);
-  letter-spacing: 0;
+[dir="rtl"] .brand,
+[dir="rtl"] .nav,
+[dir="rtl"] .eyebrow,
+[dir="rtl"] .pill,
+[dir="rtl"] .btn,
+[dir="rtl"] .shot-caption,
+[dir="rtl"] .docs-tools label,
+[dir="rtl"] .docs-count,
+[dir="rtl"] .copy-btn,
+[dir="rtl"] .release-meta,
+[dir="rtl"] .footer-col h3,
+[dir="rtl"] .footer-bottom,
+[dir="rtl"] .badge,
+[dir="rtl"] .card .arrow {
+  font-family: var(--font-sans);
   text-transform: none;
+  letter-spacing: 0;
 }
 
-[dir="rtl"] .eyebrow::before {
-  background: linear-gradient(270deg, var(--teal), transparent);
+[dir="rtl"] .brand {
+  font-family: var(--font-display);
+}
+
+[dir="rtl"] .hero h1 {
+  max-width: 17ch;
+  line-height: 1.24;
+}
+
+[dir="rtl"] .docs-title {
+  max-width: 22ch;
 }
 
 [dir="rtl"] .skip-link {
   left: auto;
-  right: 0.75rem;
-}
-
-[dir="rtl"] .hero h1 {
-  max-width: 20ch;
-  line-height: 1.25;
-}
-
-[dir="rtl"] .docs-title {
-  max-width: 24ch;
+  right: 14px;
 }
 
 [dir="rtl"] .nav {
@@ -43,23 +61,66 @@
   margin-right: auto;
 }
 
-[dir="rtl"] .nav-toggle {
-  margin-left: 0;
-  margin-right: auto;
+[dir="rtl"] .nav > a::after {
+  transform-origin: right;
 }
 
 [dir="rtl"] .nav-actions {
   margin-left: 0;
-  margin-right: 8px;
+  margin-right: 4px;
   padding-left: 0;
   padding-right: 16px;
   border-left: 0;
   border-right: 1px solid var(--line);
 }
 
-[dir="rtl"] .badge {
+[dir="rtl"] .theme-toggle {
   margin-left: 0;
-  margin-right: 0.35rem;
+  margin-right: 4px;
+}
+
+[dir="rtl"] .nav-toggle {
+  margin-left: 0;
+  margin-right: 4px;
+}
+
+[dir="rtl"] .pill--version {
+  transform: rotate(1deg);
+}
+
+[dir="rtl"] .eyebrow::before {
+  background: linear-gradient(270deg, var(--cyan), transparent);
+}
+
+[dir="rtl"] .stamp {
+  right: auto;
+  left: 12px;
+  transform: rotate(-2deg);
+}
+
+[dir="rtl"] .shot-caption span + span::before {
+  margin-right: 0;
+  margin-left: 8px;
+}
+
+[dir="rtl"] .section::before {
+  left: auto;
+  right: 0;
+  background: linear-gradient(270deg, var(--cyan), transparent);
+}
+
+[dir="rtl"] .section-head h2::after,
+[dir="rtl"] .safety-panel::before {
+  background: linear-gradient(
+    270deg,
+    var(--cyan),
+    var(--violet),
+    transparent
+  );
+}
+
+[dir="rtl"] .theme-card::before {
+  background: linear-gradient(270deg, var(--theme), transparent);
 }
 
 [dir="rtl"] .check-list li {
@@ -74,13 +135,13 @@
 
 [dir="rtl"] .notice {
   border-left-width: 1px;
-  border-left-color: var(--line);
-  border-right: 3px solid var(--teal);
+  border-left-color: var(--glass-border);
+  border-right: 3px solid var(--red);
 }
 
 [dir="rtl"] .notice--warn {
-  border-left-color: var(--line);
-  border-right-color: var(--warn);
+  border-left-color: var(--glass-border);
+  border-right-color: var(--amber);
 }
 
 [dir="rtl"] .docs-search,
@@ -89,20 +150,56 @@
   text-align: right;
 }
 
-[dir="rtl"] .lightbox button {
-  right: auto;
-  left: 10px;
+[dir="rtl"] .card-icon {
+  margin-right: 0;
+  margin-left: 6px;
+}
+
+[dir="rtl"] .release {
+  border-left: 1px solid var(--glass-border);
+  border-right: 3px solid var(--red);
+}
+
+[dir="rtl"] .asset-name {
+  direction: ltr;
+  text-align: right;
+  unicode-bidi: isolate;
+}
+
+[dir="rtl"] .asset-format,
+[dir="rtl"] .asset-size {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[dir="rtl"] .asset-format {
+  text-align: right;
+}
+
+[dir="rtl"] .asset-size {
+  text-align: left;
 }
 
 [dir="rtl"] pre,
 [dir="rtl"] code,
-[dir="rtl"] .mono {
+[dir="rtl"] .mono,
+[dir="rtl"] .copy-row .mono {
   direction: ltr;
   unicode-bidi: isolate;
   text-align: left;
+  font-family: var(--font-mono);
+}
+
+[dir="rtl"] .copy-row .mono {
+  font-family: var(--font-mono);
 }
 
 @media (max-width: 860px) {
+  [dir="rtl"] .theme-toggle {
+    margin-right: auto;
+    margin-left: 0;
+  }
+
   [dir="rtl"] .nav-actions {
     margin-right: 0;
     padding-right: 0;

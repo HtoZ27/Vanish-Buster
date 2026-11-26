@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-i18n-copied="تم النسخ" data-i18n-copy-failed="تعذّر النسخ" data-i18n-pages="{shown} من {total} صفحة" data-i18n-release="إصدار" data-i18n-prerelease="تجريبي" data-i18n-assets="{n} ملف" data-i18n-undated="بلا تاريخ" data-i18n-open="فتح" data-i18n-lightbox="صورة مكبّرة" data-i18n-close="إغلاق">
+<html lang="ar" dir="rtl" data-i18n-copied="تم النسخ" data-i18n-copy-failed="تعذّر النسخ" data-i18n-pages="{shown} من {total} صفحة" data-i18n-release="إصدار" data-i18n-prerelease="تجريبي" data-i18n-assets="{n} ملف" data-i18n-undated="بلا تاريخ" data-i18n-open="فتح" data-i18n-lightbox="صورة مكبّرة" data-i18n-close="إغلاق" data-i18n-theme-light="التبديل إلى الوضع الفاتح" data-i18n-theme-dark="التبديل إلى الوضع الداكن" data-i18n-download="تنزيل" data-i18n-downloads="تنزيلات مباشرة">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,8 +21,9 @@
   <meta name="twitter:title" content="VanishBuster — برنامج إزالة تطبيقات لينكس">
   <meta name="twitter:description" content="تسع واجهات خلفية، وعملية واحدة لكل مدير حزم، وسلة محذوفات بدل rm -rf.">
   <meta name="twitter:image" content="https://htoz27.github.io/vanish-buster/assets/og.png">
-  <meta name="theme-color" content="#05070f">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="../favicon-180.png">
@@ -39,9 +40,6 @@
         <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
         <span>VanishBuster</span>
       </a>
-      <button class="nav-toggle" type="button" aria-label="افتح التنقل" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
-        <span></span><span></span><span></span>
-      </button>
       <nav class="nav" id="site-nav" aria-label="التنقل الرئيسي" data-nav>
         <a href="#themes">الثيمات</a>
         <a href="#safety">الأمان</a>
@@ -55,6 +53,12 @@
           <a href="../index.html" hreflang="en" lang="en">English</a>
         </div>
       </nav>
+      <button class="theme-toggle" type="button" aria-label="تبديل المظهر" title="تبديل المظهر" data-theme-toggle>
+        <span class="theme-toggle-dot" aria-hidden="true"></span>
+      </button>
+      <button class="nav-toggle" type="button" aria-label="افتح التنقل" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
     </div>
   </header>
 
@@ -63,7 +67,7 @@
       <div class="wrap hero-grid">
         <div class="hero-copy">
           <p class="eyebrow">برنامج إزالة تطبيقات لينكس</p>
-          <h1>أزِل ما اخترته. وأبقِ ما يحتاجه النظام.</h1>
+          <h1><span class="quiet">أزِل ما اخترته.</span> وأبقِ ما يحتاجه النظام.</h1>
           <p class="lede">يقرأ VanishBuster مديري الحزم في توزيعتك، ويعرض ما ستأخذه كل عملية إزالة معها، ويترك القرار لك. تبقى المكتبات والتعريفات قابلة للإزالة؛ ولا تُقفل إلا الحزم الأساسية. تذهب الملفات المتبقية إلى سلة المحذوفات، لا إلى <code>rm -rf</code>.</p>
           <div class="hero-pills">
             <span class="pill">GPL-3.0-or-later</span>
@@ -78,8 +82,8 @@
           </div>
         </div>
         <div class="hero-art">
-          <div class="hero-glow" aria-hidden="true"></div>
           <figure class="shot-frame">
+            <span class="stamp">البناء الحالي</span>
             <img src="../assets/shots/main-teal.webp" alt="نافذة VanishBuster الرئيسية بالثيم الأزرق المخضر العميق: صفوف حزم مجمّعة حسب APT وDNF وFlatpak وSnap، وحقل بحث، وزر إزالة." width="1280" height="760" fetchpriority="high">
           </figure>
           <p class="shot-caption"><strong>الأزرق المخضر العميق</strong> <span>البناء الحالي</span> <span>26 نوفمبر 2026</span> <span>بلا محاكاة</span></p>
@@ -91,8 +95,8 @@
       <div class="wrap">
         <div class="section-head">
           <p class="eyebrow">الثيمات</p>
-          <h2>ثلاث خلفيات، وأحد عشر مظهرًا.</h2>
-          <p>المظهر الزجاجي الداكن هو الافتراضي. تضيف المظاهر الثلاثة الجديدة لمسة أزرق كهربائي، وبنفسجي نيون، وأزرق مخضر عميق، من دون تغيير النصوص أو تباين الحوارات. كل لقطة في هذه الصفحة من البناء الحالي.</p>
+          <h2>ثلاث خلفيات، وأحد عشر ثيمًا.</h2>
+          <p>المظهر الزجاجي الداكن هو الافتراضي. تضيف الثيمات الثلاثة الجديدة لمسة أزرق كهربائي، وبنفسجي نيون، وأزرق مخضر عميق، من دون تغيير النصوص أو تباين الحوارات. كل لقطة في هذه الصفحة من البناء الحالي.</p>
         </div>
         <div class="theme-grid">
           <article class="theme-card">
