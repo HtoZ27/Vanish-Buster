@@ -1267,6 +1267,11 @@ mod tests {
             assert!(!row[0].is_empty(), "every text has English");
             assert_eq!(row[0], entry.en, "English cell of {}", entry.key);
             assert_eq!(row[1], entry.ar, "Arabic cell of {}", entry.key);
+            assert!(
+                row.iter().all(|cell| !cell.is_empty()),
+                "{} is not translated in every language",
+                entry.key
+            );
         }
     }
 
