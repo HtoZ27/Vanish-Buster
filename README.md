@@ -25,10 +25,12 @@ does not delete files behind its back, and it does not bypass polkit.
   manager really supports them. The text of each option says what it really
   removes for that backend.
 - A cleanup that names every leftover folder it will move to the Trash before
-  it runs: configuration, data and cache in the home, plus the private data of
-  Flatpak and Snap applications. A folder that became owned again is refused,
-  and anything that may still hold data is left unticked and marked `?` with
-  its reason beside it: a Flatpak sandbox, Snap data, or a cache folder only.
+  it runs: configuration, data and cache in the home, the private home of a
+  Flatpak in `~/.var/app`, the data of a Snap in `~/snap`, and the data folders
+  an AppImage leaves after its file is gone. A folder that became owned again
+  is refused, and anything that may still hold data is left unticked and marked
+  `?` with its reason beside it: a Flatpak sandbox, Snap data, or a cache
+  folder only.
 - A Raven interface with eleven themes (glass dark by default) and thirty
   languages, including right-to-left Arabic, Urdu and Persian. Western digits
   are used in every language. Texts a language does not translate fall back

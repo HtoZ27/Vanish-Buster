@@ -35,6 +35,11 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # deploy-pages can run before the freshly finalized artifact is visible
+      # to the Pages API and then reports "Found 0 artifact(s)". A short pause
+      # closes that race; the deploy still retries on real API errors.
+      - name: Let the artifact settle
+        run: sleep 8
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
