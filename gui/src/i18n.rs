@@ -1112,8 +1112,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "confirm.kept_broken",
-        en: "These programs stay installed but may stop working:",
-        ar: "هذه البرامج تبقى مثبتة لكن قد تتوقف عن العمل:",
+        en: "These programs stay installed but may stop working, because a program they need was removed:",
+        ar: "هذه البرامج تبقى مثبتة لكن قد تتوقف عن العمل، لأن برنامجاً تحتاجه قد أُزيل:",
     },
 ];
 

@@ -56,6 +56,23 @@ fn remove_cmds_for(packages: &[Package], opts: RemoveOpts) -> Vec<Cmd> {
     vec![Cmd::new(helper(), &args, true)]
 }
 
+/// Remove only the chosen packages; `-Rdd` skips the dependency checks that
+/// would otherwise take the programs that need them with the removal.
+fn force_remove_cmds(packages: &[Package], opts: RemoveOpts) -> Vec<Cmd> {
+    let mut flags = String::from("-Rdd");
+    if opts.purge {
+        flags.push('n');
+    }
+    if opts.deps {
+        flags.push('s');
+    }
+    let mut args = vec![flags, "--noconfirm".to_string(), "--".to_string()];
+    for package in packages {
+        args.push(package.removal_spec().to_string());
+    }
+    vec![Cmd::new(helper(), &args, true)]
+}
+
 /// What pacman says it would remove, before anything runs.
 #[derive(Clone, Debug, Default)]
 struct PacmanPlan {
@@ -123,7 +140,7 @@ impl Backend for PacmanBackend {
         if packages.is_empty() {
             return Err("no package to remove".to_string());
         }
-        Ok(remove_cmds_for(packages, opts))
+        Ok(force_remove_cmds(packages, opts))
     }
 
     fn removal_preview(
@@ -132,23 +149,29 @@ impl Backend for PacmanBackend {
         opts: RemoveOpts,
     ) -> Result<RemovalPreview, String> {
         let plan = plan_removal(packages, opts);
-        let commands = remove_cmds_for(packages, opts)
+        let commands = force_remove_cmds(packages, opts)
             .iter()
             .map(|command| command.display_full())
             .collect();
-        // With -s, pacman adds the dependencies that nothing needs any more.
-        // They are not programs that depend on the choice, so they belong to
-        // the cleanup list and not to the "also removed" warning.
+        // With -s, pacman adds the dependencies that nothing needs any more:
+        // they belong to the cleanup list. Without it, what pacman reports
+        // beyond the choice is a program that needs it and stays installed.
         let requested: Vec<String> = packages
             .iter()
             .map(|package| package.name.clone())
             .collect();
         let (affected, cleanup) = split_preview(&requested, plan.affected, opts.deps);
+        let reason = requested.first().cloned().unwrap_or_default();
+        let kept_broken: Vec<String> = affected
+            .iter()
+            .filter(|name| !requested.contains(name))
+            .map(|name| format!("{name} — needs {reason}"))
+            .collect();
         Ok(RemovalPreview {
             commands,
-            affected,
+            affected: Vec::new(),
             dependents: Vec::new(),
-            kept_broken: Vec::new(),
+            kept_broken,
             cleanup,
             paths: Vec::new(),
             complete: plan.complete,

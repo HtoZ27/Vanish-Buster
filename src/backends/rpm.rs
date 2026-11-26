@@ -232,29 +232,50 @@ fn push_unique(list: &mut Vec<String>, value: String) {
     }
 }
 
+/// Remove only the named packages with rpm's dependency checks turned off.
+///
+/// A package manager that resolves dependencies would take the programs that
+/// need the choice with it. Those programs stay installed here; the question
+/// names them and says they may stop working.
+fn force_remove_cmds(packages: &[Package], cleanup: &[String]) -> Vec<Cmd> {
+    let mut names: Vec<String> = packages
+        .iter()
+        .map(|package| package.removal_spec().to_string())
+        .collect();
+    for name in cleanup {
+        if !names.contains(name) {
+            names.push(name.clone());
+        }
+    }
+    let mut args = vec!["-e".to_string(), "--nodeps".to_string(), "--".to_string()];
+    args.extend(names);
+    vec![Cmd::new("rpm", &args, true)]
+}
+
 fn removal_preview_for(
     program: &str,
     packages: &[Package],
     opts: RemoveOpts,
 ) -> Result<RemovalPreview, String> {
     let plan = plan_removal(program, packages, opts)?;
-    let commands = remove_cmds_for(program, packages, opts)
+    let commands = force_remove_cmds(packages, &plan.cleanup)
         .iter()
         .map(|command| command.display_full())
         .collect();
     let requested = requested_names(packages);
-    let dependents: Vec<String> = plan
+    let reason = requested.first().cloned().unwrap_or_default();
+    let kept_broken: Vec<String> = plan
         .affected
         .iter()
         .filter(|name| !requested.iter().any(|wanted| wanted == *name))
         .filter(|name| !plan.cleanup.iter().any(|clean| clean == *name))
-        .cloned()
+        .map(|name| format!("{name} — needs {reason}"))
         .collect();
     Ok(RemovalPreview {
         commands,
         affected: Vec::new(),
-        dependents,
-        kept_broken: Vec::new(),
+        dependents: Vec::new(),
+        kept_broken,
         cleanup: plan.cleanup,
         paths: Vec::new(),
         complete: plan.complete,
@@ -281,7 +302,8 @@ impl Backend for YumBackend {
         if packages.is_empty() {
             return Err("no package to remove".to_string());
         }
-        Ok(remove_cmds_for("yum", packages, opts))
+        let plan = plan_removal("yum", packages, opts)?;
+        Ok(force_remove_cmds(packages, &plan.cleanup))
     }
     fn removal_preview(
         &self,
@@ -342,22 +364,8 @@ impl Backend for DnfBackend {
         if packages.is_empty() {
             return Err("no package to remove".to_string());
         }
-        // The stored transaction names every package dnf would take. A
-        // dependent is a program the user did not choose: the removal is
-        // refused instead of letting the solver take it.
         let plan = plan_removal("dnf", packages, opts)?;
-        let requested = requested_names(packages);
-        let dependents: Vec<String> = plan
-            .affected
-            .iter()
-            .filter(|name| !requested.iter().any(|wanted| wanted == *name))
-            .filter(|name| !plan.cleanup.iter().any(|clean| clean == *name))
-            .cloned()
-            .collect();
-        if !dependents.is_empty() {
-            return Err(super::dependents_refusal(packages, &dependents));
-        }
-        Ok(remove_cmds_for("dnf", packages, opts))
+        Ok(force_remove_cmds(packages, &plan.cleanup))
     }
 
     fn removal_preview(

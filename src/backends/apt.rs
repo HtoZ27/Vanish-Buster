@@ -335,7 +335,7 @@ impl AptBackend {
             }
         }
         let mut aliases: Vec<String> = Vec::new();
-        let mut kept: Vec<String> = Vec::new();
+        let mut kept_names: Vec<String> = Vec::new();
         for name in &plan.dependents {
             if plan.scoped.iter().any(|scoped| scoped == name) {
                 continue;
@@ -344,10 +344,23 @@ impl AptBackend {
                 if !aliases.contains(name) {
                     aliases.push(name.clone());
                 }
-            } else if !kept.contains(name) {
-                kept.push(name.clone());
+            } else if !kept_names.contains(name) {
+                kept_names.push(name.clone());
             }
         }
+        let mut removed = plan.requested.clone();
+        for name in aliases.iter().chain(plan.scoped.iter()) {
+            if !removed.contains(name) {
+                removed.push(name.clone());
+            }
+        }
+        let kept = kept_names
+            .into_iter()
+            .map(|name| {
+                let reason = needed_reason(&name, &removed);
+                format!("{name} — needs {reason}")
+            })
+            .collect();
         (aliases, kept)
     }
 
@@ -521,6 +534,34 @@ fn provided_names(name: &str) -> Vec<String> {
                 .to_string()
         })
         .collect()
+}
+
+/// The removed program that one installed program needs.
+///
+/// The warning of the interface says why a program stays installed but may
+/// stop working, so the name alone is not enough: the missing dependency is
+/// named too. The dependency list of apt is read, never trusted to change the
+/// system.
+fn needed_reason(dependent: &str, removed: &[String]) -> String {
+    if let Ok(output) = Command::new("apt-cache")
+        .args(["depends", dependent])
+        .output()
+    {
+        if output.status.success() {
+            let text = String::from_utf8_lossy(&output.stdout);
+            for line in text.lines() {
+                for name in removed {
+                    if line.split_whitespace().any(|word| word == name) {
+                        return name.clone();
+                    }
+                }
+            }
+        }
+    }
+    removed
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "the removed program".to_string())
 }
 
 /// The names of the packages, in order, without a duplicate.

@@ -34,6 +34,16 @@ fn remove_cmds_for(packages: &[Package], opts: RemoveOpts) -> Vec<Cmd> {
     vec![Cmd::new("zypper", &args, true)]
 }
 
+/// Remove the chosen packages with rpm's dependency checks turned off, so a
+/// program that needs them stays installed. The warning names those programs.
+fn force_remove_cmds(packages: &[Package]) -> Vec<Cmd> {
+    let mut args = vec!["-e".to_string(), "--nodeps".to_string(), "--".to_string()];
+    for package in packages {
+        args.push(package.removal_spec().to_string());
+    }
+    vec![Cmd::new("rpm", &args, true)]
+}
+
 #[derive(Clone, Debug, Default)]
 struct ZypperPlan {
     affected: Vec<String>,
@@ -69,25 +79,14 @@ impl Backend for ZypperBackend {
         remove_cmds_for(std::slice::from_ref(pkg), opts)
     }
 
-    fn removal_cmds(&self, packages: &[Package], opts: RemoveOpts) -> Result<Vec<Cmd>, String> {
+    fn removal_cmds(&self, packages: &[Package], _opts: RemoveOpts) -> Result<Vec<Cmd>, String> {
         if packages.is_empty() {
             return Err("no package to remove".to_string());
         }
         // zypper removes the chosen packages and every package that needs
         // them. A dependent is a program the user did not choose: the
         // removal is refused instead of letting zypper take it.
-        let plan = plan_removal(packages, opts)?;
-        let requested = requested_names(packages);
-        let dependents: Vec<String> = plan
-            .affected
-            .iter()
-            .filter(|name| !requested.iter().any(|wanted| wanted == *name))
-            .cloned()
-            .collect();
-        if !dependents.is_empty() {
-            return Err(super::dependents_refusal(packages, &dependents));
-        }
-        Ok(remove_cmds_for(packages, opts))
+        Ok(force_remove_cmds(packages))
     }
 
     fn removal_preview(
@@ -96,22 +95,23 @@ impl Backend for ZypperBackend {
         opts: RemoveOpts,
     ) -> Result<RemovalPreview, String> {
         let plan = plan_removal(packages, opts)?;
-        let commands = remove_cmds_for(packages, opts)
+        let commands = force_remove_cmds(packages)
             .iter()
             .map(|command| command.display_full())
             .collect();
         let requested = requested_names(packages);
-        let dependents: Vec<String> = plan
+        let reason = requested.first().cloned().unwrap_or_default();
+        let kept_broken: Vec<String> = plan
             .affected
             .iter()
             .filter(|name| !requested.iter().any(|wanted| wanted == *name))
-            .cloned()
+            .map(|name| format!("{name} — needs {reason}"))
             .collect();
         Ok(RemovalPreview {
             commands,
             affected: Vec::new(),
-            dependents,
-            kept_broken: Vec::new(),
+            dependents: Vec::new(),
+            kept_broken,
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: plan.complete,

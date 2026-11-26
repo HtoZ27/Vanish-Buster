@@ -434,8 +434,8 @@ fn print_removal_preview(
     }
     if !preview.kept_broken.is_empty() {
         let title = ui::tr(
-            "These programs stay installed but may stop working:",
-            "هذه البرامج تبقى مثبتة لكن قد تتوقف عن العمل:",
+            "These programs stay installed but may stop working, because a program they need was removed:",
+            "هذه البرامج تبقى مثبتة لكن قد تتوقف عن العمل، لأن برنامجاً تحتاجه قد أُزيل:",
         );
         println!("{}", ui::dim(title));
         for name in &preview.kept_broken {

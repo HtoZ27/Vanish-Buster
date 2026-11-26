@@ -319,6 +319,7 @@ fn check_removal(backend: &dyn Backend, packages: &[Package]) -> Result<(), Stri
 /// program needs without removing that program too. The removal is refused
 /// instead of silently taking the other program; the user can choose it as
 /// well if that is really wanted.
+#[allow(dead_code)] // still used by the unit test of the refusal message
 pub(crate) fn dependents_refusal(requested: &[Package], dependents: &[String]) -> String {
     let chosen: Vec<&str> = requested
         .iter()
