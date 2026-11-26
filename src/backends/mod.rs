@@ -18,20 +18,24 @@ use crate::safety;
 /// What a removal would do, before anything runs.
 ///
 /// The package manager is asked, not trusted: `commands` is what would run,
-/// `affected` is every package this program names in the removal, and
-/// `cleanup` is the part of it that is removed because the chosen package
-/// leaves it unused.
+/// `affected` is every extra this program names in the removal, and `cleanup`
+/// is the part of it that is removed because the chosen package leaves it
+/// unused.
 ///
-/// A package that merely depends on the chosen one is never listed: it is a
-/// different program, not a dependency of the choice. The package manager
-/// takes care of whatever it needs to take; the preview names only what the
-/// user asked for and the dependencies that belong to it.
+/// A package that merely depends on the chosen one is never listed as a
+/// dependency: it is a different program, not a dependency of the choice.
+/// Such a program is a *dependent*: removing the chosen package would take it
+/// too. A removal with a dependent is refused, because the user did not
+/// choose it. The only way to remove it is to choose it as well.
 #[derive(Clone, Debug)]
 pub struct RemovalPreview {
     /// The commands as they would be typed in a terminal.
     pub commands: Vec<String>,
-    /// Every package this program asks the package manager to remove.
+    /// Every extra this program asks the package manager to remove.
     pub affected: Vec<String>,
+    /// Installed programs that would go only because they depend on the
+    /// chosen packages. Any of these refuses the removal.
+    pub dependents: Vec<String>,
     /// Packages that are cleaned because the removal leaves them unused.
     pub cleanup: Vec<String>,
     /// Files and folders of the user that are moved to the trash.
@@ -43,11 +47,23 @@ pub struct RemovalPreview {
     pub complete: bool,
 }
 
+impl RemovalPreview {
+    /// True when the removal would take a program the user did not choose.
+    ///
+    /// The interface refuses such a removal and names the dependents. The
+    /// backend refuses it again just before running, so no caller can slip
+    /// past the check.
+    pub fn blocked(&self) -> bool {
+        !self.dependents.is_empty()
+    }
+}
+
 impl Default for RemovalPreview {
     fn default() -> Self {
         RemovalPreview {
             commands: Vec::new(),
             affected: Vec::new(),
+            dependents: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: true,
@@ -233,6 +249,7 @@ pub trait Backend: Send {
         Ok(RemovalPreview {
             commands,
             affected,
+            dependents: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: true,
@@ -288,6 +305,24 @@ fn check_removal(backend: &dyn Backend, packages: &[Package]) -> Result<(), Stri
         }
     }
     Ok(())
+}
+
+/// The message of a removal that would take programs the user did not choose.
+///
+/// The package manager cannot remove a package that another installed
+/// program needs without removing that program too. The removal is refused
+/// instead of silently taking the other program; the user can choose it as
+/// well if that is really wanted.
+pub(crate) fn dependents_refusal(requested: &[Package], dependents: &[String]) -> String {
+    let chosen: Vec<&str> = requested
+        .iter()
+        .map(|package| package.name.as_str())
+        .collect();
+    format!(
+        "removing {} would also remove installed programs that depend on it: {}. Nothing was removed; select those programs too if you really want to remove them",
+        chosen.join(", "),
+        dependents.join(", ")
+    )
 }
 
 /// The commands that move the home data of the packages to the trash.
@@ -475,5 +510,25 @@ mod tests {
         assert!(execute_removal(&SilentRefusal, &packages, opts).is_err());
         assert!(execute_removal_captured(&SilentRefusal, &packages, opts).is_err());
         assert!(execute_removal_streaming(&SilentRefusal, &packages, opts, |_| {}).is_err());
+    }
+
+    #[test]
+    fn a_preview_that_takes_another_program_is_blocked() {
+        let mut preview = RemovalPreview::default();
+        assert!(!preview.blocked());
+
+        preview.dependents.push("another-program".to_string());
+        assert!(preview.blocked(), "a dependent must refuse the removal");
+    }
+
+    #[test]
+    fn the_refusal_names_the_chosen_program_and_the_dependent() {
+        let requested = vec![Package::new("apt", "mousepad")];
+        let dependents = vec!["xfce4-goodies".to_string()];
+        let message = dependents_refusal(&requested, &dependents);
+
+        assert!(message.contains("mousepad"));
+        assert!(message.contains("xfce4-goodies"));
+        assert!(message.contains("select those programs too"));
     }
 }

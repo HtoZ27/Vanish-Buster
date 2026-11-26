@@ -1432,6 +1432,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
         let (
             commands,
             affected,
+            dependents,
             cleanup,
             paths,
             scopes,
@@ -1442,11 +1443,14 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
         ) = {
             let guard = backends.lock().unwrap();
             let mut commands: Vec<String> = Vec::new();
-            // The dependencies that go with the removal, without the
-            // packages that were asked for: those are already named by the
-            // question. A different program that depends on the choice is
-            // not a dependency of it and is never listed here.
+            // The extra files and launchers that a file-based backend names
+            // with the removal, without the packages that were asked for:
+            // those are already named by the question.
             let mut affected: Vec<String> = Vec::new();
+            // The installed programs that would go only because they depend
+            // on the choice. They are not dependencies of it: the removal is
+            // refused rather than taking a program the user did not choose.
+            let mut dependents: Vec<String> = Vec::new();
             // The unused dependencies are told apart from the packages the
             // package manager has to remove with the choice: one is a
             // consequence, the other is the optional cleanup.
@@ -1533,6 +1537,25 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                         affected.push(name);
                     }
                 }
+                for name in chosen.dependents {
+                    // A dependent is a different program. The chosen names
+                    // are already on the card, and a name that another
+                    // section already lists is not written twice.
+                    if requested.iter().any(|wanted| *wanted == name)
+                        || paths.iter().any(|wanted| *wanted == name)
+                        || name.starts_with("everything inside ")
+                        || name.starts_with("the launcher ")
+                        || name == "unknown"
+                    {
+                        continue;
+                    }
+                    if !dependents.contains(&name)
+                        && !affected.contains(&name)
+                        && !cleanup.contains(&name)
+                    {
+                        dependents.push(name);
+                    }
+                }
                 for name in chosen.cleanup {
                     if requested.iter().any(|wanted| *wanted == name)
                         || paths.iter().any(|wanted| *wanted == name)
@@ -1547,6 +1570,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             (
                 commands,
                 affected,
+                dependents,
                 cleanup,
                 paths,
                 scopes,
@@ -1631,6 +1655,15 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                     lines.push(format!("  \u{2022} {name}"));
                 }
             }
+            if !dependents.is_empty() {
+                // These are other programs, not dependencies. They are named
+                // apart so that the card never calls them part of the choice.
+                lines.push(String::new());
+                lines.push(i18n::get("confirm.dependents.list").to_string());
+                for name in &dependents {
+                    lines.push(format!("  \u{2022} {name}"));
+                }
+            }
             if !cleanup.is_empty() {
                 lines.push(String::new());
                 lines.push(i18n::get("confirm.cleanup.list").to_string());
@@ -1645,7 +1678,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                     lines.push(format!("  \u{2022} {path}"));
                 }
             }
-            if affected.is_empty() && cleanup.is_empty() && complete {
+            if affected.is_empty() && dependents.is_empty() && cleanup.is_empty() && complete {
                 // Only when the package manager could show the whole
                 // transaction: the promise "nothing else" must not be made
                 // when the manager could not answer.
@@ -1694,8 +1727,17 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 }
                 warning.push_str(i18n::get("confirm.warning.affected"));
             }
+            if !dependents.is_empty() {
+                // The removal is not allowed to take a program the user did
+                // not choose. The card says why the button is disabled and
+                // how to go on: choose the dependent too, or keep this one.
+                if !warning.is_empty() {
+                    warning.push('\n');
+                }
+                warning.push_str(i18n::get("confirm.dependents.blocked"));
+            }
             state::set_text(ui.confirm_warn, &warning);
-            let refused = !errors.is_empty() || commands.is_empty();
+            let refused = !errors.is_empty() || commands.is_empty() || !dependents.is_empty();
 
             // The cleanup options stay where they are: a box is never taken
             // away under the pointer of the user. The command line says what

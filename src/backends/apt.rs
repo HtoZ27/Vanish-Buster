@@ -18,10 +18,9 @@ struct Plan {
     /// Every package apt would remove for the request itself.
     mandatory: Vec<String>,
     /// Packages that would go only because they depend on what is being
-    /// removed. They are worked out to prove the transaction, but they are
-    /// never shown as dependencies and never named in the command: they are
-    /// other programs, and apt takes them by itself when their dependency is
-    /// gone.
+    /// removed. They are other programs, not dependencies of the choice. A
+    /// plan with any of them is refused: apt would take them by itself, and
+    /// the user did not choose them.
     dependents: Vec<String>,
     /// Auto-installed packages that belong to the dependency tree of the
     /// chosen package, that the removal leaves unused, and that may be named
@@ -291,16 +290,17 @@ impl Backend for AptBackend {
                 plan
             }
         };
-        // The programs that depend on the choice are the "also removed"
-        // list; the unused dependencies are the optional cleanup. The chosen
-        // names are already named by the question itself.
-        let mut affected = plan.dependents.clone();
-        affected.retain(|name| !plan.scoped.iter().any(|scoped| scoped == name));
+        // The programs that depend on the choice are not dependencies and
+        // are not named in the command. They are listed apart because apt
+        // would take them too; such a removal is refused, not run.
+        let mut dependents = plan.dependents.clone();
+        dependents.retain(|name| !plan.scoped.iter().any(|scoped| scoped == name));
         Ok(RemovalPreview {
             commands: vec![self
                 .transaction(&plan.requested, &plan.scoped, opts)
                 .display_full()],
-            affected,
+            affected: Vec::new(),
+            dependents,
             cleanup: plan.scoped,
             paths: Vec::new(),
             complete: true,
@@ -317,6 +317,12 @@ impl Backend for AptBackend {
             return Err("no package to remove".to_string());
         }
         let plan = self.plan(&requested, opts.deps)?;
+        // The plan is worked out again just before the command. A program
+        // that was installed while the question was open can now depend on
+        // the choice; it must not be taken without the user choosing it.
+        if !plan.dependents.is_empty() {
+            return Err(super::dependents_refusal(packages, &plan.dependents));
+        }
         Ok(vec![self.transaction(&plan.requested, &plan.scoped, opts)])
     }
 }
@@ -358,8 +364,8 @@ impl AptBackend {
     ///
     /// * `M` is what apt removes for the request itself. Anything in it that
     ///   was not asked for is a dependent: an installed program that needs
-    ///   the package. It is worked out to prove the transaction, but it is
-    ///   never shown as a dependency of the choice: it is another program.
+    ///   the package. A plan with a dependent is refused; it is another
+    ///   program, and the user did not choose it.
     /// * `W` is what the removal would take if apt were allowed to clean up.
     /// * `B` is the set that is already unused before the removal. Those
     ///   packages have nothing to do with this program, so they are kept.

@@ -33,6 +33,16 @@ pub struct Entry {
 /// Every text of the interface.
 pub const STRINGS: &[Entry] = &[
     Entry {
+        key: "confirm.dependents.list",
+        en: "These installed programs depend on the choice and would be removed with it:",
+        ar: "هذه البرامج المثبتة تعتمد على الاختيار وستُزال معه:",
+    },
+    Entry {
+        key: "confirm.dependents.blocked",
+        en: "This removal is refused: it would also remove these installed programs, which you did not choose. Select them as well if you really want to remove them, or keep the package.",
+        ar: "رُفضت الإزالة: ستُزال معها هذه البرامج المثبتة التي لم تخترها. اخترها أيضاً إن كنت تريد إزالتها فعلاً، أو أبقِ الحزمة.",
+    },
+    Entry {
         key: "app.title",
         en: "VanishBuster",
         ar: "VanishBuster",

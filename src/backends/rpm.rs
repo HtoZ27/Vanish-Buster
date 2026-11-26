@@ -242,9 +242,18 @@ fn removal_preview_for(
         .iter()
         .map(|command| command.display_full())
         .collect();
+    let requested = requested_names(packages);
+    let dependents: Vec<String> = plan
+        .affected
+        .iter()
+        .filter(|name| !requested.iter().any(|wanted| wanted == *name))
+        .filter(|name| !plan.cleanup.iter().any(|clean| clean == *name))
+        .cloned()
+        .collect();
     Ok(RemovalPreview {
         commands,
-        affected: plan.affected,
+        affected: Vec::new(),
+        dependents,
         cleanup: plan.cleanup,
         paths: Vec::new(),
         complete: plan.complete,
@@ -331,6 +340,21 @@ impl Backend for DnfBackend {
     fn removal_cmds(&self, packages: &[Package], opts: RemoveOpts) -> Result<Vec<Cmd>, String> {
         if packages.is_empty() {
             return Err("no package to remove".to_string());
+        }
+        // The stored transaction names every package dnf would take. A
+        // dependent is a program the user did not choose: the removal is
+        // refused instead of letting the solver take it.
+        let plan = plan_removal("dnf", packages, opts)?;
+        let requested = requested_names(packages);
+        let dependents: Vec<String> = plan
+            .affected
+            .iter()
+            .filter(|name| !requested.iter().any(|wanted| wanted == *name))
+            .filter(|name| !plan.cleanup.iter().any(|clean| clean == *name))
+            .cloned()
+            .collect();
+        if !dependents.is_empty() {
+            return Err(super::dependents_refusal(packages, &dependents));
         }
         Ok(remove_cmds_for("dnf", packages, opts))
     }

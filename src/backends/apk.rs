@@ -99,6 +99,7 @@ impl Backend for ApkBackend {
         Ok(RemovalPreview {
             commands,
             affected,
+            dependents: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: false,

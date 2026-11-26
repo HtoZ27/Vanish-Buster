@@ -432,6 +432,18 @@ fn print_removal_preview(
             println!("  - {name}");
         }
     }
+    if !preview.dependents.is_empty() {
+        // These are other installed programs, not dependencies of the
+        // choice. The removal is refused; the list says what it would take.
+        let title = ui::tr(
+            "These installed programs depend on the choice and would be removed with it:",
+            "هذه البرامج المثبتة تعتمد على الاختيار وستُزال معه:",
+        );
+        println!("{}", ui::dim(title));
+        for name in &preview.dependents {
+            println!("  - {name}");
+        }
+    }
     if !cleanup.is_empty() {
         let title = ui::tr(
             "Unused dependencies that will be removed:",
@@ -702,7 +714,24 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
         }
 
         match backends::preview_with_data(backend.as_ref(), group, opts) {
-            Ok(preview) => print_removal_preview(backend.as_ref(), &preview, group, opts),
+            Ok(preview) => {
+                print_removal_preview(backend.as_ref(), &preview, group, opts);
+                if !preview.dependents.is_empty() {
+                    refused = true;
+                    let names = group
+                        .iter()
+                        .map(|pkg| pkg.label())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let msg = t!(
+                        "The removal of '{}' is refused: it would also remove programs that depend on it: {}",
+                        "رُفضت إزالة '{}': ستُزال معها برامج تعتمد عليها: {}",
+                        names,
+                        preview.dependents.join(", ")
+                    );
+                    ui::err(&msg);
+                }
+            }
             Err(e) => {
                 refused = true;
                 ui::err(&e);
@@ -711,9 +740,12 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
     }
 
     if refused {
+        // The reason is printed above, one line per group. The final line
+        // only says that nothing ran, so a refusal that named its cause is
+        // never described as a package manager that did not answer.
         return Err(ui::tr(
-            "The removal was refused: the package manager did not answer.",
-            "رُفضت الإزالة: لم يجب مدير الحزم.",
+            "The removal was refused; nothing was removed.",
+            "رُفضت الإزالة؛ لم يُزل شيء.",
         )
         .to_string());
     }
@@ -1102,6 +1134,16 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
         }
     };
     print_removal_preview(backend.as_ref(), &preview, group, opts);
+    if !preview.dependents.is_empty() {
+        let msg = t!(
+            "The removal of '{}' is refused: it would also remove programs that depend on it: {}",
+            "رُفضت إزالة '{}': ستُزال معها برامج تعتمد عليها: {}",
+            pkg.label(),
+            preview.dependents.join(", ")
+        );
+        ui::err(&msg);
+        return Ok(1);
+    }
 
     if args.opts.dry_run {
         let msg = ui::tr(

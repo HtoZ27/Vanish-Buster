@@ -73,6 +73,20 @@ impl Backend for ZypperBackend {
         if packages.is_empty() {
             return Err("no package to remove".to_string());
         }
+        // zypper removes the chosen packages and every package that needs
+        // them. A dependent is a program the user did not choose: the
+        // removal is refused instead of letting zypper take it.
+        let plan = plan_removal(packages, opts)?;
+        let requested = requested_names(packages);
+        let dependents: Vec<String> = plan
+            .affected
+            .iter()
+            .filter(|name| !requested.iter().any(|wanted| wanted == *name))
+            .cloned()
+            .collect();
+        if !dependents.is_empty() {
+            return Err(super::dependents_refusal(packages, &dependents));
+        }
         Ok(remove_cmds_for(packages, opts))
     }
 
@@ -86,9 +100,17 @@ impl Backend for ZypperBackend {
             .iter()
             .map(|command| command.display_full())
             .collect();
+        let requested = requested_names(packages);
+        let dependents: Vec<String> = plan
+            .affected
+            .iter()
+            .filter(|name| !requested.iter().any(|wanted| wanted == *name))
+            .cloned()
+            .collect();
         Ok(RemovalPreview {
             commands,
-            affected: plan.affected,
+            affected: Vec::new(),
+            dependents,
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: plan.complete,

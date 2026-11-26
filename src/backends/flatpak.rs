@@ -210,6 +210,7 @@ impl Backend for FlatpakBackend {
         Ok(RemovalPreview {
             commands,
             affected: Vec::new(),
+            dependents: Vec::new(),
             cleanup,
             paths: Vec::new(),
             // The runtimes that an application leaves behind cannot be named

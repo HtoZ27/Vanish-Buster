@@ -110,6 +110,7 @@ impl Backend for SnapBackend {
                 .iter()
                 .map(|package| package.name.clone())
                 .collect(),
+            dependents: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: false,

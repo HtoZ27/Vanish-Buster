@@ -62,6 +62,7 @@ fn the_window_works_without_a_desktop() {
     the_boxes_of_the_question_choose_the_options();
     the_question_names_every_package_it_will_remove();
     the_mouse_of_the_user_ticks_the_boxes_of_the_question();
+    a_removal_that_would_take_another_program_is_refused();
 }
 
 /// A package manager of the tests: it holds the packages it is given.
@@ -103,6 +104,52 @@ impl vanish_buster_core::backends::Backend for FakeBackend {
                 .map(|package| format!("remove {}", package.name))
                 .collect(),
             affected: Vec::new(),
+            dependents: Vec::new(),
+            cleanup: Vec::new(),
+            paths: Vec::new(),
+            complete: true,
+        })
+    }
+}
+
+/// A package manager that reports one program that depends on every choice.
+///
+/// The question must refuse such a removal: the dependent was not chosen by
+/// the user, and taking it would remove another program.
+struct DependentBackend;
+
+impl vanish_buster_core::backends::Backend for DependentBackend {
+    fn id(&self) -> &'static str {
+        "apt"
+    }
+    fn label(&self) -> &'static str {
+        "APT"
+    }
+    fn available(&self) -> bool {
+        true
+    }
+    fn list(&self) -> Result<Vec<vanish_buster_core::pkg::Package>, String> {
+        Ok(Vec::new())
+    }
+    fn remove_cmds(
+        &self,
+        _pkg: &vanish_buster_core::pkg::Package,
+        _opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Vec<vanish_buster_core::proc::Cmd> {
+        Vec::new()
+    }
+    fn removal_preview(
+        &self,
+        packages: &[vanish_buster_core::pkg::Package],
+        _opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Result<vanish_buster_core::backends::RemovalPreview, String> {
+        Ok(vanish_buster_core::backends::RemovalPreview {
+            commands: packages
+                .iter()
+                .map(|package| format!("remove {}", package.name))
+                .collect(),
+            affected: Vec::new(),
+            dependents: vec!["xfce4-goodies".to_string()],
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: true,
@@ -1146,6 +1193,75 @@ fn the_mouse_of_the_user_ticks_the_boxes_of_the_question() {
 
         // The other checks of the window read the words of English.
         unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        crate::cancel_pending();
+        for _ in 0..4 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// A removal that would take another program is refused, and the card says
+/// which program it would take.
+fn a_removal_that_would_take_another_program_is_refused() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+
+        // One package manager that always reports a dependent.
+        {
+            let mut guard = crate::state::backends().lock().unwrap();
+            guard.clear();
+            guard.push(Box::new(DependentBackend));
+        }
+
+        // One chosen package, ticked the way the table ticks it.
+        {
+            let mut guard = crate::state::state().lock().unwrap();
+            guard.query.clear();
+            guard.source = None;
+            guard.kind = crate::state::KindFilter::Any;
+            guard.selected = None;
+            guard.selected_view = false;
+            guard.checked.clear();
+            guard.packages = vec![vanish_buster_core::pkg::Package::new("apt", "mousepad")];
+            let package = guard.packages[0].clone();
+            guard.toggle_checked(&package);
+            crate::state::rebuild(&mut guard);
+        }
+        crate::request_remove();
+        for _ in 0..12 {
+            unsafe { Rwait_frame(0.02) };
+        }
+
+        let ui = crate::state::ui();
+        let sim = unsafe { text(Rlabel_get_text(ui.confirm_sim)) };
+        assert!(
+            sim.contains("mousepad"),
+            "the question does not name the chosen package: {sim}"
+        );
+        assert!(
+            sim.contains("xfce4-goodies"),
+            "the question does not name the dependent: {sim}"
+        );
+        assert!(
+            sim.contains("depend on the choice"),
+            "the dependent is not explained: {sim}"
+        );
+
+        let warning = unsafe { text(Rlabel_get_text(ui.confirm_warn)) };
+        assert!(
+            warning.contains("refused"),
+            "the question does not refuse the removal: {warning}"
+        );
+        assert_eq!(
+            unsafe { Rwidget_is_enabled(ui.confirm_ok) },
+            0,
+            "the confirmation is enabled for a removal that takes another program"
+        );
+
         crate::cancel_pending();
         for _ in 0..4 {
             unsafe { Rwait_frame(0.02) };

@@ -147,6 +147,7 @@ impl Backend for PacmanBackend {
         Ok(RemovalPreview {
             commands,
             affected,
+            dependents: Vec::new(),
             cleanup,
             paths: Vec::new(),
             complete: plan.complete,
