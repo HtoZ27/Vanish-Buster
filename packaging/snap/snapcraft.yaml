@@ -25,9 +25,9 @@ architectures:
     build-for: amd64
 icon: io.github.vanishbuster.VanishBuster.png
 license: GPL-3.0-or-later
-website: https://github.com/vanish-buster/vanish-buster
-source-code: https://github.com/vanish-buster/vanish-buster
-issues: https://github.com/vanish-buster/vanish-buster/issues
+website: https://github.com/HtoZ27/vanish-buster
+source-code: https://github.com/HtoZ27/vanish-buster
+issues: https://github.com/HtoZ27/vanish-buster/issues
 
 apps:
   vanish-buster-gui:

@@ -5,6 +5,8 @@ edition = "2021"
 rust-version = "1.70"
 description = "Graphical interface of VanishBuster, built with Raven"
 license = "GPL-3.0-or-later"
+repository = "https://github.com/HtoZ27/vanish-buster"
+homepage = "https://github.com/HtoZ27/vanish-buster"
 
 [[bin]]
 name = "vanish-buster-gui"

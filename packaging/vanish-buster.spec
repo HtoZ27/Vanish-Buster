@@ -3,7 +3,7 @@ Version:        @VERSION@
 Release:        1%{?dist}
 Summary:        Uninstaller app for Linux
 License:        GPL-3.0-or-later
-URL:            https://github.com/vanish-buster/vanish-buster
+URL:            https://github.com/HtoZ27/vanish-buster
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      x86_64
 
@@ -76,5 +76,5 @@ done
 %{_datadir}/icons/hicolor/512x512/apps/%{app_id}.png
 
 %changelog
-* Thu Nov 19 2026 VanishBuster <vanish-buster@users.noreply.github.com> - @VERSION@-1
+* Thu Nov 19 2026 HtoZ27 <HtoZ27@users.noreply.github.com> - @VERSION@-1
 - First release.
