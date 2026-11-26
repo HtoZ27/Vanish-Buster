@@ -409,7 +409,12 @@ pub const WINDOW_XML: &str = r##"
                             </ScrollBox>
                             <Border Name="confirm_warn_box" Class="danger-badge" Padding="10,8,10,8"
                                     Visibility="Collapsed">
-                                <Label Name="confirm_warn" Class="danger-badge-text" Text="" Wrap="true"/>
+                                <VBox Spacing="8">
+                                    <Label Name="confirm_warn" Class="danger-badge-text" Text="" Wrap="true"/>
+                                    <Button Name="confirm_select_dependents" Text="@confirm.select_dependents"
+                                            Style="Flat" Class="quiet" Slot.HAlign="Right"
+                                            Visibility="Collapsed" OnClicked="app.remove.dependents"/>
+                                </VBox>
                             </Border>
                             <!-- the command is the truth of the operation, but
                                  it is not the first thing a person needs to

@@ -173,7 +173,7 @@ pub const LANGUAGES: &[Language] = &[
 /// One row per text of `super::STRINGS`, in the same order.
 /// One column per language of `LANGUAGES`, in the same order.
 pub const TRANSLATIONS: &[&[&str]] = &[
-    &["Removal refused: these programs would be removed with it even though you did not select them:", "رُفضت الإزالة: ستُزال هذه البرامج معها رغم أنك لم تخترها:", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+    &["Removal refused: these programs need the selected one and would be removed with it:", "رُفضت الإزالة: هذه البرامج تعتمد على البرنامج المحدد وستُزال معه:", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
     &["Nothing has been removed. To remove them too, select them as well; otherwise keep this package.", "لم يُزل شيء. لإزالتها أيضاً اخترها معها، وإلا فأبقِ هذه الحزمة.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
     &["VanishBuster", "VanishBuster", "消失克星", "VanishBuster", "वैनिशबस्टर", "VanishBuster", "ভ্যানিশবাস্টার", "ВанишБастер", "バニッシュバスター", "ਵੈਨਿਸ਼ਬਸਟਰ", "VanishBuster", "DisparaîtreBuster", "배니쉬버스터", "VanishBuster", "VanishBuster", "VanishBuster", "LenyapBuster", "VanishBuster", "وینش بسٹر", "व्हॅनिशबस्टर", "วานิชบัสเตอร์", "VanishBuster", "VanishBuster", "வானிஷ்பஸ்டர்", "VanishBuster", "VanishBuster", "VanishBuster", "వానిష్ బస్టర్", "VanishBuster", "વેનિશબસ્ટર"],
     &["Search", "بحث", "搜索", "Buscar", "खोज", "Procurar", "অনুসন্ধান করুন", "Поиск", "検索", "ਖੋਜ", "Suchen", "Recherche", "찾다", "Ricerca", "Aramak", "Tìm kiếm", "Mencari", "Szukaj", "تلاش کریں۔", "शोधा", "ค้นหา", "جستجو کنید", "Tafuta", "தேடு", "Maghanap", "Cari", "Zoekopdracht", "శోధించండి", "Пошук", "શોધો"],
@@ -387,4 +387,5 @@ pub const TRANSLATIONS: &[&[&str]] = &[
     &["This option is on, but this program leaves no unused dependency.", "هذا الخيار مفعّل، لكن هذا البرنامج لا يترك أي تبعية غير مستخدمة.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
     &["{} kernel packages will be removed: {}. The commands below name them exactly.", "ستُزال {} حزمة من حزم النواة: {}. تذكر الأوامر أدناه أسماءها بالضبط.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
     &["The running kernel is {}. It is never offered.", "النواة المُشغّلة هي {}. لا تُعرض أبداً.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+    &["Select these programs too", "اختر هذه البرامج أيضاً", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
 ];

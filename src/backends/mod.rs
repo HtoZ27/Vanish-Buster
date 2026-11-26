@@ -319,7 +319,7 @@ pub(crate) fn dependents_refusal(requested: &[Package], dependents: &[String]) -
         .map(|package| package.name.as_str())
         .collect();
     format!(
-        "removing {} would also remove these installed programs, which you did not select: {}. Nothing was removed; select those programs too if you really want to remove them",
+        "removing {} would also remove these installed programs, which need it: {}. Nothing was removed; select those programs too if you really want to remove them",
         chosen.join(", "),
         dependents.join(", ")
     )

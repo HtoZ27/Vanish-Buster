@@ -436,8 +436,8 @@ fn print_removal_preview(
         // These are other installed programs, not dependencies of the
         // choice. The removal is refused; the list says what it would take.
         let title = ui::tr(
-            "Programs that will be removed with it (you did not select them):",
-            "البرامج التي ستُزال معها (لم تخترها):",
+            "Programs that need the selection and will be removed with it:",
+            "البرامج التي تعتمد على الاختيار وستُزال معه:",
         );
         println!("{}", ui::dim(title));
         for name in &preview.dependents {
@@ -724,8 +724,8 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
                         .collect::<Vec<_>>()
                         .join(", ");
                     let msg = t!(
-                        "The removal of '{}' is refused: it would also remove these programs you did not select: {}",
-                        "رُفضت إزالة '{}': ستُزال معها هذه البرامج التي لم تخترها: {}",
+                        "The removal of '{}' is refused: these programs need it and would be removed with it: {}",
+                        "رُفضت إزالة '{}': هذه البرامج تعتمد عليها وستُزال معها: {}",
                         names,
                         preview.dependents.join(", ")
                     );
@@ -1136,8 +1136,8 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
     print_removal_preview(backend.as_ref(), &preview, group, opts);
     if !preview.dependents.is_empty() {
         let msg = t!(
-            "The removal of '{}' is refused: it would also remove these programs you did not select: {}",
-            "رُفضت إزالة '{}': ستُزال معها هذه البرامج التي لم تخترها: {}",
+            "The removal of '{}' is refused: these programs need it and would be removed with it: {}",
+            "رُفضت إزالة '{}': هذه البرامج تعتمد عليها وستُزال معها: {}",
             pkg.label(),
             preview.dependents.join(", ")
         );

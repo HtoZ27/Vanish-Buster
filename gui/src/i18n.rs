@@ -34,8 +34,8 @@ pub struct Entry {
 pub const STRINGS: &[Entry] = &[
     Entry {
         key: "confirm.dependents.list",
-        en: "Removal refused: these programs would be removed with it even though you did not select them:",
-        ar: "رُفضت الإزالة: ستُزال هذه البرامج معها رغم أنك لم تخترها:",
+        en: "Removal refused: these programs need the selected one and would be removed with it:",
+        ar: "رُفضت الإزالة: هذه البرامج تعتمد على البرنامج المحدد وستُزال معه:",
     },
     Entry {
         key: "confirm.dependents.blocked",
@@ -1104,6 +1104,11 @@ pub const STRINGS: &[Entry] = &[
         key: "kernels.running",
         en: "The running kernel is {}. It is never offered.",
         ar: "النواة المُشغّلة هي {}. لا تُعرض أبداً.",
+    },
+    Entry {
+        key: "confirm.select_dependents",
+        en: "Select these programs too",
+        ar: "اختر هذه البرامج أيضاً",
     },
 ];
 

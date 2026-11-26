@@ -1200,6 +1200,7 @@ fn the_mouse_of_the_user_ticks_the_boxes_of_the_question() {
                 packages: vec![package],
                 purge: false,
                 deps: false,
+                dependents: Vec::new(),
             });
         }
         crate::show_confirm();
@@ -1307,7 +1308,9 @@ fn a_removal_that_would_take_another_program_is_refused() {
             guard.push(Box::new(DependentBackend));
         }
 
-        // One chosen package, ticked the way the table ticks it.
+        // One chosen package, ticked the way the table ticks it. The package
+        // that depends on it is on the list too, so the question can offer to
+        // tick it for the user.
         {
             let mut guard = crate::state::state().lock().unwrap();
             guard.query.clear();
@@ -1316,7 +1319,10 @@ fn a_removal_that_would_take_another_program_is_refused() {
             guard.selected = None;
             guard.selected_view = false;
             guard.checked.clear();
-            guard.packages = vec![vanish_buster_core::pkg::Package::new("apt", "mousepad")];
+            guard.packages = vec![
+                vanish_buster_core::pkg::Package::new("apt", "mousepad"),
+                vanish_buster_core::pkg::Package::new("apt", "xfce4-goodies"),
+            ];
             let package = guard.packages[0].clone();
             guard.toggle_checked(&package);
             crate::state::rebuild(&mut guard);
@@ -1343,8 +1349,8 @@ fn a_removal_that_would_take_another_program_is_refused() {
             "the question does not name the program that would go with it: {warning}"
         );
         assert!(
-            warning.contains("did not select"),
-            "the question does not say that the dependent was not chosen: {warning}"
+            warning.contains("need the selected one"),
+            "the question does not say why the dependent would go: {warning}"
         );
         assert!(
             warning.contains("refused"),
@@ -1364,6 +1370,28 @@ fn a_removal_that_would_take_another_program_is_refused() {
             0,
             "the confirmation is enabled for a removal that takes another program"
         );
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.confirm_select_dependents) },
+            R_VISIBLE,
+            "the question does not offer to select the dependent"
+        );
+
+        // The user accepts that the dependent goes too: one press ticks it
+        // and asks the question again with it named as a chosen program.
+        crate::select_dependents();
+        for _ in 0..12 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        {
+            let guard = crate::state::state().lock().unwrap();
+            assert!(
+                guard
+                    .checked_packages()
+                    .iter()
+                    .any(|package| package.name == "xfce4-goodies"),
+                "the dependent was not ticked by the button of the question"
+            );
+        }
 
         crate::cancel_pending();
         for _ in 0..4 {
@@ -1532,6 +1560,21 @@ fn the_scan_of_the_leftovers_shows_a_mark_while_it_runs() {
         let window = crate::build_app_window();
         fake_packages();
 
+        // A small home of its own: the test must not wait for the real disk
+        // of the user, whose size says nothing about the indicator.
+        let temp = std::env::temp_dir().join(format!("vb-orphan-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(temp.join(".config"));
+        let saved_home = std::env::var_os("HOME");
+        let saved_xdg: Vec<(&str, Option<std::ffi::OsString>)> =
+            ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
+                .into_iter()
+                .map(|key| (key, std::env::var_os(key)))
+                .collect();
+        std::env::set_var("HOME", &temp);
+        for (key, _) in &saved_xdg {
+            std::env::remove_var(key);
+        }
+
         crate::open_orphans();
         let ui = crate::state::ui();
         assert_ne!(widget_find(window, "orphan_scan"), R_INVALID_ID);
@@ -1562,6 +1605,17 @@ fn the_scan_of_the_leftovers_shows_a_mark_while_it_runs() {
         for _ in 0..6 {
             unsafe { Rwait_frame(0.02) };
         }
+        match saved_home {
+            Some(home) => std::env::set_var("HOME", home),
+            None => std::env::remove_var("HOME"),
+        }
+        for (key, value) in saved_xdg {
+            match value {
+                Some(value) => std::env::set_var(key, value),
+                None => std::env::remove_var(key),
+            }
+        }
+        let _ = std::fs::remove_dir_all(&temp);
         unsafe { Rwindow_destroy(window) };
     });
 }
