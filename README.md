@@ -11,6 +11,8 @@ system, shows what each one is, and removes the ones you choose. The removal
 always goes through the real package manager of the distribution: VanishBuster
 does not delete files behind its back, and it does not bypass polkit.
 
+Source code: <https://github.com/HtoZ27/vanish-buster>
+
 ## Features
 
 - One list for APT/DPKG, DNF, YUM, Zypper, Pacman, APK, Flatpak, Snap,
@@ -29,7 +31,7 @@ does not delete files behind its back, and it does not bypass polkit.
   Flatpak and Snap applications. A folder that became owned again is refused,
   and anything that may still hold data is left unticked and marked `?` with
   its reason beside it: a Flatpak sandbox, Snap data, or a cache folder only.
-- A Raven interface with eight themes (glass dark by default) and thirty
+- A Raven interface with eleven themes (glass dark by default) and thirty
   languages, including right-to-left Arabic, Urdu and Persian. Western digits
   are used in every language. Texts a language does not translate fall back
   to English.
@@ -174,6 +176,22 @@ plan as one JSON document and changes nothing. The history file is
 `$XDG_CONFIG_HOME/vanish-buster/settings.conf` (or
 `~/.config/vanish-buster/settings.conf`).
 
+## Documentation
+
+- [Architecture](docs/architecture.md) — the workspace, the engine modules and
+  the request flow.
+- [Backends](docs/backends.md) — the backend contract, the commands of every
+  package manager and the duplicate rules.
+- [Safety model](docs/safety.md) — protected packages, drivers, kernels, the
+  Trash and the orphan scanner.
+- [Command line](docs/cli.md) — commands, options, JSON output and exit
+  status.
+- [Testing](docs/testing.md) — the test layers, the desktop checklist and the
+  packaging checks.
+- [Packaging](packaging/README.md) — how each format is built and what the
+  release workflow does.
+- [Contributing](CONTRIBUTING.md) — build, style, safety rules and commits.
+
 ## Tests
 
 ```sh
@@ -181,7 +199,9 @@ cargo test --workspace --all-targets
 ```
 
 `--all-targets` is deliberate: the vendored Raven binding has a doc comment
-that is not a compilable example, so doctests are left out.
+that is not a compilable example, so doctests are left out. See
+[docs/testing.md](docs/testing.md) for the full test strategy and the manual
+desktop checklist.
 
 The compatibility workflow in `.github/workflows/compatibility.yml` builds the
 workspace and runs the backend tests inside Fedora, openSUSE, Arch, Ubuntu and
