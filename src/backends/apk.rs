@@ -100,6 +100,7 @@ impl Backend for ApkBackend {
             commands,
             affected,
             dependents: Vec::new(),
+            kept_broken: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: false,

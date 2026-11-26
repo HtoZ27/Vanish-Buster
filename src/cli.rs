@@ -432,6 +432,16 @@ fn print_removal_preview(
             println!("  - {name}");
         }
     }
+    if !preview.kept_broken.is_empty() {
+        let title = ui::tr(
+            "These programs stay installed but may stop working:",
+            "هذه البرامج تبقى مثبتة لكن قد تتوقف عن العمل:",
+        );
+        println!("{}", ui::dim(title));
+        for name in &preview.kept_broken {
+            println!("  - {name}");
+        }
+    }
     if !preview.dependents.is_empty() {
         // These are other installed programs, not dependencies of the
         // choice. The removal is refused; the list says what it would take.

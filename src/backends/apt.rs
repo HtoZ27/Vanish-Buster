@@ -1,6 +1,7 @@
 //! Debian / Ubuntu / Linux Mint backend (dpkg + apt).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::process::Command;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -258,12 +259,10 @@ impl Backend for AptBackend {
             return Ok(Vec::new());
         }
         let plan = self.plan(&requested, opts.deps)?;
-        // Everything the transaction takes: the chosen packages, the
-        // programs that depend on them, and the unused dependencies that
-        // belong to them. The callers drop the chosen names from the
-        // "also removed" list.
+        // Only the chosen packages and their unused dependencies are removed.
+        // A program that needs the choice stays installed, even though its
+        // dependency is gone: it is named as a warning, not as a removal.
         let mut affected = plan.requested;
-        affected.extend(plan.dependents);
         affected.extend(plan.scoped);
         Ok(affected)
     }
@@ -290,17 +289,13 @@ impl Backend for AptBackend {
                 plan
             }
         };
-        // The programs that depend on the choice are not dependencies and
-        // are not named in the command. They are listed apart because apt
-        // would take them too; such a removal is refused, not run.
-        let mut dependents = plan.dependents.clone();
-        dependents.retain(|name| !plan.scoped.iter().any(|scoped| scoped == name));
+        let (aliases, kept_broken) = self.split_dependents(&plan);
+        let names = self.removal_names(&plan, &aliases);
         Ok(RemovalPreview {
-            commands: vec![self
-                .transaction(&plan.requested, &plan.scoped, opts)
-                .display_full()],
+            commands: vec![self.dpkg_transaction(&names, opts).display_full()],
             affected: Vec::new(),
-            dependents,
+            dependents: Vec::new(),
+            kept_broken,
             cleanup: plan.scoped,
             paths: Vec::new(),
             complete: true,
@@ -317,23 +312,84 @@ impl Backend for AptBackend {
             return Err("no package to remove".to_string());
         }
         let plan = self.plan(&requested, opts.deps)?;
-        // The plan is worked out again just before the command. A program
-        // that was installed while the question was open can now depend on
-        // the choice; it must not be taken without the user choosing it.
-        if !plan.dependents.is_empty() {
-            return Err(super::dependents_refusal(packages, &plan.dependents));
-        }
-        Ok(vec![self.transaction(&plan.requested, &plan.scoped, opts)])
+        let (aliases, _) = self.split_dependents(&plan);
+        let names = self.removal_names(&plan, &aliases);
+        Ok(vec![self.dpkg_transaction(&names, opts)])
     }
 }
 
 impl AptBackend {
+    /// Tell the aliases of the choice from the applications that need it.
+    ///
+    /// An alias is a name the chosen package provides, such as `p7zip-full`
+    /// for `7zip`: it is the same program under an older name and goes with
+    /// it. An application that merely needs the choice stays on the machine;
+    /// it is named so the user knows it may stop working.
+    fn split_dependents(&self, plan: &Plan) -> (Vec<String>, Vec<String>) {
+        let mut provided: Vec<String> = Vec::new();
+        for name in &plan.requested {
+            for alias in provided_names(name) {
+                if !provided.contains(&alias) && alias != *name {
+                    provided.push(alias);
+                }
+            }
+        }
+        let mut aliases: Vec<String> = Vec::new();
+        let mut kept: Vec<String> = Vec::new();
+        for name in &plan.dependents {
+            if plan.scoped.iter().any(|scoped| scoped == name) {
+                continue;
+            }
+            if provided.contains(name) {
+                if !aliases.contains(name) {
+                    aliases.push(name.clone());
+                }
+            } else if !kept.contains(name) {
+                kept.push(name.clone());
+            }
+        }
+        (aliases, kept)
+    }
+
+    /// The exact names of one transaction: the choice, the aliases it
+    /// provides, and the unused dependencies that were asked for.
+    fn removal_names(&self, plan: &Plan, aliases: &[String]) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        for name in plan
+            .requested
+            .iter()
+            .chain(aliases.iter())
+            .chain(plan.scoped.iter())
+        {
+            if !names.contains(name) {
+                names.push(name.clone());
+            }
+        }
+        names
+    }
+
+    /// Remove only the named packages, and leave the applications that need
+    /// them installed. `apt-get remove` would take those applications too;
+    /// `dpkg --force-depends` does not, so they are named as a warning before
+    /// the removal is allowed to run.
+    fn dpkg_transaction(&self, packages: &[String], opts: RemoveOpts) -> Cmd {
+        let action = if opts.purge { "--purge" } else { "--remove" };
+        let mut args: Vec<String> = vec![
+            action.to_string(),
+            "--force-depends".to_string(),
+            // `--` ends option parsing so a name can never become a flag.
+            "--".to_string(),
+        ];
+        args.extend(packages.iter().cloned());
+        Cmd::new("dpkg", &args, true)
+            .with_env("DEBIAN_FRONTEND", "noninteractive")
+            .with_env("LC_ALL", "C")
+    }
+
     /// The command of one transaction, with the names in a fixed order.
     ///
     /// The command names the chosen packages and the unused dependencies that
-    /// belong to them, and nothing else. A program that depends on the choice
-    /// is not named: it is not a dependency, and apt takes it by itself when
-    /// its dependency is gone.
+    /// belong to them, and nothing else.
     fn transaction(&self, requested: &[String], scoped: &[String], opts: RemoveOpts) -> Cmd {
         let action = if opts.purge { "purge" } else { "remove" };
         let mut args: Vec<String> = vec![
@@ -435,6 +491,36 @@ impl AptBackend {
         }
         Ok(plan)
     }
+}
+
+/// The other names a package provides, such as `p7zip` and `p7zip-full` for
+/// `7zip`.
+///
+/// Those names belong to the program the user chose: a transitional package
+/// is the same program under an older name, not another application. They go
+/// with it; a program that merely needs them stays installed.
+fn provided_names(name: &str) -> Vec<String> {
+    let Ok(output) = Command::new("dpkg-query")
+        .args(["-W", "-f=${Provides}", name])
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|provided| {
+            provided
+                .split_whitespace()
+                .next()
+                .unwrap_or(provided)
+                .to_string()
+        })
+        .collect()
 }
 
 /// The names of the packages, in order, without a duplicate.

@@ -111,6 +111,7 @@ impl Backend for SnapBackend {
                 .map(|package| package.name.clone())
                 .collect(),
             dependents: Vec::new(),
+            kept_broken: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: false,

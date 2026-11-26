@@ -211,6 +211,7 @@ impl Backend for FlatpakBackend {
             commands,
             affected: Vec::new(),
             dependents: Vec::new(),
+            kept_broken: Vec::new(),
             cleanup,
             paths: Vec::new(),
             // The runtimes that an application leaves behind cannot be named

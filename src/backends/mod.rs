@@ -36,6 +36,10 @@ pub struct RemovalPreview {
     /// Installed programs that would go only because they depend on the
     /// chosen packages. Any of these refuses the removal.
     pub dependents: Vec<String>,
+    /// Programs that stay installed because the user chose to remove only
+    /// the selected program and what it provides. They may stop working: the
+    /// interface names them and says so before anything runs.
+    pub kept_broken: Vec<String>,
     /// Packages that are cleaned because the removal leaves them unused.
     pub cleanup: Vec<String>,
     /// Files and folders of the user that are moved to the trash.
@@ -64,6 +68,7 @@ impl Default for RemovalPreview {
             commands: Vec::new(),
             affected: Vec::new(),
             dependents: Vec::new(),
+            kept_broken: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: true,
@@ -250,6 +255,7 @@ pub trait Backend: Send {
             commands,
             affected,
             dependents: Vec::new(),
+            kept_broken: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: true,

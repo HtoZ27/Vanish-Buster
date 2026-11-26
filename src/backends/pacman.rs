@@ -148,6 +148,7 @@ impl Backend for PacmanBackend {
             commands,
             affected,
             dependents: Vec::new(),
+            kept_broken: Vec::new(),
             cleanup,
             paths: Vec::new(),
             complete: plan.complete,

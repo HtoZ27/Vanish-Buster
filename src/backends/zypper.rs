@@ -111,6 +111,7 @@ impl Backend for ZypperBackend {
             commands,
             affected: Vec::new(),
             dependents,
+            kept_broken: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: plan.complete,

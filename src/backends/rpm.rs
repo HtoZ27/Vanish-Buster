@@ -254,6 +254,7 @@ fn removal_preview_for(
         commands,
         affected: Vec::new(),
         dependents,
+        kept_broken: Vec::new(),
         cleanup: plan.cleanup,
         paths: Vec::new(),
         complete: plan.complete,

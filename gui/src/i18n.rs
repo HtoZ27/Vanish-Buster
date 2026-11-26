@@ -1110,6 +1110,11 @@ pub const STRINGS: &[Entry] = &[
         en: "Select these programs too",
         ar: "اختر هذه البرامج أيضاً",
     },
+    Entry {
+        key: "confirm.kept_broken",
+        en: "These programs stay installed but may stop working:",
+        ar: "هذه البرامج تبقى مثبتة لكن قد تتوقف عن العمل:",
+    },
 ];
 
 // A row of the generated table belongs to exactly one text of this table.

@@ -67,6 +67,7 @@ fn the_window_works_without_a_desktop() {
     the_cleanup_names_every_dependency_it_will_remove();
     a_kernel_box_answers_before_the_command_is_worked_out();
     the_scan_of_the_leftovers_shows_a_mark_while_it_runs();
+    a_program_that_needs_the_choice_stays_installed_with_a_warning();
 }
 
 /// A package manager of the tests: it holds the packages it is given.
@@ -109,6 +110,7 @@ impl vanish_buster_core::backends::Backend for FakeBackend {
                 .collect(),
             affected: Vec::new(),
             dependents: Vec::new(),
+            kept_broken: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: true,
@@ -154,6 +156,7 @@ impl vanish_buster_core::backends::Backend for DependentBackend {
                 .collect(),
             affected: Vec::new(),
             dependents: vec!["xfce4-goodies".to_string()],
+            kept_broken: Vec::new(),
             cleanup: Vec::new(),
             paths: Vec::new(),
             complete: true,
@@ -197,6 +200,7 @@ impl vanish_buster_core::backends::Backend for CleanupBackend {
                 .collect(),
             affected: Vec::new(),
             dependents: Vec::new(),
+            kept_broken: Vec::new(),
             cleanup: if opts.deps {
                 vec!["libfoo".to_string(), "libbar".to_string()]
             } else {
@@ -1616,6 +1620,104 @@ fn the_scan_of_the_leftovers_shows_a_mark_while_it_runs() {
             }
         }
         let _ = std::fs::remove_dir_all(&temp);
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// A package manager that removes only what it was asked for and names a
+/// program that will stay installed with a broken dependency.
+struct KeptBackend;
+
+impl vanish_buster_core::backends::Backend for KeptBackend {
+    fn id(&self) -> &'static str {
+        "apt"
+    }
+    fn label(&self) -> &'static str {
+        "APT"
+    }
+    fn available(&self) -> bool {
+        true
+    }
+    fn list(&self) -> Result<Vec<vanish_buster_core::pkg::Package>, String> {
+        Ok(Vec::new())
+    }
+    fn remove_cmds(
+        &self,
+        _pkg: &vanish_buster_core::pkg::Package,
+        _opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Vec<vanish_buster_core::proc::Cmd> {
+        Vec::new()
+    }
+    fn removal_preview(
+        &self,
+        packages: &[vanish_buster_core::pkg::Package],
+        _opts: vanish_buster_core::pkg::RemoveOpts,
+    ) -> Result<vanish_buster_core::backends::RemovalPreview, String> {
+        Ok(vanish_buster_core::backends::RemovalPreview {
+            commands: packages
+                .iter()
+                .map(|package| format!("remove {}", package.name))
+                .collect(),
+            affected: Vec::new(),
+            dependents: Vec::new(),
+            kept_broken: vec!["conky-manager".to_string()],
+            cleanup: Vec::new(),
+            paths: Vec::new(),
+            complete: true,
+        })
+    }
+}
+
+/// Removing a program must not take the applications that use it. They stay
+/// installed; the question says so, and still lets the removal run.
+fn a_program_that_needs_the_choice_stays_installed_with_a_warning() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        {
+            let mut guard = crate::state::backends().lock().unwrap();
+            guard.clear();
+            guard.push(Box::new(KeptBackend));
+        }
+        {
+            let mut guard = crate::state::state().lock().unwrap();
+            guard.query.clear();
+            guard.source = None;
+            guard.kind = crate::state::KindFilter::Any;
+            guard.selected = None;
+            guard.selected_view = false;
+            guard.checked.clear();
+            guard.packages = vec![vanish_buster_core::pkg::Package::new("apt", "mousepad")];
+            let package = guard.packages[0].clone();
+            guard.toggle_checked(&package);
+            crate::state::rebuild(&mut guard);
+        }
+        crate::request_remove();
+        for _ in 0..12 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        let ui = crate::state::ui();
+        let warning = unsafe { text(Rlabel_get_text(ui.confirm_warn)) };
+        assert!(
+            warning.contains("conky-manager") && warning.contains("may stop working"),
+            "the question does not name the program that stays: {warning}"
+        );
+        let sim = unsafe { text(Rlabel_get_text(ui.confirm_sim)) };
+        assert!(
+            !sim.contains("conky-manager"),
+            "the program that stays is listed as removed: {sim}"
+        );
+        assert_eq!(
+            unsafe { Rwidget_is_enabled(ui.confirm_ok) },
+            1,
+            "the removal is refused for a program that only needs the choice"
+        );
+        crate::cancel_pending();
+        for _ in 0..4 {
+            unsafe { Rwait_frame(0.02) };
+        }
         unsafe { Rwindow_destroy(window) };
     });
 }

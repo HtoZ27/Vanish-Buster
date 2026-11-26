@@ -1506,6 +1506,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             commands,
             affected,
             dependents,
+            kept_broken,
             cleanup,
             paths,
             scopes,
@@ -1524,6 +1525,9 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             // on the choice. They are not dependencies of it: the removal is
             // refused rather than taking a program the user did not choose.
             let mut dependents: Vec<String> = Vec::new();
+            // The programs that stay installed but may stop working because
+            // the chosen program is gone. The question says so plainly.
+            let mut kept_broken: Vec<String> = Vec::new();
             // The unused dependencies are told apart from the packages the
             // package manager has to remove with the choice: one is a
             // consequence, the other is the optional cleanup.
@@ -1629,6 +1633,15 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                         dependents.push(name);
                     }
                 }
+                for name in chosen.kept_broken {
+                    if requested.iter().any(|wanted| *wanted == name)
+                        || dependents.contains(&name)
+                        || kept_broken.contains(&name)
+                    {
+                        continue;
+                    }
+                    kept_broken.push(name);
+                }
                 for name in chosen.cleanup {
                     if requested.iter().any(|wanted| *wanted == name)
                         || paths.iter().any(|wanted| *wanted == name)
@@ -1644,6 +1657,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 commands,
                 affected,
                 dependents,
+                kept_broken,
                 cleanup,
                 paths,
                 scopes,
@@ -1749,7 +1763,12 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                     lines.push(format!("  \u{2022} {path}"));
                 }
             }
-            if affected.is_empty() && dependents.is_empty() && cleanup.is_empty() && complete {
+            if affected.is_empty()
+                && dependents.is_empty()
+                && kept_broken.is_empty()
+                && cleanup.is_empty()
+                && complete
+            {
                 // Only when the package manager could show the whole
                 // transaction: the promise "nothing else" must not be made
                 // when the manager could not answer.
@@ -1791,6 +1810,19 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                     "confirm.warning.risky"
                 };
                 warning.push_str(&i18n::get(key).replace("{count}", &risky.to_string()));
+            }
+            if !kept_broken.is_empty() {
+                // Only the chosen program and the names it provides are
+                // removed. These other programs stay installed, but their
+                // dependency is gone; the user must know that before running.
+                if !warning.is_empty() {
+                    warning.push('\n');
+                }
+                warning.push_str(i18n::get("confirm.kept_broken"));
+                for name in &kept_broken {
+                    warning.push_str("\n  \u{2022} ");
+                    warning.push_str(name);
+                }
             }
             if !dependents.is_empty() {
                 // The removal is not allowed to take a program the user did
