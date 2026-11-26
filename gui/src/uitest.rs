@@ -66,6 +66,7 @@ fn the_window_works_without_a_desktop() {
     a_removal_that_would_take_another_program_is_refused();
     the_cleanup_names_every_dependency_it_will_remove();
     a_kernel_box_answers_before_the_command_is_worked_out();
+    the_scan_of_the_leftovers_shows_a_mark_while_it_runs();
 }
 
 /// A package manager of the tests: it holds the packages it is given.
@@ -1515,6 +1516,50 @@ fn a_kernel_box_answers_before_the_command_is_worked_out() {
         // Let the answers of the background threads arrive before the
         // library is shut down; they belong to a dialog that is gone.
         for _ in 0..30 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// An empty list during a scan is not an answer. A moving mark says that the
+/// scan is still running, and the buttons wait for the answer.
+fn the_scan_of_the_leftovers_shows_a_mark_while_it_runs() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        fake_packages();
+
+        crate::open_orphans();
+        let ui = crate::state::ui();
+        assert_ne!(widget_find(window, "orphan_scan"), R_INVALID_ID);
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.orphan_scan) },
+            R_VISIBLE,
+            "the scan has no mark while it is running"
+        );
+        assert_eq!(
+            unsafe { Rwidget_is_enabled(ui.orphan_ok) },
+            0,
+            "the clean button can be pressed before the scan answers"
+        );
+
+        // The mark goes away only when the answer is on the screen.
+        let mut finished = false;
+        for _ in 0..200 {
+            unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
+            if unsafe { Rwidget_get_visibility(ui.orphan_scan) } == R_COLLAPSED {
+                finished = true;
+                break;
+            }
+        }
+        assert!(finished, "the mark stayed after the scan had finished");
+
+        crate::cancel_orphans();
+        for _ in 0..6 {
             unsafe { Rwait_frame(0.02) };
         }
         unsafe { Rwindow_destroy(window) };

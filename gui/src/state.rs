@@ -381,6 +381,7 @@ pub struct Ui {
     /// The cleanup dialog.
     pub orphans_root: Rid,
     pub orphan_list: Rid,
+    pub orphan_scan: Rid,
     pub orphan_note: Rid,
     pub orphan_no: Rid,
     pub orphan_summary: Rid,

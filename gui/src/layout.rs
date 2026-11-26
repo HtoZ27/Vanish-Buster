@@ -319,6 +319,8 @@ pub const WINDOW_XML: &str = r##"
                     </HBox>
                     <ScrollBox Name="orphans_content" MaxHeight="380">
                         <VBox Spacing="10">
+                            <Label Name="orphan_scan" Class="row" Text="" Wrap="true"
+                                   Visibility="Collapsed"/>
                             <Label Name="orphan_note" Class="hint" Text="" Wrap="true"/>
                             <VBox Name="orphan_list" Spacing="4"/>
                             <Label Name="orphan_no" Class="hint" Text="@orphans.no_orphans" Wrap="true"/>

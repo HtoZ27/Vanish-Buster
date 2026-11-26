@@ -23,7 +23,7 @@ use std::os::raw::c_void;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use raven::*;
 use vanish_buster_core::backends;
@@ -463,6 +463,7 @@ fn build_app_window() -> Rid {
         kernel_ok: widget_find(window, "kernel_ok"),
         orphans_root: widget_find(window, "orphans_root"),
         orphan_list: widget_find(window, "orphan_list"),
+        orphan_scan: widget_find(window, "orphan_scan"),
         orphan_note: widget_find(window, "orphan_note"),
         orphan_no: widget_find(window, "orphan_no"),
         orphan_summary: widget_find(window, "orphan_summary"),
@@ -2582,17 +2583,39 @@ fn open_orphans() {
     let seq = ORPHAN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     fill_orphans();
     let ui = state::ui();
-    state::set_text(ui.orphan_note, i18n::get("orphans.scanning"));
+    state::set_text(ui.orphan_note, "");
     state::set_text(ui.orphan_status, "");
     unsafe {
         // The empty list is not the answer of the scan yet: saying that
         // nothing is left over while the home is still being read would be a
-        // promise the program cannot keep.
+        // promise the program cannot keep. A moving mark says that the scan
+        // is running, and the buttons wait so nobody acts on an empty list.
         Rwidget_set_visibility(ui.orphan_no, R_COLLAPSED);
+        Rwidget_set_visibility(ui.orphan_scan, R_VISIBLE);
+        Rwidget_set_enabled(ui.orphan_ok, 0);
+        Rwidget_set_enabled(ui.orphan_all, 0);
         Rwidget_set_visibility(ui.orphans_root, R_VISIBLE);
         Rwidget_set_enabled(ui.main, 0);
         Rwidget_invalidate(ui.orphans_root);
     }
+    // A moving mark keeps the question alive while the home is read. It stops
+    // as soon as the answer arrives, or when the dialog is closed.
+    in_background(move || {
+        const FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+        let message = i18n::get("orphans.scanning").to_string();
+        let mut tick = 0usize;
+        loop {
+            if ORPHAN_SEQ.load(Ordering::SeqCst) != seq {
+                return;
+            }
+            let text = format!("{} {}", FRAMES[tick % FRAMES.len()], message);
+            post_to_ui(move || {
+                state::set_text(state::ui().orphan_scan, &text);
+            });
+            tick = tick.wrapping_add(1);
+            std::thread::sleep(Duration::from_millis(120));
+        }
+    });
     in_background(move || {
         let scan = orphans::scan(&packages);
         let found: Vec<state::Orphan> = scan
@@ -2629,6 +2652,11 @@ fn open_orphans() {
                 let ui = state::ui();
                 state::set_text(ui.orphan_status, &errors.join("   "));
             }
+            unsafe {
+                Rwidget_set_visibility(state::ui().orphan_scan, R_COLLAPSED);
+            }
+            // The answer is on the screen; the moving mark has done its job.
+            ORPHAN_SEQ.fetch_add(1, Ordering::SeqCst);
         });
     });
 }
@@ -2811,6 +2839,7 @@ fn cancel_orphans() {
 fn hide_orphans() {
     let ui = state::ui();
     unsafe {
+        Rwidget_set_visibility(ui.orphan_scan, R_COLLAPSED);
         Rwidget_set_visibility(ui.orphans_root, R_COLLAPSED);
         Rwidget_set_enabled(ui.main, 1);
     }
