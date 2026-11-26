@@ -121,12 +121,20 @@ the input methods of the host.
 ## Release checklist
 
 1. `cargo fmt --all -- --check`
-2. `cargo test --workspace --all-targets --locked`
-3. `packaging/build-all.sh <version>` on a machine with all the tools.
-4. Install each package in its distribution and start the window from the
+2. `cargo clippy --workspace --all-targets --locked`
+3. `cargo test --workspace --all-targets --locked`
+4. `packaging/build-all.sh <version>` on a machine with all the tools.
+5. Check that the staged tree carries `NOTICE.md`, `THIRD-PARTY-NOTICES.md`
+   and `licenses/`, and that the deb's `copyright` is not empty.
+6. Install each package in its distribution and start the window from the
    desktop session, not over SSH: `pkexec` needs the session bus.
-5. Tag `v<version>` and push the tag; the release workflow tests, builds,
+7. Tag `v<version>` and push the tag; the release workflow tests, builds,
    attaches every asset and writes `SHA256SUMS`.
+
+Every builder takes the tree from `stage.sh`. A legal file added there is
+therefore present in the tarball, the deb, both RPMs, the Arch package, the
+Alpine package, the snap and the AppImage without a second copy in each
+recipe.
 
 ## Known problems and their fixes
 

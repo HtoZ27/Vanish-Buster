@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-i18n-copied="تم النسخ" data-i18n-copy-failed="تعذّر النسخ" data-i18n-pages="{shown} من {total} صفحة" data-i18n-release="إصدار" data-i18n-prerelease="تجريبي" data-i18n-assets="{n} ملف" data-i18n-undated="بلا تاريخ" data-i18n-open="فتح" data-i18n-lightbox="صورة مكبّرة" data-i18n-close="إغلاق">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>VanishBuster — برنامج إزالة تطبيقات لينكس</title>
+  <meta name="description" content="يزيل VanishBuster تطبيقات لينكس من APT وDNF وZypper وPacman وAPK وFlatpak وSnap وAppImage والتثبيت اليدوي. يعرض ما سيُزال بالضبط، ويحمي النظام، وينقل الملفات المتبقية إلى سلة المحذوفات.">
+  <link rel="canonical" href="https://htoz27.github.io/vanish-buster/ar/">
+  <link rel="alternate" hreflang="en" href="https://htoz27.github.io/vanish-buster/">
+  <link rel="alternate" hreflang="ar" href="https://htoz27.github.io/vanish-buster/ar/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VanishBuster">
+  <meta property="og:title" content="VanishBuster — برنامج إزالة تطبيقات لينكس">
+  <meta property="og:description" content="أزِل ما اخترته. وأبقِ ما يحتاجه النظام. تسع واجهات خلفية، وعملية واحدة لكل مدير حزم، وسلة محذوفات بدل rm -rf.">
+  <meta property="og:url" content="https://htoz27.github.io/vanish-buster/ar/">
+  <meta property="og:image" content="https://htoz27.github.io/vanish-buster/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VanishBuster — برنامج إزالة تطبيقات لينكس">
+  <meta name="twitter:description" content="تسع واجهات خلفية، وعملية واحدة لكل مدير حزم، وسلة محذوفات بدل rm -rf.">
+  <meta name="twitter:image" content="https://htoz27.github.io/vanish-buster/assets/og.png">
+  <meta name="theme-color" content="#05070f">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../favicon-180.png">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../rtl.css">
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">انتقل إلى المحتوى</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html">
+        <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+        <span>VanishBuster</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="افتح التنقل" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="nav" id="site-nav" aria-label="التنقل الرئيسي" data-nav>
+        <a href="#themes">الثيمات</a>
+        <a href="#safety">الأمان</a>
+        <a href="#screenshots">اللقطات</a>
+        <a href="#install">التثبيت</a>
+        <a href="./docs.html">التوثيق</a>
+        <a href="#releases">الإصدارات</a>
+        <div class="nav-actions">
+          <span class="pill pill--version" data-version>v0.1.0</span>
+          <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/vanish-buster">GitHub</a>
+          <a href="../index.html" hreflang="en" lang="en">English</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">برنامج إزالة تطبيقات لينكس</p>
+          <h1>أزِل ما اخترته. وأبقِ ما يحتاجه النظام.</h1>
+          <p class="lede">يقرأ VanishBuster مديري الحزم في توزيعتك، ويعرض ما ستأخذه كل عملية إزالة معها، ويترك القرار لك. تبقى المكتبات والتعريفات قابلة للإزالة؛ ولا تُقفل إلا الحزم الأساسية. تذهب الملفات المتبقية إلى سلة المحذوفات، لا إلى <code>rm -rf</code>.</p>
+          <div class="hero-pills">
+            <span class="pill">GPL-3.0-or-later</span>
+            <span class="pill">تسع واجهات خلفية</span>
+            <span class="pill">30 لغة</span>
+            <span class="pill">عربي RTL</span>
+            <span class="pill">بلا قياسات</span>
+          </div>
+          <div class="hero-cta">
+            <a class="btn" href="#install">ثبّت VanishBuster</a>
+            <a class="btn btn--ghost" href="./docs.html">اقرأ التوثيق</a>
+          </div>
+        </div>
+        <div class="hero-art">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <figure class="shot-frame">
+            <img src="../assets/shots/main-teal.webp" alt="نافذة VanishBuster الرئيسية بالثيم الأزرق المخضر العميق: صفوف حزم مجمّعة حسب APT وDNF وFlatpak وSnap، وحقل بحث، وزر إزالة." width="1280" height="760" fetchpriority="high">
+          </figure>
+          <p class="shot-caption"><strong>الأزرق المخضر العميق</strong> <span>البناء الحالي</span> <span>26 نوفمبر 2026</span> <span>بلا محاكاة</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="themes">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">الثيمات</p>
+          <h2>ثلاث خلفيات، وأحد عشر مظهرًا.</h2>
+          <p>المظهر الزجاجي الداكن هو الافتراضي. تضيف المظاهر الثلاثة الجديدة لمسة أزرق كهربائي، وبنفسجي نيون، وأزرق مخضر عميق، من دون تغيير النصوص أو تباين الحوارات. كل لقطة في هذه الصفحة من البناء الحالي.</p>
+        </div>
+        <div class="theme-grid">
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-blue.webp" alt="النافذة الرئيسية بثيم الأزرق الكهربائي." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--blue" aria-hidden="true"></span>
+              <div>
+                <h3>أزرق كهربائي</h3>
+                <p>غسلة زرقاء باردة فوق الألواح الزجاجية والصفوف المقروءة نفسها.</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-violet.webp" alt="النافذة الرئيسية بثيم بنفسجي النيون." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--violet" aria-hidden="true"></span>
+              <div>
+                <h3>بنفسجي نيون</h3>
+                <p>حواف بنفسجية ووردية مع نصوص وتحذيرات محايدة كما هي.</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-teal.webp" alt="النافذة الرئيسية بثيم الأزرق المخضر العميق." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--teal" aria-hidden="true"></span>
+              <div>
+                <h3>أزرق مخضر عميق</h3>
+                <p>ضوء مخضر على زجاج شبه أسود، مع إبقاء ألوان مديري الحزم متمايزة.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">ما يفعله</p>
+          <h2>الإزالة عملية واحدة، لا تخمين.</h2>
+          <p>النافذة وسطر الأوامر يستخدمان المحرك نفسه: قواعد الاختيار والتحذيرات والسجل نفسها.</p>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⇄</span> عملية واحدة لكل واجهة خلفية</h3>
+            <p>تُجمع الحزم المختارة حسب المدير الذي يملكها. APT وDNF وZypper وPacman وAPK وFlatpak وSnap وAppImage، أمر واحد لكل مدير، لا سلسلة عمياء.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✓</span> كل اسم على البطاقة</h3>
+            <p>تسرد بطاقة التأكيد البرامج المختارة والاعتماديات التي سيأخذها المدير معها. الأمر الكامل على بعد نقرة قبل تنفيذ أي شيء.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> الأساسي فقط محمي</h3>
+            <p>لا تُحمى إلا الحزم التي لا يعمل النظام بدونها. تبقى المكتبات والتعريفات والاعتماديات قابلة للإزالة بعد تحذير، لأن التعريف المعطوب قد يكون هو ما يحتاج المستخدم إلى استبداله.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">◷</span> الأنوية القديمة، بعددك</h3>
+            <p>تُجمع الأنوية حسب الإصدار والنكهة. لا يُعرض النواة العاملة ولا الأحدث لكل نكهة، وأنت تختار كم تُبقي قبل تحديد أي منها.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⌫</span> بقايا بدليل</h3>
+            <p>يفحص الماسح <code>~/.local/share</code> و<code>~/.config</code> و<code>~/.cache</code>. الملكية اتحاد الحزم المثبتة وتطبيقات Flatpak وSnap ومدخلات سطح المكتب والبرامج المحمولة؛ والصفوف غير المؤكدة تبقى بلا تحديد.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✦</span> ثلاثون لغة</h3>
+            <p>نافذة واحدة بأربعة أعمدة، واللغة النشطة معلّمة بعلامة ✓، والعربية تكتب من اليمين إلى اليسار. الأرقام 0-9 في كل لغة.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="safety">
+      <div class="wrap two-col">
+        <div class="prose">
+          <p class="eyebrow">الأمان</p>
+          <h2>النظام محمي بقاعدة، لا بأمل.</h2>
+          <p>تبدأ كل إزالة بالبطاقة نفسها: ما اخترته، وما سيزيله المدير معه، وخيارات التنظيف المتاحة. لا شيء يعمل قبل التأكيد. يُعرض الأمر كاملًا، وتنطبق القواعد نفسها في الطرفية.</p>
+          <p>لا يشغّل VanishBuster الأمر <code>sudo</code> بنفسه ولا يتجاوز polkit. يطلب النظام الصلاحية التي يحتاجها عبر وكيل المصادقة في سطح المكتب.</p>
+          <ul class="check-list">
+            <li>لا تُقفل إلا الحزم الأساسية، والقائمة تختلف بحسب التوزيعة.</li>
+            <li>المكتبات والتعريفات والاعتماديات قابلة للإزالة بعد تحذير.</li>
+            <li>لا يُعرض النواة العاملة ولا أحدث نواة لكل نكهة.</li>
+            <li>ملفات المستخدم وإعداداته تذهب إلى سلة المحذوفات، لا إلى <code>rm -rf</code>.</li>
+            <li>بيانات Flatpak تتبع نطاق التثبيت وتُنقل إلى السلة.</li>
+            <li>تُرفض قائمة البقايا إذا تغيّرت، بدل إزالة مسار انتقل.</li>
+          </ul>
+        </div>
+        <div class="safety-panel" aria-label="مستويات الحماية الثلاثة">
+          <div class="safety-item">
+            <h3><span class="dot dot--green" aria-hidden="true"></span> محمي</h3>
+            <p>الحزم الأساسية فقط. لا يمكن تحديد خانتها، وتُرفض حتى لو اختيرت مع غيرها.</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--warn" aria-hidden="true"></span> تحذير</h3>
+            <p>المكتبات والتعريفات والاعتماديات. تقول البطاقة كم منها مختار وأن برامج أخرى قد تتوقف.</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--teal" aria-hidden="true"></span> إلى السلة</h3>
+            <p>الإعدادات والذاكرة المؤقتة وبيانات Flatpak وبقايا المنزل تُنقل إلى السلة، فيمكن التراجع عن الخطأ.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="screenshots">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">اللقطات</p>
+          <h2>البناء الحالي، على قاعدة حزم حقيقية.</h2>
+          <p>التُقطت في 26 نوفمبر 2026 من الملف التنفيذي للإصدار تحت Xvfb. الأعداد لهذا الجهاز وليست محاكاة: 3280 حزمة، و946 تطبيقًا، و53 تعريفًا، و109 حزم أساسية.</p>
+        </div>
+        <div class="gallery">
+          <figure>
+            <a href="../assets/shots/confirm-blue.webp" data-lightbox>
+              <img src="../assets/shots/confirm-blue.webp" alt="بطاقة التأكيد بالأزرق الكهربائي: تسمّي 2to3 وpython3-full، وتحذّر من مكتبة ومن برامج تعتمد عليها، وتعرض خيارات التنظيف." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>البطاقة تسمّي كل حزمة</strong> أزرق كهربائي · البرنامج المختار والاعتمادية وتحذير المكتبة وخيارات التنظيف في مكان واحد.</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/kernels-violet.webp" data-lightbox>
+              <img src="../assets/shots/kernels-violet.webp" alt="حوار الأنوية القديمة ببنفسجي النيون: إصدارات مجمّعة حسب النكهة مع عدد للإبقاء واختيار للأنوية التي ستُزال." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>الأنوية القديمة بعدد يُبقى</strong> بنفسجي نيون · النواة العاملة والأحدث غائبتان؛ عدد الإبقاء يحدد الباقي.</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/drivers-blue.webp" data-lightbox>
+              <img src="../assets/shots/drivers-blue.webp" alt="مرشّح التعريفات بالأزرق الكهربائي: 53 حزمة عتاد معروضة بدل إخفائها." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>التعريفات ليست مخفية</strong> أزرق كهربائي · 53 حزمة عتاد، كل منها قابلة للإزالة مع تحذير.</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/main-ar-violet.webp" data-lightbox>
+              <img src="../assets/shots/main-ar-violet.webp" alt="الواجهة العربية ببنفسجي النيون: تخطيط من اليمين إلى اليسار، وتسميات مترجمة، وأرقام 0-9." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>العربية من اليمين إلى اليسار</strong> بنفسجي نيون · تنعكس النافذة كلها، وتبقى أسماء الحزم في اتجاهها.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">التثبيت</p>
+          <h2>اختر الصيغة التي تثق بها توزيعتك.</h2>
+          <p>الإصدار الأول هو <strong>0.1.0</strong>. تأخذ دبيان وأوبنتو ملف deb، وأي توزيعة تشغّل AppImage، ويحمل tarball الملفات التنفيذية ومدخل سطح المكتب والأيقونات والإشعارات نفسها. تبني سير عمل الإصدار حزم RPM وArch وAlpine وSnap.</p>
+        </div>
+        <div class="install-grid">
+          <div class="install-block">
+            <h3>دبيان · أوبنتو</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster_0.1.0_amd64.deb</span><button class="copy-btn" type="button" data-copy="install-deb">نسخ</button></div>
+            <pre id="install-deb"><code>sudo apt install ./vanish-buster_0.1.0_amd64.deb</code></pre>
+            <p class="hint">يثبّت النافذة وسطر الأوامر ومدخل سطح المكتب والأيقونات والإشعارات.</p>
+          </div>
+          <div class="install-block">
+            <h3>أي توزيعة · AppImage</h3>
+            <div class="copy-row"><span class="mono small">VanishBuster-0.1.0-x86_64.AppImage</span><button class="copy-btn" type="button" data-copy="install-appimage">نسخ</button></div>
+            <pre id="install-appimage"><code>chmod +x VanishBuster-0.1.0-x86_64.AppImage
+./VanishBuster-0.1.0-x86_64.AppImage</code></pre>
+            <p class="hint">بلا تثبيت. البناء نفسه، والإشعارات داخل الصورة.</p>
+          </div>
+          <div class="install-block">
+            <h3>tarball · بادئة محلية</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-0.1.0-x86_64-linux.tar.gz</span><button class="copy-btn" type="button" data-copy="install-tar">نسخ</button></div>
+            <pre id="install-tar"><code>tar xf vanish-buster-0.1.0-x86_64-linux.tar.gz
+sudo ./vanish-buster-0.1.0-x86_64-linux/install.sh</code></pre>
+            <p class="hint">استخدم <code>PREFIX="$HOME/.local" ./install.sh</code> لتثبيت للمستخدم فقط.</p>
+          </div>
+          <div class="install-block">
+            <h3>من المصدر</h3>
+            <div class="copy-row"><span class="mono small">Rust 1.70 · CMake · ترويسات X11</span><button class="copy-btn" type="button" data-copy="install-source">نسخ</button></div>
+            <pre id="install-source"><code>cargo build --workspace --release --locked
+./packaging/build-all.sh 0.1.0</code></pre>
+            <p class="hint">متطلبات البناء مذكورة في صفحة الاعتماديات.</p>
+          </div>
+        </div>
+        <div class="notice notice--warn">
+          <h3>الحزم التي تحتاج الجذر تطلبه عبر polkit</h3>
+          <p>لا يضمّ VanishBuster مساعد صلاحيات ولا يطلب كلمة المرور في نافذته. يتولى وكيل المصادقة في سطح المكتب الطلب، ويشرح سطر الأوامر متى يحتاج إلى <code>sudo</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="releases">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">الإصدارات</p>
+          <h2>أحدث البنيات المنشورة.</h2>
+          <p>تُجلب من واجهة GitHub العامة. إذا فشل الطلب أو تجاوز الحد، يظل الرابط أدناه صالحًا.</p>
+        </div>
+        <div class="releases" data-releases hidden></div>
+        <p class="small muted" data-releases-note hidden>بيانات الإصدارات غير متاحة الآن.</p>
+        <p class="small mt-sm"><a href="https://github.com/HtoZ27/vanish-buster/releases">كل الإصدارات على GitHub ←</a></p>
+        <noscript><p class="small muted">JavaScript معطّل؛ استخدم الرابط أعلاه لقائمة الإصدارات.</p></noscript>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">التوثيق</p>
+          <h2>ابدأ بالصفحة التي تناسب مهمتك.</h2>
+          <p>المستودع هو المصدر. تربط الصفحة بالملفات على GitHub بدل الاحتفاظ بنسخة ثانية قد تنحرف عن الشيفرة.</p>
+        </div>
+        <div class="card-grid">
+          <a class="card" href="./docs.html">
+            <h3><span class="card-icon" aria-hidden="true">▤</span> مركز التوثيق</h3>
+            <p>كل صفحة في مكان واحد: البنية، وسطر الأوامر، والواجهات الخلفية، والأمان، والاعتماديات، والاختبار.</p>
+            <p class="arrow">افتح مركز التوثيق ←</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/vanish-buster/blob/main/docs/architecture.md">
+            <h3><span class="card-icon" aria-hidden="true">⌗</span> البنية</h3>
+            <p>كيف تُقسّم مساحة العمل، وكيف تنتقل الإزالة من النافذة أو سطر الأوامر إلى مدير الحزم.</p>
+            <p class="arrow">اقرأ البنية ←</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/vanish-buster/blob/main/docs/safety.md">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> نموذج الأمان</h3>
+            <p>ما المحمي، وكيف تُصنّف التعريفات والأنوية، ولماذا تذهب ملفات المستخدم إلى السلة.</p>
+            <p class="arrow">اقرأ نموذج الأمان ←</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./index.html">
+            <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+            <span>VanishBuster</span>
+          </a>
+          <p>برنامج إزالة تطبيقات لينكس بتسع واجهات خلفية وثلاثين لغة وسلة محذوفات بدل <code>rm -rf</code>. عربي وإنجليزي، بلا تحليلات وبلا خطوط خارجية.</p>
+        </div>
+        <div class="footer-col">
+          <h3>الموقع</h3>
+          <a href="#themes">الثيمات</a>
+          <a href="#safety">الأمان</a>
+          <a href="#screenshots">اللقطات</a>
+          <a href="#install">التثبيت</a>
+          <a href="./docs.html">التوثيق</a>
+        </div>
+        <div class="footer-col">
+          <h3>المشروع</h3>
+          <a href="https://github.com/HtoZ27/vanish-buster">GitHub</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/LICENSE">الرخصة</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/NOTICE.md">الإشعار</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/THIRD-PARTY-NOTICES.md">إشعارات الأطراف الثالثة</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/SECURITY.md">الأمان</a>
+        </div>
+        <div class="footer-col">
+          <h3>المراجع</h3>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/README.md">README</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/docs/cli.md">سطر الأوامر</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/docs/backends.md">الواجهات الخلفية</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/CONTRIBUTING.md">المساهمة</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/SUPPORT.md">الدعم</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span data-year>2026</span> VanishBuster · GPL-3.0-or-later · v0.1.0</span>
+        <span>غير مرتبط بأي توزيعة أو مدير حزم. يشرف عليه HtoZ27.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

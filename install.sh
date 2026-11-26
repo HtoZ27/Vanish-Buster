@@ -41,6 +41,12 @@ uninstall() {
     rm -f "$root/share/metainfo/$METAINFO"
     rm -f "$root/share/doc/vanish-buster/README.md"
     rm -f "$root/share/doc/vanish-buster/LICENSE"
+    rm -f "$root/share/doc/vanish-buster/NOTICE.md"
+    rm -f "$root/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md"
+    for license in "$root/share/doc/vanish-buster/licenses/"*; do
+        [ -e "$license" ] && rm -f "$license"
+    done
+    rmdir "$root/share/doc/vanish-buster/licenses" 2>/dev/null || true
     for size in $SIZES; do
         rm -f "$root/share/icons/hicolor/${size}x${size}/apps/$APP_ID.png"
     done
@@ -123,6 +129,15 @@ install_files() {
         "$root/share/doc/vanish-buster/README.md" 644
     put "$SELF_DIR/share/doc/vanish-buster/LICENSE" \
         "$root/share/doc/vanish-buster/LICENSE" 644
+    put "$SELF_DIR/share/doc/vanish-buster/NOTICE.md" \
+        "$root/share/doc/vanish-buster/NOTICE.md" 644
+    put "$SELF_DIR/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md" \
+        "$root/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md" 644
+    for license in "$SELF_DIR"/share/doc/vanish-buster/licenses/*; do
+        [ -f "$license" ] || continue
+        put "$license" \
+            "$root/share/doc/vanish-buster/licenses/${license##*/}" 644
+    done
 
     for size in $SIZES; do
         put "$SELF_DIR/share/icons/hicolor/${size}x${size}/apps/$APP_ID.png" \

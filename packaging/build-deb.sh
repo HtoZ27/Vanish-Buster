@@ -25,8 +25,24 @@ mkdir -p "$deb/DEBIAN" "$deb/usr"
 cp -a "$stage/bin" "$deb/usr/bin"
 mkdir -p "$deb/usr/share"
 cp -a "$stage/share/." "$deb/usr/share/"
-# Debian looks for the license of the package under this name.
-cp "$stage/share/doc/vanish-buster/LICENSE" "$deb/usr/share/doc/vanish-buster/copyright"
+# Debian looks for the copyright and the distribution license of the package
+# under this name. The per-component texts stay in the licenses folder next
+# to it, because a single file would make them impossible to find.
+{
+    printf '%s\n' \
+        "VanishBuster" \
+        "Copyright (C) 2026 HtoZ27 and the VanishBuster contributors" \
+        "" \
+        "The complete license of VanishBuster and its third-party notices are" \
+        "in this directory; the license text of every bundled component is in" \
+        "the licenses/ folder." \
+        ""
+    cat "$stage/share/doc/vanish-buster/LICENSE"
+    printf '\n'
+    cat "$stage/share/doc/vanish-buster/NOTICE.md"
+    printf '\n'
+    cat "$stage/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md"
+} > "$deb/usr/share/doc/vanish-buster/copyright"
 
 installed_size=$(du -sk "$deb/usr" | cut -f1)
 cat > "$deb/DEBIAN/control" <<EOF

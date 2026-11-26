@@ -162,8 +162,11 @@ Update the relevant document with the code:
   orphans;
 - [docs/cli.md](docs/cli.md) — commands, options, JSON, exit status;
 - [docs/testing.md](docs/testing.md) — test layers and the desktop checklist;
+- [docs/dependencies.md](docs/dependencies.md) — build and runtime
+  requirements;
 - [packaging/README.md](packaging/README.md) — build and release packaging;
-- `README.md` — the user-facing summary.
+- `README.md` — the user-facing summary;
+- `SECURITY.md`, `SUPPORT.md` and `CHANGELOG.md` — the policy pages.
 
 A change to a command, an option, a JSON field, a settings key or a file path
 is a documentation change too.

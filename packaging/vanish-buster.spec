@@ -54,6 +54,13 @@ install -m644 share/doc/vanish-buster/README.md \
     %{buildroot}%{_datadir}/doc/vanish-buster/README.md
 install -m644 share/doc/vanish-buster/LICENSE \
     %{buildroot}%{_datadir}/doc/vanish-buster/LICENSE
+install -m644 share/doc/vanish-buster/NOTICE.md \
+    %{buildroot}%{_datadir}/doc/vanish-buster/NOTICE.md
+install -m644 share/doc/vanish-buster/THIRD-PARTY-NOTICES.md \
+    %{buildroot}%{_datadir}/doc/vanish-buster/THIRD-PARTY-NOTICES.md
+mkdir -p %{buildroot}%{_datadir}/doc/vanish-buster/licenses
+install -m644 share/doc/vanish-buster/licenses/* \
+    %{buildroot}%{_datadir}/doc/vanish-buster/licenses/
 
 for size in 32 48 64 128 256 512; do
     mkdir -p %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps
@@ -68,6 +75,9 @@ done
 %{_datadir}/metainfo/%{app_id}.metainfo.xml
 %{_datadir}/doc/vanish-buster/README.md
 %{_datadir}/doc/vanish-buster/LICENSE
+%{_datadir}/doc/vanish-buster/NOTICE.md
+%{_datadir}/doc/vanish-buster/THIRD-PARTY-NOTICES.md
+%{_datadir}/doc/vanish-buster/licenses/*
 %{_datadir}/icons/hicolor/32x32/apps/%{app_id}.png
 %{_datadir}/icons/hicolor/48x48/apps/%{app_id}.png
 %{_datadir}/icons/hicolor/64x64/apps/%{app_id}.png

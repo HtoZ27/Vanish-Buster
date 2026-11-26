@@ -15,3 +15,10 @@
 /comparison/
 /review/
 /unin
+/opencode.json
+/.opencode/
+
+# Example images supplied for the social card; the finished card is in
+# site/assets/og.png and only that file is published.
+/Duck-ai-image-*.jpeg
+/images*.jpeg

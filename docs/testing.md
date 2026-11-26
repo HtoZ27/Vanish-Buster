@@ -269,12 +269,15 @@ For every format, in the distribution it belongs to:
 1. install it with the real package manager;
 2. check the two binaries, the desktop entry, the AppStream file and all six
    icon sizes;
-3. run `vanish-buster --version` and
+3. check the legal files: `NOTICE.md`, `THIRD-PARTY-NOTICES.md` and
+   `licenses/` under the documentation directory, and the Debian `copyright`
+   file that `build-deb.sh` generates from the same sources;
+4. run `vanish-buster --version` and
    `vanish-buster-gui --headless --selftest`;
-4. launch the desktop entry and close the window;
-5. remove the package and verify that the files are gone and the menu entry
-   disappeared;
-6. validate the AppStream file with `appstreamcli validate` when the tool is
+5. launch the desktop entry and close the window;
+6. remove the package and verify that the files are gone, the menu entry
+   disappeared, and the notice and license files were removed with it;
+7. validate the AppStream file with `appstreamcli validate` when the tool is
    available.
 
 The tarball is also tested without root:
@@ -283,8 +286,16 @@ The tarball is also tested without root:
 tar xzf vanish-buster-0.1.0-x86_64-linux.tar.gz
 cd vanish-buster-0.1.0-x86_64-linux
 PREFIX="$HOME/.local" ./install.sh
+test -f "$HOME/.local/share/doc/vanish-buster/NOTICE.md"
+test -f "$HOME/.local/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md"
+test -d "$HOME/.local/share/doc/vanish-buster/licenses"
 ./install.sh --uninstall
+test ! -e "$HOME/.local/share/doc/vanish-buster"
 ```
+
+The same files must appear in the staged tree, the deb, the RPM, the Arch
+package, the Alpine package, the snap and the AppImage, because every builder
+starts from `packaging/stage.sh`.
 
 ### Release workflow
 

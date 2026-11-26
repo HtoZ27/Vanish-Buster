@@ -1,0 +1,111 @@
+/* Right-to-left adjustments for the Arabic pages. */
+
+[dir="rtl"] body {
+  font-family: system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic",
+    "Noto Naskh Arabic", "Noto Sans", sans-serif;
+  line-height: 1.75;
+}
+
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3,
+[dir="rtl"] h4,
+[dir="rtl"] .brand span {
+  letter-spacing: 0;
+}
+
+[dir="rtl"] .eyebrow {
+  font-family: var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[dir="rtl"] .eyebrow::before {
+  background: linear-gradient(270deg, var(--teal), transparent);
+}
+
+[dir="rtl"] .skip-link {
+  left: auto;
+  right: 0.75rem;
+}
+
+[dir="rtl"] .hero h1 {
+  max-width: 20ch;
+  line-height: 1.25;
+}
+
+[dir="rtl"] .docs-title {
+  max-width: 24ch;
+}
+
+[dir="rtl"] .nav {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+[dir="rtl"] .nav-toggle {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+[dir="rtl"] .nav-actions {
+  margin-left: 0;
+  margin-right: 8px;
+  padding-left: 0;
+  padding-right: 16px;
+  border-left: 0;
+  border-right: 1px solid var(--line);
+}
+
+[dir="rtl"] .badge {
+  margin-left: 0;
+  margin-right: 0.35rem;
+}
+
+[dir="rtl"] .check-list li {
+  padding-left: 0;
+  padding-right: 30px;
+}
+
+[dir="rtl"] .check-list li::before {
+  left: auto;
+  right: 0;
+}
+
+[dir="rtl"] .notice {
+  border-left-width: 1px;
+  border-left-color: var(--line);
+  border-right: 3px solid var(--teal);
+}
+
+[dir="rtl"] .notice--warn {
+  border-left-color: var(--line);
+  border-right-color: var(--warn);
+}
+
+[dir="rtl"] .docs-search,
+[dir="rtl"] .doc-card,
+[dir="rtl"] .no-match {
+  text-align: right;
+}
+
+[dir="rtl"] .lightbox button {
+  right: auto;
+  left: 10px;
+}
+
+[dir="rtl"] pre,
+[dir="rtl"] code,
+[dir="rtl"] .mono {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
+@media (max-width: 860px) {
+  [dir="rtl"] .nav-actions {
+    margin-right: 0;
+    padding-right: 0;
+    border-right: 0;
+  }
+}

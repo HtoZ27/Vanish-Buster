@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>VanishBuster — uninstaller for Linux</title>
+  <meta name="description" content="VanishBuster removes Linux applications across APT, DNF, Zypper, Pacman, APK, Flatpak, Snap, AppImage and manual installs. It shows exactly what will go, protects the system, and moves leftovers to the Trash.">
+  <link rel="canonical" href="https://htoz27.github.io/vanish-buster/">
+  <link rel="alternate" hreflang="en" href="https://htoz27.github.io/vanish-buster/">
+  <link rel="alternate" hreflang="ar" href="https://htoz27.github.io/vanish-buster/ar/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VanishBuster">
+  <meta property="og:title" content="VanishBuster — uninstaller for Linux">
+  <meta property="og:description" content="Remove what you chose. Keep what the system needs. Nine backends, one transaction per package manager, and a Trash instead of rm -rf.">
+  <meta property="og:url" content="https://htoz27.github.io/vanish-buster/">
+  <meta property="og:image" content="https://htoz27.github.io/vanish-buster/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VanishBuster — uninstaller for Linux">
+  <meta name="twitter:description" content="Nine backends, one transaction per package manager, and a Trash instead of rm -rf.">
+  <meta name="twitter:image" content="https://htoz27.github.io/vanish-buster/assets/og.png">
+  <meta name="theme-color" content="#05070f">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="./favicon-180.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html">
+        <img src="./assets/brand-mark.webp" alt="" width="32" height="32">
+        <span>VanishBuster</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="nav" id="site-nav" aria-label="Primary" data-nav>
+        <a href="#themes">Themes</a>
+        <a href="#safety">Safety</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#install">Install</a>
+        <a href="./docs.html">Docs</a>
+        <a href="#releases">Releases</a>
+        <div class="nav-actions">
+          <span class="pill pill--version" data-version>v0.1.0</span>
+          <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/vanish-buster">GitHub</a>
+          <a href="./ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Uninstaller for Linux</p>
+          <h1>Remove what you chose. Keep what the system needs.</h1>
+          <p class="lede">VanishBuster reads the package managers of your distribution, shows what every removal will really take with it, and leaves the decision to you. Libraries and drivers stay removable; only the essential packages are locked. Leftovers go to the Trash, not to <code>rm -rf</code>.</p>
+          <div class="hero-pills">
+            <span class="pill">GPL-3.0-or-later</span>
+            <span class="pill">Nine backends</span>
+            <span class="pill">30 languages</span>
+            <span class="pill">Arabic RTL</span>
+            <span class="pill">No telemetry</span>
+          </div>
+          <div class="hero-cta">
+            <a class="btn" href="#install">Install VanishBuster</a>
+            <a class="btn btn--ghost" href="./docs.html">Read the docs</a>
+          </div>
+        </div>
+        <div class="hero-art">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <figure class="shot-frame">
+            <img src="./assets/shots/main-teal.webp" alt="The VanishBuster main window in the deep teal theme: package rows grouped by APT, DNF, Flatpak and Snap, a search field, and a Remove button." width="1280" height="760" fetchpriority="high">
+          </figure>
+          <p class="shot-caption"><strong>Deep teal</strong> <span>current build</span> <span>26 November 2026</span> <span>no mockup</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="themes">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Themes</p>
+          <h2>Three wallpapers, eleven looks.</h2>
+          <p>The glass dark layout is the default. The three newer looks add an electric blue, a neon violet and a deep teal wash without changing the text or the contrast of the dialogs. Every screenshot on this page comes from the current build.</p>
+        </div>
+        <div class="theme-grid">
+          <article class="theme-card">
+            <figure>
+              <img src="./assets/shots/main-blue.webp" alt="The main window in the electric blue wallpaper theme." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--blue" aria-hidden="true"></span>
+              <div>
+                <h3>Electric blue</h3>
+                <p>A cool blue wash over the same glass panels and readable rows.</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="./assets/shots/main-violet.webp" alt="The main window in the neon violet wallpaper theme." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--violet" aria-hidden="true"></span>
+              <div>
+                <h3>Neon violet</h3>
+                <p>Violet and pink edges with the same neutral text and warnings.</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="./assets/shots/main-teal.webp" alt="The main window in the deep teal wallpaper theme." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--teal" aria-hidden="true"></span>
+              <div>
+                <h3>Deep teal</h3>
+                <p>Teal light on near-black glass, with the package colours kept apart.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">What it does</p>
+          <h2>A removal is a transaction, not a guess.</h2>
+          <p>The window and the command line share one engine. The same selection rules, the same warnings and the same history apply to both.</p>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⇄</span> One transaction per backend</h3>
+            <p>Selected packages are grouped by the manager that owns them. APT, DNF, Zypper, Pacman, APK, Flatpak, Snap and AppImage each get one command, never a blind chain.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✓</span> Every name on the card</h3>
+            <p>The confirmation card lists the selected programs and the dependencies the manager will also take. The exact command is one click away before anything runs.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> Essential only</h3>
+            <p>Only packages the system cannot run without are protected. Libraries, drivers and dependencies can be removed after a warning, because a broken driver is sometimes the package the user needs to replace.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">◷</span> Old kernels, your count</h3>
+            <p>Kernels are grouped by version and flavour. The running kernel and the newest of each flavour are never offered, and you choose how many to keep before any is selected.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⌫</span> Orphans with proof</h3>
+            <p>The home scanner looks in <code>~/.local/share</code>, <code>~/.config</code> and <code>~/.cache</code>. Ownership is the union of installed packages, Flatpak and Snap apps, desktop entries and portable binaries; uncertain rows stay unticked.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✦</span> Thirty languages</h3>
+            <p>One four-column popup, the active language marked with a check, Arabic and other right-to-left scripts shaped correctly. The digits stay 0-9 in every language.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="safety">
+      <div class="wrap two-col">
+        <div class="prose">
+          <p class="eyebrow">Safety</p>
+          <h2>The system is protected by rule, not by hope.</h2>
+          <p>Every removal starts with the same card: what was selected, what the manager will also remove, and which cleanup options are available. Nothing runs until you confirm. The command is shown in full, and the same rules apply in the terminal.</p>
+          <p>VanishBuster never runs <code>sudo</code> itself and never bypasses polkit. The system asks for the privilege it needs, through the authentication agent of your desktop.</p>
+          <ul class="check-list">
+            <li>Only essential packages are locked; the list is per distribution.</li>
+            <li>Libraries, drivers and dependencies are removable after a warning.</li>
+            <li>The running kernel and the newest kernel of each flavour are never offered.</li>
+            <li>User files and settings go to the freedesktop Trash, never to <code>rm -rf</code>.</li>
+            <li>Flatpak data follows its installation scope and is moved to the Trash.</li>
+            <li>A changed orphan list is refused instead of removing a path that moved.</li>
+          </ul>
+        </div>
+        <div class="safety-panel" aria-label="The three levels of protection">
+          <div class="safety-item">
+            <h3><span class="dot dot--green" aria-hidden="true"></span> Protected</h3>
+            <p>Essential packages only. Their checkbox cannot be ticked, and they are refused even when selected with others.</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--warn" aria-hidden="true"></span> Warned</h3>
+            <p>Libraries, drivers and dependencies. The card says how many are selected and that other programs may stop working.</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--teal" aria-hidden="true"></span> Trashed</h3>
+            <p>Settings, cache, Flatpak data and home leftovers are moved to the Trash, so a mistake can be undone.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="screenshots">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Screenshots</p>
+          <h2>The current build, on a real package database.</h2>
+          <p>Captured on 26 November 2026 from the release binary under Xvfb. The counts are this machine's, not a mockup: 3280 packages, 946 applications, 53 drivers and 109 essential packages.</p>
+        </div>
+        <div class="gallery">
+          <figure>
+            <a href="./assets/shots/confirm-blue.webp" data-lightbox>
+              <img src="./assets/shots/confirm-blue.webp" alt="The confirmation card in electric blue: it names 2to3 and python3-full, warns about a library and about dependent programs, and offers cleanup options." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>The card names every package</strong> Electric blue · selected program, dependency, library warning and cleanup options in one place.</figcaption>
+          </figure>
+          <figure>
+            <a href="./assets/shots/kernels-violet.webp" data-lightbox>
+              <img src="./assets/shots/kernels-violet.webp" alt="The old kernels dialog in neon violet: versions grouped by flavour with a keep count and a choice of which kernels to remove." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Old kernels with a keep count</strong> Neon violet · the running and newest kernels are absent; the keep count decides the rest.</figcaption>
+          </figure>
+          <figure>
+            <a href="./assets/shots/drivers-blue.webp" data-lightbox>
+              <img src="./assets/shots/drivers-blue.webp" alt="The driver filter in electric blue: 53 hardware driver packages listed instead of being hidden." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Drivers are not hidden</strong> Electric blue · 53 hardware packages, each removable with a warning.</figcaption>
+          </figure>
+          <figure>
+            <a href="./assets/shots/main-ar-violet.webp" data-lightbox>
+              <img src="./assets/shots/main-ar-violet.webp" alt="The Arabic interface in neon violet: right-to-left layout, translated labels and 0-9 digits." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Arabic, right to left</strong> Neon violet · the whole window mirrors, while package names stay in their own direction.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Install</p>
+          <h2>Pick the format your distribution already trusts.</h2>
+          <p>The first release is <strong>0.1.0</strong>. Debian and Ubuntu take the deb, any distribution can run the AppImage, and the tarball carries the same binaries, desktop entry, icons and notices. RPM, Arch, Alpine and Snap packages are built by the release workflow.</p>
+        </div>
+        <div class="install-grid">
+          <div class="install-block">
+            <h3>Debian · Ubuntu</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster_0.1.0_amd64.deb</span><button class="copy-btn" type="button" data-copy="install-deb">Copy</button></div>
+            <pre id="install-deb"><code>sudo apt install ./vanish-buster_0.1.0_amd64.deb</code></pre>
+            <p class="hint">Installs the window, the command line, the desktop entry, the icons and the notices.</p>
+          </div>
+          <div class="install-block">
+            <h3>Any distribution · AppImage</h3>
+            <div class="copy-row"><span class="mono small">VanishBuster-0.1.0-x86_64.AppImage</span><button class="copy-btn" type="button" data-copy="install-appimage">Copy</button></div>
+            <pre id="install-appimage"><code>chmod +x VanishBuster-0.1.0-x86_64.AppImage
+./VanishBuster-0.1.0-x86_64.AppImage</code></pre>
+            <p class="hint">No installation. The same build, with the notices inside the image.</p>
+          </div>
+          <div class="install-block">
+            <h3>Tarball · local prefix</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-0.1.0-x86_64-linux.tar.gz</span><button class="copy-btn" type="button" data-copy="install-tar">Copy</button></div>
+            <pre id="install-tar"><code>tar xf vanish-buster-0.1.0-x86_64-linux.tar.gz
+sudo ./vanish-buster-0.1.0-x86_64-linux/install.sh</code></pre>
+            <p class="hint">Use <code>PREFIX="$HOME/.local" ./install.sh</code> for a user-only install.</p>
+          </div>
+          <div class="install-block">
+            <h3>From source</h3>
+            <div class="copy-row"><span class="mono small">Rust 1.70 · CMake · X11 headers</span><button class="copy-btn" type="button" data-copy="install-source">Copy</button></div>
+            <pre id="install-source"><code>cargo build --workspace --release --locked
+./packaging/build-all.sh 0.1.0</code></pre>
+            <p class="hint">The build requirements are listed in the dependencies page.</p>
+          </div>
+        </div>
+        <div class="notice notice--warn">
+          <h3>Packages that need root ask for it through polkit</h3>
+          <p>VanishBuster does not bundle a privilege helper and does not ask for a password in its own window. The desktop authentication agent handles the request, and the command line explains when it needs to be run with <code>sudo</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="releases">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Releases</p>
+          <h2>Latest published builds.</h2>
+          <p>Fetched from the public GitHub API. If the request fails or is rate-limited, the link below still works.</p>
+        </div>
+        <div class="releases" data-releases hidden></div>
+        <p class="small muted" data-releases-note hidden>Live release data is unavailable right now.</p>
+        <p class="small mt-sm"><a href="https://github.com/HtoZ27/vanish-buster/releases">All releases on GitHub →</a></p>
+        <noscript><p class="small muted">JavaScript is disabled; use the link above for the release list.</p></noscript>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Documentation</p>
+          <h2>Start with the page that matches the job.</h2>
+          <p>The repository is the source of truth. The site links to the files on GitHub instead of keeping a second copy that can drift.</p>
+        </div>
+        <div class="card-grid">
+          <a class="card" href="./docs.html">
+            <h3><span class="card-icon" aria-hidden="true">▤</span> Docs hub</h3>
+            <p>Every page in one place: architecture, command line, backends, safety, dependencies and testing.</p>
+            <p class="arrow">Open the docs hub →</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/vanish-buster/blob/main/docs/architecture.md">
+            <h3><span class="card-icon" aria-hidden="true">⌗</span> Architecture</h3>
+            <p>How the workspace is split and how a removal travels from the window or the command line to a package manager.</p>
+            <p class="arrow">Read architecture →</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/vanish-buster/blob/main/docs/safety.md">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> Safety model</h3>
+            <p>What is protected, how drivers and kernels are classified, and why user files go to the Trash.</p>
+            <p class="arrow">Read the safety model →</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./index.html">
+            <img src="./assets/brand-mark.webp" alt="" width="32" height="32">
+            <span>VanishBuster</span>
+          </a>
+          <p>An uninstaller for Linux with nine backends, thirty languages and a Trash instead of <code>rm -rf</code>. English and Arabic, no analytics and no external fonts.</p>
+        </div>
+        <div class="footer-col">
+          <h3>Site</h3>
+          <a href="#themes">Themes</a>
+          <a href="#safety">Safety</a>
+          <a href="#screenshots">Screenshots</a>
+          <a href="#install">Install</a>
+          <a href="./docs.html">Docs</a>
+        </div>
+        <div class="footer-col">
+          <h3>Project</h3>
+          <a href="https://github.com/HtoZ27/vanish-buster">GitHub</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/LICENSE">License</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/NOTICE.md">Notice</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/THIRD-PARTY-NOTICES.md">Third-party notices</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/SECURITY.md">Security</a>
+        </div>
+        <div class="footer-col">
+          <h3>Reference</h3>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/README.md">README</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/docs/cli.md">Command line</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/docs/backends.md">Backends</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/CONTRIBUTING.md">Contributing</a>
+          <a href="https://github.com/HtoZ27/vanish-buster/blob/main/SUPPORT.md">Support</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span data-year>2026</span> VanishBuster · GPL-3.0-or-later · v0.1.0</span>
+        <span>Not affiliated with any distribution or package manager. Maintained by HtoZ27.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

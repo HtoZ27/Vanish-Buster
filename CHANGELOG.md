@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to VanishBuster are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] — 2026-11-26
+
+The first public release.
+
+### Added
+
+- **Nine backends:** APT, DNF/YUM, Zypper, Pacman, APK, Flatpak, Snap,
+  AppImage and manual installs. Each backend owns one transaction; a package
+  that exists in both RPM and Snap is not treated as a duplicate.
+- **A Raven/Vulkan window** with a glass dark default, high-contrast and
+  system looks, and three wallpaper themes: electric blue, neon violet and
+  deep teal.
+- **Thirty languages** in one four-column chooser, with the active language
+  marked, Arabic and other right-to-left layouts, and 0-9 digits everywhere.
+- **A confirmation card** that names every selected program, the dependencies
+  the manager will also take, the cleanup options and the exact command. The
+  text is readable in every theme.
+- **A safety model** that protects essential packages only. Libraries,
+  drivers and dependencies stay removable after a warning; the driver filter
+  lists all 53 hardware packages on the reference machine.
+- **Old kernels** grouped by version and flavour, with a keep count. The
+  running kernel and the newest kernel of each flavour are never offered.
+- **A home orphan scanner** for `~/.local/share`, `~/.config` and `~/.cache`.
+  Ownership is the union of installed packages, Flatpak and Snap apps, desktop
+  entries and portable binaries. Uncertain rows are unticked and carry a
+  reason. The list is shown before it runs, revalidated, and moved to the
+  freedesktop Trash.
+- **Flatpak data handling:** the installation scope is the source of truth;
+  a missing or unknown scope refuses removal. The app data under
+  `~/.var/app/<id>` is moved to the Trash with the app.
+- **A command line** with `list`, `remove`, `clean`, `kernels`, `orphans`,
+  `history`, `--json`, `--dry-run`, `--backend` and `--purge`, sharing the
+  engine and the warnings with the window.
+- **Packaging** for deb, RPM (Fedora and openSUSE), Arch, Alpine, Snap,
+  AppImage and tarball, all staged from one tree.
+- **Legal notices:** `NOTICE.md`, `THIRD-PARTY-NOTICES.md` and the verbatim
+  license texts in `licenses/`, installed by every format.
+- **A bilingual website** in English and Arabic, with current-build
+  screenshots, a documentation hub and a release list.
+
+### Fixed during the review before the release
+
+- The driver filter no longer omits hardware packages; the reference machine
+  reports 53 instead of 0.
+- The confirmation card and its warnings are readable in the light,
+  high-contrast and wallpaper themes.
+- Closing the window ends the process in the freedesktop environments that
+  send `DestroyNotify` without a close request.
+- The release checksum job runs after every asset, so `SHA256SUMS` covers the
+  published bytes.
+- The CLI help lists `-p` as the short form of `--purge` and documents
+  `list [filter]`.
+- The release metadata points at `HtoZ27/vanish-buster`.
+
+### Known limitations
+
+- The polkit dialog, Snap data removal, Flatpak scope handling and Arabic
+  shaping are verified manually on real desktops, not in the distribution
+  containers.
+- The Snap backend does not yet offer disabled revisions or a cleanup command.
+- The orphan scanner covers home directories only; it does not vacuum the
+  journal, remove thumbnails older than 30 days or purge `rc` packages.
+- The window needs a Vulkan 1.1 implementation; the command line works
+  without one.
+
+[0.1.0]: https://github.com/HtoZ27/vanish-buster/releases/tag/v0.1.0

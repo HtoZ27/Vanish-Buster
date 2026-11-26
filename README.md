@@ -12,6 +12,7 @@ always goes through the real package manager of the distribution: VanishBuster
 does not delete files behind its back, and it does not bypass polkit.
 
 Source code: <https://github.com/HtoZ27/vanish-buster>
+Website: <https://htoz27.github.io/vanish-buster/>
 
 ## Features
 
@@ -40,6 +41,19 @@ Source code: <https://github.com/HtoZ27/vanish-buster>
 - A local history of removals and cleanups: `vanish-buster history`.
 - A zero-dependency Rust engine: the command line and the package-manager
   layer use no external crates.
+
+## Themes
+
+The window ships with eleven looks. Three of them are wallpaper themes over
+the glass dark layout; every screenshot below is from the current build.
+
+| Electric blue | Neon violet | Deep teal |
+|---|---|---|
+| <img src="docs/screenshots/main-blue.png" alt="The main window in the electric blue theme" width="360"> | <img src="docs/screenshots/main-violet.png" alt="The main window in the neon violet theme" width="360"> | <img src="docs/screenshots/main-teal.png" alt="The main window in the deep teal theme" width="360"> |
+
+The same images, with the confirmation card, the kernel dialog, the driver
+filter and the Arabic layout, are on the
+[website](https://htoz27.github.io/vanish-buster/#themes).
 
 ## Supported package managers
 
@@ -178,6 +192,9 @@ plan as one JSON document and changes nothing. The history file is
 
 ## Documentation
 
+The [documentation index](docs/README.md) is the map; these are the pages it
+points to.
+
 - [Architecture](docs/architecture.md) — the workspace, the engine modules and
   the request flow.
 - [Backends](docs/backends.md) — the backend contract, the commands of every
@@ -186,11 +203,16 @@ plan as one JSON document and changes nothing. The history file is
   Trash and the orphan scanner.
 - [Command line](docs/cli.md) — commands, options, JSON output and exit
   status.
+- [Dependencies](docs/dependencies.md) — what a build and a running system
+  need, and what is deliberately absent.
 - [Testing](docs/testing.md) — the test layers, the desktop checklist and the
   packaging checks.
 - [Packaging](packaging/README.md) — how each format is built and what the
   release workflow does.
 - [Contributing](CONTRIBUTING.md) — build, style, safety rules and commits.
+- [Security policy](SECURITY.md) — private reporting and the security model.
+- [Support](SUPPORT.md) — where to ask and which diagnostics to attach.
+- [Changelog](CHANGELOG.md) — what changed in each version.
 
 ## Tests
 
@@ -230,3 +252,10 @@ known packaging problems.
 
 VanishBuster is free software, released under the GNU General Public
 License version 3 or any later version. See [LICENSE](LICENSE).
+
+The attribution that must travel with the program is in [NOTICE.md](NOTICE.md).
+Every bundled component and its license is listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), and the verbatim texts are in
+[licenses/](licenses/). The package-manager names and logos are trademarks of
+their owners, used to identify the backend that owns a package; the artwork is
+not covered by the GPL. See [NOTICE.md](NOTICE.md) for the full statement.

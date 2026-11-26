@@ -51,6 +51,16 @@ install -m644 "$root/assets/$app_id.metainfo.xml" \
     "$stage/share/metainfo/$app_id.metainfo.xml"
 install -m644 "$root/README.md" "$stage/share/doc/vanish-buster/README.md"
 install -m644 "$root/LICENSE" "$stage/share/doc/vanish-buster/LICENSE"
+install -m644 "$root/NOTICE.md" "$stage/share/doc/vanish-buster/NOTICE.md"
+install -m644 "$root/THIRD-PARTY-NOTICES.md" \
+    "$stage/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md"
+# The licenses of Raven and of the components compiled into it must travel
+# with the binaries. A release archive without this folder is not compliant.
+mkdir -p "$stage/share/doc/vanish-buster/licenses"
+for license in "$root/licenses/"*; do
+    install -m644 "$license" \
+        "$stage/share/doc/vanish-buster/licenses/${license##*/}"
+done
 install -m755 "$root/install.sh" "$stage/install.sh"
 
 for size in 32 48 64 128 256 512; do
