@@ -1204,7 +1204,6 @@ fn the_mouse_of_the_user_ticks_the_boxes_of_the_question() {
                 packages: vec![package],
                 purge: false,
                 deps: false,
-                dependents: Vec::new(),
             });
         }
         crate::show_confirm();
@@ -1374,29 +1373,6 @@ fn a_removal_that_would_take_another_program_is_refused() {
             0,
             "the confirmation is enabled for a removal that takes another program"
         );
-        assert_eq!(
-            unsafe { Rwidget_get_visibility(ui.confirm_select_dependents) },
-            R_VISIBLE,
-            "the question does not offer to select the dependent"
-        );
-
-        // The user accepts that the dependent goes too: one press ticks it
-        // and asks the question again with it named as a chosen program.
-        crate::select_dependents();
-        for _ in 0..12 {
-            unsafe { Rwait_frame(0.02) };
-        }
-        {
-            let guard = crate::state::state().lock().unwrap();
-            assert!(
-                guard
-                    .checked_packages()
-                    .iter()
-                    .any(|package| package.name == "xfce4-goodies"),
-                "the dependent was not ticked by the button of the question"
-            );
-        }
-
         crate::cancel_pending();
         for _ in 0..4 {
             unsafe { Rwait_frame(0.02) };

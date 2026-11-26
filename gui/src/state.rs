@@ -39,9 +39,6 @@ pub enum Pending {
         purge: bool,
         /// Remove the dependencies that become unused.
         deps: bool,
-        /// The programs that would go with the choice and were not ticked.
-        /// The question offers to tick them too when it refuses the removal.
-        dependents: Vec<String>,
     },
     /// Remove the old kernels the user chose in the old-kernels dialog.
     OldKernels { packages: Vec<Package> },
@@ -418,7 +415,6 @@ pub struct Ui {
     pub confirm_freed_row: Rid,
     pub confirm_warn: Rid,
     pub confirm_warn_box: Rid,
-    pub confirm_select_dependents: Rid,
     pub confirm_cmd_panel: Rid,
     pub confirm_show_cmd: Rid,
     pub confirm_ok: Rid,

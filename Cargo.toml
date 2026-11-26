@@ -5,8 +5,8 @@ edition = "2021"
 rust-version = "1.70"
 description = "VanishBuster — a lightweight unified uninstaller for Linux package ecosystems"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/HtoZ27/vanish-buster"
-homepage = "https://github.com/HtoZ27/vanish-buster"
+repository = "https://github.com/HtoZ27/Vanish-Buster"
+homepage = "https://github.com/HtoZ27/Vanish-Buster"
 
 [lib]
 name = "vanish_buster_core"

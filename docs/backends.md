@@ -133,21 +133,28 @@ command is spawned directly with an argument vector; there is no shell.
 
 | Backend | Removal command | Purge option | Cleanup |
 |---|---|---|---|
-| APT | `apt-get -y -o APT::Get::AutomaticRemove=false -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold remove -- <ids>` | `purge` instead of `remove`, plus home data | `apt-get autoremove` list, then `remove` of the chosen subset |
-| DNF | `dnf remove -y --setopt=clean_requirements_on_remove=False -- <ids>` | no package-manager purge; home data with `--purge` | `dnf repoquery --unneeded`, then `remove` of the chosen subset |
-| YUM | same shape with `yum` | no package-manager purge; home data with `--purge` | refused: yum cannot show an autoremove list first |
-| Pacman | `pacman -R --noconfirm -- <ids>` | `-Rn` and home data | `pacman -Qdtq`, then `-R` of the chosen subset |
-| Zypper | `zypper --non-interactive --no-refresh remove --no-clean-deps -- <ids>` | no package-manager purge; home data with `--purge` | `zypper packages --unneeded`, then `remove` of the chosen subset |
+| APT | `dpkg --remove --force-depends -- <chosen names and the names they provide>` | `--purge` and home data | `apt-get autoremove` list, then the same `dpkg` command with the chosen subset added |
+| DNF | `rpm -e --nodeps -- <chosen names>` | no package-manager purge; home data with `--purge` | `dnf repoquery --unneeded`, then `rpm -e --nodeps` with the chosen subset added |
+| YUM | same shape with `rpm -e --nodeps` | no package-manager purge; home data with `--purge` | refused: yum cannot show an autoremove list first |
+| Pacman | `pacman -Rdd --noconfirm -- <ids>` | `-Rddn` and home data | `pacman -Qdtq`, then `-Rdd` of the chosen subset |
+| Zypper | `rpm -e --nodeps -- <chosen names>` | no package-manager purge; home data with `--purge` | `zypper packages --unneeded`, then `remove` of the chosen subset |
 | APK | `apk del <names>` | `--purge` and home data | none |
 | Flatpak | `flatpak uninstall -y --noninteractive --system|--user <ids>` | application data moved to Trash | `flatpak uninstall --unused` per installation scope |
 | Snap | `snap remove <names>` | `--purge` only skips the automatic snapshot; revisions and data are removed by snap | none |
 | AppImage | `gio trash` / freedesktop Trash for a file in the home, `rm` for a system location; launcher and icons too | home data only | none |
 | Manual | Trash for a file in the home, `rm` for a system location; desktop entry too | home data only | none |
 
-For DNF, `--deps` sets `clean_requirements_on_remove=True`; otherwise it is
-false. For Pacman, `--deps` adds `-s`. For Zypper, `--deps` adds
-`--clean-deps`. APT decides the scoped dependency set itself (see below). APK
-has no switch that keeps unused dependencies, so `--deps` is not offered.
+The dependency checks are disabled on purpose: a resolver would remove the
+applications that depend on the choice, and the user chose only one program.
+Those applications stay installed, are named in the confirmation with the
+program they need, and may stop working. Essential packages are still
+protected before any command is built.
+
+With `--deps`, the unused packages that a backend can name are added to the
+same force-removal command: Pacman uses `-Rdds`, DNF and Zypper add the
+packages from `repoquery --unneeded` / `packages --unneeded`. APT decides its
+scoped dependency set itself (see below). APK has no switch that keeps unused
+dependencies, so `--deps` is not offered.
 
 ## Per-backend notes
 

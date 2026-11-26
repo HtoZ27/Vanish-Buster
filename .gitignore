@@ -22,3 +22,6 @@
 # site/assets/og.png and only that file is published.
 /Duck-ai-image-*.jpeg
 /images*.jpeg
+
+# Local tool configuration must never be uploaded by the Pages workflow.
+/site/assets/opencode.json

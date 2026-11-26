@@ -1106,11 +1106,6 @@ pub const STRINGS: &[Entry] = &[
         ar: "النواة المُشغّلة هي {}. لا تُعرض أبداً.",
     },
     Entry {
-        key: "confirm.select_dependents",
-        en: "Select these programs too",
-        ar: "اختر هذه البرامج أيضاً",
-    },
-    Entry {
         key: "confirm.kept_broken",
         en: "These programs stay installed but may stop working, because a program they need was removed:",
         ar: "هذه البرامج تبقى مثبتة لكن قد تتوقف عن العمل، لأن برنامجاً تحتاجه قد أُزيل:",

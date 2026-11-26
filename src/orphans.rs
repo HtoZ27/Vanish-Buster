@@ -574,6 +574,12 @@ fn cache_root() -> Option<PathBuf> {
 }
 
 fn xdg_root(key: &str, fallback: PathBuf) -> PathBuf {
+    // Under sudo or pkexec the environment still carries the XDG folders of
+    // the root account. The scan follows the home of the person who asked,
+    // so those variables would point at the wrong place.
+    if invoking_home().is_some() {
+        return fallback;
+    }
     std::env::var_os(key)
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)

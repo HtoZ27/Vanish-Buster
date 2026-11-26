@@ -78,23 +78,12 @@ jobs:
           fi
           packaging/build-all.sh "$version"
 
-      - name: Publish the release
-        uses: softprops/action-gh-release@v2
+      - name: Keep the built assets for the publish job
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.ref_name }}
-          name: VanishBuster ${{ github.ref_name }}
-          body: |
-            Uninstaller app for Linux.
-
-            Every asset holds the same two binaries, the icons, the desktop
-            entry and the AppStream description. The tarball also holds
-            `install.sh`; the packages install the same files under `/usr`.
-          files: |
-            dist/*.tar.gz
-            dist/*.deb
-            dist/*.rpm
-            dist/*.AppImage
-          fail_on_unmatched_files: true
+          name: assets-main
+          path: dist/*
+          if-no-files-found: error
 
   # The distribution jobs build inside Docker from an Ubuntu runner instead
   # of running the whole job in the distribution image. JavaScript actions
@@ -126,12 +115,12 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" .
           chmod -R a+rX dist
 
-      - name: Attach the package
-        uses: softprops/action-gh-release@v2
+      - name: Keep the Arch package
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.ref_name }}
-          files: dist/*.pkg.tar.*
-          fail_on_unmatched_files: true
+          name: assets-arch
+          path: dist/*.pkg.tar.*
+          if-no-files-found: error
 
   alpine:
     name: Alpine package
@@ -157,12 +146,12 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" .
           chmod -R a+rX dist
 
-      - name: Attach the package
-        uses: softprops/action-gh-release@v2
+      - name: Keep the Alpine package
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.ref_name }}
-          files: dist/*.apk
-          fail_on_unmatched_files: true
+          name: assets-alpine
+          path: dist/*.apk
+          if-no-files-found: error
 
   suse:
     name: openSUSE package
@@ -195,12 +184,12 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" .
           chmod -R a+rX dist
 
-      - name: Attach the package
-        uses: softprops/action-gh-release@v2
+      - name: Keep the openSUSE package
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.ref_name }}
-          files: dist/*.opensuse.rpm
-          fail_on_unmatched_files: true
+          name: assets-suse
+          path: dist/*.opensuse.rpm
+          if-no-files-found: error
 
   snap:
     name: Snap package
@@ -221,36 +210,47 @@ jobs:
           stage=$(packaging/stage.sh "${GITHUB_REF_NAME#v}" dist)
           packaging/build-snap.sh "${GITHUB_REF_NAME#v}" "$stage" dist
 
-      - name: Attach the snap
-        uses: softprops/action-gh-release@v2
+      - name: Keep the snap
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.ref_name }}
-          files: dist/*.snap
-          fail_on_unmatched_files: true
+          name: assets-snap
+          path: dist/*.snap
+          if-no-files-found: error
 
-  # The checksums cover every asset of the release, so this job runs after
-  # the distribution jobs attached their packages. It downloads what was
-  # published instead of rebuilding it: the bytes that are hashed are the
-  # bytes a user downloads.
-  checksums:
-    name: Checksums
+  # Nothing is published until every format exists. The publish job gathers
+  # the artifacts of all the build jobs, hashes exactly those bytes, and
+  # attaches the complete set plus SHA256SUMS in one step. A failed build
+  # therefore leaves no half-finished release behind.
+  publish:
+    name: Publish the complete release
     runs-on: ubuntu-latest
     needs: [release, arch, alpine, suse, snap]
     steps:
-      - name: Download the published assets
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Download every built asset
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Hash the exact bytes that will be published
         run: |
           set -euo pipefail
-          mkdir -p dist
-          gh release download "$GITHUB_REF_NAME" --dir dist --skip-existing
-          rm -f dist/SHA256SUMS
-          (cd dist && sha256sum * > SHA256SUMS)
+          cd dist
+          test -n "$(find . -maxdepth 1 -type f ! -name SHA256SUMS -print -quit)"
+          sha256sum $(find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort) > SHA256SUMS
+          cat SHA256SUMS
 
-      - name: Attach the checksums
+      - name: Publish once
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          files: dist/SHA256SUMS
+          name: VanishBuster ${{ github.ref_name }}
+          body: |
+            Uninstaller app for Linux.
+
+            Every asset holds the same two binaries, the icons, the desktop
+            entry and the AppStream description. The tarball also holds
+            `install.sh`; the packages install the same files under `/usr`.
+            SHA256SUMS covers every file in this release.
+          files: dist/*
           fail_on_unmatched_files: true
-          overwrite_files: true

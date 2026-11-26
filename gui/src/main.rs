@@ -497,7 +497,6 @@ fn build_app_window() -> Rid {
         confirm_freed_row: widget_find(window, "confirm_freed_row"),
         confirm_warn: widget_find(window, "confirm_warn"),
         confirm_warn_box: widget_find(window, "confirm_warn_box"),
-        confirm_select_dependents: widget_find(window, "confirm_select_dependents"),
         confirm_cmd_panel: widget_find(window, "confirm_cmd_panel"),
         confirm_show_cmd: widget_find(window, "confirm_show_cmd"),
         confirm_ok: widget_find(window, "confirm_ok"),
@@ -682,7 +681,6 @@ fn bind_actions() {
     action_bind("app.confirm.deps", |sender, _| change_deps(sender));
     action_bind("app.confirm.cmd", |sender, _| toggle_confirm_cmd(sender));
     action_bind("app.confirm.ok", |_, _| confirm_pending());
-    action_bind("app.remove.dependents", |_, _| select_dependents());
     action_bind("app.confirm.cancel", |_, _| cancel_pending());
     action_bind("app.escape", |_, _| escape());
 }
@@ -1357,46 +1355,6 @@ fn request_remove() {
     show_removal(packages, false, false);
 }
 
-/// The user accepted that the programs which need the choice go with it:
-/// tick them and ask the question again, so they are named as chosen and the
-/// removal can run without taking anything unnamed.
-fn select_dependents() {
-    let names = {
-        let guard = state::state().lock().unwrap();
-        match &guard.pending {
-            Some(Pending::Remove { dependents, .. }) => dependents.clone(),
-            _ => return,
-        }
-    };
-    if names.is_empty() {
-        return;
-    }
-    {
-        let mut guard = state::state().lock().unwrap();
-        let already: Vec<String> = guard
-            .checked_packages()
-            .iter()
-            .map(|package| package.name.clone())
-            .collect();
-        for name in &names {
-            if already.contains(name) {
-                continue;
-            }
-            let package = guard
-                .packages
-                .iter()
-                .find(|package| package.name == *name || package.display == *name)
-                .cloned();
-            if let Some(package) = package {
-                guard.toggle_checked(&package);
-            }
-        }
-        state::rebuild(&mut guard);
-    }
-    hide_confirm();
-    request_remove();
-}
-
 /// The user ticked the box of the settings: the question is asked again with
 /// the commands that will really run.
 fn change_purge(sender: Rid) {
@@ -1490,7 +1448,6 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
         packages: packages.clone(),
         purge,
         deps,
-        dependents: Vec::new(),
     });
     // The command line is written from the answer that is being prepared: the
     // removal cannot be started until the line says what will really run.
@@ -1840,14 +1797,6 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 warning.push_str(i18n::get("confirm.dependents.blocked"));
             }
             state::set_text(ui.confirm_warn, &warning);
-            // Keep the names in the pending question: its button can tick
-            // them for the user when they accept that they go as well.
-            if let Some(Pending::Remove {
-                dependents: stored, ..
-            }) = state::state().lock().unwrap().pending.as_mut()
-            {
-                *stored = dependents.clone();
-            }
             let refused = !errors.is_empty() || commands.is_empty() || !dependents.is_empty();
 
             // The cleanup options stay where they are: a box is never taken
@@ -1908,14 +1857,6 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 Rwidget_set_visibility(
                     ui.confirm_warn_box,
                     if warning.is_empty() {
-                        R_COLLAPSED
-                    } else {
-                        R_VISIBLE
-                    },
-                );
-                Rwidget_set_visibility(
-                    ui.confirm_select_dependents,
-                    if dependents.is_empty() {
                         R_COLLAPSED
                     } else {
                         R_VISIBLE
@@ -2641,7 +2582,6 @@ fn confirm_kernels() {
         Rwidget_set_visibility(ui.confirm_purge, R_COLLAPSED);
         Rwidget_set_visibility(ui.confirm_deps, R_COLLAPSED);
         Rwidget_set_visibility(ui.confirm_warn_box, R_COLLAPSED);
-        Rwidget_set_visibility(ui.confirm_select_dependents, R_COLLAPSED);
         Rwidget_set_enabled(ui.confirm_ok, 1);
         Rcheckbox_set_checked(ui.confirm_purge, 0);
         Rcheckbox_set_checked(ui.confirm_deps, 0);
@@ -3000,7 +2940,6 @@ fn confirm_orphans() {
         Rwidget_set_visibility(ui.confirm_purge, R_COLLAPSED);
         Rwidget_set_visibility(ui.confirm_deps, R_COLLAPSED);
         Rwidget_set_visibility(ui.confirm_warn_box, R_COLLAPSED);
-        Rwidget_set_visibility(ui.confirm_select_dependents, R_COLLAPSED);
         Rwidget_set_enabled(ui.confirm_ok, 1);
         Rcheckbox_set_checked(ui.confirm_purge, 0);
         Rcheckbox_set_checked(ui.confirm_deps, 0);

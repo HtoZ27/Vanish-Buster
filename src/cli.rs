@@ -712,20 +712,51 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
         assume_yes: args.yes,
     };
 
-    // Show what will happen before doing anything.
+    // Show what will happen before doing anything. A JSON caller reads one
+    // document instead: the same data, including the programs that will stay
+    // installed with a broken dependency.
+    struct RemovalView {
+        backend: String,
+        label: String,
+        packages: Vec<String>,
+        commands: Vec<String>,
+        affected: Vec<String>,
+        dependents: Vec<String>,
+        kept_broken: Vec<String>,
+        cleanup: Vec<String>,
+        complete: bool,
+    }
+    let mut views: Vec<RemovalView> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
     let mut refused = false;
     for (id, group) in &groups {
         let backend = backends
             .iter()
             .find(|b| b.id() == *id)
             .ok_or_else(|| format!("no backend for '{id}'"))?;
-        for pkg in group {
-            print_details(pkg);
+        if !args.opts.json {
+            for pkg in group {
+                print_details(pkg);
+            }
         }
 
         match backends::preview_with_data(backend.as_ref(), group, opts) {
             Ok(preview) => {
-                print_removal_preview(backend.as_ref(), &preview, group, opts);
+                if args.opts.json {
+                    views.push(RemovalView {
+                        backend: backend.id().to_string(),
+                        label: backend.label().to_string(),
+                        packages: group.iter().map(|pkg| pkg.name.clone()).collect(),
+                        commands: preview.commands.clone(),
+                        affected: preview.affected.clone(),
+                        dependents: preview.dependents.clone(),
+                        kept_broken: preview.kept_broken.clone(),
+                        cleanup: preview.cleanup.clone(),
+                        complete: preview.complete,
+                    });
+                } else {
+                    print_removal_preview(backend.as_ref(), &preview, group, opts);
+                }
                 if !preview.dependents.is_empty() {
                     refused = true;
                     let names = group
@@ -739,13 +770,53 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
                         names,
                         preview.dependents.join(", ")
                     );
-                    ui::err(&msg);
+                    if args.opts.json {
+                        errors.push(msg);
+                    } else {
+                        ui::err(&msg);
+                    }
                 }
             }
             Err(e) => {
                 refused = true;
-                ui::err(&e);
+                errors.push(e.clone());
+                if !args.opts.json {
+                    ui::err(&e);
+                }
             }
+        }
+    }
+
+    if args.opts.json {
+        let entries: Vec<String> = views
+            .iter()
+            .map(|view| {
+                format!(
+                    "{{\"backend\":{},\"label\":{},\"packages\":{},\"commands\":{},\"affected\":{},\"dependents\":{},\"kept_broken\":{},\"cleanup\":{},\"complete\":{}}}",
+                    json::string(&view.backend),
+                    json::string(&view.label),
+                    json::string_array(&view.packages),
+                    json::string_array(&view.commands),
+                    json::string_array(&view.affected),
+                    json::string_array(&view.dependents),
+                    json::string_array(&view.kept_broken),
+                    json::string_array(&view.cleanup),
+                    json::boolean(view.complete),
+                )
+            })
+            .collect();
+        println!(
+            "{{\"remove\":[{}],\"refused\":{},\"errors\":[{}]}}",
+            entries.join(","),
+            json::boolean(refused),
+            errors
+                .iter()
+                .map(|e| json::string(e))
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        if refused || args.opts.dry_run || !args.yes {
+            return Ok(if refused { 1 } else { 0 });
         }
     }
 
@@ -761,11 +832,13 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
     }
 
     if args.opts.dry_run {
-        let msg = ui::tr(
-            "Dry run: nothing was changed.",
-            "تجربة جافة: لم يتم تغيير شيء.",
-        );
-        ui::ok(msg);
+        if !args.opts.json {
+            let msg = ui::tr(
+                "Dry run: nothing was changed.",
+                "تجربة جافة: لم يتم تغيير شيء.",
+            );
+            ui::ok(msg);
+        }
         return Ok(0);
     }
 
@@ -797,13 +870,17 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
                     .map(|pkg| pkg.label())
                     .collect::<Vec<_>>()
                     .join(", ");
-                let msg = t!("removed '{}'", "تمت إزالة '{}'", names);
-                println!("{} {}", ui::green("✔"), msg);
+                if !args.opts.json {
+                    let msg = t!("removed '{}'", "تمت إزالة '{}'", names);
+                    println!("{} {}", ui::green("✔"), msg);
+                }
             }
             Err(e) => {
                 failed += 1;
                 let _ = crate::history::log("remove", backend.id(), &logged, "failed", &e);
-                ui::err(&e);
+                if !args.opts.json {
+                    ui::err(&e);
+                }
             }
         }
     }

@@ -8,8 +8,12 @@
 
 VanishBuster lists the programs installed by the package managers of a Linux
 system, shows what each one is, and removes the ones you choose. The removal
-always goes through the real package manager of the distribution: VanishBuster
-does not delete files behind its back, and it does not bypass polkit.
+uses the package database of the distribution and asks the desktop
+authentication agent for the privilege it needs; it never writes a password
+of its own. A removal takes only the program you chose and the names it
+provides. Programs that need it stay installed, are named before the removal,
+and may stop working because their dependency is gone. The confirmation
+explains that decision; it is yours to accept or to cancel.
 
 ## Features
 
@@ -70,6 +74,13 @@ filter and the Arabic layout, are on the
 
 The same marks are drawn in the card of a package that has no icon of its
 own, so a dependency still shows which package manager it came from.
+
+Because a package manager would otherwise remove the applications that depend
+on the choice, the removal tools run with their dependency checks disabled:
+`dpkg --remove --force-depends` on APT/DPKG, `rpm -e --nodeps` on DNF/YUM and
+openSUSE, and `pacman -Rdd` on Arch. This is what keeps those applications on
+the machine; the question names each of them and the program it needs before
+anything runs. Only essential packages are protected and cannot be removed.
 
 The folders of the home are never deleted with `rm -rf`: they are moved to the
 freedesktop Trash, so a mistaken purge can be undone from the file manager.
