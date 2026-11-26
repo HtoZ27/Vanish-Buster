@@ -274,7 +274,7 @@ fn split_preview(
     let mut kept = Vec::new();
     let mut cleanup = Vec::new();
     for name in affected {
-        if requested.iter().any(|wanted| *wanted == name) {
+        if requested.contains(&name) {
             kept.push(name);
         } else {
             cleanup.push(name);

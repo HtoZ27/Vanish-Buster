@@ -11,8 +11,9 @@ use crate::ui;
 
 /// Result of the interactive selection.
 pub enum Selection {
-    /// The user picked this package.
-    Picked(Package),
+    /// The user picked this package. Boxed: a package is far larger than
+    /// the other variant, and a selection usually ends in `Cancelled`.
+    Picked(Box<Package>),
     /// The user cancelled.
     Cancelled,
 }
@@ -58,24 +59,16 @@ pub fn pick(packages: &[Package]) -> Selection {
         let screen = render(&matches, selected, &query, offset, height, packages.len());
         redraw(&mut printed, &screen);
 
-        match keys.next() {
-            Key::Up => {
-                if selected > 0 {
-                    selected -= 1;
-                }
-            }
-            Key::Down => {
-                if selected + 1 < matches.len() {
-                    selected += 1;
-                }
-            }
+        match keys.read_key() {
+            Key::Up => selected = selected.saturating_sub(1),
+            Key::Down => selected = (selected + 1).min(matches.len() - 1),
             Key::PageUp => selected = selected.saturating_sub(height),
             Key::PageDown => selected = (selected + height).min(matches.len() - 1),
             Key::Home => selected = 0,
             Key::End => selected = matches.len() - 1,
             Key::Enter => {
                 clear(printed);
-                return Selection::Picked(matches[selected].clone());
+                return Selection::Picked(Box::new(matches[selected].clone()));
             }
             Key::Esc | Key::CtrlC | Key::CtrlD => {
                 clear(printed);
@@ -233,7 +226,7 @@ fn pick_by_number(packages: &[Package]) -> Selection {
     if choice == 0 || choice > packages.len() {
         return Selection::Cancelled;
     }
-    Selection::Picked(packages[choice - 1].clone())
+    Selection::Picked(Box::new(packages[choice - 1].clone()))
 }
 
 /// Terminal height in rows, defaulting to 24.

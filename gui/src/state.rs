@@ -163,7 +163,7 @@ pub fn is_user_scope(package: &Package) -> bool {
         Ok(home) if !home.is_empty() => home,
         _ => return false,
     };
-    let in_home = |path: &str| path == &home || path.starts_with(&format!("{home}/"));
+    let in_home = |path: &str| path == home || path.starts_with(&format!("{home}/"));
     package.path.as_deref().map(in_home).unwrap_or(false) || in_home(&package.origin)
 }
 
@@ -438,7 +438,9 @@ pub struct Ui {
 
 static STATE: OnceLock<Arc<Mutex<AppState>>> = OnceLock::new();
 static UI: OnceLock<RwLock<Option<Ui>>> = OnceLock::new();
-static BACKENDS: OnceLock<Arc<Mutex<Vec<Box<dyn Backend>>>>> = OnceLock::new();
+/// The package managers of this machine, shared with the worker threads.
+pub type BackendSet = Arc<Mutex<Vec<Box<dyn Backend>>>>;
+static BACKENDS: OnceLock<BackendSet> = OnceLock::new();
 static SOURCES: OnceLock<Mutex<Vec<Source>>> = OnceLock::new();
 static HANDLE: OnceLock<usize> = OnceLock::new();
 
@@ -629,7 +631,7 @@ pub fn state() -> &'static Arc<Mutex<AppState>> {
 ///
 /// They live apart from the state because a worker thread holds them while it
 /// asks them for the packages; the window never waits for them.
-pub fn backends() -> &'static Arc<Mutex<Vec<Box<dyn Backend>>>> {
+pub fn backends() -> &'static BackendSet {
     BACKENDS.get_or_init(|| Arc::new(Mutex::new(Vec::new())))
 }
 

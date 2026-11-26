@@ -112,7 +112,7 @@ fn needed(packages: &[Package], running: &KernelId) -> HashSet<KernelId> {
         let Some(id) = kernel_id(&package.name) else {
             continue;
         };
-        let entry = newest.entry(id.flavor.clone()).or_insert_with(String::new);
+        let entry = newest.entry(id.flavor.clone()).or_default();
         if entry.is_empty() || compare_versions(&id.version, entry).is_gt() {
             *entry = id.version.clone();
         }

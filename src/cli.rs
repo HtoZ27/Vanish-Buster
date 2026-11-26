@@ -18,7 +18,7 @@ enum Command {
     Help,
     Version,
     Interactive,
-    List,
+    List(Option<String>),
     Search(String),
     Info(String),
     Remove { names: Vec<String>, purge: bool },
@@ -56,13 +56,13 @@ pub fn run(argv: &[String]) -> Result<i32, String> {
             Ok(0)
         }
         Command::Backends => cmd_backends(&args.opts),
-        Command::List => cmd_list(&args.opts, None),
+        Command::List(filter) => cmd_list(&args.opts, filter),
         Command::Search(q) => cmd_list(&args.opts, Some(q)),
         Command::Info(name) => cmd_info(&args.opts, &name),
         Command::Remove { names, purge } => cmd_remove(&args, names, purge),
         Command::Clean => cmd_clean(&args),
         Command::History => cmd_history(&args),
-        Command::HistoryClear => cmd_history_clear(),
+        Command::HistoryClear => cmd_history_clear(&args.opts),
         Command::Interactive => cmd_interactive(&args),
     }
 }
@@ -103,7 +103,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
             "--all" | "-a" => opts.all = true,
             "-y" | "--yes" => yes = true,
             "--deps" => deps = true,
-            "--purge" => purge = true,
+            "-p" | "--purge" => purge = true,
             "--lang" => {
                 i += 1;
                 let v = argv
@@ -142,7 +142,10 @@ fn parse(argv: &[String]) -> Result<Args, String> {
         None => Command::Interactive,
         Some("help") => Command::Help,
         Some("version") => Command::Version,
-        Some("list") | Some("ls") => Command::List,
+        Some("list") | Some("ls") => {
+            let filter = positional.join(" ");
+            Command::List((!filter.is_empty()).then_some(filter))
+        }
         Some("search") | Some("find") => {
             let q = positional.join(" ");
             if q.is_empty() {
@@ -239,6 +242,20 @@ fn gather(backends: &[Box<dyn Backend>]) -> (Vec<Package>, Vec<String>) {
     }
     packages.sort_by(|a, b| a.name.cmp(&b.name));
     (packages, warnings)
+}
+
+/// Report the backends that failed to answer.
+///
+/// A warning is a diagnostic, not part of the answer: in JSON mode it goes to
+/// standard error so that standard output stays one valid document.
+fn report_warnings(warnings: &[String], json: bool) {
+    for warning in warnings {
+        if json {
+            eprintln!("! {warning}");
+        } else {
+            ui::warn(warning);
+        }
+    }
 }
 
 /// Find packages matching a user supplied name.
@@ -360,7 +377,7 @@ fn print_details(pkg: &Package) {
         println!(
             "{} {}",
             label("Reason    :"),
-            ui::dim(ui::tr("installed as a dependency", "مثبَّتة كاعتماد"))
+            ui::dim(ui::tr("installed as a dependency", "مثبتة كاعتماد"))
         );
     }
     if let Some(path) = &pkg.path {
@@ -403,7 +420,7 @@ fn print_removal_preview(
     let extras: Vec<&String> = preview
         .affected
         .iter()
-        .filter(|id| !belongs_to_selection(id) && !cleanup.iter().any(|clean| *clean == *id))
+        .filter(|id| !belongs_to_selection(id) && !cleanup.contains(id))
         .collect();
 
     if !extras.is_empty() {
@@ -520,9 +537,7 @@ fn cmd_backends(opts: &GlobalOpts) -> Result<i32, String> {
 fn cmd_list(opts: &GlobalOpts, query: Option<String>) -> Result<i32, String> {
     let backends = select_backends(opts)?;
     let (packages, warnings) = gather(&backends);
-    for w in &warnings {
-        ui::warn(w);
-    }
+    report_warnings(&warnings, opts.json);
 
     let mut filtered: Vec<Package> = packages
         .into_iter()
@@ -546,7 +561,7 @@ fn cmd_list(opts: &GlobalOpts, query: Option<String>) -> Result<i32, String> {
 
     if filtered.is_empty() {
         let msg = ui::tr("No matching packages found.", "لا توجد حزم مطابقة.");
-        ui::info(&msg);
+        ui::info(msg);
         return Ok(0);
     }
 
@@ -583,7 +598,8 @@ fn cmd_list(opts: &GlobalOpts, query: Option<String>) -> Result<i32, String> {
 
 fn cmd_info(opts: &GlobalOpts, name: &str) -> Result<i32, String> {
     let backends = select_backends(opts)?;
-    let (packages, _) = gather(&backends);
+    let (packages, warnings) = gather(&backends);
+    report_warnings(&warnings, opts.json);
     let found = lookup(name, &packages);
 
     if found.is_empty() {
@@ -614,9 +630,7 @@ fn cmd_info(opts: &GlobalOpts, name: &str) -> Result<i32, String> {
 fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, String> {
     let backends = select_backends(&args.opts)?;
     let (packages, warnings) = gather(&backends);
-    for w in &warnings {
-        ui::warn(w);
-    }
+    report_warnings(&warnings, args.opts.json);
 
     let mut targets: Vec<Package> = Vec::new();
     for name in &names {
@@ -709,7 +723,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
             "Dry run: nothing was changed.",
             "تجربة جافة: لم يتم تغيير شيء.",
         );
-        ui::ok(&msg);
+        ui::ok(msg);
         return Ok(0);
     }
 
@@ -721,7 +735,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
         );
         if !confirm(&prompt) {
             let msg = ui::tr("Cancelled.", "تم الإلغاء.");
-            ui::info(&msg);
+            ui::info(msg);
             return Ok(0);
         }
     }
@@ -827,7 +841,7 @@ fn cmd_clean(args: &Args) -> Result<i32, String> {
                 "Nothing to clean up on this system.",
                 "لا يوجد شيء لتنظيفه على هذا النظام.",
             );
-            ui::info(&msg);
+            ui::info(msg);
             return Ok(0);
         }
         for target in &targets {
@@ -862,21 +876,19 @@ fn cmd_clean(args: &Args) -> Result<i32, String> {
                 "Dry run: nothing was changed.",
                 "تجربة جافة: لم يتم تغيير شيء.",
             );
-            ui::ok(&msg);
+            ui::ok(msg);
         }
         return Ok(0);
     }
 
     let mut failed = !errors.is_empty();
     let mut results: Vec<(String, bool, String)> = Vec::new();
-    if !targets.is_empty() {
-        if !args.yes {
-            let prompt = ui::tr("Run cleanup? [y/N]", "تشغيل التنظيف؟ [y/N]");
-            if !confirm(&prompt) {
-                let msg = ui::tr("Cancelled.", "تم الإلغاء.");
-                ui::info(&msg);
-                return Ok(0);
-            }
+    if !targets.is_empty() && !args.yes {
+        let prompt = ui::tr("Run cleanup? [y/N]", "تشغيل التنظيف؟ [y/N]");
+        if !confirm(prompt) {
+            let msg = ui::tr("Cancelled.", "تم الإلغاء.");
+            ui::info(msg);
+            return Ok(0);
         }
     }
     for backend in &backends {
@@ -977,7 +989,7 @@ fn cmd_history(args: &Args) -> Result<i32, String> {
             return Ok(0);
         }
         let msg = ui::tr("The history is empty.", "السجل فارغ.");
-        ui::info(&msg);
+        ui::info(msg);
         return Ok(0);
     }
 
@@ -1020,20 +1032,22 @@ fn cmd_history(args: &Args) -> Result<i32, String> {
     Ok(0)
 }
 
-fn cmd_history_clear() -> Result<i32, String> {
+fn cmd_history_clear(opts: &GlobalOpts) -> Result<i32, String> {
     crate::history::clear()
         .map_err(|error| format!("the history could not be cleared: {error}"))?;
+    if opts.json {
+        println!("{{\"cleared\":true}}");
+        return Ok(0);
+    }
     let msg = ui::tr("The history was cleared.", "تم مسح السجل.");
-    ui::ok(&msg);
+    ui::ok(msg);
     Ok(0)
 }
 
 fn cmd_interactive(args: &Args) -> Result<i32, String> {
     let backends = select_backends(&args.opts)?;
     let (packages, warnings) = gather(&backends);
-    for w in &warnings {
-        ui::warn(w);
-    }
+    report_warnings(&warnings, args.opts.json);
 
     // The picker shows applications, not libraries or dependencies.
     let mut candidates: Vec<Package> = packages
@@ -1046,7 +1060,7 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
             "No removable applications were found.",
             "لم يُعثر على تطبيقات قابلة للإزالة.",
         );
-        ui::info(&msg);
+        ui::info(msg);
         return Ok(0);
     }
 
@@ -1058,10 +1072,10 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
 
     let selection = picker::pick(&candidates);
     let pkg = match selection {
-        Selection::Picked(p) => p,
+        Selection::Picked(p) => *p,
         Selection::Cancelled => {
             let msg = ui::tr("Cancelled.", "تم الإلغاء.");
-            ui::info(&msg);
+            ui::info(msg);
             return Ok(0);
         }
     };
@@ -1094,7 +1108,7 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
             "Dry run: nothing was changed.",
             "تجربة جافة: لم يتم تغيير شيء.",
         );
-        ui::ok(&msg);
+        ui::ok(msg);
         return Ok(0);
     }
 
@@ -1102,7 +1116,7 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
         let prompt = t!("Remove '{}'? [y/N]", "إزالة '{}'? [y/N]", pkg.label());
         if !confirm(&prompt) {
             let msg = ui::tr("Cancelled.", "تم الإلغاء.");
-            ui::info(&msg);
+            ui::info(msg);
             return Ok(0);
         }
     }
@@ -1243,7 +1257,7 @@ fn print_help() {
     let opts = ui::tr("OPTIONS", "الخيارات");
     println!("{}", ui::bold(opts));
     println!("  -b, --backend <id>   limit to one ecosystem (apt, dnf, yum, pacman,");
-    println!("                       zypper, apk, flatpak, snap, appimage)");
+    println!("                       zypper, apk, flatpak, snap, appimage, manual)");
     println!("  -a, --all            include packages installed as dependencies");
     println!("  -p, --purge          also delete configuration and data (where supported)");
     println!("      --deps           clean up dependencies that become unused");
@@ -1265,8 +1279,8 @@ fn print_help() {
     println!();
 
     let note = ui::tr(
-        "Supported ecosystems: APT/DPKG, DNF, YUM, PACMAN, ZYPPER, APK, FLATPAK, SNAP, APPIMAGE.",
-        "البيئات المدعومة: APT/DPKG، DNF، YUM، PACMAN، ZYPPER، APK، FLATPAK، SNAP، APPIMAGE.",
+        "Supported ecosystems: APT/DPKG, DNF, YUM, PACMAN, ZYPPER, APK, FLATPAK, SNAP, APPIMAGE, SOURCE/MANUAL.",
+        "البيئات المدعومة: APT/DPKG، DNF، YUM، PACMAN، ZYPPER، APK، FLATPAK، SNAP، APPIMAGE، المصدر/اليدوي.",
     );
     println!("{}", ui::dim(note));
     let safety = ui::tr(

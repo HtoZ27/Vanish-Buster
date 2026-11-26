@@ -11,7 +11,8 @@ use std::path::PathBuf;
 /// What the window remembers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
-    /// `en` or `ar`.
+    /// A language code of the thirty the window offers, such as `en`, `ar`
+    /// or `pt-BR`.
     pub language: Option<String>,
     /// The key of the look in `theme::LOOKS`.
     pub look: Option<String>,
@@ -118,7 +119,16 @@ mod tests {
     }
 
     #[test]
-    fn the_default_is_no_setting() {
-        assert_eq!(Settings::default(), Settings::default());
+    fn the_default_remembers_nothing() {
+        let settings = Settings::default();
+        assert!(settings.language.is_none());
+        assert!(settings.look.is_none());
+        assert_eq!(
+            settings,
+            Settings {
+                language: None,
+                look: None,
+            }
+        );
     }
 }

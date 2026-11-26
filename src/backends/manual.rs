@@ -542,7 +542,7 @@ mod tests {
         );
         // Asking for many paths at once is the same as asking one by one.
         for path in &owned {
-            assert!(owned_by_packages(&[path.clone()]).contains(path));
+            assert!(owned_by_packages(std::slice::from_ref(path)).contains(path));
         }
     }
 }

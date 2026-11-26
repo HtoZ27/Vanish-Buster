@@ -57,9 +57,7 @@ fn icon_from_dpkg(name: &str) -> Option<String> {
 
 /// The icon of a package of rpm, read in the list of its files.
 fn icon_from_rpm(name: &str) -> Option<String> {
-    if vanish_buster_core::proc::which("rpm").is_none() {
-        return None;
-    }
+    vanish_buster_core::proc::which("rpm")?;
     let files = vanish_buster_core::proc::capture("rpm", &["-ql", name]).ok()?;
     for line in files.lines() {
         let line = line.trim();
@@ -83,9 +81,7 @@ fn icon_from_rpm(name: &str) -> Option<String> {
 /// The desktop files of Arch live in the package and carry the icon of the
 /// theme that will draw it, in the name of the application.
 fn icon_from_pacman(name: &str) -> Option<String> {
-    if vanish_buster_core::proc::which("pacman").is_none() {
-        return None;
-    }
+    vanish_buster_core::proc::which("pacman")?;
     if let Ok(files) = vanish_buster_core::proc::capture("pacman", &["-Ql", name]) {
         for line in files.lines() {
             let line = line.trim();
@@ -372,8 +368,8 @@ mod tests {
     /// and then without the extension.
     #[test]
     fn a_name_with_an_extension_finds_the_picture() {
-        assert_eq!(is_picture("debian-logo.png"), true);
-        assert_eq!(is_picture("libreoffice-writer"), false);
+        assert!(is_picture("debian-logo.png"));
+        assert!(!is_picture("libreoffice-writer"));
         let folder = temp_folder("extension");
         let pixmaps = folder.join("pixmaps");
         std::fs::create_dir_all(&pixmaps).expect("a folder of pixmaps");

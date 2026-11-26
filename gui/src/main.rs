@@ -3198,11 +3198,7 @@ fn build_theme_menu() -> ThemeMenuData {
         }
         unsafe {
             Rmenu_item_set_checkable(item, 1);
-            Rmenu_item_set_clicked_callback(
-                item,
-                Some(theme_menu_clicked),
-                i as usize as *mut c_void,
-            );
+            Rmenu_item_set_clicked_callback(item, Some(theme_menu_clicked), i as *mut c_void);
         }
         items.push(item);
     }
@@ -3695,7 +3691,7 @@ fn refresh_details() {
     }
     state::set_text(
         ui.d_scope,
-        &if state::is_user_scope(&package) {
+        if state::is_user_scope(&package) {
             i18n::get("scope.user.short")
         } else {
             i18n::get("scope.system.short")
@@ -3781,8 +3777,8 @@ fn show_icon(package: &Package) {
     }
     // A library or a dependency has no icon of its own. Its mark still says
     // where the package came from: the picture of its package manager.
-    if source_icons::bytes(&package.backend).is_some() {
-        let texture = source_icons::texture(&package.backend);
+    if source_icons::bytes(package.backend).is_some() {
+        let texture = source_icons::texture(package.backend);
         if texture != R_INVALID_ID {
             unsafe {
                 Rwidget_set_visibility(ui.d_initial, R_COLLAPSED);

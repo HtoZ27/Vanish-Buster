@@ -108,7 +108,7 @@ impl Keys {
     }
 
     /// Read the next key. Blocks until a key is available.
-    pub fn next(&mut self) -> Key {
+    pub fn read_key(&mut self) -> Key {
         if self.buf.is_empty() {
             self.fill();
         }

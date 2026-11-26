@@ -799,7 +799,7 @@ fn driver_suffix_names_hardware(n: &str) -> bool {
         "xerox",
     ];
     prefix
-        .split(|c: char| c == '-' || c == '_' || c == '.')
+        .split(['-', '_', '.'])
         .any(|part| HARDWARE.contains(&part))
 }
 

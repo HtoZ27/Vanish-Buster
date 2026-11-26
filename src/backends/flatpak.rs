@@ -500,7 +500,7 @@ mod tests {
 
     #[test]
     fn a_chosen_cleanup_names_the_runtime_and_its_scope() {
-        let chosen = vec![
+        let chosen = [
             "org.freedesktop.Platform/x86_64/24.08 (system)".to_string(),
             "org.example.Runtime/x86_64/1.0 (user)".to_string(),
             "org.example.Kept/x86_64/1.0 (user)".to_string(),

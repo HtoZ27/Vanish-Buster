@@ -155,7 +155,7 @@ impl Package {
 }
 
 /// Options that influence how a package is removed.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct RemoveOpts {
     /// Delete configuration files and data as well.
     pub purge: bool,
@@ -163,16 +163,6 @@ pub struct RemoveOpts {
     pub deps: bool,
     /// Skip interactive confirmation.
     pub assume_yes: bool,
-}
-
-impl Default for RemoveOpts {
-    fn default() -> Self {
-        RemoveOpts {
-            purge: false,
-            deps: false,
-            assume_yes: false,
-        }
-    }
 }
 
 /// Extra flags requested on the command line.
