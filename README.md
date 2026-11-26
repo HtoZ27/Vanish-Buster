@@ -11,9 +11,6 @@ system, shows what each one is, and removes the ones you choose. The removal
 always goes through the real package manager of the distribution: VanishBuster
 does not delete files behind its back, and it does not bypass polkit.
 
-Source code: <https://github.com/HtoZ27/vanish-buster>
-Website: <https://htoz27.github.io/vanish-buster/>
-
 ## Features
 
 - One list for APT/DPKG, DNF, YUM, Zypper, Pacman, APK, Flatpak, Snap,
@@ -53,7 +50,7 @@ the glass dark layout; every screenshot below is from the current build.
 
 The same images, with the confirmation card, the kernel dialog, the driver
 filter and the Arabic layout, are on the
-[website](https://htoz27.github.io/vanish-buster/#themes).
+[website](https://htoz27.github.io/Vanish-Buster/#themes).
 
 ## Supported package managers
 

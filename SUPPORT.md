@@ -6,7 +6,7 @@
 - **Security problems:** do not open a public issue; follow
   [SECURITY.md](SECURITY.md).
 - **Documentation:** start at [docs/README.md](docs/README.md) or the
-  [website](https://htoz27.github.io/vanish-buster/docs.html).
+  [website](https://htoz27.github.io/Vanish-Buster/docs.html).
 
 The project is maintained by one person. Answers are best effort; there is no
 service-level agreement.
