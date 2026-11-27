@@ -110,7 +110,18 @@ The two binaries are written to `target/release/`:
 
 The graphical interface needs an X11 session and a Vulkan driver. On a machine
 without a GPU driver, a software Vulkan implementation such as Mesa's
-`lavapipe` / `vulkan-swrast` is enough.
+`lavapipe` / `vulkan-swrast` is enough. If Vulkan is not available, the window
+can be drawn with OpenGL instead:
+
+```sh
+./target/release/vanish-buster-gui --gl
+```
+
+The OpenGL renderer uses GLX on X11 and EGL on Wayland. It loads `libGL`,
+`libEGL` and `libX11` when it starts, so no extra development packages are
+needed to build it; on a machine with none of those libraries the flag reports
+the problem and exits instead of falling back silently. Vulkan stays the
+default without the flag.
 
 ## Install
 

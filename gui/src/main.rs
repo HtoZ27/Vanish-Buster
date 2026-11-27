@@ -67,6 +67,16 @@ struct Options {
     /// Print the visible widgets and where they are, once a second, for the
     /// tests of the window on a machine without a person in front of it.
     dump_ui: bool,
+    /// Draw with the optional OpenGL backend instead of the built-in Vulkan
+    /// one. EGL is loaded at run time; on machines without it the flag fails
+    /// with a message and the program does not start.
+    gl: bool,
+}
+
+// The custom renderer is compiled with the interface (see `gui/build.rs`)
+// and registers itself with Raven before the library starts.
+unsafe extern "C" {
+    fn vanish_gl_register() -> i32;
 }
 
 impl Options {
@@ -76,6 +86,7 @@ impl Options {
             headless: false,
             selftest: false,
             dump_ui: false,
+            gl: false,
         };
         let mut i = 0;
         while i < args.len() {
@@ -88,6 +99,7 @@ impl Options {
                     options.lang = Some(value.clone());
                 }
                 "--headless" => options.headless = true,
+                "--gl" => options.gl = true,
                 "--dump-ui" => options.dump_ui = true,
                 "--selftest" => {
                     // A real window (on a display, or under Xvfb) so that the
@@ -102,6 +114,7 @@ impl Options {
                          Options:\n  \
                          --lang <code>   one of thirty languages (en, ar, zh-CN, es…)\n  \
                          --headless       run without a window (for the tests)\n  \
+                         --gl             draw with OpenGL (EGL) instead of Vulkan\n  \
                          --selftest       load the packages, print a summary and leave\n  \
                          --dump-ui        print the visible widgets once a second\n  \
                          -h, --help       show this help"
@@ -225,6 +238,14 @@ fn main() -> ExitCode {
     let mut desc: RInitDesc = unsafe { std::mem::zeroed() };
     desc.backend = if options.headless {
         R_BACKEND_NULL
+    } else if options.gl {
+        // The backend must be registered before Rinit_ex; it is selected by
+        // name below, and Vulkan stays the default when the flag is absent.
+        if unsafe { vanish_gl_register() } == 0 {
+            eprintln!("vanish-buster-gui: the OpenGL backend could not be registered");
+            return ExitCode::from(1);
+        }
+        R_BACKEND_CUSTOM
     } else {
         R_BACKEND_VULKAN
     };

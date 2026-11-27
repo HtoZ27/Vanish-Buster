@@ -4,6 +4,23 @@ All notable changes to VanishBuster are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- An optional OpenGL renderer for the window, selected with
+  `vanish-buster-gui --gl`. It registers a custom Raven backend that uses GLX
+  on X11 and EGL on Wayland, loads `libGL`, `libEGL` and `libX11` at run time,
+  and needs no new build-time library. Vulkan remains the default.
+- A test that scrolls a short sidebar to its maintenance buttons, and a test
+  that scrolls the package table to the rows below the visible ones.
+
+### Fixed
+
+- The filter card no longer hides its lower buttons when the window is short:
+  it scrolls as one piece, with a thumb that stays in view.
+- The bottom edge of the package table now lines up with the other panels.
+
 ## [0.1.0] — 2026-11-26
 
 The first public release.
