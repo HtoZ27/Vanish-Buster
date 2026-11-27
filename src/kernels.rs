@@ -917,6 +917,28 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_alpine_kernel_flavour_is_offered() {
+        // Derivatives and local kernels are recognized without a name list.
+        assert!(is_apk_kernel("linux-lts"));
+        assert!(is_apk_kernel("linux-oldtest"));
+        assert!(!is_apk_kernel("linux-headers"));
+
+        let mut running = Package::new("apk", "linux-lts");
+        running.version = "6.18.60-r0".to_string();
+        let mut older = Package::new("apk", "linux-oldtest");
+        older.version = "6.1.0-r0".to_string();
+        let id = KernelId {
+            kind: KernelKind::Apk,
+            version: "6.18.60-r0".to_string(),
+            flavor: "linux-lts".to_string(),
+        };
+        let groups = groups_for(&[running, older], &id);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].flavor, "linux-oldtest");
+        assert_eq!(groups[0].version, "6.1.0-r0");
+    }
+
+    #[test]
     fn every_package_of_a_kernel_is_one_group() {
         let packages = vec![
             sized("linux-image-6.14.0-37-generic", 100),
