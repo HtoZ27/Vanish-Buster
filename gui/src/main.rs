@@ -2629,7 +2629,10 @@ fn confirm_kernels() {
     }
     let mut lines: Vec<String> = Vec::new();
     for package in &packages {
-        lines.push(format!("  \u{2022} {}", package.name));
+        // Name the exact package, with its version and architecture when
+        // several installed packages share the plain name: the question must
+        // leave no doubt about what the clean button will remove.
+        lines.push(format!("  \u{2022} {}", package.native_id));
     }
     let command_packages = packages.clone();
     state::state().lock().unwrap().pending = Some(Pending::OldKernels { packages });

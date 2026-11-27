@@ -279,8 +279,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "kernels.keep.hint",
-        en: "old kernels of each flavour. The running kernel and the newest one are always kept.",
-        ar: "نواة قديمة من كل نوع. تُحفظ النواة العاملة وأحدث نواة دائمًا.",
+        en: "old kernels of each flavour.",
+        ar: "نواة قديمة من كل نوع.",
     },
     Entry {
         key: "kernels.no_kernels",
@@ -294,8 +294,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "kernels.note",
-        en: "Each line is one kernel: its image, headers and modules are removed together. The running kernel and the newest of each flavour are never listed.",
-        ar: "كل سطر نواة واحدة: تُزال صورتها وملفات رؤوسها ووحداتها معاً. لا تُذكر النواة العاملة ولا الأحدث من كل نوع.",
+        en: "Each line is one kernel: its image, headers and modules are removed together.",
+        ar: "كل سطر نواة واحدة: تُزال صورتها وملفات رؤوسها ووحداتها معاً.",
     },
     Entry {
         key: "kernels.exactly",
@@ -319,8 +319,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "kernels.clean.body",
-        en: "The kernel packages named on this card will be removed, and nothing else. The running kernel and the newest one are never on it.",
-        ar: "ستُزال حزم النواة المذكورة في هذه البطاقة، ولا شيء غيرها. لا تظهر النواة العاملة وأحدث نواة في هذه البطاقة أبدًا.",
+        en: "The kernel packages named on this card will be removed, and nothing else.",
+        ar: "ستُزال حزم النواة المذكورة في هذه البطاقة، ولا شيء غيرها.",
     },
     Entry {
         key: "confirm.kernels.title",
