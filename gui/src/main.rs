@@ -40,7 +40,7 @@ static LOADED: AtomicBool = AtomicBool::new(false);
 /// The renderer this run was started with. A renderer cannot be changed in a
 /// running Raven library, so the settings popup only remembers the choice
 /// for the next start.
-static USE_GL: AtomicBool = AtomicBool::new(false);
+pub(crate) static USE_GL: AtomicBool = AtomicBool::new(false);
 
 /// The socket that says this is the only window of this user.
 static INSTANCE: OnceLock<instance::Guard> = OnceLock::new();
@@ -306,19 +306,11 @@ fn main() -> ExitCode {
     // the look is laid once over it, with its color of the window. The
     // program opens on the look of the last run, or on the dark glass of
     // Raven, the look of the program.
-    let mut opening = saved
+    let opening = saved
         .look
         .as_deref()
         .and_then(theme::entry_for_key)
         .unwrap_or(&theme::LOOKS[2]);
-    if use_gl && opening.key.starts_with("theme.system.") {
-        // The native looks are drawn by the platform with its own translucent
-        // surfaces. The OpenGL renderer cannot present those correctly: the
-        // window ends up see-through and the words wash out. Keep the same
-        // dark card look as the default, which is fully opaque in both
-        // renderers, until the platform look can be reproduced exactly.
-        opening = &theme::LOOKS[2];
-    }
     theme::use_theme(opening, state::ui().window);
     start_stats_sampler(state::ui().window);
 
@@ -482,7 +474,12 @@ unsafe extern "C" fn on_window_close(window: Rid, _user_data: *mut c_void) -> i3
 /// bound here. The tests call this too, with the empty backend of the
 /// library: the window is the same, without a screen.
 fn build_app_window() -> Rid {
-    let window = window_from_xml(layout::WINDOW_XML);
+    // The OpenGL backend draws into its own framebuffer and cannot read the
+    // desktop behind the window, so it asks for an opaque window. Vulkan can
+    // blur the real backdrop and keeps the see-through window of the glass
+    // looks.
+    let xml = layout::window_xml(!USE_GL.load(Ordering::Relaxed));
+    let window = window_from_xml(&xml);
     if window == R_INVALID_ID {
         return R_INVALID_ID;
     }

@@ -468,3 +468,30 @@ pub const WINDOW_XML: &str = r##"
     </Overlay>
 </Window>
 "##;
+
+/// The XML of the window, with the desktop seen through it or not.
+///
+/// The OpenGL backend draws into a framebuffer of its own and cannot read the
+/// desktop behind the window, so it asks for an opaque window: a glass look
+/// then frosts the content of the program itself. Vulkan keeps the
+/// see-through window, whose real backdrop it can blur.
+pub fn window_xml(transparent: bool) -> String {
+    if transparent {
+        WINDOW_XML.to_string()
+    } else {
+        WINDOW_XML.replace("Backdrop=\"Transparent\"", "")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_opaque_window_asks_for_no_transparent_backdrop() {
+        let opaque = window_xml(false);
+        assert!(!opaque.contains("Backdrop=\"Transparent\""));
+        assert!(opaque.contains("<Window"));
+        assert!(window_xml(true).contains("Backdrop=\"Transparent\""));
+    }
+}

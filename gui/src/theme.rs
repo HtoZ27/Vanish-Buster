@@ -631,7 +631,8 @@ fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
     unsafe {
         let (mut r, mut g, mut b, mut a) = (0.0, 0.0, 0.0, 1.0);
         Rtheme_get_color(R_COLOR_WINDOW, &mut r, &mut g, &mut b, &mut a);
-        if look_is_glass(look) {
+        let gl = crate::USE_GL.load(std::sync::atomic::Ordering::Relaxed);
+        if look_is_glass(look) && !gl {
             // the desktop stands behind the window, seen through every part
             // that carries no surface of its own: the wallpaper is the
             // background of the glass, and the cards frost what floats over it.
@@ -640,9 +641,11 @@ fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
             Rwindow_set_backdrop(window, R_BACKDROP_BLUR);
             Rwindow_set_clear_color(window, r, g, b, 0.62);
         } else {
-            // a solid look keeps its window painted with its own color
+            // A solid look keeps its window painted with its own color. The
+            // OpenGL window is opaque even under a glass look: it cannot read
+            // the desktop, so its glass frosts the content of the program.
             Rwindow_set_backdrop(window, R_BACKDROP_NONE);
-            Rwindow_set_clear_color(window, r, g, b, a.max(0.15));
+            Rwindow_set_clear_color(window, r, g, b, if gl { 1.0 } else { a.max(0.15) });
         }
     }
 }

@@ -20,6 +20,13 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ### Fixed
 
+- The OpenGL window is now created opaque instead of with a transparent
+  backdrop. The window XML asked for `Backdrop="Transparent"`, which gives an
+  ARGB window; the Vulkan renderer can blur the real desktop behind it, but
+  the OpenGL renderer cannot, so the desktop showed through and the words
+  washed out. With OpenGL, a glass look now frosts the content of the program
+  itself and every card stays readable. The same fix applies when a glass
+  theme is chosen at run time.
 - The filter card no longer hides its lower buttons when the window is short:
   it scrolls as one piece, with a thumb that stays in view.
 - The bottom edge of the package table now lines up with the other panels.

@@ -31,19 +31,7 @@ fn main() {
         let file = manifest.join("../vendor/raven/src/render/webgl").join(name);
         println!("cargo:rerun-if-changed={}", file.display());
         let source = fs::read_to_string(&file).expect("Raven's WebGL GLSL is missing");
-        let mut source = source.replace("#version 300 es\\n", "#version 330 core\\n");
-        if name == "shaders.h" {
-            // One value decides the transparency of a glass card. The stock
-            // shader derives it from what is behind the card; on desktop GL
-            // that makes the words wash out. Make cards fully opaque here.
-            source = source
-                .replace("\\tvec3 color = mix(sharp, blurred, frost);\\n",
-                         "\\tvec3 color = vec3(0.0);\\n")
-                .replace("\\tcolor += around * (1.0 - color) * bend * 0.45 * v_border_color.a;\\n",
-                         "\\tcolor += vec3(0.0);\\n")
-                .replace("\\tfloat alpha = clamp(1.0 - (1.0 - v_color.a) * (1.0 - behind) + v_border_color.a * line * line * lit, 0.0, 1.0);\\n",
-                         "\\tfloat alpha = 1.0;\\n");
-        }
+        let source = source.replace("#version 300 es\\n", "#version 330 core\\n");
         fs::write(generated.join(name), source).expect("cannot write the GLSL header");
     }
 
