@@ -70,42 +70,46 @@ pub const WINDOW_XML: &str = r##"
 
                 <!-- the side bar: one card, three sections -->
                 <VBox Name="sidebar" Spacing="10" Slot.Fill="1" Slot.Padding="12,10,10,10">
-                    <Border Class="card" Padding="12">
-                        <VBox Spacing="6">
-                            <Label Class="eyebrow" Text="@filter.sources" Slot.Padding="2,0,2,4"/>
-                            <!-- Six lines: on a distribution that offers
-                                 all of apt, flatpak, snap, appimage and
-                                 programs by hand, every source is seen
-                                 without scrolling the list. -->
-                            <ListView Name="sources" Height="216"/>
-                            <Separator/>
-                            <Label Class="eyebrow" Text="@filter.kind" Slot.Padding="2,0,2,4"/>
-                            <Checkbox Name="kind_any" Text="@kind.filter.any" Style="Radio" Checked="true" OnChanged="app.kind"/>
-                            <Checkbox Name="kind_application" Text="@kind.filter.application" Style="Radio" OnChanged="app.kind"/>
-                            <Checkbox Name="kind_driver" Text="@kind.filter.driver" Style="Radio" OnChanged="app.kind"/>
-                            <Checkbox Name="kind_library" Text="@kind.filter.library" Style="Radio" OnChanged="app.kind"/>
-                            <Checkbox Name="kind_dependency" Text="@kind.filter.dependency" Style="Radio" OnChanged="app.kind"/>
-                            <Checkbox Name="kind_essential" Text="@kind.filter.essential" Style="Radio" OnChanged="app.kind"/>
-                            <Separator/>
-                            <Label Class="eyebrow" Text="@filter.maintenance" Slot.Padding="2,0,2,0"/>
-                            <!-- the two pictures are set on the images after
-                                 the window is built: they are embedded in the
-                                 binary, like the mark in the header -->
-                            <HBox Spacing="8" Slot.HAlign="Fill">
-                                <Image Name="oldkernel_icon" Width="24" Height="24" Stretch="Fit"/>
-                                <Button Name="old_kernels" Text="@action.old_kernels" Style="Flat" Class="quiet"
-                                        OnClicked="app.kernels.open" Tooltip="@action.old_kernels.tip"
-                                        Slot.Fill="1" Slot.VAlign="Center"/>
-                            </HBox>
-                            <HBox Spacing="8" Slot.HAlign="Fill">
-                                <Image Name="cleanorphan_icon" Width="24" Height="24" Stretch="Fit"/>
-                                <Button Name="clean_orphans" Text="@action.clean_orphans" Style="Flat" Class="quiet"
-                                        OnClicked="app.orphans.open" Tooltip="@action.clean_orphans.tip"
-                                        Slot.Fill="1" Slot.VAlign="Center"/>
-                            </HBox>
-                        </VBox>
-                    </Border>
-                    <Spacer Slot.Fill="1"/>
+                    <!-- The card scrolls as one piece in a short window: every
+                         filter and both maintenance buttons stay reachable.
+                         Solid keeps the thumb in view without a hover. -->
+                    <ScrollBox Name="sidebar_scroll" Material="Solid" Slot.Fill="1">
+                        <Border Class="card" Padding="12">
+                            <VBox Spacing="6">
+                                <Label Class="eyebrow" Text="@filter.sources" Slot.Padding="2,0,2,4"/>
+                                <!-- Six lines: on a distribution that offers
+                                     all of apt, flatpak, snap, appimage and
+                                     programs by hand, every source is seen
+                                     without scrolling the list. -->
+                                <ListView Name="sources" Height="216"/>
+                                <Separator/>
+                                <Label Class="eyebrow" Text="@filter.kind" Slot.Padding="2,0,2,4"/>
+                                <Checkbox Name="kind_any" Text="@kind.filter.any" Style="Radio" Checked="true" OnChanged="app.kind"/>
+                                <Checkbox Name="kind_application" Text="@kind.filter.application" Style="Radio" OnChanged="app.kind"/>
+                                <Checkbox Name="kind_driver" Text="@kind.filter.driver" Style="Radio" OnChanged="app.kind"/>
+                                <Checkbox Name="kind_library" Text="@kind.filter.library" Style="Radio" OnChanged="app.kind"/>
+                                <Checkbox Name="kind_dependency" Text="@kind.filter.dependency" Style="Radio" OnChanged="app.kind"/>
+                                <Checkbox Name="kind_essential" Text="@kind.filter.essential" Style="Radio" OnChanged="app.kind"/>
+                                <Separator/>
+                                <Label Class="eyebrow" Text="@filter.maintenance" Slot.Padding="2,0,2,0"/>
+                                <!-- the two pictures are set on the images after
+                                     the window is built: they are embedded in the
+                                     binary, like the mark in the header -->
+                                <HBox Spacing="8" Slot.HAlign="Fill">
+                                    <Image Name="oldkernel_icon" Width="24" Height="24" Stretch="Fit"/>
+                                    <Button Name="old_kernels" Text="@action.old_kernels" Style="Flat" Class="quiet"
+                                            OnClicked="app.kernels.open" Tooltip="@action.old_kernels.tip"
+                                            Slot.Fill="1" Slot.VAlign="Center"/>
+                                </HBox>
+                                <HBox Spacing="8" Slot.HAlign="Fill">
+                                    <Image Name="cleanorphan_icon" Width="24" Height="24" Stretch="Fit"/>
+                                    <Button Name="clean_orphans" Text="@action.clean_orphans" Style="Flat" Class="quiet"
+                                            OnClicked="app.orphans.open" Tooltip="@action.clean_orphans.tip"
+                                            Slot.Fill="1" Slot.VAlign="Center"/>
+                                </HBox>
+                            </VBox>
+                        </Border>
+                    </ScrollBox>
                 </VBox>
 
                 <!-- the list: one card that fills the column. The actions are

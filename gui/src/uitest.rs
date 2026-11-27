@@ -59,6 +59,7 @@ fn the_window_works_without_a_desktop() {
     a_library_can_be_removed_after_a_warning();
     the_mouse_of_the_user_ticks_the_box_of_the_row();
     the_table_can_be_scrolled_to_reach_the_rows_below();
+    the_sidebar_scrolls_to_the_maintenance_buttons();
     the_buttons_of_the_bar_are_taken_one_by_one();
     the_numbers_of_the_sources_are_the_numbers_of_the_list();
     the_boxes_of_the_question_choose_the_options();
@@ -1073,13 +1074,45 @@ fn the_table_can_be_scrolled_to_reach_the_rows_below() {
         assert!(first.is_some(), "a click on a row did not select a package");
 
         let table = widget_find(window, "table");
-        unsafe { Rtest_scroll(table, 0.0, 400.0) };
+        unsafe { Rtest_scroll(table, 0.0, -400.0) };
         unsafe { Rtest_settle(0.5) };
         click_at(window, x, y);
         let second = crate::state::state().lock().unwrap().selected;
         assert_ne!(
             first, second,
             "scrolling the table did not bring other rows into view"
+        );
+
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// In a short window the filter card is taller than the pane it sits in.
+/// Scrolling the pane must bring the maintenance buttons into view: hiding
+/// them without a scroll thumb was the bug.
+fn the_sidebar_scrolls_to_the_maintenance_buttons() {
+    with_library(|| {
+        let window = build_window();
+        // The bug shows up in a short window: the filter card is taller than
+        // the pane, and its bottom has to be reachable by scrolling.
+        unsafe { Rwindow_set_size(window, 1040, 640) };
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        let scroll = widget_find(window, "sidebar_scroll");
+        let button = widget_find(window, "clean_orphans");
+        assert_ne!(scroll, R_INVALID_ID, "the sidebar does not scroll");
+        assert_ne!(button, R_INVALID_ID, "the maintenance button is missing");
+
+        let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
+        let before = y;
+        unsafe { Rtest_scroll(scroll, 0.0, -600.0) };
+        unsafe { Rtest_settle(0.5) };
+        unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
+        assert!(
+            y < before - 20.0,
+            "the sidebar did not scroll to the bottom ({before} -> {y})"
         );
 
         unsafe { Rwindow_destroy(window) };
