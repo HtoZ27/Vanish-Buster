@@ -117,6 +117,11 @@ can be drawn with OpenGL instead:
 ./target/release/vanish-buster-gui --gl
 ```
 
+The gear button in the header opens the settings popup: it holds the thirty
+languages and the Vulkan/OpenGL choice. The renderer chosen there is remembered
+and applied the next time the window opens; `--gl` and `--vulkan` force one for
+a single run.
+
 The OpenGL renderer uses GLX on X11 and EGL on Wayland. It loads `libGL`,
 `libEGL` and `libX11` when it starts, so no extra development packages are
 needed to build it; on a machine with none of those libraries the flag reports

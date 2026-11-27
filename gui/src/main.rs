@@ -37,6 +37,11 @@ use state::{Job, Pending, Ui};
 /// True when the packages are loaded; used by the test mode.
 static LOADED: AtomicBool = AtomicBool::new(false);
 
+/// The renderer this run was started with. A renderer cannot be changed in a
+/// running Raven library, so the settings popup only remembers the choice
+/// for the next start.
+static USE_GL: AtomicBool = AtomicBool::new(false);
+
 /// The socket that says this is the only window of this user.
 static INSTANCE: OnceLock<instance::Guard> = OnceLock::new();
 
@@ -71,6 +76,8 @@ struct Options {
     /// one. EGL is loaded at run time; on machines without it the flag fails
     /// with a message and the program does not start.
     gl: bool,
+    /// Force Vulkan even when OpenGL was remembered from an earlier run.
+    vulkan: bool,
 }
 
 // The custom renderer is compiled with the interface (see `gui/build.rs`)
@@ -87,6 +94,7 @@ impl Options {
             selftest: false,
             dump_ui: false,
             gl: false,
+            vulkan: false,
         };
         let mut i = 0;
         while i < args.len() {
@@ -100,6 +108,7 @@ impl Options {
                 }
                 "--headless" => options.headless = true,
                 "--gl" => options.gl = true,
+                "--vulkan" => options.vulkan = true,
                 "--dump-ui" => options.dump_ui = true,
                 "--selftest" => {
                     // A real window (on a display, or under Xvfb) so that the
@@ -114,7 +123,8 @@ impl Options {
                          Options:\n  \
                          --lang <code>   one of thirty languages (en, ar, zh-CN, es…)\n  \
                          --headless       run without a window (for the tests)\n  \
-                         --gl             draw with OpenGL (EGL) instead of Vulkan\n  \
+                         --gl             draw with OpenGL (GLX/EGL) instead of Vulkan\n  \
+                         --vulkan         draw with Vulkan, overriding the remembered choice\n  \
                          --selftest       load the packages, print a summary and leave\n  \
                          --dump-ui        print the visible widgets once a second\n  \
                          -h, --help       show this help"
@@ -236,11 +246,19 @@ fn main() -> ExitCode {
     // Start Raven.
     let app_name = cstr("vanish-buster");
     let mut desc: RInitDesc = unsafe { std::mem::zeroed() };
+    let use_gl = if options.gl {
+        true
+    } else if options.vulkan {
+        false
+    } else {
+        saved.backend.as_deref() == Some("gl")
+    };
+    USE_GL.store(use_gl, Ordering::Relaxed);
     desc.backend = if options.headless {
         R_BACKEND_NULL
-    } else if options.gl {
+    } else if use_gl {
         // The backend must be registered before Rinit_ex; it is selected by
-        // name below, and Vulkan stays the default when the flag is absent.
+        // name below, and Vulkan stays the default without a saved choice.
         if unsafe { vanish_gl_register() } == 0 {
             eprintln!("vanish-buster-gui: the OpenGL backend could not be registered");
             return ExitCode::from(1);
@@ -305,7 +323,6 @@ fn main() -> ExitCode {
 
     refresh_columns();
     refresh_title();
-    refresh_language_button();
     refresh_details();
     load_packages();
 
@@ -474,9 +491,10 @@ fn build_app_window() -> Rid {
         status: widget_find(window, "status"),
         counts: widget_find(window, "counts"),
         progress: widget_find(window, "progress"),
-        lang: widget_find(window, "lang"),
         lang_root: widget_find(window, "lang_root"),
         lang_columns: widget_find(window, "lang_columns"),
+        backend_vulkan: widget_find(window, "backend_vulkan"),
+        backend_opengl: widget_find(window, "backend_opengl"),
         theme: widget_find(window, "theme"),
         select_all: widget_find(window, "select_all"),
         sel_count: widget_find(window, "sel_count"),
@@ -762,7 +780,10 @@ fn bind_actions() {
     action_bind("app.orphans.cancel", |_, _| cancel_orphans());
     action_bind("app.kind", |sender, _| toggle_kind(sender));
     action_bind("app.lang", |_, _| open_languages());
+    action_bind("app.settings", |_, _| open_languages());
     action_bind("app.lang.cancel", |_, _| hide_languages());
+    action_bind("app.backend.vulkan", |_, _| choose_backend(false));
+    action_bind("app.backend.opengl", |_, _| choose_backend(true));
     action_bind("app.theme", |_, _| open_theme_menu());
     action_bind("app.quit", |_, _| unsafe { Rquit(0) });
     action_bind("app.select.all", |_, _| toggle_select_all());
@@ -1147,7 +1168,6 @@ unsafe extern "C" fn on_language_changed(
     refresh_table();
     refresh_title();
     refresh_sources();
-    refresh_language_button();
     refresh_details();
     refresh_status();
     refresh_counts();
@@ -3644,6 +3664,7 @@ fn refresh_language_grid() {
     let Some(buttons) = LANG_BUTTONS.get() else {
         return;
     };
+    let ui = state::ui();
     let current = i18n::current_code();
     for (button, language) in buttons.iter().zip(i18n::languages()) {
         let text = cstr(&format!(
@@ -3653,6 +3674,29 @@ fn refresh_language_grid() {
         ));
         unsafe { Rbutton_set_text(*button, text.as_ptr()) };
     }
+    let gl = USE_GL.load(Ordering::Relaxed);
+    for (button, mark) in [
+        (ui.backend_vulkan, if gl { " " } else { "✓" }),
+        (ui.backend_opengl, if gl { "✓" } else { " " }),
+    ] {
+        let text = cstr(&format!(
+            "{}  {}",
+            mark,
+            i18n::get(if button == ui.backend_vulkan {
+                "settings.backend.vulkan"
+            } else {
+                "settings.backend.opengl"
+            })
+        ));
+        unsafe { Rbutton_set_text(button, text.as_ptr()) };
+    }
+}
+
+/// Remember the renderer for the next start and mark it in the popup.
+fn choose_backend(gl: bool) {
+    USE_GL.store(gl, Ordering::Relaxed);
+    settings::set_backend(if gl { "gl" } else { "vulkan" });
+    refresh_language_grid();
 }
 
 /// Close the popup without changing the language.
@@ -3837,21 +3881,6 @@ fn refresh_title() {
     let ui = state::ui();
     let title = cstr(i18n::get("app.title"));
     unsafe { Rwindow_set_title(ui.window, title.as_ptr()) };
-}
-
-/// The button of the language shows the language in use, and opens the list
-/// of all thirty when it is pressed.
-fn refresh_language_button() {
-    let ui = state::ui();
-    let text = i18n::languages()
-        .iter()
-        .find(|language| language.code == i18n::current_code())
-        .map(|language| language.label)
-        .unwrap_or("English");
-    // A button keeps its text itself: `Rlabel_set_text` would leave the old
-    // word in place.
-    let text = cstr(text);
-    unsafe { Rbutton_set_text(ui.lang, text.as_ptr()) };
 }
 
 /// Write the details of the selected package.

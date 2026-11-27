@@ -8,6 +8,9 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ### Added
 
+- A settings button (the gear in the header) that opens the popup with all
+  thirty languages and the choice of display renderer. The old language button
+  is gone; the renderer choice is remembered and applied at the next start.
 - An optional OpenGL renderer for the window, selected with
   `vanish-buster-gui --gl`. It registers a custom Raven backend that uses GLX
   on X11 and EGL on Wayland, loads `libGL`, `libEGL` and `libX11` at run time,

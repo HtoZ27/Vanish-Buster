@@ -58,8 +58,8 @@ pub const WINDOW_XML: &str = r##"
                     <HBox Spacing="2" Slot.VAlign="Center">
                         <Button Name="theme" Text="◐" Style="Flat" Class="quiet"
                                 OnClicked="app.theme" Tooltip="@toolbar.theme.tip" Slot.HAlign="Right"/>
-                        <Button Name="lang" Text="العربية" Style="Flat" Class="quiet"
-                                OnClicked="app.lang" Tooltip="@toolbar.lang.tip" Slot.HAlign="Right"/>
+                        <Button Name="settings" Text="⚙" Style="Flat" Class="quiet"
+                                OnClicked="app.settings" Tooltip="@toolbar.settings.tip" Slot.HAlign="Right"/>
                     </HBox>
                 </HBox>
             </HeaderBar>
@@ -376,8 +376,18 @@ pub const WINDOW_XML: &str = r##"
             <Border Name="lang_dialog" Class="dialog" Width="720" Padding="22"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="12">
-                    <Label Class="title" TextSize="20" Text="@toolbar.lang.tip" Wrap="true"/>
+                    <Label Class="title" TextSize="20" Text="@settings.title" Wrap="true"/>
+                    <Label Class="eyebrow" Text="@toolbar.lang.tip" Slot.Padding="2,0,2,2"/>
                     <HBox Name="lang_columns" Spacing="8"/>
+                    <Separator/>
+                    <Label Class="eyebrow" Text="@settings.display" Slot.Padding="2,0,2,2"/>
+                    <HBox Spacing="8">
+                        <Button Name="backend_vulkan" Text="@settings.backend.vulkan" Style="Flat"
+                                Class="quiet" OnClicked="app.backend.vulkan" Slot.Fill="1"/>
+                        <Button Name="backend_opengl" Text="@settings.backend.opengl" Style="Flat"
+                                Class="quiet" OnClicked="app.backend.opengl" Slot.Fill="1"/>
+                    </HBox>
+                    <Label Class="hint" Text="@settings.restart" Wrap="true"/>
                     <HBox Spacing="8">
                         <Label Slot.Fill="1" Text=""/>
                         <Button Name="lang_close" Text="@confirm.cancel" Style="Flat" Class="quiet"

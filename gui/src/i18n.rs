@@ -108,6 +108,36 @@ pub const STRINGS: &[Entry] = &[
         ar: "تغيير سمة الواجهة",
     },
     Entry {
+        key: "toolbar.settings.tip",
+        en: "Language and display settings",
+        ar: "إعدادات اللغة والعرض",
+    },
+    Entry {
+        key: "settings.title",
+        en: "Settings",
+        ar: "الإعدادات",
+    },
+    Entry {
+        key: "settings.display",
+        en: "Display renderer",
+        ar: "محرك العرض",
+    },
+    Entry {
+        key: "settings.backend.vulkan",
+        en: "Vulkan (default)",
+        ar: "فولكان (الافتراضي)",
+    },
+    Entry {
+        key: "settings.backend.opengl",
+        en: "OpenGL",
+        ar: "أوبن جي إل",
+    },
+    Entry {
+        key: "settings.restart",
+        en: "The renderer is chosen when the window starts; the change takes effect after a restart.",
+        ar: "يُختار محرك العرض عند بدء النافذة؛ ويسري التغيير بعد إعادة التشغيل.",
+    },
+    Entry {
         key: "toolbar.quit",
         en: "Quit",
         ar: "خروج",

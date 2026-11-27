@@ -16,6 +16,9 @@ pub struct Settings {
     pub language: Option<String>,
     /// The key of the look in `theme::LOOKS`.
     pub look: Option<String>,
+    /// The display renderer: `vulkan` or `gl`. It is read when the window
+    /// starts, because a renderer cannot be changed while Raven is running.
+    pub backend: Option<String>,
 }
 
 /// The file of the settings, if the home of the user can be found.
@@ -57,6 +60,7 @@ pub fn load() -> Settings {
         match key.trim() {
             "language" => settings.language = Some(value.to_string()),
             "theme" => settings.look = Some(value.to_string()),
+            "backend" => settings.backend = Some(value.to_string()),
             _ => {}
         }
     }
@@ -78,6 +82,9 @@ pub fn save(settings: &Settings) -> std::io::Result<()> {
     if let Some(look) = &settings.look {
         text.push_str(&format!("theme = {}\n", clean(look)));
     }
+    if let Some(backend) = &settings.backend {
+        text.push_str(&format!("backend = {}\n", clean(backend)));
+    }
     // Write a neighbour and rename it: a window that closes while writing
     // never leaves half a setting behind.
     let temporary = path.with_extension("conf.tmp");
@@ -96,6 +103,13 @@ pub fn set_language(code: &str) {
 pub fn set_look(key: &str) {
     let mut settings = load();
     settings.look = Some(key.to_string());
+    let _ = save(&settings);
+}
+
+/// Remember one display renderer, keeping the other settings.
+pub fn set_backend(backend: &str) {
+    let mut settings = load();
+    settings.backend = Some(if backend == "gl" { "gl" } else { "vulkan" }.to_string());
     let _ = save(&settings);
 }
 
@@ -128,6 +142,7 @@ mod tests {
             Settings {
                 language: None,
                 look: None,
+                backend: None,
             }
         );
     }

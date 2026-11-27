@@ -353,9 +353,11 @@ pub struct Ui {
     pub status: Rid,
     pub counts: Rid,
     pub progress: Rid,
-    pub lang: Rid,
     pub lang_root: Rid,
     pub lang_columns: Rid,
+    /// The two renderers in the settings popup.
+    pub backend_vulkan: Rid,
+    pub backend_opengl: Rid,
     pub theme: Rid,
     pub select_all: Rid,
     pub sel_count: Rid,
