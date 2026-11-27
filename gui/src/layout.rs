@@ -114,7 +114,12 @@ pub const WINDOW_XML: &str = r##"
                 <VBox Spacing="8" Slot.Fill="3.5" Slot.Padding="0,10,10,10">
                     <Border Class="card" Slot.Fill="1">
                         <Overlay Name="table_layer">
-                            <Table Name="table" ShowHeader="true" Striped="true" GridLines="false" Slot.Fill="1">
+                            <!-- Solid keeps the scroll thumb in view. The glass
+                                 scrollbar only appears while the pointer moves
+                                 over the list, and thousands of rows need a
+                                 handle that can be dragged at any time. -->
+                            <Table Name="table" Material="Solid" ShowHeader="true" Striped="true"
+                                   GridLines="false" Slot.Fill="1">
                                 <Column Header="" Width="38" Fill="0" Sortable="false"/>
                                 <Column Header="Name" Width="200" Fill="4" Sortable="true"/>
                                 <Column Header="Version" Width="156" Fill="1" Sortable="true"/>

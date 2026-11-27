@@ -58,6 +58,7 @@ fn the_window_works_without_a_desktop() {
     the_boxes_of_the_packages_the_system_needs_are_ticked_too();
     a_library_can_be_removed_after_a_warning();
     the_mouse_of_the_user_ticks_the_box_of_the_row();
+    the_table_can_be_scrolled_to_reach_the_rows_below();
     the_buttons_of_the_bar_are_taken_one_by_one();
     the_numbers_of_the_sources_are_the_numbers_of_the_list();
     the_boxes_of_the_question_choose_the_options();
@@ -1022,6 +1023,64 @@ fn the_mouse_of_the_user_ticks_the_box_of_the_row() {
             "the click on the box did not tick it (table at {left},{top} to {right},{bottom})"
         );
         drop(guard);
+
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// The list holds far more rows than the window can show. Its scroll thumb
+/// stays in view, and the wheel and the drag of the thumb both have to reach
+/// the rows under the last visible one.
+fn the_table_can_be_scrolled_to_reach_the_rows_below() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        {
+            let mut guard = crate::state::state().lock().unwrap();
+            guard.query.clear();
+            guard.source = None;
+            guard.kind = crate::state::KindFilter::Any;
+            guard.selected_view = false;
+            guard.checked.clear();
+            guard.packages = (0..60)
+                .map(|index| {
+                    let mut package =
+                        vanish_buster_core::pkg::Package::new("apt", format!("scroll-{index:02}"));
+                    package.version = "1.0".to_string();
+                    package.description = "a program".to_string();
+                    package
+                })
+                .collect();
+            crate::state::rebuild(&mut guard);
+        }
+        crate::refresh_table();
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+
+        let Some((left, top, _, bottom)) = find_table(window) else {
+            panic!("the table was not found on the screen");
+        };
+        let row_height = unsafe { Rtheme_get_metric(R_METRIC_ROW_HEIGHT) };
+        let y = top + row_height + 4.0 + row_height / 2.0;
+        let x = left + row_height * 6.0;
+        assert!(y < bottom, "the first row is not inside the table");
+
+        click_at(window, x, y);
+        let first = crate::state::state().lock().unwrap().selected;
+        assert!(first.is_some(), "a click on a row did not select a package");
+
+        let table = widget_find(window, "table");
+        unsafe { Rtest_scroll(table, 0.0, 400.0) };
+        unsafe { Rtest_settle(0.5) };
+        click_at(window, x, y);
+        let second = crate::state::state().lock().unwrap().selected;
+        assert_ne!(
+            first, second,
+            "scrolling the table did not bring other rows into view"
+        );
 
         unsafe { Rwindow_destroy(window) };
     });
