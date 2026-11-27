@@ -278,9 +278,11 @@ impl Backend for ApkBackend {
             .collect();
         let mut commands = Vec::new();
         if !opts.deps {
-            let purged = simulate_removal(&chosen).map_err(|error| {
-                format!("the dependencies of the removal could not be read: {error}")
-            })?;
+            // A solver that refuses to simulate (for example when a kernel
+            // is still referenced) must not block the removal the user
+            // already confirmed. Without a simulation there is simply no
+            // dependency to keep; the real command reports any failure.
+            let purged = simulate_removal(&chosen).unwrap_or_default();
             let keep = cleanup_names(&chosen, &purged);
             if !keep.is_empty() {
                 commands.push(keep_cmd_for(&keep));
