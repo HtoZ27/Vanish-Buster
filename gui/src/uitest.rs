@@ -61,6 +61,7 @@ fn the_window_works_without_a_desktop() {
     the_table_can_be_scrolled_to_reach_the_rows_below();
     the_sidebar_scrolls_to_the_maintenance_buttons();
     the_buttons_of_the_bar_are_taken_one_by_one();
+    the_buttons_of_the_bar_keep_their_colors();
     the_numbers_of_the_sources_are_the_numbers_of_the_list();
     the_boxes_of_the_question_choose_the_options();
     the_question_names_every_package_it_will_remove();
@@ -1145,6 +1146,41 @@ fn the_buttons_of_the_bar_are_taken_one_by_one() {
         unsafe { Raction_fire(cstr("app.source.all").as_ptr(), R_INVALID_ID) };
         assert_eq!(heard.lock().unwrap().len(), 1, "the action was not heard");
 
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// The marks of the look and of the settings keep colors of their own.
+///
+/// A color on a button is not enough: the glyph is drawn by the label inside
+/// it, and a label left to the theme follows the light or the dark of it.
+fn the_buttons_of_the_bar_keep_their_colors() {
+    with_library(|| {
+        let window = build_window();
+        for (name, expected) in [
+            ("theme", crate::THEME_BUTTON_COLOR),
+            ("settings", crate::SETTINGS_BUTTON_COLOR),
+        ] {
+            let button = widget_find(window, name);
+            assert_ne!(button, R_INVALID_ID, "the button {name} is not in the bar");
+            crate::color_header_button(button, expected);
+            let child = unsafe { Rwidget_get_child(button, 0) };
+            assert_ne!(child, R_INVALID_ID, "the button {name} has no mark");
+            let (mut r, mut g, mut b, mut a) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            unsafe { Rwidget_get_color(child, R_COLOR_TEXT, &mut r, &mut g, &mut b, &mut a) };
+            for (got, want) in [(r, expected[0]), (g, expected[1]), (b, expected[2])] {
+                assert!(
+                    (got - want).abs() < 0.01,
+                    "the mark of {name} lost its color"
+                );
+            }
+            assert_eq!(a, 1.0, "the mark of {name} is not fully opaque");
+        }
+        assert_ne!(
+            crate::THEME_BUTTON_COLOR,
+            crate::SETTINGS_BUTTON_COLOR,
+            "the two marks must not be told by the same color"
+        );
         unsafe { Rwindow_destroy(window) };
     });
 }

@@ -359,6 +359,7 @@ pub struct Ui {
     pub backend_vulkan: Rid,
     pub backend_opengl: Rid,
     pub theme: Rid,
+    pub settings: Rid,
     pub select_all: Rid,
     pub sel_count: Rid,
     pub table_note: Rid,

@@ -20,6 +20,9 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ### Changed
 
+- The theme and settings marks in the header carry fixed violet and amber
+  colors. They keep those colors under every look, including the light and
+  high-contrast ones, so the two buttons are found at a glance.
 - The program opens on the violet wallpaper theme instead of the dark glass.
   The theme menu still lists every look, and a saved choice still wins.
 

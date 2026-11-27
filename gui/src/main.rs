@@ -391,6 +391,38 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// The two buttons of the header that must be found at a glance: violet for
+/// the look of the window, amber for the settings. Both stay legible when a
+/// theme changes the ordinary text from light to dark.
+pub(crate) const THEME_BUTTON_COLOR: [f32; 3] = [0.659, 0.333, 0.969]; // #A855F7
+pub(crate) const SETTINGS_BUTTON_COLOR: [f32; 3] = [0.961, 0.620, 0.043]; // #F59E0B
+
+/// Color one button and the label that draws its mark.
+///
+/// A button of Raven paints its text in a child; setting only the button
+/// leaves that child in the color of the theme. Both must carry the color so
+/// the mark keeps it under every look.
+pub(crate) fn color_header_button(widget: Rid, color: [f32; 3]) {
+    unsafe { Rwidget_set_color(widget, R_COLOR_TEXT, color[0], color[1], color[2], 1.0) };
+    let count = unsafe { Rwidget_get_child_count(widget) };
+    for i in 0..count {
+        let child = unsafe { Rwidget_get_child(widget, i) };
+        unsafe { Rwidget_set_color(child, R_COLOR_TEXT, color[0], color[1], color[2], 1.0) };
+    }
+}
+
+/// Give the buttons of the header their own colors.
+///
+/// A theme paints ordinary text light or dark; these two marks answer for
+/// different things and must not change their colors with it. A color set on
+/// the widget wins over the colors of every look and stays put when the
+/// person changes the theme.
+fn apply_header_colors() {
+    let ui = state::ui();
+    color_header_button(ui.theme, THEME_BUTTON_COLOR);
+    color_header_button(ui.settings, SETTINGS_BUTTON_COLOR);
+}
+
 /// Put the two pictures of Maintenance on the buttons of the side bar.
 ///
 /// The backgrounds of the supplied pictures are cut away before they are
@@ -501,6 +533,7 @@ fn build_app_window() -> Rid {
         backend_vulkan: widget_find(window, "backend_vulkan"),
         backend_opengl: widget_find(window, "backend_opengl"),
         theme: widget_find(window, "theme"),
+        settings: widget_find(window, "settings"),
         select_all: widget_find(window, "select_all"),
         sel_count: widget_find(window, "sel_count"),
         table_note: widget_find(window, "table_note"),
@@ -580,6 +613,7 @@ fn build_app_window() -> Rid {
     };
     state::set_ui(ui);
     apply_maintenance_icons();
+    apply_header_colors();
 
     // The mark of the question warns of a removal: it is red.
     let badge = cstr("danger-badge");
