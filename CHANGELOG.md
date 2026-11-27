@@ -18,6 +18,11 @@ All notable changes to VanishBuster are recorded here. The format follows
 - A test that scrolls a short sidebar to its maintenance buttons, and a test
   that scrolls the package table to the rows below the visible ones.
 
+### Changed
+
+- The program opens on the violet wallpaper theme instead of the dark glass.
+  The theme menu still lists every look, and a saved choice still wins.
+
 ### Fixed
 
 - The OpenGL window is now created opaque instead of with a transparent

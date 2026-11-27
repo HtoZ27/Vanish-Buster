@@ -268,10 +268,21 @@ pub fn entry_for_key(key: &str) -> Option<&'static LookEntry> {
     LOOKS.iter().find(|entry| entry.key == key)
 }
 
+/// The theme the program opens on when the settings name none: the violet
+/// wallpaper, the glass of Raven under a field of violet light. The glass
+/// has something to frost on every renderer, and the violet is the face of
+/// the program.
+pub const DEFAULT_KEY: &str = "theme.wallpaper.violet";
+
+/// The entry of the default theme.
+pub fn default_entry() -> &'static LookEntry {
+    entry_for_key(DEFAULT_KEY).expect("the default theme is in the list")
+}
+
 /// The key of the theme in use. The menu checks its own entry by this key:
 /// the three wallpapers share one look, so the look alone cannot tell them
 /// apart.
-static CURRENT_KEY: Mutex<&'static str> = Mutex::new("theme.raven.glass.dark");
+static CURRENT_KEY: Mutex<&'static str> = Mutex::new(DEFAULT_KEY);
 
 /// The key of the theme that is on the window now.
 pub fn current_key() -> &'static str {
@@ -596,10 +607,11 @@ const COMMON: &str = r##"
 ///
 /// It is done before the window is built, so that every widget takes the
 /// colors of the theme instead of the ones of the look of Raven. The
-/// program opens on the glass of Raven, dark: the window is seen through,
-/// and every floating surface frosts the desktop behind it.
+/// program opens on the violet wallpaper: the glass of Raven under a field
+/// of violet light, so every floating surface frosts a field of its own.
 pub fn apply() {
-    load(R_LOOK_RAVEN_GLASS_DARK, &ThemeVariant::Default, None);
+    let entry = default_entry();
+    load(entry.look, &entry.variant, None);
 }
 
 /// Lay our theme over the look that is named, and let the window take it.
@@ -770,6 +782,15 @@ mod tests {
     fn a_color_of_the_library_is_the_text_of_a_theme() {
         assert_eq!(color_hex(0.0, 1.0, 0.5, 1.0), "#00FF80FF");
         assert_eq!(color_hex(0.2, 0.4, 0.6, 0.0), "#33669900");
+    }
+
+    #[test]
+    fn the_main_theme_is_the_violet_wallpaper() {
+        let entry = default_entry();
+        assert_eq!(entry.key, DEFAULT_KEY);
+        assert_eq!(entry.key, "theme.wallpaper.violet");
+        assert!(matches!(entry.variant, ThemeVariant::Violet));
+        assert_eq!(entry.look, R_LOOK_RAVEN_GLASS_DARK);
     }
 
     /// The three wallpapers are named apart: the menu cannot tell them by
