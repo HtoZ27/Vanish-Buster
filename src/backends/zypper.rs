@@ -39,9 +39,23 @@ fn remove_cmds_for(packages: &[Package], opts: RemoveOpts) -> Vec<Cmd> {
 fn force_remove_cmds(packages: &[Package]) -> Vec<Cmd> {
     let mut args = vec!["-e".to_string(), "--nodeps".to_string(), "--".to_string()];
     for package in packages {
-        args.push(package.removal_spec().to_string());
+        args.push(rpm_removal_spec(package));
     }
     vec![Cmd::new("rpm", &args, true)]
+}
+
+/// zypper selects a version by capability (`name.arch=edition`), but the
+/// force removal runs through `rpm -e`, which needs a NEVRA. Translate only
+/// that case; an ordinary name or `name.arch` is already accepted by rpm.
+fn rpm_removal_spec(package: &Package) -> String {
+    let spec = package.removal_spec();
+    let Some((base, edition)) = spec.split_once('=') else {
+        return spec.to_string();
+    };
+    let Some((name, arch)) = base.split_once('.') else {
+        return spec.to_string();
+    };
+    format!("{name}-{edition}.{arch}")
 }
 
 #[derive(Clone, Debug, Default)]
@@ -570,6 +584,19 @@ The following 2 packages are going to be REMOVED:
             "kernel-default"
         ));
         assert!(!token_is_package("kernel-core-6.4.0-1.1.x86_64", "kernel"));
+    }
+
+    #[test]
+    fn a_zypper_capability_becomes_an_rpm_nevra() {
+        let mut package = Package::new("zypper", "kernel-default");
+        package.version = "6.12.0-160100.8.1".to_string();
+        package.native_id = "kernel-default.x86_64=6.12.0-160100.8.1".to_string();
+        assert_eq!(
+            rpm_removal_spec(&package),
+            "kernel-default-6.12.0-160100.8.1.x86_64"
+        );
+        let plain = Package::new("zypper", "toilet");
+        assert_eq!(rpm_removal_spec(&plain), "toilet");
     }
 
     #[test]
