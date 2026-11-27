@@ -108,8 +108,9 @@ pub const WINDOW_XML: &str = r##"
                     <Spacer Slot.Fill="1"/>
                 </VBox>
 
-                <!-- the list: a card for the table, and under it, apart
-                     from it, a card for its actions -->
+                <!-- the list: one card that fills the column. The actions are
+                     in the bar under the splitter, so the bottom of this card
+                     ends at the same line as the other panels. -->
                 <VBox Spacing="8" Slot.Fill="3.5" Slot.Padding="0,10,10,10">
                     <Border Class="card" Slot.Fill="1">
                         <Overlay Name="table_layer">
@@ -126,29 +127,6 @@ pub const WINDOW_XML: &str = r##"
                             <Label Name="table_note" Class="empty" Text="" Wrap="true" Width="420"
                                    Slot.HAlign="Center" Slot.VAlign="Center"/>
                         </Overlay>
-                    </Border>
-                    <Border Class="card" Padding="10,8,12,8">
-                        <HBox Spacing="10">
-                            <Button Name="select_all" Text="@action.select_all" Style="Flat" Class="quiet"
-                                    OnClicked="app.select.all"/>
-                            <!-- The ticked packages are a view of their own,
-                                 not a kind of package. The switch opens it
-                                 and then becomes the way back to all
-                                 packages, so the state of the table is
-                                 always one press away. -->
-                            <Button Name="selected_view" Text="@filter.selected" Style="Flat" Class="quiet"
-                                    OnClicked="app.selected.view" Slot.VAlign="Center"
-                                    Tooltip="@filter.selected.tip"/>
-                            <Label Name="view_note" Class="hint" Text="@filter.paused" Slot.VAlign="Center"
-                                   Visibility="Collapsed"/>
-                            <Label Name="sel_count" Class="count" Text="" Slot.VAlign="Center"/>
-                            <Spacer Slot.Fill="1"/>
-                            <Button Name="clear_checked" Text="@action.clear" Style="Flat" Class="quiet"
-                                    OnClicked="app.clear.checked" Visibility="Collapsed"/>
-                            <ProgressBar Name="progress" Width="180" Value="0" Visibility="Collapsed"/>
-                            <Button Name="remove" Text="@action.remove" Style="Primary" Class="danger"
-                                    OnClicked="app.remove" Slot.Padding="18,8,18,8"/>
-                        </HBox>
                     </Border>
                 </VBox>
 
@@ -230,6 +208,33 @@ pub const WINDOW_XML: &str = r##"
                     </VBox>
                 </ScrollBox>
             </Splitter>
+
+            <!-- the actions of the list. They are a bar of their own under the
+                 three panels; the table can then reach the bottom of its
+                 column without leaving a gap under it -->
+            <Border Class="card" Padding="10,8,12,8" Slot.Padding="12,8,12,0">
+                <HBox Spacing="10">
+                    <Button Name="select_all" Text="@action.select_all" Style="Flat" Class="quiet"
+                            OnClicked="app.select.all"/>
+                    <!-- The ticked packages are a view of their own,
+                         not a kind of package. The switch opens it
+                         and then becomes the way back to all
+                         packages, so the state of the table is
+                         always one press away. -->
+                    <Button Name="selected_view" Text="@filter.selected" Style="Flat" Class="quiet"
+                            OnClicked="app.selected.view" Slot.VAlign="Center"
+                            Tooltip="@filter.selected.tip"/>
+                    <Label Name="view_note" Class="hint" Text="@filter.paused" Slot.VAlign="Center"
+                           Visibility="Collapsed"/>
+                    <Label Name="sel_count" Class="count" Text="" Slot.VAlign="Center"/>
+                    <Spacer Slot.Fill="1"/>
+                    <Button Name="clear_checked" Text="@action.clear" Style="Flat" Class="quiet"
+                            OnClicked="app.clear.checked" Visibility="Collapsed"/>
+                    <ProgressBar Name="progress" Width="180" Value="0" Visibility="Collapsed"/>
+                    <Button Name="remove" Text="@action.remove" Style="Primary" Class="danger"
+                            OnClicked="app.remove" Slot.Padding="18,8,18,8"/>
+                </HBox>
+            </Border>
 
             <Separator/>
             <!-- no surface of its own: the bar of the status sits on the window -->
