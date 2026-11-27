@@ -567,7 +567,22 @@ fn running_kernel(packages: &[Package]) -> Option<KernelId> {
     if fuzzy.len() == 1 {
         return fuzzy.pop();
     }
-    None
+    // A live image can boot a kernel that no installed package owns. The
+    // release still tells us which kernel is running; protecting every
+    // installed kernel in that case would make the dialog useless.
+    let kind = ids.first().map(|id| id.kind).unwrap_or(KernelKind::Apk);
+    kernel_id_from_release(kind, &release)
+}
+
+/// The identity written in a kernel release, for the kind of packages on
+/// this machine. Used when the booted kernel is not owned by a package.
+fn kernel_id_from_release(kind: KernelKind, release: &str) -> Option<KernelId> {
+    let parsed = id_from_versioned(release)?;
+    Some(KernelId {
+        kind,
+        version: parsed.version,
+        flavor: parsed.flavor,
+    })
 }
 
 /// The kernels that the machine cannot lose: the one it is running.
@@ -914,6 +929,20 @@ mod tests {
         let mut package = package(name);
         package.size_kb = size_kb;
         package
+    }
+
+    #[test]
+    fn a_live_image_kernel_still_leaves_other_kernels_offered() {
+        // The booted release need not belong to an installed package.
+        let running = kernel_id_from_release(KernelKind::Apk, "6.18.60-0-lts").unwrap();
+        assert_eq!(running.version, "6.18.60-0");
+        assert_eq!(running.flavor, "lts");
+
+        let mut installed = Package::new("apk", "linux-virt");
+        installed.version = "6.18.65-r0".to_string();
+        let groups = groups_for(&[installed], &running);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].flavor, "linux-virt");
     }
 
     #[test]
