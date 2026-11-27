@@ -60,9 +60,10 @@ use std::os::raw::c_char;
 use std::sync::Mutex;
 
 use raven::{
-    cstr, text, RLook, Rid, Rlook_get, Rlook_set, Rtheme_get_color, Rtheme_load_from_memory,
-    Rtheme_use, Rwindow_set_backdrop, Rwindow_set_clear_color, R_BACKDROP_BLUR, R_BACKDROP_NONE,
-    R_COLOR_POPUP, R_COLOR_WINDOW, R_LOOK_NATIVE_DARK, R_LOOK_NATIVE_LIGHT, R_LOOK_RAVEN_DARK,
+    cstr, text, RLook, Rid, Rlook_get, Rlook_set, Rtheme_get_color, Rtheme_get_wallpaper,
+    Rtheme_load_from_memory, Rtheme_use, Rwindow_set_backdrop, Rwindow_set_background,
+    Rwindow_set_clear_color, R_BACKDROP_BLUR, R_BACKDROP_NONE, R_COLOR_POPUP, R_COLOR_WINDOW,
+    R_INVALID_ID, R_LOOK_NATIVE_DARK, R_LOOK_NATIVE_LIGHT, R_LOOK_RAVEN_DARK,
     R_LOOK_RAVEN_GLASS_DARK, R_LOOK_RAVEN_GLASS_LIGHT, R_LOOK_RAVEN_HIGH_CONTRAST_DARK,
     R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT, R_LOOK_RAVEN_LIGHT,
 };
@@ -640,11 +641,18 @@ fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
             // parts (the bar, the status) readable over any wallpaper.
             Rwindow_set_backdrop(window, R_BACKDROP_BLUR);
             Rwindow_set_clear_color(window, r, g, b, 0.62);
-        } else {
-            // A solid look keeps its window painted with its own color. The
-            // OpenGL window is opaque even under a glass look: it cannot read
-            // the desktop, so its glass frosts the content of the program.
+        } else if look_is_glass(look) {
+            // The OpenGL window is opaque: it cannot read the desktop. It
+            // paints the wallpaper of the theme inside the window instead,
+            // so the glass cards still frost a field of light. The window
+            // stays opaque and the desktop is never involved.
             Rwindow_set_backdrop(window, R_BACKDROP_NONE);
+            Rwindow_set_background(window, Rtheme_get_wallpaper());
+            Rwindow_set_clear_color(window, r, g, b, 1.0);
+        } else {
+            // A solid look keeps its window painted with its own color.
+            Rwindow_set_backdrop(window, R_BACKDROP_NONE);
+            Rwindow_set_background(window, R_INVALID_ID);
             Rwindow_set_clear_color(window, r, g, b, if gl { 1.0 } else { a.max(0.15) });
         }
     }
