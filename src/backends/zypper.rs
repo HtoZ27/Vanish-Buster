@@ -47,6 +47,7 @@ fn force_remove_cmds(packages: &[Package]) -> Vec<Cmd> {
 #[derive(Clone, Debug, Default)]
 struct ZypperPlan {
     affected: Vec<String>,
+    cleanup: Vec<String>,
     complete: bool,
 }
 
@@ -79,14 +80,23 @@ impl Backend for ZypperBackend {
         remove_cmds_for(std::slice::from_ref(pkg), opts)
     }
 
-    fn removal_cmds(&self, packages: &[Package], _opts: RemoveOpts) -> Result<Vec<Cmd>, String> {
+    fn removal_cmds(&self, packages: &[Package], opts: RemoveOpts) -> Result<Vec<Cmd>, String> {
         if packages.is_empty() {
             return Err("no package to remove".to_string());
         }
         // zypper removes the chosen packages and every package that needs
         // them. A dependent is a program the user did not choose: the
-        // removal is refused instead of letting zypper take it.
-        Ok(force_remove_cmds(packages))
+        // removal takes the chosen names with rpm's dependency checks off,
+        // so the dependent stays installed with a warning.
+        let mut cmds = force_remove_cmds(packages);
+        if opts.deps {
+            if let Ok(plan) = plan_removal(packages, opts) {
+                if !plan.cleanup.is_empty() {
+                    cmds.extend(self.cleanup_cmds_for(&plan.cleanup));
+                }
+            }
+        }
+        Ok(cmds)
     }
 
     fn removal_preview(
@@ -95,13 +105,21 @@ impl Backend for ZypperBackend {
         opts: RemoveOpts,
     ) -> Result<RemovalPreview, String> {
         let plan = plan_removal(packages, opts)?;
-        let commands = force_remove_cmds(packages)
+        let plain = plan_removal(
+            packages,
+            RemoveOpts {
+                deps: false,
+                ..opts
+            },
+        )?;
+        let commands = self
+            .removal_cmds(packages, opts)?
             .iter()
             .map(|command| command.display_full())
             .collect();
         let requested = requested_names(packages);
         let reason = requested.first().cloned().unwrap_or_default();
-        let kept_broken: Vec<String> = plan
+        let kept_broken: Vec<String> = plain
             .affected
             .iter()
             .filter(|name| !requested.iter().any(|wanted| wanted == *name))
@@ -112,7 +130,7 @@ impl Backend for ZypperBackend {
             affected: Vec::new(),
             dependents: Vec::new(),
             kept_broken,
-            cleanup: Vec::new(),
+            cleanup: plan.cleanup,
             paths: Vec::new(),
             complete: plan.complete,
         })
@@ -278,6 +296,7 @@ fn plan_removal(packages: &[Package], opts: RemoveOpts) -> Result<ZypperPlan, St
     if packages.is_empty() {
         return Ok(ZypperPlan {
             affected: Vec::new(),
+            cleanup: Vec::new(),
             complete: true,
         });
     }
@@ -300,7 +319,7 @@ fn plan_removal(packages: &[Package], opts: RemoveOpts) -> Result<ZypperPlan, St
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
 
     match capture_timeout_env("zypper", &refs, Duration::from_secs(60), &[("LC_ALL", "C")]) {
-        Ok(out) => Ok(parse_zypper_plan(&out, &requested)),
+        Ok(out) => Ok(parse_zypper_plan(&out, &requested, opts.deps)),
         Err(error) => {
             let lower = error.to_ascii_lowercase();
             if lower.contains("not found")
@@ -315,6 +334,7 @@ fn plan_removal(packages: &[Package], opts: RemoveOpts) -> Result<ZypperPlan, St
                 // the preview is not complete instead of being lied to.
                 Ok(ZypperPlan {
                     affected: requested,
+                    cleanup: Vec::new(),
                     complete: false,
                 })
             }
@@ -337,7 +357,7 @@ fn requested_names(packages: &[Package]) -> Vec<String> {
 /// zypper prints one package per line, usually as a full NEVRA. A selected
 /// package is mapped back to its plain name so that the confirmation does not
 /// name the same program twice; the other rows stay as zypper wrote them.
-fn parse_zypper_plan(out: &str, requested: &[String]) -> ZypperPlan {
+fn parse_zypper_plan(out: &str, requested: &[String], deps: bool) -> ZypperPlan {
     let mut affected = Vec::new();
     let mut in_section = false;
     let mut saw_section = false;
@@ -364,19 +384,18 @@ fn parse_zypper_plan(out: &str, requested: &[String]) -> ZypperPlan {
         if !in_section {
             continue;
         }
-        let Some(token) = text.split_whitespace().next() else {
-            continue;
-        };
-        if token.starts_with('-') || token.starts_with('(') {
-            continue;
-        }
-        let name = requested
-            .iter()
-            .find(|name| token_is_package(token, name))
-            .cloned()
-            .unwrap_or_else(|| token.to_string());
-        if !affected.contains(&name) {
-            affected.push(name);
+        for token in text.split_whitespace() {
+            if token.starts_with('-') || token.starts_with('(') {
+                continue;
+            }
+            let name = requested
+                .iter()
+                .find(|name| token_is_package(token, name))
+                .cloned()
+                .unwrap_or_else(|| token.to_string());
+            if !affected.contains(&name) {
+                affected.push(name);
+            }
         }
     }
 
@@ -386,10 +405,28 @@ fn parse_zypper_plan(out: &str, requested: &[String]) -> ZypperPlan {
         }
     }
 
+    // zypper shows the requested package, the dependents it would take and
+    // the unused dependencies in the same block. Only the latter are safe to
+    // remove with `--clean-deps`; the dependents stay installed with a
+    // warning. With `--no-clean-deps` there is nothing to clean up.
+    let cleanup = if deps {
+        affected
+            .iter()
+            .filter(|name| !requested.iter().any(|wanted| wanted == *name))
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    };
+
     let complete = saw_section
         || out.to_ascii_lowercase().contains("nothing to do")
         || out.to_ascii_lowercase().contains("no packages");
-    ZypperPlan { affected, complete }
+    ZypperPlan {
+        affected,
+        cleanup,
+        complete,
+    }
 }
 
 /// True when a NEVRA token belongs to a package name.
@@ -500,7 +537,7 @@ The following 2 packages are going to be REMOVED:
 
 2 packages to remove.
 ";
-        let plan = parse_zypper_plan(out, &["cowsay".to_string()]);
+        let plan = parse_zypper_plan(out, &["cowsay".to_string()], false);
         assert!(plan.complete);
         assert_eq!(
             plan.affected,
@@ -509,6 +546,21 @@ The following 2 packages are going to be REMOVED:
                 "perl-File-Find-1.44-1.1.noarch".to_string()
             ]
         );
+    }
+
+    #[test]
+    fn every_name_on_a_zypper_row_is_read_as_a_cleanup_package() {
+        // openSUSE prints several unused dependencies on one indented row.
+        let out = "\
+The following 2 packages are going to be REMOVED:
+  libcaca0 toilet
+
+2 packages to remove.
+";
+        let plan = parse_zypper_plan(out, &["toilet".to_string()], true);
+        assert!(plan.complete);
+        assert_eq!(plan.affected, vec!["libcaca0", "toilet"]);
+        assert_eq!(plan.cleanup, vec!["libcaca0"]);
     }
 
     #[test]
