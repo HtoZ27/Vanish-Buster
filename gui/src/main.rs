@@ -306,11 +306,19 @@ fn main() -> ExitCode {
     // the look is laid once over it, with its color of the window. The
     // program opens on the look of the last run, or on the dark glass of
     // Raven, the look of the program.
-    let opening = saved
+    let mut opening = saved
         .look
         .as_deref()
         .and_then(theme::entry_for_key)
         .unwrap_or(&theme::LOOKS[2]);
+    if use_gl && opening.key.starts_with("theme.system.") {
+        // The native looks are drawn by the platform with its own translucent
+        // surfaces. The OpenGL renderer cannot present those correctly: the
+        // window ends up see-through and the words wash out. Keep the same
+        // dark card look as the default, which is fully opaque in both
+        // renderers, until the platform look can be reproduced exactly.
+        opening = &theme::LOOKS[2];
+    }
     theme::use_theme(opening, state::ui().window);
     start_stats_sampler(state::ui().window);
 
