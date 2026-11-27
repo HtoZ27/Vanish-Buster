@@ -64,6 +64,9 @@ struct Options {
     lang: Option<String>,
     headless: bool,
     selftest: bool,
+    /// Print the visible widgets and where they are, once a second, for the
+    /// tests of the window on a machine without a person in front of it.
+    dump_ui: bool,
 }
 
 impl Options {
@@ -72,6 +75,7 @@ impl Options {
             lang: None,
             headless: false,
             selftest: false,
+            dump_ui: false,
         };
         let mut i = 0;
         while i < args.len() {
@@ -84,6 +88,7 @@ impl Options {
                     options.lang = Some(value.clone());
                 }
                 "--headless" => options.headless = true,
+                "--dump-ui" => options.dump_ui = true,
                 "--selftest" => {
                     // A real window (on a display, or under Xvfb) so that the
                     // layout is done: it loads the packages, prints what it
@@ -98,6 +103,7 @@ impl Options {
                          --lang <code>   one of thirty languages (en, ar, zh-CN, es…)\n  \
                          --headless       run without a window (for the tests)\n  \
                          --selftest       load the packages, print a summary and leave\n  \
+                         --dump-ui        print the visible widgets once a second\n  \
                          -h, --help       show this help"
                     );
                     std::process::exit(0);
@@ -288,6 +294,7 @@ fn main() -> ExitCode {
     watch_exit();
 
     // The loop of the window.
+    let mut last_dump = Instant::now();
     loop {
         // While work is in progress the window wakes a few times a second,
         // even if the wake-up of a worker was lost: the answer of a package
@@ -296,6 +303,8 @@ fn main() -> ExitCode {
         // idle window costs nothing.
         let timeout = if options.selftest {
             0.05
+        } else if options.dump_ui {
+            0.25
         } else {
             let busy = state::state().lock().unwrap().job != Job::Idle;
             if busy {
@@ -310,6 +319,13 @@ fn main() -> ExitCode {
             // let go of it.
             begin_close();
             break;
+        }
+        if options.dump_ui
+            && LOADED.load(Ordering::Relaxed)
+            && last_dump.elapsed() >= Duration::from_secs(1)
+        {
+            dump_ui();
+            last_dump = Instant::now();
         }
         if !options.selftest {
             continue;
@@ -533,6 +549,61 @@ fn build_app_window() -> Rid {
     let action = cstr("app.theme");
     unsafe { Rwindow_register_shortcut(ui.window, R_KEY_T, R_MOD_CTRL as u32, action.as_ptr()) };
     window
+}
+
+/// Print the visible widgets of the window and where they are.
+///
+/// The test of the window on a machine without a person in front of it needs
+/// to know what to click and what the program wrote. The names and the texts
+/// are the same ones the accessibility layer gives, so a line here is what a
+/// screen reader would say.
+fn dump_ui() {
+    let ui = state::ui();
+    println!("ui --- frame ---");
+    for (label, root) in [
+        ("main", ui.main),
+        ("kernels", ui.kernels_root),
+        ("orphans", ui.orphans_root),
+        ("confirm", ui.confirm_root),
+        ("languages", ui.lang_root),
+    ] {
+        if root == R_INVALID_ID {
+            continue;
+        }
+        println!("ui root {label}");
+        dump_widget(root, 1);
+    }
+}
+
+fn dump_widget(widget: Rid, depth: usize) {
+    if widget == R_INVALID_ID {
+        return;
+    }
+    let name = unsafe { text(Rwidget_get_name(widget)) };
+    let label = unsafe { text(Rtest_get_text(widget)) };
+    if !name.is_empty() || !label.is_empty() {
+        let (mut x, mut y, mut width, mut height) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        unsafe { Rwidget_get_rect(widget, &mut x, &mut y, &mut width, &mut height) };
+        let shown = unsafe { Rtest_is_shown(widget) } != 0;
+        let action = unsafe { text(Rwidget_get_action(widget)) };
+        println!(
+            "ui {}{} shown={} rect={:.0},{:.0},{:.0},{:.0} text={:?} action={}",
+            "  ".repeat(depth),
+            if name.is_empty() { "(unnamed)" } else { &name },
+            shown,
+            x,
+            y,
+            width,
+            height,
+            label,
+            action
+        );
+    }
+    let count = unsafe { Rwidget_get_child_count(widget) };
+    for index in 0..count {
+        let child = unsafe { Rwidget_get_child(widget, index) };
+        dump_widget(child, depth + 1);
+    }
 }
 
 /// The run that checks the program without a user behind the mouse.
