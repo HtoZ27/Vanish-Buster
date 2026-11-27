@@ -213,6 +213,37 @@ pub fn protection_reason(backend: &str, name: &str) -> Option<String> {
     protection_of(backend, name).map(|(_, reason)| reason)
 }
 
+/// The same answer, with the version of the package.
+///
+/// An RPM kernel is not one package but one name with several installed
+/// versions: `kernel-core-6.12.5-200.fc41` and `kernel-core-6.12.5-300.fc41`
+/// are both installed, and only the version tells the old one from the one
+/// the machine needs. The name alone cannot answer that question.
+pub fn protection_reason_versioned(backend: &str, name: &str, version: &str) -> Option<String> {
+    let base = name.split(':').next().unwrap_or(name);
+    let lower = base.to_ascii_lowercase();
+    match backend {
+        "rpm" | "dnf" | "yum" | "zypper" => {
+            rpm_protection_versioned(&lower, version).map(|(_, reason)| reason)
+        }
+        "pacman" if crate::kernels::is_pacman_kernel(&lower) => {
+            match crate::kernels::known_kernel("pacman", &lower, version) {
+                Some(false) => None,
+                Some(true) => Some(format!("'{lower}' is the kernel that is running now")),
+                None => Some(format!("'{lower}' is a kernel package")),
+            }
+        }
+        "apk" if crate::kernels::is_apk_kernel(&lower) => {
+            match crate::kernels::known_kernel("apk", &lower, version) {
+                Some(false) => None,
+                Some(true) => Some(format!("'{lower}' is the kernel that is running now")),
+                None => Some(format!("'{lower}' is a kernel package")),
+            }
+        }
+        _ => protection_reason(backend, name),
+    }
+}
+
 /// Why a package must not be removed, and the reason why.
 ///
 /// The two are told apart because the user has to know them apart: the
@@ -261,11 +292,11 @@ fn apt_protection(n: &str) -> Option<(Protection, String)> {
             format!("'{n}' is a kernel metapackage"),
         ));
     }
-    // A versioned kernel is protected only while the machine needs it: the
-    // running kernel and the newest one. The old ones are normal packages
-    // and can be removed to win back space.
+    // A versioned kernel is protected only while the machine runs it. Every
+    // other installed kernel is offered in the kernel dialog with a warning,
+    // so an old one can be removed to win back space.
     if crate::kernels::is_kernel_package(n) {
-        return match crate::kernels::known_kernel(n) {
+        return match crate::kernels::known_kernel("apt", n, "") {
             Some(false) => None,
             Some(true) => Some((
                 Protection::Critical,
@@ -284,14 +315,40 @@ fn apt_protection(n: &str) -> Option<(Protection, String)> {
 }
 
 fn rpm_protection(n: &str) -> Option<(Protection, String)> {
+    rpm_protection_versioned(n, "")
+}
+
+/// The RPM protection of one installed version of a package.
+///
+/// A kernel that is not the one the machine runs is an ordinary package:
+/// removing it wins back disk space without touching the kernel that starts
+/// the machine. The list of the kernels is read by the backend before the
+/// safety rules run; a kernel that is not in that list is kept.
+fn rpm_protection_versioned(n: &str, version: &str) -> Option<(Protection, String)> {
     if RPM_CRITICAL.contains(&n) {
         return Some((
             Protection::Critical,
             format!("'{n}' is a system-critical package"),
         ));
     }
+    // The firmware the kernel loads for the hardware is not a kernel image,
+    // but removing it can leave a machine without its disk or network. It is
+    // kept, and it never appears in the kernel dialog.
+    if n.starts_with("kernel-firmware") {
+        return Some((
+            Protection::Critical,
+            format!("'{n}' is firmware the kernel loads"),
+        ));
+    }
     if is_rpm_kernel(n) {
-        return Some((Protection::Critical, format!("'{n}' is a kernel package")));
+        return match crate::kernels::known_kernel("rpm", n, version) {
+            Some(false) => None,
+            Some(true) => Some((
+                Protection::Critical,
+                format!("'{n}' is a kernel the system needs to start"),
+            )),
+            None => Some((Protection::Critical, format!("'{n}' is a kernel package"))),
+        };
     }
     // The boot chain and the tool that writes its entries: removing one
     // leaves a machine that cannot start.
@@ -315,27 +372,17 @@ fn rpm_protection(n: &str) -> Option<(Protection, String)> {
     None
 }
 
-/// True when an RPM name is a kernel, a kernel module collection or the
-/// firmware the kernel loads.
+/// True when an RPM name is a kernel or one of its parts.
 ///
-/// Fedora names the running kernel `kernel-core` and its modules
-/// `kernel-modules-*`; openSUSE names the same thing `kernel-default` and
-/// `kernel-default-base`, and its real-time branch `kernel-rt`. Matching the
-/// whole family and not three exact names is what keeps a plain `kernel` or a
-/// `kernel-default` from slipping past the essential check.
+/// The names of the families are not listed: `kernel-core`, `kernel-default`,
+/// `kernel-rt` and a derivative kernel such as `kernel-cachyos` all follow the
+/// same rule. The kernel module explains how a name is read.
 fn is_rpm_kernel(n: &str) -> bool {
-    if n == "kernel" || n.starts_with("linux-image-") || n.starts_with("linux-headers-") {
-        return true;
-    }
-    let Some(rest) = n.strip_prefix("kernel-") else {
-        return false;
-    };
-    [
-        "core", "modules", "devel", "default", "rt", "firmware", "headers", "source", "syms",
-        "uki", "image",
-    ]
-    .iter()
-    .any(|prefix| rest == *prefix || rest.starts_with(&format!("{prefix}-")))
+    // A Debian-style kernel name can reach an RPM backend when a package of
+    // another ecosystem is described by it; keeping it protected is safe.
+    n.starts_with("linux-image-")
+        || n.starts_with("linux-headers-")
+        || crate::kernels::is_rpm_kernel_package(n)
 }
 
 fn pacman_protection(n: &str) -> Option<(Protection, String)> {

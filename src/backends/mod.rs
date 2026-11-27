@@ -306,7 +306,9 @@ fn check_removal(backend: &dyn Backend, packages: &[Package]) -> Result<(), Stri
     }
     for pkg in packages {
         safety::validate_package_name(&pkg.name)?;
-        if let Some(reason) = safety::protection_reason(backend.id(), &pkg.name) {
+        if let Some(reason) =
+            safety::protection_reason_versioned(backend.id(), &pkg.name, &pkg.version)
+        {
             return Err(format!("refusing to remove {reason}"));
         }
     }

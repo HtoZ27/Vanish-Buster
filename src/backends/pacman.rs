@@ -128,6 +128,9 @@ impl Backend for PacmanBackend {
             }
             packages.push(pkg);
         }
+        // The running kernel is essential; every other installed kernel is
+        // offered in the kernel dialog with a warning.
+        crate::kernels::protect(&mut packages);
         packages.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(packages)
     }

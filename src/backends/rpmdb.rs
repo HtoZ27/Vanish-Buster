@@ -175,6 +175,10 @@ pub fn query_rpm_packages(backend: &'static str) -> Result<Vec<Package>, String>
             pkg.protected_reason = Some(reason);
         }
     }
+    // The RPM database keeps several versions of the kernel. The running
+    // one and the newest of each family stay protected; the older ones are
+    // ordinary packages that the user can clean.
+    crate::kernels::protect(&mut packages);
     packages.sort_by(|a, b| {
         a.name
             .cmp(&b.name)
