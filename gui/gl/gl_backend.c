@@ -54,8 +54,9 @@ static struct {
     EGLContext context;
     EGLSurface pbuffer;
     GLuint program, vao, buffer, white;
-    GLuint backdrop, blur[2], blur_fbo, blur_program;
+    GLuint scene_copy, backdrop, blur[2], blur_fbo, blur_program;
     uint32_t width, height;
+    uint64_t backdrop_frame;
     gl_texture* textures;
     uint32_t capacity;
     GLuint* shaders;
@@ -221,6 +222,7 @@ static int gl_init(const RBackendInitInfo* info) {
     glGetProgramiv(g.blur_program, GL_LINK_STATUS, &ok);
     if (!ok) { fail("blur link", NULL); return 0; }
 
+    glGenTextures(1, &g.scene_copy);
     glGenTextures(1, &g.backdrop);
     glGenTextures(2, g.blur);
     glGenFramebuffers(1, &g.blur_fbo);
@@ -247,6 +249,7 @@ static void release_objects(void) {
         if (g.shaders[i]) glDeleteProgram(g.shaders[i]);
         g.shaders[i] = 0;
     }
+    glDeleteTextures(1, &g.scene_copy);
     glDeleteTextures(1, &g.backdrop);
     glDeleteTextures(2, g.blur);
     glDeleteFramebuffers(1, &g.blur_fbo);
@@ -255,7 +258,7 @@ static void release_objects(void) {
     glDeleteBuffers(1, &g.buffer);
     glDeleteVertexArrays(1, &g.vao);
     glDeleteProgram(g.program);
-    g.backdrop = g.blur[0] = g.blur[1] = g.blur_fbo = 0;
+    g.scene_copy = g.backdrop = g.blur[0] = g.blur[1] = g.blur_fbo = 0;
     g.blur_program = g.white = g.buffer = g.vao = g.program = 0;
     g.ready = 0;
 }
@@ -517,12 +520,16 @@ static void state(const RDrawData* data, GLuint program) {
 
 static void backdrop(const RDrawData* data) {
     unsigned i;
-    GLuint names[] = {g.backdrop, g.blur[0], g.blur[1]};
+    GLuint full[] = {g.scene_copy};
+    GLuint half[] = {g.backdrop, g.blur[0], g.blur[1]};
+    uint32_t hw, hh;
     if (g.width != data->framebuffer_width || g.height != data->framebuffer_height) {
         g.width = data->framebuffer_width;
         g.height = data->framebuffer_height;
-        for (i = 0; i < 3; i++) {
-            glBindTexture(GL_TEXTURE_2D, names[i]);
+        hw = g.width > 1 ? g.width / 2 : 1;
+        hh = g.height > 1 ? g.height / 2 : 1;
+        for (i = 0; i < 1; i++) {
+            glBindTexture(GL_TEXTURE_2D, full[i]);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)g.width,
                          (GLsizei)g.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -530,22 +537,63 @@ static void backdrop(const RDrawData* data) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         }
+        for (i = 0; i < 3; i++) {
+            glBindTexture(GL_TEXTURE_2D, half[i]);
+            /* Raven's Vulkan renderer keeps the glass backdrop at half size:
+             * fine text behind a card is filtered away instead of showing
+             * through as noise. Do the same here. */
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)hw,
+                         (GLsizei)hh, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, g.blur_fbo);
+        glDisable(GL_BLEND);
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        for (i = 0; i < 3; i++) {
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                   GL_TEXTURE_2D, half[i], 0);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
+    /* Several glass widgets ask for a backdrop in one frame. Capturing again
+     * after drawing glass would blur the already blurred result; do it once. */
+    if (g.backdrop_frame == data->frame_index) {
+        state(data, g.program);
+        return;
+    }
+    g.backdrop_frame = data->frame_index;
+    hw = g.width > 1 ? g.width / 2 : 1;
+    hh = g.height > 1 ? g.height / 2 : 1;
+
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, g.backdrop);
+    glBindTexture(GL_TEXTURE_2D, g.scene_copy);
     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
                         (GLsizei)g.width, (GLsizei)g.height);
+
     glBindFramebuffer(GL_FRAMEBUFFER, g.blur_fbo);
     glDisable(GL_BLEND);
+    glViewport(0, 0, (GLsizei)hw, (GLsizei)hh);
     glUseProgram(g.blur_program);
     glUniform1i(glGetUniformLocation(g.blur_program, "image"), 0);
+    /* downsample: a five tap pass into a half size texture */
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, g.backdrop, 0);
+    glBindTexture(GL_TEXTURE_2D, g.scene_copy);
+    glUniform2f(glGetUniformLocation(g.blur_program, "step_size"),
+                0.75f / g.width, 0.75f / g.height);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    /* wide blur: horizontal, then vertical */
     for (i = 0; i < 2; i++) {
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                                GL_TEXTURE_2D, g.blur[i], 0);
         glBindTexture(GL_TEXTURE_2D, i ? g.blur[0] : g.backdrop);
         glUniform2f(glGetUniformLocation(g.blur_program, "step_size"),
-                    i ? 0 : 4.0f / g.width,
-                    i ? 4.0f / g.height : 0);
+                    i ? 0 : 1.5f / hw,
+                    i ? 1.5f / hh : 0);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
     state(data, g.program);
@@ -560,9 +608,13 @@ static void frame(const RDrawData* data, RCapture* capture) {
         gl_surface* surface = surface_for(data->window);
         /* A window without an alpha channel must present opaque pixels: a
          * glass look tints the window, it does not make it see-through. */
-        float alpha = surface && surface->transparent ? data->clear_color[3] : 1.0f;
+        /* A window of this application is always presented opaque: the glass
+         * look tints and blurs what is behind a card, it is not a hole through
+         * the desktop. A see-through framebuffer made the whole window look
+         * washed out on some drivers. */
+        (void)surface;
         glClearColor(data->clear_color[0], data->clear_color[1],
-                     data->clear_color[2], alpha);
+                     data->clear_color[2], 1.0f);
     }
     glClear(GL_COLOR_BUFFER_BIT);
     glBufferData(GL_ARRAY_BUFFER,
@@ -635,6 +687,16 @@ static void frame(const RDrawData* data, RCapture* capture) {
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4,
                               (GLsizei)command->instance_count);
     }
+    /* Force every pixel of the presented frame to alpha = 1. Glass, ERASE
+     * commands and premultiplied colours can otherwise leave holes in the
+     * framebuffer, and a window with an alpha channel then shows the desktop
+     * through it. This writes alpha only; the colours are untouched. */
+    glDisable(GL_BLEND);
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+
     if (capture) {
         size_t row = (size_t)data->framebuffer_width * 4;
         uint32_t y;
