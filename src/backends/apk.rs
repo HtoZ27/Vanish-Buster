@@ -76,6 +76,143 @@ fn cleanup_names(chosen: &[String], purged: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// One installed package as `apk query` describes it.
+#[derive(Debug, Default)]
+struct Installed {
+    name: String,
+    reverse_depends: Vec<String>,
+    install_if: Vec<String>,
+}
+
+/// The name in a dependency expression.
+///
+/// `so:libssl.so.3=3.5.9-r0`, `cmd:foo`, `pkg>=1` and `!pkg` all name a
+/// package or a virtual capability; the version and the conflict marker are
+/// not part of the name. A file dependency starts with `/` and belongs to no
+/// package name.
+fn dependency_name(token: &str) -> Option<String> {
+    let token = token.trim();
+    if token.is_empty() || token.starts_with('!') || token.starts_with('/') {
+        return None;
+    }
+    let end = token.find(['=', '<', '>', '~']).unwrap_or(token.len());
+    let name = &token[..end];
+    if name.is_empty() {
+        None
+    } else {
+        Some(name.to_string())
+    }
+}
+
+/// The explicitly wanted packages in `/etc/apk/world`.
+///
+/// The file holds one constraint per line; a line may be tagged with
+/// `@tag` and may pin a version. Only the package name matters here.
+fn wanted_packages() -> HashSet<String> {
+    let content = std::fs::read_to_string("/etc/apk/world").unwrap_or_default();
+    let mut names = HashSet::new();
+    for line in content.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let token = line
+            .split_whitespace()
+            .find(|word| !word.starts_with('@'))
+            .unwrap_or("");
+        if let Some(name) = dependency_name(token) {
+            names.insert(name);
+        }
+    }
+    names
+}
+
+/// Parse the default output of `apk query --fields name,reverse-depends,install-if`.
+fn parse_installed(out: &str) -> Vec<Installed> {
+    let mut packages: Vec<Installed> = Vec::new();
+    let mut current: Option<Installed> = None;
+    for line in out.lines() {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix("Name:") {
+            if let Some(package) = current.take() {
+                packages.push(package);
+            }
+            current = Some(Installed {
+                name: rest.trim().to_string(),
+                ..Installed::default()
+            });
+        } else if let Some(rest) = line.strip_prefix("Reverse-Depends:") {
+            if let Some(package) = current.as_mut() {
+                package.reverse_depends = rest
+                    .split_whitespace()
+                    .filter_map(dependency_name)
+                    .collect();
+            }
+        } else if let Some(rest) = line.strip_prefix("Install-If:") {
+            if let Some(package) = current.as_mut() {
+                package.install_if = rest
+                    .split_whitespace()
+                    .filter_map(dependency_name)
+                    .collect();
+            }
+        }
+    }
+    if let Some(package) = current {
+        packages.push(package);
+    }
+    packages
+}
+
+/// The installed packages that nothing wants any more.
+///
+/// `apk query --orphaned` does not mean "unused": it lists the packages that
+/// are no longer in any repository. The solver keeps a package while a world
+/// constraint or an installed package still needs it, so the unused ones are
+/// found by taking the packages no wanted package reaches. A package with an
+/// `install-if` rule is left alone: apk installed it because the rule holds,
+/// and would install it again.
+fn unused_packages(installed: &[Installed], wanted: &HashSet<String>) -> Vec<String> {
+    let names: HashSet<&str> = installed
+        .iter()
+        .map(|package| package.name.as_str())
+        .collect();
+    let mut kept: HashSet<String> = installed
+        .iter()
+        .filter(|package| wanted.contains(&package.name) || !package.install_if.is_empty())
+        .map(|package| package.name.clone())
+        .collect();
+    let mut removed: HashSet<String> = HashSet::new();
+    loop {
+        let mut changed = false;
+        for package in installed {
+            if kept.contains(&package.name) || removed.contains(&package.name) {
+                continue;
+            }
+            let needed = package.reverse_depends.iter().any(|dependent| {
+                dependent != &package.name
+                    && names.contains(dependent.as_str())
+                    && !removed.contains(dependent)
+            });
+            if !needed {
+                removed.insert(package.name.clone());
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    // A package that no pass removed is still needed by something.
+    for package in installed {
+        if !removed.contains(&package.name) && !kept.contains(&package.name) {
+            kept.insert(package.name.clone());
+        }
+    }
+    let mut orphans: Vec<String> = removed.into_iter().collect();
+    orphans.sort();
+    orphans
+}
+
 impl Backend for ApkBackend {
     fn id(&self) -> &'static str {
         "apk"
@@ -92,7 +229,7 @@ impl Backend for ApkBackend {
     fn list(&self) -> Result<Vec<Package>, String> {
         // `apk info -v` prints "name-version" for every installed package.
         let out = capture("apk", &["info", "-v"])?;
-        let world = world_packages();
+        let world = wanted_packages();
 
         let mut packages = Vec::new();
         for line in out.lines() {
@@ -198,14 +335,15 @@ impl Backend for ApkBackend {
     fn cleanup_plan(&self) -> Result<CleanupPlan, String> {
         let out = capture(
             "apk",
-            &["query", "--installed", "--orphaned", "--fields", "name"],
+            &[
+                "query",
+                "--installed",
+                "*",
+                "--fields",
+                "name,reverse-depends,install-if",
+            ],
         )?;
-        let packages: Vec<String> = out
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .map(str::to_string)
-            .collect();
+        let packages = unused_packages(&parse_installed(&out), &wanted_packages());
         Ok(CleanupPlan {
             commands: self
                 .cleanup_cmds_for(&packages)
@@ -257,16 +395,6 @@ impl Backend for ApkBackend {
     fn supports_clean_deps(&self) -> bool {
         true
     }
-}
-
-/// Packages listed in `/etc/apk/world` — the explicitly requested ones.
-fn world_packages() -> HashSet<String> {
-    let content = std::fs::read_to_string("/etc/apk/world").unwrap_or_default();
-    content
-        .lines()
-        .map(|l| l.split_whitespace().next().unwrap_or("").to_string())
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .collect()
 }
 
 /// Split `name-version` into its two parts.
@@ -358,5 +486,113 @@ OK: 0 MiB in 0 packages
         let chosen = vec!["htop".to_string()];
         assert_eq!(cleanup_names(&chosen, &purged), vec!["libncursesw", "nano"]);
         assert!(cleanup_names(&purged, &purged).is_empty());
+    }
+
+    #[test]
+    fn a_dependency_expression_gives_its_name() {
+        assert_eq!(dependency_name("musl").as_deref(), Some("musl"));
+        assert_eq!(dependency_name("libstdc++").as_deref(), Some("libstdc++"));
+        assert_eq!(
+            dependency_name("so:libssl.so.3=3.5.9-r0").as_deref(),
+            Some("so:libssl.so.3")
+        );
+        assert_eq!(dependency_name("cmd:foo>=1").as_deref(), Some("cmd:foo"));
+        assert_eq!(dependency_name("!vlan"), None);
+        assert_eq!(dependency_name("/bin/sh"), None);
+        assert_eq!(dependency_name(""), None);
+    }
+
+    #[test]
+    fn the_installed_query_is_read_block_by_block() {
+        let out = "\
+Name: alpine-base
+Reverse-Depends:
+Install-If:
+
+Name: busybox
+Reverse-Depends: alpine-base busybox-suid
+Install-If: mdev-conf
+";
+        let packages = parse_installed(out);
+        assert_eq!(packages.len(), 2);
+        assert_eq!(packages[0].name, "alpine-base");
+        assert!(packages[0].reverse_depends.is_empty());
+        assert_eq!(packages[1].name, "busybox");
+        assert_eq!(
+            packages[1].reverse_depends,
+            vec!["alpine-base", "busybox-suid"]
+        );
+        assert_eq!(packages[1].install_if, vec!["mdev-conf"]);
+    }
+
+    #[test]
+    fn only_the_packages_no_wanted_package_reaches_are_unused() {
+        let installed = vec![
+            Installed {
+                name: "alpine-base".to_string(),
+                ..Installed::default()
+            },
+            Installed {
+                name: "openrc".to_string(),
+                reverse_depends: vec!["alpine-base".to_string()],
+                ..Installed::default()
+            },
+            Installed {
+                name: "libcap2".to_string(),
+                reverse_depends: vec!["openrc".to_string()],
+                ..Installed::default()
+            },
+            Installed {
+                name: "libstdc++".to_string(),
+                ..Installed::default()
+            },
+            Installed {
+                name: "libgcc".to_string(),
+                reverse_depends: vec!["libstdc++".to_string()],
+                ..Installed::default()
+            },
+            // apk installed it because an install-if rule holds; it is not
+            // an orphan even when nothing depends on it.
+            Installed {
+                name: "nano-openrc".to_string(),
+                install_if: vec!["nano".to_string()],
+                ..Installed::default()
+            },
+        ];
+        let wanted: HashSet<String> = ["alpine-base".to_string()].into_iter().collect();
+        let unused = unused_packages(&installed, &wanted);
+        assert_eq!(unused, vec!["libgcc", "libstdc++"]);
+    }
+
+    #[test]
+    fn a_chain_of_unused_packages_goes_together() {
+        let installed = vec![
+            Installed {
+                name: "app".to_string(),
+                ..Installed::default()
+            },
+            Installed {
+                name: "liba".to_string(),
+                reverse_depends: vec!["app".to_string()],
+                ..Installed::default()
+            },
+            Installed {
+                name: "libb".to_string(),
+                reverse_depends: vec!["liba".to_string()],
+                ..Installed::default()
+            },
+            Installed {
+                name: "left".to_string(),
+                ..Installed::default()
+            },
+            Installed {
+                name: "left-lib".to_string(),
+                reverse_depends: vec!["left".to_string()],
+                ..Installed::default()
+            },
+        ];
+        let wanted: HashSet<String> = ["app".to_string()].into_iter().collect();
+        let unused = unused_packages(&installed, &wanted);
+        assert_eq!(unused, vec!["left", "left-lib"]);
     }
 }
