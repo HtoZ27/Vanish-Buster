@@ -67,7 +67,7 @@ static void rvn_texture_free(rvn_texture_t* texture) {
  * written for the filters it knew, and R_FILTER_MIPMAP came later.
  */
 static RFilterType rvn_texture_backend_filter(RFilterType filter) {
-	if (filter == R_FILTER_MIPMAP && g_rvn.backend == R_BACKEND_CUSTOM) return R_FILTER_LINEAR;
+	if (filter == R_FILTER_MIPMAP && g_rvn.backend == R_BACKEND_CUSTOM && !g_rvn.backend_mipmaps) return R_FILTER_LINEAR;
 	return filter;
 }
 

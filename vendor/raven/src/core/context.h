@@ -185,6 +185,8 @@ typedef struct rvn_context_t {
 	float ui_scale;
 	int vsync;
 	RBackend backend;
+	/** The custom backend makes mip chains (RBackendVTable.supports_mipmaps). */
+	int backend_mipmaps;
 	const rvn_platform_t* platform;
 
 	rvn_pool_t windows;

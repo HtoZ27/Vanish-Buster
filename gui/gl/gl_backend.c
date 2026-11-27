@@ -812,7 +812,8 @@ static const RBackendVTable table = {
     frame,
     idle,
     create_shader,
-    destroy_shader
+    destroy_shader,
+    1 /* supports_mipmaps: set_filter and create_texture build the chain */
 };
 
 int vanish_gl_register(void) {

@@ -264,6 +264,15 @@ typedef struct RBackendVTable {
 	 */
 	int  (*CreateShader)(Rid shader, const uint32_t* spirv, size_t size);
 	void (*DestroyShader)(Rid shader);
+
+	/**
+	 * Non-zero when the backend makes a mip chain for a texture whose filter
+	 * is R_FILTER_MIPMAP (in CreateTexture and SetTextureFilter). Raven
+	 * downgrades the filter of a custom backend to R_FILTER_LINEAR unless
+	 * the backend says it can: a backend written before mipmaps existed may
+	 * not know the filter.
+	 */
+	int supports_mipmaps;
 } RBackendVTable;
 
 

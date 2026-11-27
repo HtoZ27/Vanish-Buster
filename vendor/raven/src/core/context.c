@@ -160,6 +160,7 @@ int Rinit_ex(const RInitDesc* user_desc) {
 	g_rvn.ui_scale = desc.ui_scale > 0.0f ? desc.ui_scale : 1.0f;
 	g_rvn.vsync = !desc.disable_vsync;
 	g_rvn.backend = desc.backend;
+	g_rvn.backend_mipmaps = backend->supports_mipmaps != 0;
 	g_rvn.default_font = R_INVALID_ID;
 	rvn_pool_init(&g_rvn.windows, RVN_HANDLE_WINDOW);
 	rvn_pool_init(&g_rvn.widgets, RVN_HANDLE_WIDGET);

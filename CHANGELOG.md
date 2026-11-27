@@ -25,6 +25,11 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ### Fixed
 
+- The apt mark no longer carries the dark drop shadow that read as a black
+  ring around the icon on dark themes. Its new picture has a true transparent
+  background and no outer shadow. A custom backend was also given every image
+  without its mip chain, which made icons sampled at row size harsh; the
+  OpenGL backend now declares that it builds mipmaps, as Vulkan does.
 - The OpenGL window is now created opaque instead of with a transparent
   backdrop. The window XML asked for `Backdrop="Transparent"`, which gives an
   ARGB window; the Vulkan renderer can blur the real desktop behind it, but
