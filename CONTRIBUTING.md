@@ -97,6 +97,11 @@ accepted.
 10. **Bound the wait.** A system-changing command has the 30-minute removal
     deadline. A change that adds a new long-running command must use the same
     helper, not a bare `wait`.
+11. **A file stays under 400 lines.** No new file may reach 400 lines. A file
+    that is already longer is grandfathered, but a change must not make it
+    longer: extract the part being changed into a small module instead. Split
+    along a real boundary (a parser, a classifier, a dialog), never at an
+    arbitrary line number. This limit is checked in review, not by a tool.
 
 ## Adding a backend
 
