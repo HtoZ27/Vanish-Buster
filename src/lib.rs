@@ -7,6 +7,7 @@
 
 pub mod backends;
 pub mod cli;
+pub mod dependencies;
 pub mod disk;
 pub mod errors;
 pub mod history;
