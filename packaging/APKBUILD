@@ -40,9 +40,11 @@ package() {
 		"$pkgdir/usr/share/licenses/$pkgname/NOTICE.md"
 	install -Dm644 THIRD-PARTY-NOTICES.md \
 		"$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY-NOTICES.md"
-	for license in licenses/*; do
-		install -Dm644 "$license" \
-			"$pkgdir/usr/share/licenses/$pkgname/licenses/${license##*/}"
+	# `license` is read by abuild after package() to write .PKGINFO, so the
+	# loop must not reuse that name: the last file would become the metadata.
+	for license_file in licenses/*; do
+		install -Dm644 "$license_file" \
+			"$pkgdir/usr/share/licenses/$pkgname/licenses/${license_file##*/}"
 	done
 	install -Dm644 README.md \
 		"$pkgdir/usr/share/doc/$pkgname/README.md"
