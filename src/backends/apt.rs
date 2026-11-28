@@ -1,7 +1,6 @@
 //! Debian / Ubuntu / Linux Mint backend (dpkg + apt).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::process::Command;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -10,6 +9,8 @@ use crate::proc::{capture, capture_timeout, capture_timeout_env, Cmd};
 use crate::safety;
 
 use super::{Backend, CleanupPlan, RemovalPreview};
+
+mod reasons;
 
 /// What apt would do for a removal, worked out without changing anything.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -326,42 +327,7 @@ impl AptBackend {
     /// it. An application that merely needs the choice stays on the machine;
     /// it is named so the user knows it may stop working.
     fn split_dependents(&self, plan: &Plan) -> (Vec<String>, Vec<String>) {
-        let mut provided: Vec<String> = Vec::new();
-        for name in &plan.requested {
-            for alias in provided_names(name) {
-                if !provided.contains(&alias) && alias != *name {
-                    provided.push(alias);
-                }
-            }
-        }
-        let mut aliases: Vec<String> = Vec::new();
-        let mut kept_names: Vec<String> = Vec::new();
-        for name in &plan.dependents {
-            if plan.scoped.iter().any(|scoped| scoped == name) {
-                continue;
-            }
-            if provided.contains(name) {
-                if !aliases.contains(name) {
-                    aliases.push(name.clone());
-                }
-            } else if !kept_names.contains(name) {
-                kept_names.push(name.clone());
-            }
-        }
-        let mut removed = plan.requested.clone();
-        for name in aliases.iter().chain(plan.scoped.iter()) {
-            if !removed.contains(name) {
-                removed.push(name.clone());
-            }
-        }
-        let kept = kept_names
-            .into_iter()
-            .map(|name| {
-                let reason = needed_reason(&name, &removed);
-                format!("{name} — needs {reason}")
-            })
-            .collect();
-        (aliases, kept)
+        reasons::split(&plan.requested, &plan.dependents, &plan.scoped)
     }
 
     /// The exact names of one transaction: the choice, the aliases it
@@ -453,7 +419,18 @@ impl AptBackend {
                 unique.push(name.clone());
             }
         }
-        let mandatory = simulate_removal(&unique, false)?;
+        // The plain transaction and the two simulations of the cleanup are
+        // independent: they run together, so the wait is the slowest one and
+        // not their sum.
+        let (mandatory, baseline, with_cleanup) = std::thread::scope(|scope| {
+            let baseline = deps.then(|| scope.spawn(baseline_unused));
+            let with_cleanup = deps.then(|| scope.spawn(|| simulate_removal(&unique, true)));
+            let mandatory = simulate_removal(&unique, false);
+            let baseline = baseline.map(|handle| handle.join().unwrap());
+            let with_cleanup = with_cleanup.map(|handle| handle.join().unwrap());
+            (mandatory, baseline, with_cleanup)
+        });
+        let mandatory = mandatory?;
         let dependents = dependents_of(&mandatory, &unique);
         let mut plan = Plan {
             requested: unique,
@@ -465,8 +442,8 @@ impl AptBackend {
             return Ok(plan);
         }
 
-        let baseline = baseline_unused()?;
-        let with_cleanup = simulate_removal(&plan.requested, true)?;
+        let baseline = baseline.unwrap()?;
+        let with_cleanup = with_cleanup.unwrap()?;
         let scoped = scoped_candidates(&with_cleanup, &plan.mandatory, &baseline, &plan.requested);
         if scoped.is_empty() {
             return Ok(plan);
@@ -504,64 +481,6 @@ impl AptBackend {
         }
         Ok(plan)
     }
-}
-
-/// The other names a package provides, such as `p7zip` and `p7zip-full` for
-/// `7zip`.
-///
-/// Those names belong to the program the user chose: a transitional package
-/// is the same program under an older name, not another application. They go
-/// with it; a program that merely needs them stays installed.
-fn provided_names(name: &str) -> Vec<String> {
-    let Ok(output) = Command::new("dpkg-query")
-        .args(["-W", "-f=${Provides}", name])
-        .output()
-    else {
-        return Vec::new();
-    };
-    if !output.status.success() {
-        return Vec::new();
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    text.split(',')
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .map(|provided| {
-            provided
-                .split_whitespace()
-                .next()
-                .unwrap_or(provided)
-                .to_string()
-        })
-        .collect()
-}
-
-/// The removed program that one installed program needs.
-///
-/// The warning of the interface says why a program stays installed but may
-/// stop working, so the name alone is not enough: the missing dependency is
-/// named too. The dependency list of apt is read, never trusted to change the
-/// system.
-fn needed_reason(dependent: &str, removed: &[String]) -> String {
-    if let Ok(output) = Command::new("apt-cache")
-        .args(["depends", dependent])
-        .output()
-    {
-        if output.status.success() {
-            let text = String::from_utf8_lossy(&output.stdout);
-            for line in text.lines() {
-                for name in removed {
-                    if line.split_whitespace().any(|word| word == name) {
-                        return name.clone();
-                    }
-                }
-            }
-        }
-    }
-    removed
-        .first()
-        .cloned()
-        .unwrap_or_else(|| "the removed program".to_string())
 }
 
 /// The names of the packages, in order, without a duplicate.
@@ -602,49 +521,7 @@ fn dependents_of(mandatory: &[String], requested: &[String]) -> Vec<String> {
 /// cleaned with the removal.
 fn dependency_tree(requested: &[String]) -> Option<HashSet<String>> {
     // One dpkg-query call gives the dependencies of every installed package.
-    // The status is checked so that a package that is only half installed,
-    // or removed but still configured, is never taken as installed.
-    let out = capture(
-        "dpkg-query",
-        &[
-            "-W",
-            "-f=${db:Status-Abbrev}\\t${Package}\\t${Depends}\\t${PreDepends}\\n",
-        ],
-    )
-    .ok()?;
-
-    let mut edges: HashMap<String, Vec<String>> = HashMap::new();
-    for line in out.lines() {
-        let mut fields = line.split('\t');
-        let status = fields.next().unwrap_or("");
-        if !status.starts_with('i') && !status.starts_with('h') {
-            continue;
-        }
-        let name = fields.next().unwrap_or("").trim();
-        if name.is_empty() {
-            continue;
-        }
-        let mut dependencies: Vec<String> = Vec::new();
-        for field in fields {
-            for group in field.split(',') {
-                // `a | b`: either one may be the package that is installed.
-                for alternative in group.split('|') {
-                    let alternative = alternative.trim();
-                    // The version range is not part of the name, and the
-                    // architecture is only a qualifier of it.
-                    let alternative = alternative.split('(').next().unwrap_or("").trim();
-                    let alternative = alternative.split(':').next().unwrap_or("").trim();
-                    if alternative.is_empty() || alternative.starts_with('<') {
-                        continue;
-                    }
-                    if !dependencies.iter().any(|seen| seen == alternative) {
-                        dependencies.push(alternative.to_string());
-                    }
-                }
-            }
-        }
-        edges.insert(name.to_string(), dependencies);
-    }
+    let edges = reasons::installed_edges()?;
 
     let mut tree: HashSet<String> = requested.iter().cloned().collect();
     let mut queue: Vec<String> = requested.to_vec();

@@ -16,6 +16,13 @@ The next release is **0.8.0**.
 - A click that reaches the confirm button before the question has been drawn
   (or while a removal is still running) no longer consumes the question and
   starts a transaction too early.
+- The removal question is drawn at once, before the package managers have
+  answered, and says that the commands are being prepared. The reason a
+  program stays installed is now read from the dependency fields of every
+  installed package in one `dpkg-query` call instead of one `apt-cache
+  depends` call per program: a package with 220 dependents used to hold the
+  window for 86 seconds and now answers in about 4. The two simulations of
+  the cleanup run together.
 
 ## [0.7.0] — 2026-11-28
 
