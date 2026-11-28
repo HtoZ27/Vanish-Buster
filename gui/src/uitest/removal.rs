@@ -18,6 +18,9 @@ struct WaitingBackend;
 /// it, so the state of the card before the answer can be read exactly.
 static WAITING: Mutex<Option<std::sync::mpsc::Receiver<()>>> = Mutex::new(None);
 
+/// When set, the answer of `WaitingBackend` warns about many programs.
+static LONG_WARNINGS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 impl vanish_buster_core::backends::Backend for WaitingBackend {
     fn id(&self) -> &'static str {
         "apt"
@@ -46,11 +49,20 @@ impl vanish_buster_core::backends::Backend for WaitingBackend {
         if let Some(wait) = WAITING.lock().unwrap().take() {
             let _ = wait.recv();
         }
+        let long = LONG_WARNINGS.load(std::sync::atomic::Ordering::SeqCst);
+        let kept_broken = if long {
+            (0..200)
+                .map(|i| format!("program-{i} — needs the removed one"))
+                .collect()
+        } else {
+            Vec::new()
+        };
         Ok(vanish_buster_core::backends::RemovalPreview {
             commands: packages
                 .iter()
                 .map(|package| format!("remove {}", package.name))
                 .collect(),
+            kept_broken,
             complete: true,
             ..Default::default()
         })
@@ -105,7 +117,9 @@ pub(super) fn a_confirm_before_the_question_is_ready_is_ignored() {
 ///
 /// The answer used to be worked out before the card was drawn, so a package
 /// with many dependents left the window looking frozen. The card now opens at
-/// once and says that the commands are being prepared.
+/// once and says that the commands are being prepared. The second half holds
+/// that a long list of warnings stays inside a short window without pushing
+/// the cleanup options or the buttons out of it.
 pub(super) fn the_question_is_drawn_before_the_answer_is_ready() {
     with_library(|| {
         crate::i18n::register();
@@ -173,6 +187,43 @@ pub(super) fn the_question_is_drawn_before_the_answer_is_ready() {
             crate::i18n::get("progress.select"),
             "the card still says that it is preparing after the answer"
         );
+        // A long list of warnings must not push the cleanup options and the
+        // buttons out of a window at its smallest height: the list scrolls.
+        LONG_WARNINGS.store(true, std::sync::atomic::Ordering::SeqCst);
+        unsafe { Rwindow_set_size(window, 1040, 640) };
+        crate::cancel_pending();
+        for _ in 0..4 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        crate::request_remove();
+        let mut ready = false;
+        for _ in 0..80 {
+            unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
+            if unsafe { Rwidget_is_enabled(ui.confirm_ok) } == 1 {
+                ready = true;
+                break;
+            }
+        }
+        assert!(ready, "the long question never became ready");
+        for widget in [ui.confirm_purge, ui.confirm_ok] {
+            let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            unsafe { Rwidget_get_rect(widget, &mut x, &mut y, &mut w, &mut h) };
+            assert!(h > 0.0, "a control of the question is not on the screen");
+            assert!(
+                y + h <= 640.0,
+                "a control of the question left the window: {} > 640",
+                y + h
+            );
+        }
+        let content = unsafe { Rwidget_find(window, cstr("confirm_content").as_ptr()) };
+        let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        unsafe { Rwidget_get_rect(content, &mut x, &mut y, &mut w, &mut h) };
+        assert!(
+            h <= 291.0,
+            "the warning list still takes the place of the options: {h}"
+        );
+        LONG_WARNINGS.store(false, std::sync::atomic::Ordering::SeqCst);
         crate::cancel_pending();
         for _ in 0..4 {
             unsafe { Rwait_frame(0.02) };

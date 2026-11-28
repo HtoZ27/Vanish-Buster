@@ -468,9 +468,9 @@ pub const WINDOW_XML: &str = r##"
             <Border Name="dialog" Class="dialog" Width="620" Padding="22"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="12">
-                    <!-- The warning can be many lines long. Keep the content scrollable
-                         so the footer buttons never move outside the window. -->
-                    <ScrollBox Name="confirm_content" MaxHeight="600">
+                    <!-- The warning can be many lines long: it scrolls here, while the
+                         cleanup options and the buttons stay in the footer. -->
+                    <ScrollBox Name="confirm_content" MaxHeight="430">
                         <VBox Spacing="12">
                             <HBox Spacing="12">
                                 <Border Name="confirm_badge" Class="badge" Width="46" Height="46">
@@ -513,13 +513,13 @@ pub const WINDOW_XML: &str = r##"
                                     </VBox>
                                 </ScrollBox>
                             </Border>
-                            <Separator/>
-                            <Label Name="confirm_cleanup" Class="eyebrow" Text="@confirm.cleanup"/>
-                            <Checkbox Name="confirm_deps" Text="@confirm.deps" OnChanged="app.confirm.deps"/>
-                            <Checkbox Name="confirm_purge" Text="@confirm.purge" OnChanged="app.confirm.purge"/>
-                            <Label Name="confirm_note" Class="row" Text="@confirm.note" Wrap="true"/>
                         </VBox>
                     </ScrollBox>
+                    <Separator/>
+                    <Label Name="confirm_cleanup" Class="eyebrow" Text="@confirm.cleanup"/>
+                    <Checkbox Name="confirm_deps" Text="@confirm.deps" OnChanged="app.confirm.deps"/>
+                    <Checkbox Name="confirm_purge" Text="@confirm.purge" OnChanged="app.confirm.purge"/>
+                    <Label Name="confirm_note" Class="row" Text="@confirm.note" Wrap="true"/>
                     <HBox Spacing="8">
                         <Spacer Slot.Fill="1"/>
                         <Button Name="confirm_cancel" Text="@confirm.cancel" Style="Flat" Class="quiet"

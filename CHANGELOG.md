@@ -23,6 +23,10 @@ The next release is **0.8.0**.
   depends` call per program: a package with 220 dependents used to hold the
   window for 86 seconds and now answers in about 4. The two simulations of
   the cleanup run together.
+- The cleanup options and the two buttons of the removal question stay
+  inside the window when the list of warnings is long: the list scrolls,
+  and its height follows the window, so the footer stays reachable in a
+  short window too.
 
 ## [0.7.0] — 2026-11-28
 
