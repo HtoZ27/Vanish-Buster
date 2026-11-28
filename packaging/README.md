@@ -10,7 +10,7 @@ the Arch package, the Alpine package, the snap and the AppImage too.
 
 ```sh
 cargo build --workspace --release --locked
-packaging/build-all.sh 0.1.0
+packaging/build-all.sh 0.5.0
 ```
 
 The output is written to `dist/`. A format whose tool is missing is reported
@@ -30,8 +30,8 @@ and skipped; the others are still built. The scripts never call `sudo`.
 
 ```sh
 sudo apt install dpkg-dev
-packaging/build-deb.sh 0.1.0 dist/vanish-buster-0.1.0-x86_64-linux dist/
-sudo apt install ./dist/vanish-buster_0.1.0_amd64.deb
+packaging/build-deb.sh 0.5.0 dist/vanish-buster-0.5.0-x86_64-linux dist/
+sudo apt install ./dist/vanish-buster_0.5.0_amd64.deb
 ```
 
 The package recommends `libvulkan1` and `pkexec` (the system dialog) and
@@ -47,7 +47,7 @@ sudo dnf install rpm-build
 # openSUSE
 sudo zypper install rpm-build
 
-packaging/build-rpm.sh 0.1.0 dist/vanish-buster-0.1.0-x86_64-linux dist/
+packaging/build-rpm.sh 0.5.0 dist/vanish-buster-0.5.0-x86_64-linux dist/
 ```
 
 The spec [`vanish-buster.spec`](vanish-buster.spec) reads the staged `bin/`
@@ -65,8 +65,8 @@ Run this on Arch, as a normal user:
 
 ```sh
 sudo pacman -S --needed base-devel rust cmake libx11 vulkan-headers
-packaging/build-arch.sh 0.1.0
-sudo pacman -U dist/vanish-buster-0.1.0-1-x86_64.pkg.tar.zst
+packaging/build-arch.sh 0.5.0
+sudo pacman -U dist/vanish-buster-0.5.0-1-x86_64.pkg.tar.zst
 ```
 
 [`PKGBUILD`](PKGBUILD) builds from the `v<version>` archive of the repository.
@@ -79,8 +79,8 @@ and fills the hash itself, so a release can be tested before it is pushed.
 ```sh
 sudo apk add alpine-sdk cargo cmake gcc musl-dev libx11-dev vulkan-headers
 abuild-keygen -a -n
-packaging/build-alpine.sh 0.1.0
-sudo apk add --allow-untrusted dist/vanish-buster-0.1.0-r0.apk
+packaging/build-alpine.sh 0.5.0
+sudo apk add --allow-untrusted dist/vanish-buster-0.5.0-r0.apk
 ```
 
 [`APKBUILD`](APKBUILD) builds natively against musl. The GUI works on Alpine;
@@ -96,8 +96,8 @@ are not accepted by the store without a manual review.
 
 ```sh
 sudo snap install snapcraft --classic
-packaging/build-snap.sh 0.1.0 dist/vanish-buster-0.1.0-x86_64-linux dist/
-sudo snap install --classic --dangerous dist/vanish-buster_0.1.0_amd64.snap
+packaging/build-snap.sh 0.5.0 dist/vanish-buster-0.5.0-x86_64-linux dist/
+sudo snap install --classic --dangerous dist/vanish-buster_0.5.0_amd64.snap
 ```
 
 The builder copies the staged tree into a temporary project, so snapcraft
@@ -108,9 +108,9 @@ Cargo before the snap is made.
 ## AppImage
 
 ```sh
-packaging/build-appimage.sh 0.1.0 dist/vanish-buster-0.1.0-x86_64-linux dist/
-./dist/VanishBuster-0.1.0-x86_64.AppImage
-./dist/VanishBuster-0.1.0-x86_64.AppImage --cli backends
+packaging/build-appimage.sh 0.5.0 dist/vanish-buster-0.5.0-x86_64-linux dist/
+./dist/VanishBuster-0.5.0-x86_64.AppImage
+./dist/VanishBuster-0.5.0-x86_64.AppImage --cli backends
 ```
 
 `appimagetool` is used if it is in `PATH` or if `APPIMAGETOOL` names it. The

@@ -1,10 +1,31 @@
-<p align="center">
-  <img src="assets/vanishbuster-logo.png" alt="VanishBuster" width="880">
+<div align="center">
+
+<img src="assets/vanishbuster-logo.png" alt="VanishBuster" width="880">
+
+<h1>VanishBuster</h1>
+
+<p><strong>Uninstaller app for Linux</strong></p>
+
+<p><b>Ten backends · one transaction per manager · thirty languages · a Trash instead of rm -rf</b></p>
+
+<p>
+  <a href="https://github.com/HtoZ27/Vanish-Buster/actions/workflows/compatibility.yml"><img src="https://github.com/HtoZ27/Vanish-Buster/actions/workflows/compatibility.yml/badge.svg" alt="compatibility"></a>
+  <a href="https://github.com/HtoZ27/Vanish-Buster/releases"><img src="https://img.shields.io/github/v/release/HtoZ27/Vanish-Buster?include_prereleases" alt="release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg" alt="license"></a>
+  <a href="docs/dependencies.md"><img src="https://img.shields.io/badge/rust-1.70%2B-555" alt="Rust 1.70 or newer"></a>
 </p>
 
-<h1 align="center">VanishBuster</h1>
+<p>
+  <a href="#install"><b>Install</b></a> ·
+  <a href="https://htoz27.github.io/Vanish-Buster/">Website</a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="packaging/README.md">Packaging</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-<p align="center"><strong>Uninstaller app for Linux</strong></p>
+</div>
+
+**Current release:** `0.5.0`.
 
 VanishBuster lists the programs installed by the package managers of a Linux
 system, shows what each one is, and removes the ones you choose. The removal
@@ -14,6 +35,13 @@ of its own. A removal takes only the program you chose and the names it
 provides. Programs that need it stay installed, are named before the removal,
 and may stop working because their dependency is gone. The confirmation
 explains that decision; it is yours to accept or to cancel.
+
+**Status:** `0.5.0`, Linux x86_64. The release ships eight formats: deb,
+Fedora and openSUSE RPM, Arch, Alpine (musl), Snap, AppImage and tarball. They
+share one staged tree of binaries, desktop entry, icons and notices; the Alpine
+package rebuilds the two binaries against musl. X11 is the session behind the
+screenshots; the Wayland path is compiled and chosen at run time. There is no
+Windows or macOS build.
 
 ## Features
 
@@ -44,6 +72,38 @@ explains that decision; it is yours to accept or to cancel.
 - A local history of removals and cleanups: `vanish-buster history`.
 - A zero-dependency Rust engine: the command line and the package-manager
   layer use no external crates.
+
+## Languages and toolchain
+
+Version 0.5.0 is written in these languages. The versions are the ones the
+source declares, not the newest ones available.
+
+| Language | Used for | Notes |
+|---|---|---|
+| Rust, 2021 edition, MSRV 1.70 | The engine (`src/`), the command line and the window (`gui/src/`) | The engine has no third-party crate. |
+| C, C11 | The optional OpenGL backend (`gui/gl/`) and the vendored Raven renderer (`vendor/raven/`) | CMake builds Raven as a static archive. |
+| GLSL, Vulkan | The shader sources of Raven (`vendor/raven/src/render/vulkan/shaders/`) | The compiled SPIR-V headers are committed; glslang runs only with `RAVEN_REBUILD_SHADERS=ON`. |
+| POSIX shell | `install.sh`, which writes and removes the staged files | No Bash-only syntax. |
+| Bash | The packaging scripts in `packaging/` | Build and release helpers, not installed. |
+| HTML, CSS, JavaScript | The static website in `site/` | Not part of the program. |
+| Python 3 | `assets/sources/make_transparent.py`, the icon helper | Not needed to build, install or run the program. |
+| XML | The desktop entry and the AppStream metadata in `assets/` | Installed by every package. |
+
+The build configuration is written in CMake 3.16 or newer, TOML (`Cargo.toml`)
+and YAML (the GitHub workflows and the snap recipe). A build needs Rust 1.70 or
+newer, a C11 compiler (GCC or Clang), the X11 development headers, the Vulkan
+1.1 headers and, on some distributions, `pkg-config`. The package formats add
+`dpkg-deb`, `rpmbuild`, `makepkg`, `abuild`, `snapcraft` and `appimagetool`;
+[docs/dependencies.md](docs/dependencies.md) names the distribution package of
+each.
+
+No TypeScript, Node.js, Go, Java, Qt, GTK or Electron is used. The window is
+drawn by Raven on Vulkan or OpenGL and has no web view. The engine has no crate
+from crates.io, and nothing is downloaded at run time.
+
+The interface itself is translated into thirty human languages. Arabic, Urdu
+and Persian read right to left, every language writes the digits 0–9 in the
+Western form, and the settings popup chooses the language and remembers it.
 
 ## Themes
 
@@ -262,8 +322,10 @@ points to.
 cargo test --workspace --all-targets
 ```
 
-`--all-targets` is deliberate: the vendored Raven binding has a doc comment
-that is not a compilable example, so doctests are left out. See
+The suite has 172 tests: 128 in the engine, 3 cross-module rules in
+`tests/rules.rs`, and 41 in the graphical interface. `--all-targets` is
+deliberate: the vendored Raven binding has a doc comment that is not a
+compilable example, so doctests are left out. See
 [docs/testing.md](docs/testing.md) for the full test strategy and the manual
 desktop checklist.
 

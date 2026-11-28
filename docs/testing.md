@@ -15,8 +15,8 @@ cargo clippy --workspace --all-targets --locked
 cargo test --workspace --all-targets --locked
 ```
 
-At the time of writing the suite has 145 tests: 113 in the engine, 3
-cross-module rules in `tests/rules.rs`, and 29 in the graphical interface.
+At the time of writing the suite has 172 tests: 128 in the engine, 3
+cross-module rules in `tests/rules.rs`, and 41 in the graphical interface.
 
 `--all-targets` is deliberate. The vendored Raven binding has a doc comment
 that is not a compilable example, so `cargo test --workspace` alone tries to

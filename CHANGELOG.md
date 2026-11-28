@@ -35,6 +35,12 @@ The next release is **0.5.0**.
   the six-column language popup, the neon violet default, the glass backdrop
   choice and the current renderer notes. All eight screenshots were retaken
   from the release binary and replaced in the repository and on the site.
+- The README now states the current version, carries the project badges and
+  the quick links, and lists the languages and the toolchain of the project
+  with the edition, the minimum Rust version and the build tools: Rust for the
+  engine and the window, C11 for the renderer, shell for the installer and the
+  packages, and the web languages of the site. The testing page now reports
+  the current 172 tests.
 - The three wallpaper themes now paint their wallpaper inside the window by
   default in both renderers. Vulkan used to leave the window see-through and
   put only a faint veil over the desktop, which muted the colors of a theme;
