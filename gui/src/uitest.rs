@@ -1136,22 +1136,28 @@ fn the_sidebar_scrolls_to_the_maintenance_buttons() {
         let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
         unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
         let before = y;
-        // A resize settles the scroll range one frame late on a loaded
-        // machine; ask again before calling it broken.
-        let mut after = before;
-        for _ in 0..3 {
-            unsafe { Rtest_scroll(scroll, 0.0, -600.0) };
-            settle();
-            unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
-            after = y;
-            if after < before - 20.0 {
-                break;
+        // Font metrics differ between machines: on a short window the card
+        // can already fit, in which case there is nothing to scroll and the
+        // button is reachable as it is. When it starts below the window, the
+        // pane must bring it inside.
+        if before + h > 640.0 {
+            let mut after = before;
+            // A resize settles the scroll range one frame late on a loaded
+            // machine; ask again before calling it broken.
+            for _ in 0..3 {
+                unsafe { Rtest_scroll(scroll, 0.0, -600.0) };
+                settle();
+                unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
+                after = y;
+                if after + h <= 640.0 {
+                    break;
+                }
             }
+            assert!(
+                after + h <= 640.0,
+                "the sidebar did not scroll the maintenance button into view ({before} -> {after})"
+            );
         }
-        assert!(
-            after < before - 20.0,
-            "the sidebar did not scroll to the bottom ({before} -> {after})"
-        );
 
         // The settings popup also holds the glass backdrop now. Its Cancel
         // button and the license must stay inside the shortest window.

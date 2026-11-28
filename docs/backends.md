@@ -138,7 +138,7 @@ command is spawned directly with an argument vector; there is no shell.
 | YUM | same shape with `rpm -e --nodeps` | no package-manager purge; home data with `--purge` | refused: yum cannot show an autoremove list first |
 | Pacman | `pacman -Rdd --noconfirm -- <ids>` | `-Rddn` and home data | `pacman -Qdtq`, then `-Rdd` of the chosen subset |
 | Zypper | `rpm -e --nodeps -- <chosen names>` | no package-manager purge; home data with `--purge` | `zypper packages --unneeded`, then `remove` of the chosen subset |
-| APK | `apk del <names>` | `--purge` and home data | none |
+| APK | `apk del <names>` | `--purge` and home data | `apk del --simulate` list, then `apk del` of the chosen subset; `clean` finds unused packages by reachability |
 | Flatpak | `flatpak uninstall -y --noninteractive --system|--user <ids>` | application data moved to Trash | `flatpak uninstall --unused` per installation scope |
 | Snap | `snap remove <names>` | `--purge` only skips the automatic snapshot; revisions and data are removed by snap | none |
 | AppImage | `gio trash` / freedesktop Trash for a file in the home, `rm` for a system location; launcher and icons too | home data only | none |
@@ -153,8 +153,9 @@ protected before any command is built.
 With `--deps`, the unused packages that a backend can name are added to the
 same force-removal command: Pacman uses `-Rdds`, DNF and Zypper add the
 packages from `repoquery --unneeded` / `packages --unneeded`. APT decides its
-scoped dependency set itself (see below). APK has no switch that keeps unused
-dependencies, so `--deps` is not offered.
+scoped dependency set itself (see below). APK runs `apk del --simulate` first:
+with `--deps` the solver takes the unused packages, and without it the
+difference is added to `/etc/apk/world` so the solver keeps them.
 
 ## Per-backend notes
 
@@ -234,8 +235,12 @@ depends on it. `verify_removal` asks `apk info -e` for every chosen name after
 the command and reports the packages that are still installed; a silent refusal
 is never shown as a success.
 
-APK has no preview parser and no "keep unused dependencies" switch, so the
-preview is marked incomplete and `--deps` is not offered.
+`apk del --simulate` prints one `Purging <name>` line for every package of the
+transaction, so the confirmation names the chosen packages and the dependencies
+the solver would take. With `--deps`, those dependencies go with the removal;
+without it, they are added to `/etc/apk/world` first, which tells the solver to
+keep them. `clean` uses `apk query --installed` with `reverse-depends` and
+`install-if`, and removes only the packages that no wanted package reaches.
 
 ### Flatpak
 

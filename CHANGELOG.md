@@ -78,6 +78,13 @@ The next release is **0.5.0**.
   checksums. The snap recipe uses the `platforms` key that snapcraft requires
   for `core24` instead of the unsupported `architectures` key, so the release
   workflow can build both formats.
+- The supported package managers table now matches the backends: Alpine lists
+  and removes unused dependencies, DNF, YUM and Zypper show no purge checkbox
+  (the command line `--purge` still moves home data), Snap describes the
+  removal it always performs, and the Fedora RPM example uses the release file
+  name. The sidebar test no longer assumes that the filter card is taller than
+  a 640-pixel window; it checks that the maintenance button is reachable with
+  the font metrics of the machine.
 - The cleanup dialog no longer waits for every folder size before it shows
   the folders. It lists them at once with «measuring…», and a few workers
   fill the sizes in row by row; closing the dialog stops them. On a home with

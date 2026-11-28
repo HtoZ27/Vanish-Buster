@@ -120,17 +120,26 @@ filter and the Arabic layout, are on the
 
 ## Supported package managers
 
-| | Ecosystem | Backend | Purge | Clean unused dependencies |
+| | Ecosystem | Backend | Purge option | Clean unused dependencies |
 |---|---|---|:---:|:---:|
 | <img src="assets/sources/apt.png" width="28" alt="APT"> | Debian / Ubuntu (APT, DPKG) | `apt` | configuration + home data | yes |
-| <img src="assets/sources/rpm.png" width="28" alt="RPM"> | Fedora / RHEL (DNF, YUM) | `dnf`, `yum` | home data only | yes (DNF) |
-| <img src="assets/sources/opensuse.png" width="28" alt="openSUSE"> | openSUSE / SLES (Zypper) | `zypper` | home data only | yes |
+| <img src="assets/sources/rpm.png" width="28" alt="RPM"> | Fedora / RHEL (DNF, YUM) | `dnf`, `yum` | no checkbox; `--purge` moves home data | yes (DNF only; YUM cannot show the list) |
+| <img src="assets/sources/opensuse.png" width="28" alt="openSUSE"> | openSUSE / SLES (Zypper) | `zypper` | no checkbox; `--purge` moves home data | yes |
 | <img src="assets/sources/arch.png" width="28" alt="Arch Linux"> | Arch / Manjaro (Pacman) | `pacman` | configuration + home data | yes |
-| <img src="assets/sources/apk.png" width="28" alt="Alpine Linux"> | Alpine (APK) | `apk` | configuration + home data | no |
+| <img src="assets/sources/apk.png" width="28" alt="Alpine Linux"> | Alpine (APK) | `apk` | configuration + home data | yes |
 | <img src="assets/sources/flatpak.png" width="28" alt="Flatpak"> | Flatpak | `flatpak` | application data | yes |
-| <img src="assets/sources/snap.png" width="28" alt="Snap"> | Snap | `snap` | default (all revisions and data) | no |
+| <img src="assets/sources/snap.png" width="28" alt="Snap"> | Snap | `snap` | no checkbox; removal deletes revisions + data | no |
 | <img src="assets/sources/appimage.png" width="28" alt="AppImage"> | AppImage | `appimage` | home data only | no |
 | <img src="assets/sources/manual.png" width="28" alt="Built by hand"> | Built / installed by hand | `manual` | home data only | no |
+
+The purge column describes the checkbox in the confirmation card. DNF, YUM and
+Zypper do not own the configuration of a package, so they offer no purge
+checkbox; `vanish-buster purge` on the command line still moves the folders of
+the program in the home to the Trash. Snap always removes every revision and
+the data of the snap, so it has no checkbox either; `--purge` on the command
+line only suppresses the automatic snapshot. APK cleans the packages its
+solver would purge, and `clean` finds unused Alpine packages by reachability
+from `/etc/apk/world`.
 
 The same marks are drawn in the card of a package that has no icon of its
 own, so a dependency still shows which package manager it came from.
@@ -200,9 +209,10 @@ The Vulkan window asks the loader for the drivers of the GPUs that are
 present. The loader otherwise opens every installed driver, and the software
 and Radeon drivers both link LLVM: on a typical NVIDIA machine that is about
 45 MB of unused shared libraries. If the selected drivers cannot open a
-window, the program retries with the full list. Set `VK_ICD_FILENAMES` or
-`VK_LOADER_DRIVERS_DISABLE` yourself to take control; the program leaves both
-alone when they are already set.
+window, the program retries with the full list. Set `VK_ICD_FILENAMES`,
+`VK_DRIVER_FILES`, `VK_LOADER_DRIVERS_SELECT` or `VK_LOADER_DRIVERS_DISABLE`
+yourself to take control; the program leaves the loader alone when any of them
+is already set.
 
 ## Install
 
@@ -229,8 +239,8 @@ every format:
 # Debian / Ubuntu
 sudo apt install ./vanish-buster_<version>_amd64.deb
 
-# Fedora / RHEL 10 (the file name carries the Fedora release, e.g. -1.fc44)
-sudo dnf install ./vanish-buster-<version>-1.fc44.x86_64.rpm
+# Fedora / RHEL 10 (the release file; a local Fedora build adds .fcXX)
+sudo dnf install ./vanish-buster-<version>-1.x86_64.rpm
 
 # openSUSE
 sudo zypper install ./vanish-buster-<version>-1.x86_64.opensuse.rpm
