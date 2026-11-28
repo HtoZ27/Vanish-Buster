@@ -6,7 +6,34 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ## [Unreleased]
 
-The next release is **0.7.0**.
+The next release is **0.8.0**.
+
+## [0.7.0] — 2026-11-28
+
+Phase 2 of the roadmap is closed: the confirmation shows the whole
+dependency consequence in the terms of the manager that will run.
+
+### Added
+
+- Three dependency groups in the window and in `--json`: what goes with the
+  choice, what stays installed because another program needs it, and what is
+  unused but was not requested. The cleanup box moves the unused group into
+  the removed group; a solver refusal is never hidden by that box.
+- Library edges: when the solver names the library behind a warning, the
+  confirmation shows `program → needs library`, grouped by library.
+- A freed-space breakdown with three separate numbers: selected packages,
+  dependencies that go, and home folders that move to the Trash.
+- An explicit honesty note for every backend: a full solver preview, Alpine's
+  reverse-dependency view, or no dependency graph at all. A checkbox that
+  would do nothing is never offered.
+- A saved cleanup choice per backend. A tick is never restored when the
+  solver now reports a shared library in the current plan.
+
+### Changed
+
+- The confirmation text and the dependency rules moved into
+  `gui/src/confirm.rs` and `src/dependencies.rs`; the window shrank by 88
+  lines and stays inside the 400-line ceiling rule.
 
 ## [0.6.0] — 2026-11-28
 

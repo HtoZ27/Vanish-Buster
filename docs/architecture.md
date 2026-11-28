@@ -37,6 +37,8 @@ library that can be built and tested on a machine with no desktop stack.
 | `safety.rs` | Critical package lists, name validation, library/driver/dependency kind, warnings |
 | `errors.rs` | Actionable cause and next step for the common failures of a package manager |
 | `lock.rs` | One `flock` shared by the window and the terminal for the whole removal |
+| `dependencies.rs` | Three dependency groups, library edges, freed-space numbers and backend gaps |
+| `report.rs` | The dependency consequence as one JSON object for `--json` |
 | `kernels.rs` | Kernel package parsing, running/newest protection, old-kernel groups |
 | `leftovers.rs` | Home data folders of a package, running-process and mount-point checks |
 | `orphans.rs` | File-only home leftover scanner and the set of names installed applications own |
@@ -213,7 +215,7 @@ exists, it falls back to neon violet.
 
 ### Languages
 
-`gui/src/i18n.rs` registers every source string in Raven, and
+`gui/src/confirm.rs` builds the confirmation text; `gui/src/i18n.rs` registers every source string in Raven, and
 `gui/src/i18n_data.rs` holds the generated 30-language table. The language menu
 is one six-column, five-row grid; the active language carries a check mark;
 Cancel and Escape close it. English is the fallback for any empty cell.

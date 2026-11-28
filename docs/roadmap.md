@@ -39,37 +39,25 @@ their evidence is in the tests named beside them.
 | Detection edge cases | Fixtures for Flatpak system/user, Snap parallel instances, a file and its desktop entry, a path a package owns, and two files of the same name. | Tests in `flatpak.rs`, `snap.rs`, `appimage.rs`, `manual.rs` |
 | Protection regression | One engine check refuses essential packages, kernels and the boot chain for every backend after the answer, whatever `--yes` said. | `tests/rules.rs` |
 
+## What 0.7.0 already does
+
+Phase 2 of the roadmap is closed. The confirmation — in the window and in
+`--json` — shows the three groups, the library edges, the three freed numbers
+and the honesty note of the manager that will run.
+
+| Item | Delivered in 0.7.0 | Evidence |
+|---|---|---|
+| Shared, unused and removed | `dependencies::Impact` groups a preview; the checkbox moves the unused list into the removed list; a refusal stays visible. | `dependencies::tests`, `confirm::tests`, `report::tests` |
+| Reverse dependencies per library | `dependencies::library_users` turns the solver's `program — needs library` warning into grouped edges. | `dependencies::tests`, `confirm::tests` |
+| Freed size breakdown | `dependencies::Freed` reports selected, dependency and home sizes separately. | `dependencies::tests`, `confirm::tests`, `report::tests` |
+| Per-backend gaps | `dependencies::Gap` names solver / reverse-only / none; the window says which one applies and hides an option that would do nothing. | `dependencies::tests`, `confirm::tests` |
+| Safe persistence | `settings::deps_for` restores a saved tick only for the same backend and only when no shared library is reported now. | `settings::tests`, and the re-check in `show_removal` |
+| Tests | Fixtures for a shared dependency, a single-user dependency, an unused dependency and a solver refusal. | `src/dependencies.rs`, `src/report.rs`, `gui/src/confirm.rs` |
+
 ## What remains
 
-The phases below contain only work that is not complete in `0.6.0`. Each item
+The phases below contain only work that is not complete in `0.7.0`. Each item
 names the current gap and the evidence that closes it.
-
-### Phase 2 — Dependency management (0.7.0)
-
-Goal: the confirmation shows the whole dependency consequence, in the terms of
-the package manager that will run.
-
-- **Shared, unused and removed.** Show three groups instead of two: packages
-  that go with the choice, packages kept because another installed program
-  needs them, and packages that are unused but were not requested for removal.
-  The current `cleanup` and `kept_broken` lists cover the first two only
-  partially.
-- **Reverse dependencies per library.** The current lists name the programs
-  that need the choice, but not which library each one needs. When several
-  packages are selected, show the edge: program → library.
-- **Freed size breakdown.** Today the confirmation counts the selected
-  packages only. Add the unused dependencies that will go and the home folders
-  that will move to the Trash, and show the three numbers separately.
-- **Per-backend gaps.** APT, DNF, Zypper and Pacman have solver previews; APK
-  exposes reverse dependencies; Flatpak, Snap, AppImage and manual programs
-  have no dependency graph. Say so explicitly and never show a dependency
-  checkbox that would do nothing.
-- **Safe persistence.** The option is off by default today. If the last choice
-  is remembered per backend, never restore a tick that the solver now reports
-  as a shared library.
-- **Tests.** A shared dependency needed by two applications, one needed by a
-  single application, one already unused, and a solver that refuses the
-  transaction.
 
 ### Phase 3 — Removal experience (0.9.0)
 
@@ -158,7 +146,7 @@ the package manager that will run.
 |---|---|---|
 | 0.5.0 | Baseline: the delivered table above | Eight packages and `SHA256SUMS` published and verified |
 | 0.6.0 | Removal-engine hardening | Delivered on `main`: verification, translated failures, one removal lock, detection fixtures — packaging pending |
-| 0.7.0 | Dependency management | Shared/unused/removed groups, reverse dependencies, a full freed-size breakdown |
+| 0.7.0 | Dependency management | Delivered on `main`: three groups, library edges, freed-size breakdown, per-backend notes, safe persistence — packaging pending |
 | 0.8.0 | Leftover cleanup | Grouped folders, restore from the Trash, the extra sources with the same safety |
 | 0.9.0 | Removal experience and interface | Result card, safe cancellation, keyboard access, 10,000-row benchmark |
 | 0.9.5 | Tests and bug fixes | The full matrix, failure injection and the packaging smoke test pass |
