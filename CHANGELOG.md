@@ -26,6 +26,12 @@ The next release is **0.5.0**.
 
 ### Changed
 
+- The three wallpaper themes now paint their wallpaper inside the window in
+  both renderers. Vulkan used to leave the window see-through and put only a
+  faint veil over the desktop, which muted the colors of a theme; OpenGL
+  painted the wallpaper instead. The window is now opaque with either
+  renderer, the glass still frosts the wallpaper, and a theme reads the same
+  in both.
 - The language popup lays the thirty languages out in six columns instead of
   four, five languages in each column.
 - The version is now 0.5.0 in the crate, the packages and the site.
@@ -68,14 +74,14 @@ The next release is **0.5.0**.
   background and no outer shadow. A custom backend was also given every image
   without its mip chain, which made icons sampled at row size harsh; the
   OpenGL backend now declares that it builds mipmaps, as Vulkan does.
-- The OpenGL window is now created opaque instead of with a transparent
-  backdrop. The window XML asked for `Backdrop="Transparent"`, which gives an
-  ARGB window; the Vulkan renderer can blur the real desktop behind it, but
-  the OpenGL renderer cannot, so the desktop showed through and the words
-  washed out. With OpenGL, the window stays opaque and the theme's wallpaper
-  is painted inside it, so the glass cards still frost a field of light and
-  every card stays readable; the three wallpaper themes show the effect most.
-  The same rule applies when a glass theme is chosen at run time.
+- The window is now created opaque instead of with a transparent backdrop.
+  The window XML asked for `Backdrop="Transparent"`, which gives an ARGB
+  window; Vulkan could blur the real desktop behind it, but OpenGL could not,
+  so the desktop showed through and the words washed out. Both renderers now
+  paint the theme's wallpaper inside the window, so the glass cards still
+  frost a field of light and every card stays readable; the three wallpaper
+  themes show the effect most. The same rule applies when a glass theme is
+  chosen at run time.
 - The filter card no longer hides its lower buttons when the window is short:
   it scrolls as one piece, with a thumb that stays in view.
 - The bottom edge of the package table now lines up with the other panels.

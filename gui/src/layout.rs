@@ -21,7 +21,7 @@
 /// asks before removing anything.
 pub const WINDOW_XML: &str = r##"
 <Window Title="@app.title" Width="1280" Height="760" MinWidth="1040" MinHeight="640"
-        CustomHeader="true" Backdrop="Transparent">
+        CustomHeader="true">
     <Shortcut Keys="Ctrl+F" Action="focus:search"/>
     <Shortcut Keys="Ctrl+R" Action="app.reload"/>
     <Shortcut Keys="F5" Action="app.reload"/>
@@ -487,18 +487,12 @@ pub const WINDOW_XML: &str = r##"
 </Window>
 "##;
 
-/// The XML of the window, with the desktop seen through it or not.
-///
-/// The OpenGL backend draws into a framebuffer of its own and cannot read the
-/// desktop behind the window, so it asks for an opaque window: a glass look
-/// then frosts the content of the program itself. Vulkan keeps the
-/// see-through window, whose real backdrop it can blur.
-pub fn window_xml(transparent: bool) -> String {
-    if transparent {
-        WINDOW_XML.to_string()
-    } else {
-        WINDOW_XML.replace("Backdrop=\"Transparent\"", "")
-    }
+/// The XML of the window. It is opaque in both renderers: the field of the
+/// theme is painted inside it, so the glass cards frost the wallpaper of the
+/// theme and no desktop shows through the bare parts. The colors of a theme
+/// then read the same with Vulkan and with OpenGL.
+pub fn window_xml() -> String {
+    WINDOW_XML.to_string()
 }
 
 #[cfg(test)]
@@ -506,10 +500,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_opaque_window_asks_for_no_transparent_backdrop() {
-        let opaque = window_xml(false);
-        assert!(!opaque.contains("Backdrop=\"Transparent\""));
-        assert!(opaque.contains("<Window"));
-        assert!(window_xml(true).contains("Backdrop=\"Transparent\""));
+    fn the_window_asks_for_no_transparent_backdrop() {
+        let xml = window_xml();
+        assert!(!xml.contains("Backdrop="));
+        assert!(xml.contains("<Window"));
     }
 }

@@ -577,11 +577,9 @@ unsafe extern "C" fn on_window_close(window: Rid, _user_data: *mut c_void) -> i3
 /// bound here. The tests call this too, with the empty backend of the
 /// library: the window is the same, without a screen.
 fn build_app_window() -> Rid {
-    // The OpenGL backend draws into its own framebuffer and cannot read the
-    // desktop behind the window, so it asks for an opaque window. Vulkan can
-    // blur the real backdrop and keeps the see-through window of the glass
-    // looks.
-    let xml = layout::window_xml(!USE_GL.load(Ordering::Relaxed));
+    // Both renderers paint the field of the theme inside the window, so the
+    // colors of a theme read the same and no desktop washes them out.
+    let xml = layout::window_xml();
     let window = window_from_xml(&xml);
     if window == R_INVALID_ID {
         return R_INVALID_ID;

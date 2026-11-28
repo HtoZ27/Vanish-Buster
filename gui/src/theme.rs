@@ -62,10 +62,10 @@ use std::sync::Mutex;
 use raven::{
     cstr, text, RLook, Rid, Rlook_get, Rlook_set, Rtheme_get_color, Rtheme_get_wallpaper,
     Rtheme_load_from_memory, Rtheme_use, Rwindow_set_backdrop, Rwindow_set_background,
-    Rwindow_set_clear_color, R_BACKDROP_BLUR, R_BACKDROP_NONE, R_COLOR_POPUP, R_COLOR_WINDOW,
-    R_INVALID_ID, R_LOOK_NATIVE_DARK, R_LOOK_NATIVE_LIGHT, R_LOOK_RAVEN_DARK,
-    R_LOOK_RAVEN_GLASS_DARK, R_LOOK_RAVEN_GLASS_LIGHT, R_LOOK_RAVEN_HIGH_CONTRAST_DARK,
-    R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT, R_LOOK_RAVEN_LIGHT,
+    Rwindow_set_clear_color, R_BACKDROP_NONE, R_COLOR_POPUP, R_COLOR_WINDOW, R_INVALID_ID,
+    R_LOOK_NATIVE_DARK, R_LOOK_NATIVE_LIGHT, R_LOOK_RAVEN_DARK, R_LOOK_RAVEN_GLASS_DARK,
+    R_LOOK_RAVEN_GLASS_LIGHT, R_LOOK_RAVEN_HIGH_CONTRAST_DARK, R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT,
+    R_LOOK_RAVEN_LIGHT,
 };
 
 /// The palette of one of the wallpaper themes.
@@ -619,9 +619,9 @@ pub fn apply() {
 /// The theme that is loaded carries no look of its own, so it is laid over
 /// the look, and every look of Raven follows it. The color under everything
 /// is read from the theme as it stands laid — ours where we give one, the
-/// look's own where we keep our hands off — except under a glass look:
-/// there the window keeps no clear color of its own, and the wallpaper of
-/// the look, which the cards frost over, shines instead.
+/// look's own where we keep our hands off — and under a glass look the
+/// wallpaper of the look is painted inside the window, so the cards frost a
+/// field of light that belongs to the theme in both renderers.
 fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
     // The look goes first: a look that keeps its own palette gives the
     // question the color of its popups, and that color is read from the look
@@ -642,22 +642,14 @@ fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
         load(look, variant, None);
     }
     unsafe {
-        let (mut r, mut g, mut b, mut a) = (0.0, 0.0, 0.0, 1.0);
-        Rtheme_get_color(R_COLOR_WINDOW, &mut r, &mut g, &mut b, &mut a);
-        let gl = crate::USE_GL.load(std::sync::atomic::Ordering::Relaxed);
-        if look_is_glass(look) && !gl {
-            // the desktop stands behind the window, seen through every part
-            // that carries no surface of its own: the wallpaper is the
-            // background of the glass, and the cards frost what floats over it.
-            // A veil of the color of the window keeps the words on the bare
-            // parts (the bar, the status) readable over any wallpaper.
-            Rwindow_set_backdrop(window, R_BACKDROP_BLUR);
-            Rwindow_set_clear_color(window, r, g, b, 0.62);
-        } else if look_is_glass(look) {
-            // The OpenGL window is opaque: it cannot read the desktop. It
-            // paints the wallpaper of the theme inside the window instead,
-            // so the glass cards still frost a field of light. The window
-            // stays opaque and the desktop is never involved.
+        let (mut r, mut g, mut b, mut alpha) = (0.0, 0.0, 0.0, 1.0);
+        Rtheme_get_color(R_COLOR_WINDOW, &mut r, &mut g, &mut b, &mut alpha);
+        if look_is_glass(look) {
+            // The field of the theme is painted inside the window in both
+            // renderers. The glass cards frost it, and the bare parts (the
+            // bar, the status) take the color of the window over it. Nothing
+            // of the desktop washes out the colors: a theme looks the same
+            // with Vulkan and with OpenGL.
             Rwindow_set_backdrop(window, R_BACKDROP_NONE);
             Rwindow_set_background(window, Rtheme_get_wallpaper());
             Rwindow_set_clear_color(window, r, g, b, 1.0);
@@ -665,7 +657,7 @@ fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
             // A solid look keeps its window painted with its own color.
             Rwindow_set_backdrop(window, R_BACKDROP_NONE);
             Rwindow_set_background(window, R_INVALID_ID);
-            Rwindow_set_clear_color(window, r, g, b, if gl { 1.0 } else { a.max(0.15) });
+            Rwindow_set_clear_color(window, r, g, b, 1.0);
         }
     }
 }
