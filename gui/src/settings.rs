@@ -24,6 +24,10 @@ pub struct Settings {
     /// the theme, painted inside the window) or `desktop` (the real backdrop,
     /// where the window system can blur it). Only Vulkan can use `desktop`.
     pub backdrop: Option<String>,
+    /// Backends whose "clean up unused dependencies" box was ticked at the
+    /// last removal. A tick is restored only when the solver still finds no
+    /// shared library in the current plan.
+    pub deps: Option<String>,
 }
 
 /// The file of the settings, if the home of the user can be found.
@@ -47,6 +51,14 @@ pub fn load() -> Settings {
     let Some(path) = path() else {
         return settings;
     };
+    return load_from(&path);
+}
+
+/// Read a settings file at a known path. Kept apart so the rule can be
+/// tested without touching the real configuration of the user.
+pub fn load_from(path: &std::path::Path) -> Settings {
+    #[allow(unused_mut)]
+    let mut settings = Settings::default();
     let Ok(text) = std::fs::read_to_string(path) else {
         return settings;
     };
@@ -67,6 +79,7 @@ pub fn load() -> Settings {
             "theme" => settings.look = Some(value.to_string()),
             "backend" => settings.backend = Some(value.to_string()),
             "backdrop" => settings.backdrop = Some(value.to_string()),
+            "deps" => settings.deps = Some(value.to_string()),
             _ => {}
         }
     }
@@ -78,6 +91,11 @@ pub fn save(settings: &Settings) -> std::io::Result<()> {
     let Some(path) = path() else {
         return Ok(());
     };
+    save_to(&path, settings)
+}
+
+/// Write a settings file at a known path.
+pub fn save_to(path: &std::path::Path, settings: &Settings) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -93,6 +111,9 @@ pub fn save(settings: &Settings) -> std::io::Result<()> {
     }
     if let Some(backdrop) = &settings.backdrop {
         text.push_str(&format!("backdrop = {}\n", clean(backdrop)));
+    }
+    if let Some(deps) = &settings.deps {
+        text.push_str(&format!("deps = {}\n", clean(deps)));
     }
     // Write a neighbour and rename it: a window that closes while writing
     // never leaves half a setting behind.
@@ -120,6 +141,50 @@ pub fn set_backend(backend: &str) {
     let mut settings = load();
     settings.backend = Some(if backend == "gl" { "gl" } else { "vulkan" }.to_string());
     let _ = save(&settings);
+}
+
+/// Remember the cleanup box of one backend, keeping the other settings.
+#[allow(dead_code)] // wired to the confirmation in the next slice
+pub fn set_deps(backend: &str, on: bool) {
+    let mut settings = load();
+    let mut list: Vec<String> = settings
+        .deps
+        .as_deref()
+        .unwrap_or("")
+        .split(',')
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+        .collect();
+    if on {
+        if !list.iter().any(|id| id == backend) {
+            list.push(backend.to_string());
+        }
+    } else {
+        list.retain(|id| id != backend);
+    }
+    settings.deps = if list.is_empty() {
+        None
+    } else {
+        Some(list.join(","))
+    };
+    let _ = save(&settings);
+}
+
+/// Whether the cleanup box of a backend may be restored.
+///
+/// The box is off by default. A saved tick is honoured only for a backend the
+/// user ticked before, and never when the solver now reports a shared
+/// library in this plan: restoring that tick would change a decision the
+/// manager no longer supports.
+#[allow(dead_code)] // wired to the confirmation in the next slice
+pub fn deps_for(backend: &str, shared: &[String]) -> bool {
+    if !shared.is_empty() {
+        return false;
+    }
+    let Some(saved) = load().deps else {
+        return false;
+    };
+    saved.split(',').any(|id| id == backend)
 }
 
 /// The two values the backdrop can take.
@@ -169,6 +234,7 @@ mod tests {
                 look: None,
                 backend: None,
                 backdrop: None,
+                deps: None,
             }
         );
     }
@@ -178,5 +244,26 @@ mod tests {
         assert_eq!(backdrop_value("desktop"), "desktop");
         assert_eq!(backdrop_value("wallpaper"), "wallpaper");
         assert_eq!(backdrop_value("anything else"), "wallpaper");
+    }
+
+    #[test]
+    fn a_saved_cleanup_tick_survives_a_round_trip() {
+        let dir = std::env::temp_dir().join(format!("vb-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("settings.conf");
+        let settings = Settings {
+            deps: Some("apt,dnf".to_string()),
+            ..Settings::default()
+        };
+        save_to(&path, &settings).expect("the file is writable");
+        assert_eq!(load_from(&path), settings);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_shared_library_blocks_a_saved_tick() {
+        let shared = vec!["libshared".to_string()];
+        // No file is needed: the shared library alone refuses the restore.
+        assert!(!crate::settings::deps_for("apt", &shared));
     }
 }
