@@ -13,6 +13,9 @@ The next release is **0.8.0**.
 - A double click on a row no longer freezes the window. The first activation
   owns the removal question; a second one while the answer is being prepared
   is ignored instead of starting another worker over the same pending answer.
+- A click that reaches the confirm button before the question has been drawn
+  (or while a removal is still running) no longer consumes the question and
+  starts a transaction too early.
 
 ## [0.7.0] — 2026-11-28
 
