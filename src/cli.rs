@@ -724,9 +724,6 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
         assume_yes: args.yes,
     };
 
-    // Show what will happen before doing anything. A JSON caller reads one
-    // document instead: the same data, including the programs that will stay
-    // installed with a broken dependency.
     struct RemovalView {
         backend: String,
         label: String,
@@ -736,6 +733,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
         dependents: Vec<String>,
         kept_broken: Vec<String>,
         cleanup: Vec<String>,
+        report: String,
         complete: bool,
     }
     let mut views: Vec<RemovalView> = Vec::new();
@@ -764,6 +762,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
                         dependents: preview.dependents.clone(),
                         kept_broken: preview.kept_broken.clone(),
                         cleanup: preview.cleanup.clone(),
+                        report: crate::report::json(&preview, opts.deps, &group, backend.id()),
                         complete: preview.complete,
                     });
                 } else {
@@ -804,7 +803,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
             .iter()
             .map(|view| {
                 format!(
-                    "{{\"backend\":{},\"label\":{},\"packages\":{},\"commands\":{},\"affected\":{},\"dependents\":{},\"kept_broken\":{},\"cleanup\":{},\"complete\":{}}}",
+                    "{{\"backend\":{},\"label\":{},\"packages\":{},\"commands\":{},\"affected\":{},\"dependents\":{},\"kept_broken\":{},\"cleanup\":{},\"report\":{},\"complete\":{}}}",
                     json::string(&view.backend),
                     json::string(&view.label),
                     json::string_array(&view.packages),
@@ -813,6 +812,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
                     json::string_array(&view.dependents),
                     json::string_array(&view.kept_broken),
                     json::string_array(&view.cleanup),
+                    view.report.clone(),
                     json::boolean(view.complete),
                 )
             })
