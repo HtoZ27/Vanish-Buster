@@ -360,6 +360,12 @@ pub struct Ui {
     pub backend_opengl: Rid,
     pub theme: Rid,
     pub settings: Rid,
+    /// The five lines of the about section of the settings popup.
+    pub about_developer: Rid,
+    pub about_version: Rid,
+    pub about_website: Rid,
+    pub about_repository: Rid,
+    pub about_license: Rid,
     pub select_all: Rid,
     pub sel_count: Rid,
     pub table_note: Rid,

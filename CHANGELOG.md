@@ -6,8 +6,14 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ## [Unreleased]
 
+The next release is **0.5.0**.
+
 ### Added
 
+- An about section at the bottom of the settings popup with the developer
+  (HtoZ), the version, the website, the GitHub repository and the license.
+  The version is read from the crate at build time, so the window and the
+  packages always show the same number.
 - A settings button (the gear in the header) that opens the popup with all
   thirty languages and the choice of display renderer. The old language button
   is gone; the renderer choice is remembered and applied at the next start.
@@ -20,6 +26,9 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ### Changed
 
+- The language popup lays the thirty languages out in six columns instead of
+  four, five languages in each column.
+- The version is now 0.5.0 in the crate, the packages and the site.
 - The theme and settings marks in the header carry fixed violet and amber
   colors. They keep those colors under every look, including the light and
   high-contrast ones, so the two buttons are found at a glance.

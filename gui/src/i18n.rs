@@ -138,6 +138,36 @@ pub const STRINGS: &[Entry] = &[
         ar: "يُختار محرك العرض عند بدء النافذة؛ ويسري التغيير بعد إعادة التشغيل.",
     },
     Entry {
+        key: "about.title",
+        en: "About VanishBuster",
+        ar: "عن VanishBuster",
+    },
+    Entry {
+        key: "about.developer",
+        en: "Developer",
+        ar: "المطوّر",
+    },
+    Entry {
+        key: "about.version",
+        en: "Version",
+        ar: "الإصدار",
+    },
+    Entry {
+        key: "about.website",
+        en: "Website",
+        ar: "الموقع",
+    },
+    Entry {
+        key: "about.repository",
+        en: "Repository",
+        ar: "المستودع",
+    },
+    Entry {
+        key: "about.license",
+        en: "License",
+        ar: "الرخصة",
+    },
+    Entry {
         key: "toolbar.quit",
         en: "Quit",
         ar: "خروج",

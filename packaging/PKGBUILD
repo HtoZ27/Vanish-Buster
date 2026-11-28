@@ -1,7 +1,7 @@
 # Maintainer: HtoZ27 <HtoZ27@users.noreply.github.com>
 pkgname=vanish-buster
 app_id="io.github.vanishbuster.VanishBuster"
-pkgver=0.1.0
+pkgver=0.5.0
 pkgrel=1
 pkgdesc='Uninstaller app for Linux'
 arch=('x86_64')

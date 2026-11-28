@@ -604,7 +604,7 @@ fn the_program_itself_survives_the_change_of_the_language() {
         assert_ne!(window, R_INVALID_ID, "the window was not built");
         crate::build_sources();
 
-        // The button opens one popup with all the languages in four columns,
+        // The button opens one popup with all the languages in six columns,
         // and Cancel closes it without changing anything.
         let ui = crate::state::ui();
         unsafe { Raction_fire(cstr("app.lang").as_ptr(), R_INVALID_ID) };

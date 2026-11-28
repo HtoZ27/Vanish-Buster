@@ -370,10 +370,10 @@ pub const WINDOW_XML: &str = r##"
             </Border>
         </Overlay>
 
-        <!-- One popup with all thirty languages, in four columns -->
+        <!-- One popup with all thirty languages, in six columns -->
         <Overlay Name="lang_root" Visibility="Collapsed">
             <Border Name="lang_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
-            <Border Name="lang_dialog" Class="dialog" Width="720" Padding="22"
+            <Border Name="lang_dialog" Class="dialog" Width="960" Padding="22"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="12">
                     <Label Class="title" TextSize="20" Text="@settings.title" Wrap="true"/>
@@ -388,6 +388,15 @@ pub const WINDOW_XML: &str = r##"
                                 Class="quiet" OnClicked="app.backend.opengl" Slot.Fill="1"/>
                     </HBox>
                     <Label Class="hint" Text="@settings.restart" Wrap="true"/>
+                    <Separator/>
+                    <Label Class="eyebrow" Text="@about.title" Slot.Padding="2,0,2,2"/>
+                    <VBox Name="about_box" Spacing="2">
+                        <Label Name="about_developer" Class="hint" Wrap="true"/>
+                        <Label Name="about_version" Class="hint" Wrap="true"/>
+                        <Label Name="about_website" Class="hint" Wrap="true"/>
+                        <Label Name="about_repository" Class="hint" Wrap="true"/>
+                        <Label Name="about_license" Class="hint" Wrap="true"/>
+                    </VBox>
                     <HBox Spacing="8">
                         <Label Slot.Fill="1" Text=""/>
                         <Button Name="lang_close" Text="@confirm.cancel" Style="Flat" Class="quiet"

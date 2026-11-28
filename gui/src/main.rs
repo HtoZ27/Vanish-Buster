@@ -423,6 +423,48 @@ fn apply_header_colors() {
     color_header_button(ui.settings, SETTINGS_BUTTON_COLOR);
 }
 
+/// The addresses shown in the about section.
+const WEBSITE: &str = "https://htoz27.github.io/Vanish-Buster/";
+const REPOSITORY: &str = "https://github.com/HtoZ27/Vanish-Buster";
+const LICENSE: &str = "GPL-3.0-or-later";
+
+/// Fill the five lines of the about section of the settings popup.
+///
+/// The version is read from the crate: a release changes `Cargo.toml` and
+/// the window follows it without a second copy of the number to keep.
+fn apply_about_text() {
+    let ui = state::ui();
+    let lines = [
+        (
+            ui.about_developer,
+            format!("{}: HtoZ", i18n::get("about.developer")),
+        ),
+        (
+            ui.about_version,
+            format!(
+                "{}: {}",
+                i18n::get("about.version"),
+                env!("CARGO_PKG_VERSION")
+            ),
+        ),
+        (
+            ui.about_website,
+            format!("{}: {}", i18n::get("about.website"), WEBSITE),
+        ),
+        (
+            ui.about_repository,
+            format!("{}: {}", i18n::get("about.repository"), REPOSITORY),
+        ),
+        (
+            ui.about_license,
+            format!("{}: {}", i18n::get("about.license"), LICENSE),
+        ),
+    ];
+    for (label, text) in lines {
+        state::set_text(label, &text);
+    }
+}
+
 /// Put the two pictures of Maintenance on the buttons of the side bar.
 ///
 /// The backgrounds of the supplied pictures are cut away before they are
@@ -534,6 +576,11 @@ fn build_app_window() -> Rid {
         backend_opengl: widget_find(window, "backend_opengl"),
         theme: widget_find(window, "theme"),
         settings: widget_find(window, "settings"),
+        about_developer: widget_find(window, "about_developer"),
+        about_version: widget_find(window, "about_version"),
+        about_website: widget_find(window, "about_website"),
+        about_repository: widget_find(window, "about_repository"),
+        about_license: widget_find(window, "about_license"),
         select_all: widget_find(window, "select_all"),
         sel_count: widget_find(window, "sel_count"),
         table_note: widget_find(window, "table_note"),
@@ -614,6 +661,7 @@ fn build_app_window() -> Rid {
     state::set_ui(ui);
     apply_maintenance_icons();
     apply_header_colors();
+    apply_about_text();
 
     // The mark of the question warns of a removal: it is red.
     let badge = cstr("danger-badge");
@@ -1189,6 +1237,7 @@ unsafe extern "C" fn on_language_changed(
         vanish_buster_core::ui::init_lang(Some(&code));
         settings::set_language(&code);
         refresh_language_grid();
+        apply_about_text();
         hide_languages();
         if let Some(data) = THEME_MENU.get() {
             refresh_theme_menu(data);
@@ -3646,7 +3695,7 @@ fn refresh_theme_menu(data: &ThemeMenuData) {
     }
 }
 
-/// One popup with all thirty languages, in four columns. A small button per
+/// One popup with all thirty languages, in six columns. A small button per
 /// language is easier to read than a long menu and fits on every screen.
 static LANG_BUTTONS: OnceLock<Vec<Rid>> = OnceLock::new();
 
@@ -3662,12 +3711,12 @@ fn open_languages() {
     }
 }
 
-/// Build the four columns once. The languages are in the same order as in
-/// the table of texts, read down each column.
+/// Build the six columns once. The languages are in the same order as in
+/// the table of texts, read down each column: five in each one.
 fn build_language_grid() -> Vec<Rid> {
     let ui = state::ui();
     let mut columns = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..6 {
         let column = unsafe { Rwidget_create(R_WIDGET_VBOX) };
         unsafe {
             Rwidget_set_attribute(column, cstr("Spacing").as_ptr(), cstr("2").as_ptr());
@@ -3683,7 +3732,7 @@ fn build_language_grid() -> Vec<Rid> {
             Rbutton_set_style(button, R_BUTTON_FLAT);
             Rwidget_add_class(button, cstr("quiet").as_ptr());
             Rbutton_set_clicked_callback(button, Some(lang_button_clicked), index as *mut c_void);
-            Rwidget_add_child(columns[index % 4], button);
+            Rwidget_add_child(columns[index % 6], button);
         }
         buttons.push(button);
     }
