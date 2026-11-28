@@ -92,6 +92,9 @@ The next release is **0.5.0**.
   name. The sidebar test no longer assumes that the filter card is taller than
   a 640-pixel window; it checks that the maintenance button is reachable with
   the font metrics of the machine.
+- The Arch package keeps its debug symbols in the main package instead of
+  splitting a second `-debug` package, so the release carries exactly one
+  package per format and every asset has a download card.
 - The cleanup dialog no longer waits for every folder size before it shows
   the folders. It lists them at once with «measuring…», and a few workers
   fill the sizes in row by row; closing the dialog stops them. On a home with

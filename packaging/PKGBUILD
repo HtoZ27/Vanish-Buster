@@ -10,7 +10,9 @@ license=('GPL-3.0-or-later')
 # The vendored Raven library is a C archive linked by rustc, and rustc does
 # not pass the LDFLAGS that carry -flto. Objects built with CFLAGS=-flto end
 # up as bitcode that the final link cannot resolve, so the package opts out.
-options=('!lto')
+# The release publishes one package per format, so the debug symbols stay in
+# the main package instead of a second `-debug` package with no download card.
+options=('!lto' '!debug')
 depends=('glibc' 'libx11')
 makedepends=('rust' 'cmake' 'gcc' 'vulkan-headers')
 optdepends=(
