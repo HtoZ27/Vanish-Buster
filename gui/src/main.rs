@@ -6,6 +6,7 @@
 //! worker threads; the results come back to the thread that draws the
 //! window.
 
+mod confirm;
 mod i18n;
 mod i18n_data;
 mod icons;
@@ -1697,7 +1698,8 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
         (purge_supported, deps_supported)
     };
     let purge = purge && purge_supported;
-    let deps = deps && deps_supported;
+    let mut deps =
+        (deps || packages.iter().any(|p| settings::deps_for(p.backend, &[]))) && deps_supported;
 
     let seq = REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     state::state().lock().unwrap().pending = Some(Pending::Remove {
@@ -1752,6 +1754,14 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             let mut scopes: Vec<vanish_buster_core::backends::PurgeScope> = Vec::new();
             let mut errors: Vec<String> = Vec::new();
             let mut complete = true;
+            if deps && !kept_broken.is_empty() {
+                deps = false;
+                if let Some(Pending::Remove { deps: saved, .. }) =
+                    state::state().lock().unwrap().pending.as_mut()
+                {
+                    *saved = false;
+                }
+            }
             let opts = RemoveOpts {
                 purge,
                 deps,
@@ -1909,11 +1919,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
                 state::set_text(ui.confirm_title, i18n::get("confirm.dependents.title"));
                 state::set_text(ui.confirm_body, i18n::get("confirm.dependents.body"));
             }
-            let freed_text = if freed_kb > 0 {
-                vanish_buster_core::ui::human_size(freed_kb)
-            } else {
-                String::new()
-            };
+            let freed_text = confirm::freed(freed_kb, &cleanup, &paths, &packages, deps);
             state::set_text(ui.confirm_freed, &freed_text);
             unsafe {
                 Rwidget_set_visibility(
@@ -1941,117 +1947,22 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             };
             state::set_text(ui.confirm_cmd, &commands_text);
 
-            // What goes with the removal, in the words of the language of
-            // the moment. Every chosen program is named here: the names are
-            // written as one wrapped line, so a long selection stays whole
-            // instead of hiding its last rows under the edge of a box.
-            let mut lines: Vec<String> = Vec::new();
-            // Every chosen package is named with its display name and its
-            // version: two installed kernels must be told apart here, not
-            // only in the list.
-            let selected = packages
-                .iter()
-                .map(|package| package.label())
-                .collect::<Vec<_>>()
-                .join("   \u{2022} ");
-            lines.push(format!("  \u{2022} {selected}"));
-            if !affected.is_empty() {
-                lines.push(String::new());
-                lines.push(i18n::get("confirm.also").to_string());
-                for name in &affected {
-                    lines.push(format!("  \u{2022} {name}"));
-                }
-            }
-            if !cleanup.is_empty() {
-                lines.push(String::new());
-                lines.push(i18n::get("confirm.cleanup.list").to_string());
-                for name in &cleanup {
-                    lines.push(format!("  \u{2022} {name}"));
-                }
-            }
-            if !paths.is_empty() {
-                lines.push(String::new());
-                lines.push(i18n::get("confirm.data.list").to_string());
-                for path in &paths {
-                    lines.push(format!("  \u{2022} {path}"));
-                }
-            }
-            if affected.is_empty()
-                && dependents.is_empty()
-                && kept_broken.is_empty()
-                && cleanup.is_empty()
-                && complete
-            {
-                // Only when the package manager could show the whole
-                // transaction: the promise "nothing else" must not be made
-                // when the manager could not answer.
-                lines.push(String::new());
-                lines.push(i18n::get("confirm.only").to_string());
-            }
-            state::set_text(ui.confirm_sim, &lines.join("\n"));
-
-            let mut warning = String::new();
-            if !complete {
-                // The manager could not list everything it would do. The
-                // card says so instead of promising that nothing else
-                // changes.
-                warning.push_str(i18n::get("confirm.incomplete"));
-            }
-            if !errors.is_empty() {
-                if !warning.is_empty() {
-                    warning.push('\n');
-                }
-                warning.push_str(i18n::get("confirm.refused"));
-                for error in &errors {
-                    warning.push('\n');
-                    warning.push_str(error);
-                }
-            }
-            // A library, a driver or a dependency is not blocked: the user
-            // takes the decision, and the card says what it may cost.
-            let risky = packages
-                .iter()
-                .filter(|package| vanish_buster_core::safety::removal_warning(package).is_some())
-                .count();
-            if risky > 0 {
-                if !warning.is_empty() {
-                    warning.push('\n');
-                }
-                let key = if risky == 1 {
-                    "confirm.warning.risky.one"
-                } else {
-                    "confirm.warning.risky"
-                };
-                warning.push_str(&i18n::get(key).replace("{count}", &risky.to_string()));
-            }
-            if !kept_broken.is_empty() {
-                // Only the chosen program and the names it provides are
-                // removed. These other programs stay installed, but their
-                // dependency is gone; the user must know that before running.
-                if !warning.is_empty() {
-                    warning.push('\n');
-                }
-                warning.push_str(i18n::get("confirm.kept_broken"));
-                for name in &kept_broken {
-                    warning.push_str("\n  \u{2022} ");
-                    warning.push_str(name);
-                }
-            }
-            if !dependents.is_empty() {
-                // The removal is not allowed to take a program the user did
-                // not choose. The red box names every program that would go
-                // with it, so the refusal is explicit and unambiguous.
-                if !warning.is_empty() {
-                    warning.push('\n');
-                }
-                warning.push_str(i18n::get("confirm.dependents.list"));
-                for name in &dependents {
-                    warning.push_str("\n  \u{2022} ");
-                    warning.push_str(name);
-                }
-                warning.push('\n');
-                warning.push_str(i18n::get("confirm.dependents.blocked"));
-            }
+            let (simulation, warning) = confirm::texts(
+                &packages,
+                &affected,
+                &dependents,
+                &kept_broken,
+                &cleanup,
+                &paths,
+                complete,
+                &errors,
+                deps,
+                packages
+                    .first()
+                    .map(|package| package.backend)
+                    .unwrap_or(""),
+            );
+            state::set_text(ui.confirm_sim, &simulation);
             state::set_text(ui.confirm_warn, &warning);
             let refused = !errors.is_empty() || commands.is_empty() || !dependents.is_empty();
 
@@ -3571,6 +3482,7 @@ fn confirm_pending() {
                                     error = Some(e);
                                     break;
                                 }
+                                let _ = settings::set_deps(id, deps);
                             }
                             match error {
                                 Some(error) => Err(error),

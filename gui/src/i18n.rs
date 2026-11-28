@@ -1250,6 +1250,36 @@ pub const STRINGS: &[Entry] = &[
         en: "A repository could not be reached. Check the network connection, refresh the package lists, then try again.",
         ar: "تعذّر الوصول إلى مستودع. تحقق من اتصال الشبكة، وحدّث قوائم الحزم، ثم حاول مرة أخرى.",
     },
+    Entry {
+        key: "confirm.unused.list",
+        en: "Unused dependencies (removed only if you tick Clean up unused dependencies):",
+        ar: "تبعيات غير مستخدمة (تُزال فقط إذا حددت تنظيف التبعيات غير المستخدمة):",
+    },
+    Entry {
+        key: "confirm.library.edge",
+        en: "{program} → needs {library}",
+        ar: "{program} → يحتاج {library}",
+    },
+    Entry {
+        key: "confirm.freed.breakdown",
+        en: "Dependencies: {deps} · Home folders: {home}",
+        ar: "التبعيات: {deps} · مجلدات المنزل: {home}",
+    },
+    Entry {
+        key: "confirm.gap.solver",
+        en: "This manager shows the whole transaction before it runs.",
+        ar: "يُظهر هذا المدير العملية كاملة قبل تنفيذها.",
+    },
+    Entry {
+        key: "confirm.gap.reverse",
+        en: "Alpine reports which packages need this one, but cannot show the whole transaction.",
+        ar: "تُبلّغ Alpine بأي الحزم تحتاج هذه الحزمة، لكنها لا تستطيع عرض العملية كاملة.",
+    },
+    Entry {
+        key: "confirm.gap.none",
+        en: "This source has no dependency graph: only what you selected is removed.",
+        ar: "لا يوجد رسم تبعي لهذا المصدر: لا يُزال إلا ما حددته.",
+    },
 ];
 
 // A row of the generated table belongs to exactly one text of this table.
