@@ -79,7 +79,7 @@ and fills the hash itself, so a release can be tested before it is pushed.
 ```sh
 sudo apk add alpine-sdk cargo cmake gcc musl-dev libx11-dev vulkan-headers
 sudo addgroup "$(id -un)" abuild   # once; start a new session afterwards
-abuild-keygen -a -n
+abuild-keygen -a -i -n
 packaging/build-alpine.sh 0.5.0
 sudo apk add --allow-untrusted dist/vanish-buster-0.5.0-r0.apk
 ```

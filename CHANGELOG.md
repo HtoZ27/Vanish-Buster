@@ -75,9 +75,11 @@ The next release is **0.5.0**.
   removes the same LLVM and Mesa libraries from the process.
 - The Alpine package now writes the checksum with the source file name, so
   `abuild` accepts the local tarball instead of reporting it missing from the
-  checksums. The Alpine job refreshes the package index and puts the builder
-  in the `abuild` group before it runs, because `abuild` resolves the build
-  dependencies with a simulate pass that reads the indexes from the cache.
+  checksums. The Alpine job refreshes the package index, installs the
+  generated public key into `/etc/apk/keys`, and puts the builder in the
+  `abuild` group before it runs, because `abuild` resolves the build
+  dependencies with a simulate pass that reads the indexes from the cache and
+  signs the repository index at the end.
   The snap recipe uses the `platforms` key that snapcraft requires for
   `core24` instead of the unsupported `architectures` key, and the snap
   script packs inside the project before moving the file, because snapcraft

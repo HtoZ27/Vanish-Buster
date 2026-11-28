@@ -147,7 +147,7 @@ jobs:
               addgroup builder abuild
               echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
               chown -R builder:builder /src
-              su builder -c "set -e; export HOME=/home/builder; cd /src; abuild-keygen -a -n; packaging/build-alpine.sh $VERSION"
+              su builder -c "set -e; export HOME=/home/builder; cd /src; abuild-keygen -a -i -n; packaging/build-alpine.sh $VERSION"
             '
           sudo chown -R "$(id -u):$(id -g)" .
           chmod -R a+rX dist
