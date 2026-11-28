@@ -108,6 +108,90 @@ pub fn kb_of(names: &[String], packages: &[Package]) -> u64 {
     total
 }
 
+/// Which programs need a library that stays installed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LibraryUsers {
+    pub library: String,
+    pub users: Vec<String>,
+}
+
+/// Read the `program — needs library` edges a solver puts in `kept_broken`.
+///
+/// The managers that can answer name the library in the warning itself, so
+/// the window can show the edge without asking the manager a second question.
+/// A line without that form is kept in `Impact::kept_shared` but is not
+/// invented as an edge here.
+pub fn library_users(kept: &[String]) -> Vec<LibraryUsers> {
+    let mut edges: Vec<LibraryUsers> = Vec::new();
+    for line in kept {
+        let Some((program, library)) = line.split_once(" — needs ") else {
+            continue;
+        };
+        let program = program.trim();
+        let library = library.trim();
+        if program.is_empty() || library.is_empty() {
+            continue;
+        }
+        match edges.iter_mut().find(|edge| edge.library == library) {
+            Some(edge) => {
+                if !edge.users.iter().any(|user| user == program) {
+                    edge.users.push(program.to_string());
+                }
+            }
+            None => edges.push(LibraryUsers {
+                library: library.to_string(),
+                users: vec![program.to_string()],
+            }),
+        }
+    }
+    edges
+}
+
+/// How much of the dependency graph a package ecosystem can show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Gap {
+    /// The solver names the whole transaction before it runs.
+    Solver,
+    /// Reverse dependencies are known, but the transaction is not shown.
+    ReverseOnly,
+    /// There is no dependency graph at all.
+    #[default]
+    None,
+}
+
+pub fn gap_of(backend: &str) -> Gap {
+    match backend {
+        "apt" | "dnf" | "yum" | "zypper" | "pacman" => Gap::Solver,
+        "apk" => Gap::ReverseOnly,
+        _ => Gap::None,
+    }
+}
+
+/// Everything the confirmation needs to show about the consequence.
+#[derive(Clone, Debug, Default)]
+pub struct Report {
+    pub impact: Impact,
+    pub freed: Freed,
+    pub users: Vec<LibraryUsers>,
+    pub gap: Gap,
+}
+
+pub fn report(
+    preview: &RemovalPreview,
+    deps: bool,
+    selected_kb: u64,
+    dependency_kb: u64,
+    home_kb: u64,
+    backend: &str,
+) -> Report {
+    Report {
+        impact: Impact::from_preview(preview, deps),
+        freed: Freed::new(selected_kb, dependency_kb, home_kb),
+        users: library_users(&preview.kept_broken),
+        gap: gap_of(backend),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,5 +275,44 @@ mod tests {
         let names = vec!["libunused".to_string(), "gone".to_string()];
 
         assert_eq!(kb_of(&names, &[chosen, other]), 20);
+    }
+
+    #[test]
+    fn two_programs_that_need_one_library_are_one_edge() {
+        let kept = vec![
+            "app-one — needs libshared".to_string(),
+            "app-two — needs libshared".to_string(),
+            "a program with no edge".to_string(),
+        ];
+        let edges = library_users(&kept);
+        assert_eq!(edges.len(), 1);
+        assert_eq!(edges[0].library, "libshared");
+        assert_eq!(edges[0].users, vec!["app-one", "app-two"]);
+    }
+
+    #[test]
+    fn every_backend_declares_how_much_it_can_show() {
+        for id in ["apt", "dnf", "yum", "zypper", "pacman"] {
+            assert_eq!(gap_of(id), Gap::Solver, "{id}");
+        }
+        assert_eq!(gap_of("apk"), Gap::ReverseOnly);
+        for id in ["flatpak", "snap", "appimage", "manual"] {
+            assert_eq!(gap_of(id), Gap::None, "{id}");
+        }
+    }
+
+    #[test]
+    fn a_report_carries_groups_numbers_edges_and_the_gap() {
+        let plan = preview(
+            &["libsingle"],
+            &["app-two — needs libshared"],
+            &["libunused"],
+        );
+        let result = report(&plan, false, 100, 20, 7, "apt");
+
+        assert_eq!(result.impact.unused, vec!["libunused"]);
+        assert_eq!(result.freed.total_kb(), 127);
+        assert_eq!(result.users[0].library, "libshared");
+        assert_eq!(result.gap, Gap::Solver);
     }
 }
