@@ -13,6 +13,8 @@ use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+mod removal;
+
 use raven::*;
 
 /// Start the library with its empty backend, and do the work.
@@ -73,7 +75,7 @@ fn the_window_works_without_a_desktop() {
     the_numbers_of_the_sources_are_the_numbers_of_the_list();
     the_boxes_of_the_question_choose_the_options();
     the_question_names_every_package_it_will_remove();
-    the_mouse_of_the_user_ticks_the_boxes_of_the_question();
+    removal::the_mouse_of_the_user_ticks_the_boxes_of_the_question();
     a_removal_that_would_take_another_program_is_refused();
     the_cleanup_names_every_dependency_it_will_remove();
     a_kernel_box_answers_before_the_command_is_worked_out();
@@ -81,7 +83,8 @@ fn the_window_works_without_a_desktop() {
     the_history_shows_what_was_removed();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
     a_double_activation_prepares_only_one_question();
-    a_confirm_before_the_question_is_ready_is_ignored();
+    removal::a_confirm_before_the_question_is_ready_is_ignored();
+    removal::the_question_is_drawn_before_the_answer_is_ready();
 }
 
 /// A package manager of the tests: it holds the packages it is given.
@@ -1376,117 +1379,6 @@ fn the_boxes_of_the_question_choose_the_options() {
     });
 }
 
-/// A real click on the box of the cleanup ticks it, keeps the question open,
-/// and ticks it again when it is repeated. The same row is tried in Arabic,
-/// where the interface is mirrored and the box sits at the right of the row.
-fn the_mouse_of_the_user_ticks_the_boxes_of_the_question() {
-    with_library(|| {
-        crate::i18n::register();
-        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
-        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
-        let window = crate::build_app_window();
-        fake_packages();
-
-        // A question that is already prepared: the dialog is the real one,
-        // and no package manager has to answer for the hit test.
-        {
-            let mut guard = crate::state::state().lock().unwrap();
-            let package = guard.packages[0].clone();
-            guard.pending = Some(crate::state::Pending::Remove {
-                packages: vec![package],
-                purge: false,
-                deps: false,
-            });
-        }
-        crate::show_confirm();
-        for _ in 0..8 {
-            unsafe { Rwait_frame(0.02) };
-        }
-
-        let ui = crate::state::ui();
-        let mut x = 0.0f32;
-        let mut y = 0.0f32;
-        let mut w = 0.0f32;
-        let mut h = 0.0f32;
-        unsafe { Rwidget_get_rect(ui.confirm_deps, &mut x, &mut y, &mut w, &mut h) };
-        assert!(
-            w > 0.0 && h > 0.0,
-            "the box of the cleanup is not on the screen ({x},{y},{w},{h})"
-        );
-
-        // Left to right: the box is drawn at the left of the row.
-        click_at(window, x + 14.0, y + h / 2.0);
-        let guard = crate::state::state().lock().unwrap();
-        match &guard.pending {
-            Some(crate::state::Pending::Remove { deps, .. }) => {
-                assert!(*deps, "the real click did not tick the box of the cleanup");
-            }
-            _ => panic!("the question lost the packages"),
-        }
-        drop(guard);
-        assert_eq!(
-            unsafe { Rwidget_get_visibility(ui.confirm_root) },
-            R_VISIBLE,
-            "the click closed the question"
-        );
-        assert_eq!(
-            unsafe { Rcheckbox_is_checked(ui.confirm_deps) },
-            1,
-            "the box of the cleanup does not show that it was ticked"
-        );
-
-        // A second click turns it off again.
-        click_at(window, x + 14.0, y + h / 2.0);
-        {
-            let guard = crate::state::state().lock().unwrap();
-            match &guard.pending {
-                Some(crate::state::Pending::Remove { deps, .. }) => {
-                    assert!(
-                        !*deps,
-                        "the real click did not clear the box of the cleanup"
-                    );
-                }
-                _ => panic!("the question lost the packages"),
-            }
-        }
-
-        // Arabic is read from the right to the left: the row is drawn the
-        // other way round, and the box is now at its right.
-        unsafe { Rlocale_set_language(cstr("ar").as_ptr()) };
-        for _ in 0..8 {
-            unsafe { Rwait_frame(0.02) };
-        }
-        assert_eq!(unsafe { Rget_layout_direction() }, R_DIRECTION_RTL);
-        unsafe { Rwidget_get_rect(ui.confirm_deps, &mut x, &mut y, &mut w, &mut h) };
-        click_at(window, x + w - 14.0, y + h / 2.0);
-        {
-            let guard = crate::state::state().lock().unwrap();
-            match &guard.pending {
-                Some(crate::state::Pending::Remove { deps, .. }) => {
-                    assert!(
-                        *deps,
-                        "the mirrored click did not tick the box of the cleanup"
-                    );
-                }
-                _ => panic!("the question lost the packages"),
-            }
-        }
-        assert_eq!(
-            unsafe { Rwidget_get_visibility(ui.confirm_root) },
-            R_VISIBLE,
-            "the mirrored click closed the question"
-        );
-
-        // The other checks of the window read the words of English.
-        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
-        crate::cancel_pending();
-        for _ in 0..4 {
-            unsafe { Rwait_frame(0.02) };
-        }
-        unsafe { Rwindow_destroy(window) };
-    });
-}
-
 /// A removal that would take another program is refused, and the card says
 /// which program it would take.
 fn a_removal_that_would_take_another_program_is_refused() {
@@ -2003,50 +1895,6 @@ fn a_double_activation_prepares_only_one_question() {
         );
         drop(guard);
 
-        unsafe { Rwindow_destroy(window) };
-    });
-}
-
-/// A second click that reaches the confirm button while the question is
-/// still being prepared must not start a removal over it.
-fn a_confirm_before_the_question_is_ready_is_ignored() {
-    with_library(|| {
-        crate::i18n::register();
-        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
-        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
-        let window = crate::build_app_window();
-        fake_packages();
-        {
-            let mut g = crate::state::state().lock().unwrap();
-            g.pending = None;
-            g.job = crate::state::Job::Idle;
-            g.selected = Some(0);
-        }
-
-        crate::request_remove();
-        // The worker may already have finished; hold the flag so the state
-        // under test is exact: an answer that is not ready is ignored.
-        crate::PREPARING.store(true, std::sync::atomic::Ordering::SeqCst);
-        crate::confirm_pending();
-        assert!(
-            crate::state::state().lock().unwrap().pending.is_some(),
-            "an early click consumed the question before it was drawn"
-        );
-        assert_eq!(
-            crate::REMOVING.load(std::sync::atomic::Ordering::Relaxed),
-            0
-        );
-
-        for _ in 0..30 {
-            unsafe { Rwait_frame(0.02) };
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert!(!crate::PREPARING.load(std::sync::atomic::Ordering::SeqCst));
-        crate::confirm_pending();
-        assert!(
-            crate::state::state().lock().unwrap().pending.is_none(),
-            "the ready question was not confirmed"
-        );
         unsafe { Rwindow_destroy(window) };
     });
 }

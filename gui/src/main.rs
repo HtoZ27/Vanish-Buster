@@ -13,6 +13,7 @@ mod icons;
 mod instance;
 mod layout;
 mod progress;
+mod removal;
 mod settings;
 mod source_icons;
 mod state;
@@ -56,9 +57,9 @@ static INSTANCE: OnceLock<instance::Guard> = OnceLock::new();
 /// The number of the current question of a removal.
 ///
 /// Which question owns the dialog; an older answer is dropped.
-static REMOVAL_SEQ: AtomicU64 = AtomicU64::new(0);
+pub(crate) static REMOVAL_SEQ: AtomicU64 = AtomicU64::new(0);
 /// True while the answer of a question is still being prepared.
-static PREPARING: AtomicBool = AtomicBool::new(false);
+pub(crate) static PREPARING: AtomicBool = AtomicBool::new(false);
 
 /// The number of the current scan of the cleanup dialog. An answer of a
 /// dialog that was closed, or of an older scan, is dropped.
@@ -359,6 +360,9 @@ fn main() -> ExitCode {
         let mut guard = state::backends().lock().unwrap();
         *guard = backends::detected();
     }
+    // What they can do is read now, while no worker holds them: the question
+    // must never wait for that lock.
+    removal::warm();
     build_sources();
 
     refresh_columns();
@@ -1415,10 +1419,19 @@ impl Drop for Removal {
 }
 
 /// Run something in a thread of its own.
-fn in_background<F: FnOnce() + Send + 'static>(work: F) {
+pub(crate) fn in_background<F: FnOnce() + Send + 'static>(work: F) {
     std::thread::spawn(move || {
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).is_err() {
-            post_to_ui(|| {
+            // A question whose worker died would say for ever that it is
+            // being prepared, with a button that never wakes. The card is
+            // told that the answer failed instead.
+            let seq = REMOVAL_SEQ.load(Ordering::SeqCst);
+            post_to_ui(move || {
+                if PREPARING.load(Ordering::SeqCst) && REMOVAL_SEQ.load(Ordering::SeqCst) == seq {
+                    PREPARING.store(false, Ordering::SeqCst);
+                    let ui = state::ui();
+                    state::set_text(ui.confirm_sim, i18n::get("error.failed"));
+                }
                 set_busy(false);
                 set_status(i18n::get("error.failed").to_string());
             });
@@ -1427,7 +1440,7 @@ fn in_background<F: FnOnce() + Send + 'static>(work: F) {
 }
 
 /// Run something in the thread that draws the window.
-fn post_to_ui<F: FnOnce() + Send + 'static>(task: F) {
+pub(crate) fn post_to_ui<F: FnOnce() + Send + 'static>(task: F) {
     let task: Box<Box<dyn FnOnce() + Send>> = Box::new(Box::new(task));
     unsafe { Rtask_post(Some(ui_task), Box::into_raw(task) as *mut c_void) };
 }
@@ -1609,7 +1622,7 @@ fn request_remove() {
         Rcheckbox_set_checked(ui.confirm_purge, 0);
         Rcheckbox_set_checked(ui.confirm_deps, 0);
     }
-    show_removal(packages, false, false);
+    removal::show(packages, false, false);
 }
 
 /// The user ticked the box of the settings: the question is asked again with
@@ -1623,7 +1636,7 @@ fn change_purge(sender: Rid) {
             _ => return,
         }
     };
-    show_removal(packages, purge, deps);
+    removal::show(packages, purge, deps);
 }
 
 /// The user ticked the box of the cleanup: the question is asked again with
@@ -1639,7 +1652,7 @@ fn change_deps(sender: Rid) {
             _ => return,
         }
     };
-    show_removal(packages, purge, deps);
+    removal::show(packages, purge, deps);
 }
 
 /// The user asked to see the command that will run, or to put it away.
@@ -1665,374 +1678,11 @@ fn toggle_confirm_cmd(_sender: Rid) {
 
 /// Put the command back behind its button: a new question never opens with
 /// the command of the last one on the screen.
-fn hide_confirm_cmd() {
+pub(crate) fn hide_confirm_cmd() {
     let ui = state::ui();
     unsafe { Rwidget_set_visibility(ui.confirm_cmd_panel, R_COLLAPSED) };
     let label = cstr(i18n::get("confirm.show_command"));
     unsafe { Rbutton_set_text(ui.confirm_show_cmd, label.as_ptr()) };
-}
-
-/// Write the question: the commands that will run and what the removal
-/// affects.
-///
-/// The state of the question is written before the package managers are
-/// asked. A second tick of a box then reads what the first one chose, and
-/// the number of the question lets an older answer be dropped when a newer
-/// one is on its way.
-fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
-    let backends = state::backends().clone();
-    // A checkbox is shown only where the manager really has that option.
-    let (purge_supported, deps_supported) = {
-        let guard = backends.lock().unwrap();
-        let mut purge_supported = true;
-        let mut deps_supported = true;
-        for package in &packages {
-            if let Some(backend) = guard.iter().find(|backend| backend.id() == package.backend) {
-                purge_supported &= backend.supports_purge();
-                deps_supported &= backend.supports_clean_deps();
-            }
-        }
-        (purge_supported, deps_supported)
-    };
-    let purge = purge && purge_supported;
-    let mut deps =
-        (deps || packages.iter().any(|p| settings::deps_for(p.backend, &[]))) && deps_supported;
-
-    let seq = REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
-    PREPARING.store(true, Ordering::SeqCst);
-    state::state().lock().unwrap().pending = Some(Pending::Remove {
-        packages: packages.clone(),
-        purge,
-        deps,
-    });
-    // The removal waits until the command line says what will run.
-    unsafe { Rwidget_set_enabled(state::ui().confirm_ok, 0) };
-    set_busy(true);
-    let count = packages.len();
-    // The reported size is used; an unknown size is measured on disk.
-    let freed_kb: u64 = packages.iter().map(estimate_freed_kb).sum();
-    in_background(move || {
-        let (
-            commands,
-            affected,
-            dependents,
-            kept_broken,
-            cleanup,
-            paths,
-            scopes,
-            errors,
-            purge_changes,
-            deps_changes,
-            complete,
-        ) = {
-            let guard = backends.lock().unwrap();
-            let mut commands: Vec<String> = Vec::new();
-            // The extra files and launchers that a file-based backend names
-            // with the removal, without the packages that were asked for:
-            // those are already named by the question.
-            let mut affected: Vec<String> = Vec::new();
-            // The installed programs that would go only because they depend
-            // on the choice. They are not dependencies of it: the removal is
-            // refused rather than taking a program the user did not choose.
-            let mut dependents: Vec<String> = Vec::new();
-            // The programs that stay installed but may stop working because
-            // the chosen program is gone. The question says so plainly.
-            let mut kept_broken: Vec<String> = Vec::new();
-            // The unused dependencies are told apart from the packages the
-            // package manager has to remove with the choice: one is a
-            // consequence, the other is the optional cleanup.
-            let mut cleanup: Vec<String> = Vec::new();
-            // The folders of the home that move to the trash with the
-            // settings of the chosen programs.
-            let mut paths: Vec<String> = Vec::new();
-            // What the purge option of every chosen backend really removes.
-            let mut scopes: Vec<vanish_buster_core::backends::PurgeScope> = Vec::new();
-            let mut errors: Vec<String> = Vec::new();
-            let mut complete = true;
-            if deps && !kept_broken.is_empty() {
-                deps = false;
-                if let Some(Pending::Remove { deps: saved, .. }) =
-                    state::state().lock().unwrap().pending.as_mut()
-                {
-                    *saved = false;
-                }
-            }
-            let opts = RemoveOpts {
-                purge,
-                deps,
-                assume_yes: true,
-            };
-            let purge_changes = purge_supported;
-            let deps_changes = deps_supported;
-
-            // The packages of one package manager are simulated together:
-            // the confirmation of eighteen kernels asks apt once, not
-            // eighteen times.
-            let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
-            for package in &packages {
-                if !guard.iter().any(|backend| backend.id() == package.backend) {
-                    errors.push(i18n::get("error.no_backend").to_string());
-                    continue;
-                }
-                match groups.iter_mut().find(|(id, _)| *id == package.backend) {
-                    Some((_, list)) => list.push(package.clone()),
-                    None => groups.push((package.backend, vec![package.clone()])),
-                }
-            }
-
-            for (id, group) in &groups {
-                let Some(backend) = guard.iter().find(|backend| backend.id() == *id) else {
-                    errors.push(i18n::get("error.no_backend").to_string());
-                    continue;
-                };
-                let chosen = match vanish_buster_core::backends::preview_with_data(
-                    backend.as_ref(),
-                    group,
-                    opts,
-                ) {
-                    Ok(preview) => preview,
-                    Err(error) => {
-                        errors.push(error);
-                        continue;
-                    }
-                };
-                complete &= chosen.complete;
-                commands.extend(chosen.commands);
-                // One folder can belong to programs of two backends; the
-                // card names it once and the trash command runs once.
-                for path in chosen.paths {
-                    if !paths.contains(&path) {
-                        paths.push(path);
-                    }
-                }
-                let scope = backend.purge_scope();
-                if !scopes.contains(&scope) {
-                    scopes.push(scope);
-                }
-                let requested: Vec<&str> = group
-                    .iter()
-                    .flat_map(|pkg| [pkg.name.as_str(), pkg.display.as_str(), pkg.removal_spec()])
-                    .collect();
-                let paths: Vec<&str> = group.iter().filter_map(|pkg| pkg.path.as_deref()).collect();
-                for name in chosen.affected {
-                    // The chosen packages are already named by the question.
-                    // A backend that describes the removal of a program by
-                    // its own path, its folder or its launcher must not put
-                    // that description under "also removed": it is the same
-                    // program, not another one.
-                    if requested.iter().any(|wanted| *wanted == name)
-                        || paths.iter().any(|wanted| *wanted == name)
-                        || name.starts_with("everything inside ")
-                        || name.starts_with("the launcher ")
-                        || name == "unknown"
-                    {
-                        continue;
-                    }
-                    if !affected.contains(&name) && !cleanup.contains(&name) {
-                        affected.push(name);
-                    }
-                }
-                for name in chosen.dependents {
-                    // A dependent is a different program. The chosen names
-                    // are already on the card, and a name that another
-                    // section already lists is not written twice.
-                    if requested.iter().any(|wanted| *wanted == name)
-                        || paths.iter().any(|wanted| *wanted == name)
-                        || name.starts_with("everything inside ")
-                        || name.starts_with("the launcher ")
-                        || name == "unknown"
-                    {
-                        continue;
-                    }
-                    if !dependents.contains(&name)
-                        && !affected.contains(&name)
-                        && !cleanup.contains(&name)
-                    {
-                        dependents.push(name);
-                    }
-                }
-                for name in chosen.kept_broken {
-                    if requested.iter().any(|wanted| *wanted == name)
-                        || dependents.contains(&name)
-                        || kept_broken.contains(&name)
-                    {
-                        continue;
-                    }
-                    kept_broken.push(name);
-                }
-                for name in chosen.cleanup {
-                    if requested.iter().any(|wanted| *wanted == name)
-                        || paths.iter().any(|wanted| *wanted == name)
-                    {
-                        continue;
-                    }
-                    if !cleanup.contains(&name) {
-                        cleanup.push(name);
-                    }
-                }
-            }
-            (
-                commands,
-                affected,
-                dependents,
-                kept_broken,
-                cleanup,
-                paths,
-                scopes,
-                errors,
-                purge_changes,
-                deps_changes,
-                complete,
-            )
-        };
-
-        post_to_ui(move || {
-            // A newer question is being prepared, and it owns the dialog now.
-            if REMOVAL_SEQ.load(Ordering::SeqCst) != seq {
-                return;
-            }
-            PREPARING.store(false, Ordering::SeqCst);
-            set_busy(false);
-
-            let ui = state::ui();
-            state::set_text(ui.confirm_title, i18n::get("confirm.title"));
-            state::set_text(ui.confirm_selected, i18n::get("confirm.selected"));
-            let body = match (count > 1, purge) {
-                (false, false) => i18n::get("confirm.body.remove").to_string(),
-                (false, true) => i18n::get("confirm.body.purge").to_string(),
-                (true, false) => {
-                    i18n::get("confirm.body.many").replace("{count}", &count.to_string())
-                }
-                (true, true) => {
-                    i18n::get("confirm.body.many.purge").replace("{count}", &count.to_string())
-                }
-            };
-            state::set_text(ui.confirm_body, &body);
-            if !dependents.is_empty() {
-                // The title and the first line must not ask to confirm a
-                // removal that is refused: the card says at once that the
-                // removal will not run and why.
-                state::set_text(ui.confirm_title, i18n::get("confirm.dependents.title"));
-                state::set_text(ui.confirm_body, i18n::get("confirm.dependents.body"));
-            }
-            let freed_text = confirm::freed(freed_kb, &cleanup, &paths, &packages, deps);
-            state::set_text(ui.confirm_freed, &freed_text);
-            unsafe {
-                Rwidget_set_visibility(
-                    ui.confirm_freed_row,
-                    if freed_text.is_empty() {
-                        R_COLLAPSED
-                    } else {
-                        R_VISIBLE
-                    },
-                );
-            }
-            // Every command is written: the list scrolls when it is longer
-            // than the dialog, so no chosen package is left out of the line.
-            let commands_text = if commands.is_empty() {
-                i18n::get("confirm.none").to_string()
-            } else {
-                // A command can be longer than the box: its words are put
-                // on lines that fit, so no part of it is hidden under an
-                // edge. The command itself is untouched.
-                commands
-                    .iter()
-                    .map(|command| wrap_command(command, 72))
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            };
-            state::set_text(ui.confirm_cmd, &commands_text);
-
-            let (simulation, warning) = confirm::texts(
-                &packages,
-                &affected,
-                &dependents,
-                &kept_broken,
-                &cleanup,
-                &paths,
-                complete,
-                &errors,
-                deps,
-                packages
-                    .first()
-                    .map(|package| package.backend)
-                    .unwrap_or(""),
-            );
-            state::set_text(ui.confirm_sim, &simulation);
-            state::set_text(ui.confirm_warn, &warning);
-            let refused = !errors.is_empty() || commands.is_empty() || !dependents.is_empty();
-
-            // The cleanup options stay where they are: a box is never taken
-            // away under the pointer of the user. The command line says what
-            // the chosen options really do.
-            let cleanup_options = purge_changes || deps_changes;
-            // The note tells what the options really do: a backend without a
-            // purge option must not be told that settings and data would be
-            // removed. When the cleanup of the dependencies is ticked, the
-            // note names every dependency that goes with the removal, so the
-            // user sees the list next to the option that asks for it.
-            let mut note_parts: Vec<String> = Vec::new();
-            if purge && purge_changes {
-                note_parts.push(purge_note(&scopes).to_string());
-            }
-            if deps && deps_changes {
-                if cleanup.is_empty() {
-                    note_parts.push(i18n::get("confirm.note.deps.none").to_string());
-                } else {
-                    note_parts.push(format!(
-                        "{} {}",
-                        i18n::get("confirm.note.deps.list"),
-                        cleanup.join(", ")
-                    ));
-                }
-            }
-            let note = note_parts.join("\n");
-            state::set_text(ui.confirm_note, &note);
-            unsafe {
-                Rwidget_set_visibility(
-                    ui.confirm_cleanup,
-                    if cleanup_options {
-                        R_VISIBLE
-                    } else {
-                        R_COLLAPSED
-                    },
-                );
-                Rwidget_set_visibility(
-                    ui.confirm_note,
-                    if !note.is_empty() {
-                        R_VISIBLE
-                    } else {
-                        R_COLLAPSED
-                    },
-                );
-                Rwidget_set_visibility(
-                    ui.confirm_purge,
-                    if purge_changes {
-                        R_VISIBLE
-                    } else {
-                        R_COLLAPSED
-                    },
-                );
-                Rwidget_set_visibility(
-                    ui.confirm_deps,
-                    if deps_changes { R_VISIBLE } else { R_COLLAPSED },
-                );
-                Rwidget_set_visibility(
-                    ui.confirm_warn_box,
-                    if warning.is_empty() {
-                        R_COLLAPSED
-                    } else {
-                        R_VISIBLE
-                    },
-                );
-                Rwidget_set_enabled(ui.confirm_ok, if refused { 0 } else { 1 });
-                Rcheckbox_set_checked(ui.confirm_purge, if purge_changes && purge { 1 } else { 0 });
-                Rcheckbox_set_checked(ui.confirm_deps, if deps_changes && deps { 1 } else { 0 });
-            }
-            hide_confirm_cmd();
-            show_confirm();
-        });
-    });
 }
 
 /// The sentence that says what the selected purge option really removes.
@@ -2040,7 +1690,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
 /// A backend with a purge step of its own, a file-based backend whose settings
 /// live only in the home and flatpak all purge different things; one sentence
 /// that claimed the same for all of them would be false for two.
-fn purge_note(scopes: &[vanish_buster_core::backends::PurgeScope]) -> String {
+pub(crate) fn purge_note(scopes: &[vanish_buster_core::backends::PurgeScope]) -> String {
     use vanish_buster_core::backends::PurgeScope;
 
     fn sentence(scope: PurgeScope) -> &'static str {
@@ -2073,7 +1723,7 @@ fn purge_note(scopes: &[vanish_buster_core::backends::PurgeScope]) -> String {
 /// The package managers report the size of the files they know about, which
 /// is what the list already holds. A program outside a package manager has no
 /// such number: its folder is measured from the blocks it really takes.
-fn estimate_freed_kb(package: &Package) -> u64 {
+pub(crate) fn estimate_freed_kb(package: &Package) -> u64 {
     if package.size_kb > 0 {
         package.size_kb
     } else {
@@ -3678,6 +3328,7 @@ fn cancel_pending() {
     // An answer that is still being prepared belongs to a question that the
     // user has just closed.
     REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst);
+    PREPARING.store(false, Ordering::SeqCst);
     state::state().lock().unwrap().pending = None;
     hide_confirm();
     // The question may still have been checking the removal: that work is
@@ -4015,7 +3666,7 @@ fn hide_languages() {
 // ---------------------------------------------------------------- painting
 
 /// Show the panel that asks for a confirmation.
-fn show_confirm() {
+pub(crate) fn show_confirm() {
     let ui = state::ui();
     unsafe {
         Rwidget_set_visibility(ui.confirm_root, R_VISIBLE);
@@ -4032,7 +3683,7 @@ fn show_confirm() {
 /// The text of the command is not changed: only the places where a line
 /// ends. A word that is longer than a line is cut, so it cannot run under
 /// the edge of the box.
-fn wrap_command(command: &str, max: usize) -> String {
+pub(crate) fn wrap_command(command: &str, max: usize) -> String {
     let mut lines: Vec<String> = Vec::new();
     for line in command.split('\n') {
         let mut current = String::new();
@@ -4656,7 +4307,7 @@ fn set_progress(fraction: f32, step: &str, time: &str) {
 }
 
 /// Show that the program is working.
-fn set_busy(busy: bool) {
+pub(crate) fn set_busy(busy: bool) {
     let ui = state::ui();
     {
         let mut guard = state::state().lock().unwrap();
