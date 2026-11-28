@@ -555,4 +555,56 @@ mod tests {
             "/tmp/missing.desktop"
         ));
     }
+
+    /// The file scan and the desktop-entry scan meet in one row, and that one
+    /// row removes both the file and its launcher.
+    #[test]
+    fn a_file_and_its_desktop_entry_are_one_removal() {
+        let home = std::env::var("HOME").expect("the home of the test");
+        let target = format!("{home}/Applications/TestNote-1.0.AppImage");
+        let launcher = format!("{home}/.local/share/applications/testnote.desktop");
+        let mut packages = vec![Package::new("appimage", "TestNote-1.0.AppImage")];
+        packages[0].path = Some(target.clone());
+
+        assert!(attach_launcher(&mut packages, &target, &launcher));
+        assert_eq!(packages.len(), 1);
+
+        let commands = AppImageBackend.remove_cmds(&packages[0], RemoveOpts::default());
+        assert!(commands[0].trash);
+        assert_eq!(commands[0].args[0], target);
+        assert!(
+            commands
+                .iter()
+                .any(|cmd| cmd.args.iter().any(|arg| arg == launcher.as_str())),
+            "the launcher of the one row must be removed too"
+        );
+    }
+
+    /// The same file name in two folders names two installations. Both stay
+    /// in the list and each removal names only its own path.
+    #[test]
+    fn two_files_with_the_same_name_are_two_installations() {
+        let mut first = Package::new("appimage", "Tool-1.0.AppImage");
+        first.path = Some("/home/user/Applications/Tool-1.0.AppImage".to_string());
+        let mut second = Package::new("appimage", "Tool-1.0.AppImage");
+        second.path = Some("/opt/Tool-1.0.AppImage".to_string());
+
+        assert_eq!(first.name, second.name);
+        assert_ne!(first.identity(), second.identity());
+        assert!(!first.same_installation(&second));
+
+        let first_cmds = AppImageBackend.remove_cmds(&first, RemoveOpts::default());
+        let second_cmds = AppImageBackend.remove_cmds(&second, RemoveOpts::default());
+        let first_path = first.path.as_deref().unwrap();
+        let second_path = second.path.as_deref().unwrap();
+        assert!(first_cmds
+            .iter()
+            .any(|cmd| cmd.args.iter().any(|arg| arg == first_path)));
+        assert!(second_cmds
+            .iter()
+            .any(|cmd| cmd.args.iter().any(|arg| arg == second_path)));
+        assert!(!first_cmds
+            .iter()
+            .any(|cmd| cmd.args.iter().any(|arg| arg == second_path)));
+    }
 }

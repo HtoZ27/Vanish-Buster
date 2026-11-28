@@ -25,40 +25,24 @@ version.
 | Tests | 172 Rust tests, a headless GUI self-test, and compatibility containers for APT, DNF, Zypper, Pacman and AppImage. | `docs/testing.md` |
 | Single window | A second GUI launch is refused, so two windows never remove at the same time. | `gui/src/instance.rs` |
 
+## What 0.6.0 already does
+
+Phase 1 of the roadmap is closed. The six items below are in the release;
+their evidence is in the tests named beside them.
+
+| Item | Delivered in 0.6.0 | Evidence |
+|---|---|---|
+| Post-removal verification | The default `Backend::verify_removal` reads the installed set again and fails closed; APK keeps its targeted `apk info -e` query. File backends compare the file, not the launcher; Flatpak compares the installation scope. | `backends::tests` in `src/backends/mod.rs` |
+| Actionable failures | Raw manager output is kept and a cause and next step are added for eight common failures, in both languages of the command line and in all thirty languages of the window. | `errors::tests`, `i18n::tests` |
+| Shared removal lock | One `flock` under `$XDG_RUNTIME_DIR/vanish-buster/`; the window and the terminal hold it for a whole answer, including cleanups and kernel removals. | `lock::tests` |
+| Stale-plan re-check | The installed set is read again just before the commands run; a package that vanished or changed identity stops the transaction. | `backends::tests` |
+| Detection edge cases | Fixtures for Flatpak system/user, Snap parallel instances, a file and its desktop entry, a path a package owns, and two files of the same name. | Tests in `flatpak.rs`, `snap.rs`, `appimage.rs`, `manual.rs` |
+| Protection regression | One engine check refuses essential packages, kernels and the boot chain for every backend after the answer, whatever `--yes` said. | `tests/rules.rs` |
+
 ## What remains
 
-The phases below contain only work that is not complete in `0.5.0`. Each item
+The phases below contain only work that is not complete in `0.6.0`. Each item
 names the current gap and the evidence that closes it.
-
-### Phase 1 — Removal engine hardening (0.6.0)
-
-Goal: a removal either succeeds and is proven, or fails with an actionable
-reason; two removals can never overlap.
-
-- **Post-removal verification for every backend.** Today only the APK backend
-  overrides `verify_removal`; the default returns `Ok(())`. Re-query each
-  manager after the transaction (`dpkg-query`, `rpm -q`, `pacman -Q`,
-  `apk info -e`, `flatpak info`, `snap list`, file existence) and make the
-  default fail closed. A tool that exits 0 but keeps the package must be
-  reported as a failure.
-- **Error translation.** Keep the raw output, but add a short cause and a next
-  step for the common failures: a locked package database, a held package, a
-  dependency conflict, a denied polkit prompt, an unreachable repository, a
-  full disk, and a Snap change already in progress.
-- **Inter-process removal lock.** The GUI has a single-instance socket; the
-  command line does not. Add one lock under
-  `$XDG_RUNTIME_DIR/vanish-buster/` that the GUI and the CLI both take for the
-  whole transaction, so a CLI removal cannot race a GUI removal.
-- **Detection edge cases.** Add fixtures for a Flatpak installed for the system
-  and for the user, Snap parallel installs, an AppImage found by both the file
-  scan and its desktop entry, a manual program whose path a package owns, and
-  two programs with the same name in two folders. The duplicate policy stays
-  as documented: independent installations are separate rows.
-- **Stale-plan re-check.** Re-read the installed set just before a removal and
-  compare it with the preview. If a selected package disappeared or changed
-  identity, stop and ask again instead of sending a stale transaction.
-- **Protection regression tests.** Prove for every backend that `--yes` and the
-  GUI cannot remove an essential package, the running kernel or the boot chain.
 
 ### Phase 2 — Dependency management (0.7.0)
 
@@ -173,7 +157,7 @@ the package manager that will run.
 | Release | Contents | Exit criterion |
 |---|---|---|
 | 0.5.0 | Baseline: the delivered table above | Eight packages and `SHA256SUMS` published and verified |
-| 0.6.0 | Removal-engine hardening | Verification on every backend, translated failures, one removal lock, detection fixtures |
+| 0.6.0 | Removal-engine hardening | Delivered on `main`: verification, translated failures, one removal lock, detection fixtures — packaging pending |
 | 0.7.0 | Dependency management | Shared/unused/removed groups, reverse dependencies, a full freed-size breakdown |
 | 0.8.0 | Leftover cleanup | Grouped folders, restore from the Trash, the extra sources with the same safety |
 | 0.9.0 | Removal experience and interface | Result card, safe cancellation, keyboard access, 10,000-row benchmark |

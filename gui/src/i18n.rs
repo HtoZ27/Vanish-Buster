@@ -1210,6 +1210,46 @@ pub const STRINGS: &[Entry] = &[
         en: "Clear history",
         ar: "مسح السجل",
     },
+    Entry {
+        key: "error.advice.running",
+        en: "Another removal is already running. Wait for it to finish, then try again.",
+        ar: "هناك عملية إزالة أخرى قيد التنفيذ. انتظر حتى تنتهي ثم حاول مرة أخرى.",
+    },
+    Entry {
+        key: "error.advice.disk",
+        en: "The disk is full. Free some space, then try again.",
+        ar: "القرص ممتلئ. حرّر بعض المساحة ثم حاول مرة أخرى.",
+    },
+    Entry {
+        key: "error.advice.snap",
+        en: "Snap is already applying another change. Wait for it to finish, then try again.",
+        ar: "يقوم Snap بتطبيق تغيير آخر الآن. انتظر حتى ينتهي ثم حاول مرة أخرى.",
+    },
+    Entry {
+        key: "error.advice.permission",
+        en: "The system refused the privilege request. Approve the authentication prompt, or run the command in a terminal as root.",
+        ar: "رفض النظام طلب الصلاحية. وافق على نافذة المصادقة، أو نفّذ الأمر في طرفية بصلاحية الجذر.",
+    },
+    Entry {
+        key: "error.advice.locked",
+        en: "The package database is locked by another program. Wait for it to finish, then try again.",
+        ar: "قاعدة بيانات الحزم مقفلة بواسطة برنامج آخر. انتظر حتى ينتهي ثم حاول مرة أخرى.",
+    },
+    Entry {
+        key: "error.advice.held",
+        en: "A package is held back or on hold. Release the hold or accept the held version, then try again.",
+        ar: "إحدى الحزم محتجزة أو مؤجلة. أزل الحجز أو اقبل النسخة المحتجزة ثم حاول مرة أخرى.",
+    },
+    Entry {
+        key: "error.advice.conflict",
+        en: "The removal conflicts with another package or dependency. Keep the conflicting package, or remove it first.",
+        ar: "تتعارض الإزالة مع حزمة أو تبعية أخرى. أبقِ الحزمة المتعارضة، أو أزلها أولاً.",
+    },
+    Entry {
+        key: "error.advice.network",
+        en: "A repository could not be reached. Check the network connection, refresh the package lists, then try again.",
+        ar: "تعذّر الوصول إلى مستودع. تحقق من اتصال الشبكة، وحدّث قوائم الحزم، ثم حاول مرة أخرى.",
+    },
 ];
 
 // A row of the generated table belongs to exactly one text of this table.

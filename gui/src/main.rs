@@ -28,6 +28,7 @@ use std::time::{Duration, Instant};
 
 use raven::*;
 use vanish_buster_core::backends;
+use vanish_buster_core::lock::RemovalLock;
 use vanish_buster_core::orphans;
 use vanish_buster_core::pkg::{Package, RemoveOpts};
 use vanish_buster_core::proc::Cmd;
@@ -3507,72 +3508,81 @@ fn confirm_pending() {
                 if let Some(error) = refused {
                     Err(error)
                 } else {
-                    // One transaction per package manager, with all of its
-                    // packages: the dependencies that apt may clean are
-                    // worked out over the whole group, not one by one.
-                    let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
-                    for package in &packages {
-                        match groups.iter_mut().find(|(id, _)| *id == package.backend) {
-                            Some((_, list)) => list.push(package.clone()),
-                            None => groups.push((package.backend, vec![package.clone()])),
-                        }
-                    }
-                    let guard = backends.lock().unwrap();
-                    let mut run = Run::new();
-                    let mut error = None;
-                    let total = groups.len().max(1);
-                    for (position, (id, group)) in groups.iter().enumerate() {
-                        let Some(backend) = guard.iter().find(|b| b.id() == *id) else {
-                            error = Some(i18n::get("error.no_backend").to_string());
-                            break;
-                        };
-                        let opts = RemoveOpts {
-                            purge,
-                            deps,
-                            assume_yes: true,
-                        };
-                        let mut last = 0.0f32;
-                        // The command is followed line by line: each phase
-                        // moves the progress bar and the status bar says which
-                        // step is running and for how long. With several
-                        // package managers, every one of them has its own
-                        // share of the bar.
-                        let done = position as f32;
-                        let outcome = backends::execute_removal_streaming(
-                            backend.as_ref(),
-                            group,
-                            opts,
-                            |line| {
-                                if let Some((fraction, key)) = progress::phase_of(line) {
-                                    if fraction <= last {
-                                        return;
-                                    }
-                                    last = fraction;
-                                    let now = Instant::now();
-                                    run.step(now, key, fraction);
-                                    let step = i18n::get(key).to_string();
-                                    let time = progress::format_duration(run.elapsed(now));
-                                    let overall = (done + fraction) / total as f32;
-                                    post_to_ui(move || {
-                                        set_progress(overall, &step, &time);
-                                    });
+                    // The window and the terminal share one lock. Take it
+                    // once for the whole answer, even when it spans several
+                    // managers, so no other removal can start in between.
+                    match RemovalLock::acquire() {
+                        Err(error) => Err(error),
+                        Ok(lock) => {
+                            // One transaction per package manager, with all of its
+                            // packages: the dependencies that apt may clean are
+                            // worked out over the whole group, not one by one.
+                            let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
+                            for package in &packages {
+                                match groups.iter_mut().find(|(id, _)| *id == package.backend) {
+                                    Some((_, list)) => list.push(package.clone()),
+                                    None => groups.push((package.backend, vec![package.clone()])),
                                 }
-                            },
-                        );
-                        if let Err(e) = outcome {
-                            error = Some(e);
-                            break;
-                        }
-                    }
-                    match error {
-                        Some(error) => Err(error),
-                        None => {
-                            let names = packages
-                                .iter()
-                                .map(|package| package.name.clone())
-                                .collect::<Vec<_>>()
-                                .join(", ");
-                            Ok((names, run.summary(Instant::now(), i18n::get)))
+                            }
+                            let guard = backends.lock().unwrap();
+                            let mut run = Run::new();
+                            let mut error = None;
+                            let total = groups.len().max(1);
+                            for (position, (id, group)) in groups.iter().enumerate() {
+                                let Some(backend) = guard.iter().find(|b| b.id() == *id) else {
+                                    error = Some(i18n::get("error.no_backend").to_string());
+                                    break;
+                                };
+                                let opts = RemoveOpts {
+                                    purge,
+                                    deps,
+                                    assume_yes: true,
+                                };
+                                let mut last = 0.0f32;
+                                // The command is followed line by line: each phase
+                                // moves the progress bar and the status bar says which
+                                // step is running and for how long. With several
+                                // package managers, every one of them has its own
+                                // share of the bar.
+                                let done = position as f32;
+                                let outcome = backends::execute_removal_streaming_locked(
+                                    &lock,
+                                    backend.as_ref(),
+                                    group,
+                                    opts,
+                                    |line| {
+                                        if let Some((fraction, key)) = progress::phase_of(line) {
+                                            if fraction <= last {
+                                                return;
+                                            }
+                                            last = fraction;
+                                            let now = Instant::now();
+                                            run.step(now, key, fraction);
+                                            let step = i18n::get(key).to_string();
+                                            let time = progress::format_duration(run.elapsed(now));
+                                            let overall = (done + fraction) / total as f32;
+                                            post_to_ui(move || {
+                                                set_progress(overall, &step, &time);
+                                            });
+                                        }
+                                    },
+                                );
+                                if let Err(e) = outcome {
+                                    error = Some(e);
+                                    break;
+                                }
+                            }
+                            match error {
+                                Some(error) => Err(error),
+                                None => {
+                                    let names = packages
+                                        .iter()
+                                        .map(|package| package.name.clone())
+                                        .collect::<Vec<_>>()
+                                        .join(", ");
+                                    Ok((names, run.summary(Instant::now(), i18n::get)))
+                                }
+                            }
                         }
                     }
                 }
@@ -3589,46 +3599,55 @@ fn confirm_pending() {
                     error = Some(i18n::get("error.refused").replace("{}", &package.name));
                 }
                 if error.is_none() && !packages.is_empty() {
-                    let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
-                    for package in &packages {
-                        match groups.iter_mut().find(|(id, _)| *id == package.backend) {
-                            Some((_, list)) => list.push(package.clone()),
-                            None => groups.push((package.backend, vec![package.clone()])),
-                        }
-                    }
-                    for (id, group) in groups {
-                        let Some(backend) = guard.iter().find(|backend| backend.id() == id) else {
-                            error = Some(i18n::get("error.no_backend").to_string());
-                            break;
-                        };
-                        let opts = RemoveOpts {
-                            purge: false,
-                            deps: false,
-                            assume_yes: true,
-                        };
-                        let outcome = backends::execute_removal_streaming(
-                            backend.as_ref(),
-                            &group,
-                            opts,
-                            |line| {
-                                if let Some((fraction, key)) = progress::phase_of(line) {
-                                    if fraction <= last {
-                                        return;
-                                    }
-                                    last = fraction;
-                                    let now = Instant::now();
-                                    run.step(now, key, fraction);
-                                    let step = i18n::get(key).to_string();
-                                    let time = progress::format_duration(run.elapsed(now));
-                                    post_to_ui(move || {
-                                        set_progress(fraction, &step, &time);
-                                    });
+                    // The same lock as a normal removal: a terminal must not
+                    // remove a package while the kernel cleanup is running.
+                    match RemovalLock::acquire() {
+                        Err(e) => error = Some(e),
+                        Ok(lock) => {
+                            let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
+                            for package in &packages {
+                                match groups.iter_mut().find(|(id, _)| *id == package.backend) {
+                                    Some((_, list)) => list.push(package.clone()),
+                                    None => groups.push((package.backend, vec![package.clone()])),
                                 }
-                            },
-                        );
-                        if let Err(e) = outcome {
-                            error = Some(e);
-                            break;
+                            }
+                            for (id, group) in groups {
+                                let Some(backend) = guard.iter().find(|backend| backend.id() == id)
+                                else {
+                                    error = Some(i18n::get("error.no_backend").to_string());
+                                    break;
+                                };
+                                let opts = RemoveOpts {
+                                    purge: false,
+                                    deps: false,
+                                    assume_yes: true,
+                                };
+                                let outcome = backends::execute_removal_streaming_locked(
+                                    &lock,
+                                    backend.as_ref(),
+                                    &group,
+                                    opts,
+                                    |line| {
+                                        if let Some((fraction, key)) = progress::phase_of(line) {
+                                            if fraction <= last {
+                                                return;
+                                            }
+                                            last = fraction;
+                                            let now = Instant::now();
+                                            run.step(now, key, fraction);
+                                            let step = i18n::get(key).to_string();
+                                            let time = progress::format_duration(run.elapsed(now));
+                                            post_to_ui(move || {
+                                                set_progress(fraction, &step, &time);
+                                            });
+                                        }
+                                    },
+                                );
+                                if let Err(e) = outcome {
+                                    error = Some(e);
+                                    break;
+                                }
+                            }
                         }
                     }
                 }
@@ -3735,7 +3754,7 @@ fn confirm_pending() {
                     // failure, or every later removal and reload is refused.
                     set_progress(0.0, i18n::get("error.failed"), "");
                     set_busy(false);
-                    set_status(error);
+                    set_status(explain_failure(&error));
                 }
             }
             load_packages_quietly();
@@ -4672,6 +4691,14 @@ fn refresh_status() {
 }
 
 /// Write a message in the status bar.
+/// Keep the raw failure and add the cause and next step when one is known.
+fn explain_failure(error: &str) -> String {
+    match vanish_buster_core::errors::explain(error) {
+        Some(advice) => format!("{} — {}", error, i18n::get(advice.key)),
+        None => error.to_string(),
+    }
+}
+
 fn set_status(message: String) {
     {
         let mut guard = state::state().lock().unwrap();

@@ -8,10 +8,12 @@
 pub mod backends;
 pub mod cli;
 pub mod disk;
+pub mod errors;
 pub mod history;
 pub mod json;
 pub mod kernels;
 pub mod leftovers;
+pub mod lock;
 pub mod orphans;
 pub mod ownership;
 pub mod picker;

@@ -6,7 +6,11 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ## [Unreleased]
 
-The next release is **0.6.0**.
+The next release is **0.7.0**.
+
+## [0.6.0] — 2026-11-28
+
+The removal engine now proves its own work. Phase 1 of the roadmap is closed.
 
 ### Added
 
@@ -14,6 +18,33 @@ The next release is **0.6.0**.
   newest first, with the exact packages and the reason of a failure. The
   dialog can clear the log; the window and `vanish-buster history` share the
   same file.
+- Post-removal verification for every backend. After the commands run, the
+  engine reads the installed set again and fails when a selected installation
+  is still there. The launcher of an AppImage is not part of that identity,
+  while the scope of a Flatpak installation is, so removing one copy never
+  hides the other.
+- An actionable explanation for eight common failures: a locked package
+  database, a held package, a dependency conflict, a refused privilege
+  prompt, an unreachable repository, a full disk, a Snap change in progress
+  and another removal already running. The raw output of the manager is kept;
+  the cause and the next step are translated into all thirty languages.
+- A shared removal lock under `$XDG_RUNTIME_DIR/vanish-buster/removal.lock`.
+  The window and the command line take it for a whole answer, including
+  cleanups and old-kernel removals, so two removals cannot overlap. The
+  kernel releases it on exit, even after a crash.
+- A stale-plan check just before the commands run. A package that disappeared
+  or changed identity while the question was open stops the transaction;
+  nothing is removed and the list can be refreshed and chosen again.
+- Fixtures for a Flatpak installed for the system and for the user, Snap
+  parallel installs, an AppImage found by both its file and its desktop
+  entry, a manual program whose file a package owns, and two programs with
+  the same name in two folders. Essential packages, kernels and the boot
+  chain are now covered by regression tests for every backend.
+
+### Changed
+
+- The engine refuses a removal through one public check that both interfaces
+  use, after the confirmation and whatever `--yes` said.
 
 ## [0.5.0] — 2026-11-28
 

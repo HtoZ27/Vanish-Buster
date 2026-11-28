@@ -3,6 +3,7 @@
 use std::io::{IsTerminal, Write};
 
 use crate::backends::{self, Backend};
+use crate::errors;
 use crate::json;
 use crate::picker::{self, Selection};
 use crate::pkg::{GlobalOpts, Package, RemoveOpts};
@@ -11,6 +12,17 @@ use crate::t;
 use crate::ui;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Print a failure with its cause and next step, when one is known.
+///
+/// The raw output comes first and is never replaced: the exact words of the
+/// package manager are the evidence. The second line is the short advice.
+fn report_failure(raw: &str) {
+    ui::err(raw);
+    if let Some(advice) = errors::explain(raw) {
+        ui::info(ui::tr(advice.en, advice.ar));
+    }
+}
 
 /// The requested operation.
 #[derive(Clone, Debug)]
@@ -856,13 +868,17 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
     }
 
     let mut failed = 0;
+    // One answer may span several managers. The lock is taken once for all
+    // of them: a command-line removal cannot slip between two transactions
+    // of this answer.
+    let lock = crate::lock::RemovalLock::acquire()?;
     for (id, group) in &groups {
         let backend = backends
             .iter()
             .find(|b| b.id() == *id)
             .ok_or_else(|| format!("no backend for '{id}'"))?;
         let logged: Vec<String> = group.iter().map(|pkg| pkg.name.clone()).collect();
-        match backends::execute_removal(backend.as_ref(), group, opts) {
+        match backends::execute_removal_locked(&lock, backend.as_ref(), group, opts) {
             Ok(()) => {
                 let _ = crate::history::log("remove", backend.id(), &logged, "ok", "");
                 let names = group
@@ -879,7 +895,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
                 failed += 1;
                 let _ = crate::history::log("remove", backend.id(), &logged, "failed", &e);
                 if !args.opts.json {
-                    ui::err(&e);
+                    report_failure(&e);
                 }
             }
         }
@@ -1010,6 +1026,10 @@ fn cmd_clean(args: &Args) -> Result<i32, String> {
             return Ok(0);
         }
     }
+    // A cleanup runs package-manager commands too. It takes the same lock as
+    // a removal, for the whole set of managers, so it cannot race the window
+    // or another terminal.
+    let _lock = crate::lock::RemovalLock::acquire()?;
     for backend in &backends {
         let Some(target) = targets.iter().find(|target| target.id == backend.id()) else {
             continue;
@@ -1064,7 +1084,7 @@ fn cmd_clean(args: &Args) -> Result<i32, String> {
                     detail.push_str(" | ");
                 }
                 detail.push_str(&error);
-                ui::err(&error);
+                report_failure(&error);
                 failed = true;
             }
         }
@@ -1260,7 +1280,7 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
         }
         Err(e) => {
             let _ = crate::history::log("remove", backend.id(), &logged, "failed", &e);
-            ui::err(&e);
+            report_failure(&e);
             Ok(1)
         }
     }

@@ -140,6 +140,31 @@ impl Package {
         )
     }
 
+    /// True when both entries describe the same installation.
+    ///
+    /// This is the comparison of a removal that has already run: the package
+    /// is still there when the same backend reports the same installation.
+    /// The launcher of an AppImage is not part of that identity, because the
+    /// file itself is what was removed; the scope of a Flatpak installation
+    /// is, because the system and the user copies are two installations.
+    pub fn same_installation(&self, other: &Package) -> bool {
+        if self.backend != other.backend
+            || self.name != other.name
+            || self.arch != other.arch
+            || self.removal_spec() != other.removal_spec()
+        {
+            return false;
+        }
+        if self.backend == "flatpak" && self.meta != other.meta {
+            return false;
+        }
+        match (&self.path, &other.path) {
+            (Some(left), Some(right)) => left == right,
+            (None, None) => true,
+            _ => false,
+        }
+    }
+
     /// True when the query names this package exactly, by name, display name
     /// or removal identifier.
     pub fn matches_exactly(&self, query: &str) -> bool {

@@ -11,6 +11,7 @@ pub mod rpmdb;
 pub mod snap;
 pub mod zypper;
 
+use crate::lock::RemovalLock;
 use crate::pkg::{Package, RemoveOpts};
 use crate::proc::Cmd;
 use crate::safety;
@@ -166,12 +167,32 @@ pub trait Backend: Send {
     }
     /// Confirm that the packages are really gone after the commands ran.
     ///
-    /// Almost every package manager exits with a failing status when it
-    /// refuses a removal. apk prints a warning, leaves the package in place
-    /// and still exits 0, so it overrides this check instead of letting the
-    /// interface report a removal that did not happen.
-    fn verify_removal(&self, _packages: &[Package]) -> Result<(), String> {
-        Ok(())
+    /// The default reads the installed set again and fails closed: a package
+    /// that the manager still reports is a removal that did not happen. apk
+    /// keeps a targeted query because it exits 0 when it keeps a package.
+    fn verify_removal(&self, packages: &[Package]) -> Result<(), String> {
+        let installed = self.list().map_err(|e| {
+            format!(
+                "the removal could not be confirmed because the installed set could not be read again: {e}"
+            )
+        })?;
+        let kept: Vec<String> = packages
+            .iter()
+            .filter(|package| {
+                installed
+                    .iter()
+                    .any(|candidate| candidate.same_installation(package))
+            })
+            .map(|package| package.label())
+            .collect();
+        if kept.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "the package manager still reports these packages as installed: {}",
+                kept.join(", ")
+            ))
+        }
     }
     /// Whether this backend has a meaningful "purge settings" option.
     ///
@@ -315,6 +336,15 @@ fn check_removal(backend: &dyn Backend, packages: &[Package]) -> Result<(), Stri
     Ok(())
 }
 
+/// Refuse a removal before any command is prepared or run.
+///
+/// This is the rule both interfaces use: the window marks the same packages
+/// as protected when it lists them, and this check runs again in the engine
+/// after the question was answered, whatever `--yes` said.
+pub fn validate_removal(backend: &dyn Backend, packages: &[Package]) -> Result<(), String> {
+    check_removal(backend, packages)
+}
+
 /// The message of a removal that would take programs the user did not choose.
 ///
 /// The package manager cannot remove a package that another installed
@@ -420,12 +450,63 @@ fn checked_removal_cmds(
     all_removal_cmds(backend, packages, opts)
 }
 
+/// The prefix of the error of a plan that changed while the question was
+/// open. The interface can tell it apart from a package manager failure.
+pub const PLAN_CHANGED: &str = "the removal plan changed";
+
+/// Re-read the installed set and stop when a selected package is no longer
+/// the installation the preview showed.
+///
+/// The question may stay open for minutes. A package can disappear, be
+/// upgraded to another identity or be replaced by another installation in
+/// that time; sending the old command then would remove something the user
+/// never saw.
+pub fn recheck_plan(backend: &dyn Backend, packages: &[Package]) -> Result<(), String> {
+    let installed = backend
+        .list()
+        .map_err(|e| format!("{PLAN_CHANGED}: the installed set could not be read again: {e}"))?;
+    let changed: Vec<String> = packages
+        .iter()
+        .filter(|package| {
+            !installed
+                .iter()
+                .any(|candidate| candidate.identity() == package.identity())
+        })
+        .map(|package| package.label())
+        .collect();
+    if changed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{PLAN_CHANGED}: these packages are no longer installed as they were shown: {}. Nothing was removed; refresh the list and choose again",
+            changed.join(", ")
+        ))
+    }
+}
+
 /// Execute a removal, re-checking the safety rules first.
 pub fn execute_removal(
     backend: &dyn Backend,
     packages: &[Package],
     opts: RemoveOpts,
 ) -> Result<(), String> {
+    let lock = RemovalLock::acquire()?;
+    execute_removal_locked(&lock, backend, packages, opts)
+}
+
+/// Execute a removal while a lock taken by the caller is held.
+///
+/// An interface that removes packages from several managers in one answer
+/// takes the lock once around the whole loop, then calls this for each group.
+/// The package manager never sees a gap in which another process could start
+/// a second removal.
+pub fn execute_removal_locked(
+    _lock: &RemovalLock,
+    backend: &dyn Backend,
+    packages: &[Package],
+    opts: RemoveOpts,
+) -> Result<(), String> {
+    recheck_plan(backend, packages)?;
     for cmd in checked_removal_cmds(backend, packages, opts)? {
         cmd.run()?;
     }
@@ -442,6 +523,8 @@ pub fn execute_removal_captured(
     packages: &[Package],
     opts: RemoveOpts,
 ) -> Result<String, String> {
+    let _lock = RemovalLock::acquire()?;
+    recheck_plan(backend, packages)?;
     let mut log = String::new();
     for cmd in checked_removal_cmds(backend, packages, opts)? {
         let out = cmd.run_captured()?;
@@ -466,11 +549,30 @@ pub fn execute_removal_streaming<F>(
     backend: &dyn Backend,
     packages: &[Package],
     opts: RemoveOpts,
+    on_line: F,
+) -> Result<(), String>
+where
+    F: FnMut(&str),
+{
+    let lock = RemovalLock::acquire()?;
+    execute_removal_streaming_locked(&lock, backend, packages, opts, on_line)
+}
+
+/// Follow a removal line by line while a lock taken by the caller is held.
+///
+/// See [`execute_removal_locked`]: the interface takes the lock once for a
+/// selection that spans several package managers.
+pub fn execute_removal_streaming_locked<F>(
+    _lock: &RemovalLock,
+    backend: &dyn Backend,
+    packages: &[Package],
+    opts: RemoveOpts,
     mut on_line: F,
 ) -> Result<(), String>
 where
     F: FnMut(&str),
 {
+    recheck_plan(backend, packages)?;
     for cmd in checked_removal_cmds(backend, packages, opts)? {
         cmd.run_streaming(&mut on_line)?;
     }
@@ -499,7 +601,7 @@ mod tests {
         }
 
         fn list(&self) -> Result<Vec<Package>, String> {
-            Ok(Vec::new())
+            Ok(vec![Package::new("fake", "example")])
         }
 
         fn remove_cmds(&self, _pkg: &Package, _opts: RemoveOpts) -> Vec<Cmd> {
@@ -511,14 +613,121 @@ mod tests {
         }
     }
 
+    /// The removal tests share one lock file, so they run one after another.
+    static REMOVAL_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// A backend whose installed set can change between the calls.
+    struct ChangingBackend {
+        rounds: std::sync::Mutex<Vec<Vec<Package>>>,
+    }
+
+    impl ChangingBackend {
+        fn new(rounds: Vec<Vec<Package>>) -> Self {
+            assert!(!rounds.is_empty());
+            ChangingBackend {
+                rounds: std::sync::Mutex::new(rounds),
+            }
+        }
+    }
+
+    impl Backend for ChangingBackend {
+        fn id(&self) -> &'static str {
+            "fake"
+        }
+
+        fn label(&self) -> &'static str {
+            "Fake"
+        }
+
+        fn available(&self) -> bool {
+            true
+        }
+
+        fn list(&self) -> Result<Vec<Package>, String> {
+            let mut rounds = self.rounds.lock().unwrap();
+            if rounds.len() > 1 {
+                Ok(rounds.remove(0))
+            } else {
+                Ok(rounds[0].clone())
+            }
+        }
+
+        fn remove_cmds(&self, _pkg: &Package, _opts: RemoveOpts) -> Vec<Cmd> {
+            vec![Cmd::new("true", &[] as &[&str], false)]
+        }
+    }
+
     #[test]
     fn a_silent_refusal_is_not_reported_as_a_removal() {
+        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
         let packages = vec![Package::new("fake", "example")];
         let opts = RemoveOpts::default();
 
         assert!(execute_removal(&SilentRefusal, &packages, opts).is_err());
         assert!(execute_removal_captured(&SilentRefusal, &packages, opts).is_err());
         assert!(execute_removal_streaming(&SilentRefusal, &packages, opts, |_| {}).is_err());
+    }
+
+    #[test]
+    fn a_package_that_disappeared_stops_the_removal() {
+        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
+        let package = Package::new("fake", "example");
+        let backend = ChangingBackend::new(vec![Vec::new()]);
+
+        let error = execute_removal(
+            &backend,
+            std::slice::from_ref(&package),
+            RemoveOpts::default(),
+        )
+        .expect_err("a missing package must stop the removal");
+        assert!(error.contains(PLAN_CHANGED), "{error}");
+        assert!(error.contains("example"), "{error}");
+    }
+
+    #[test]
+    fn a_package_with_another_identity_stops_the_removal() {
+        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
+        let package = Package::new("fake", "example");
+        let mut changed = Package::new("fake", "example");
+        changed.path = Some("/somewhere/else".to_string());
+        let backend = ChangingBackend::new(vec![vec![changed]]);
+
+        let error = execute_removal(
+            &backend,
+            std::slice::from_ref(&package),
+            RemoveOpts::default(),
+        )
+        .expect_err("another installation must stop the removal");
+        assert!(error.contains(PLAN_CHANGED), "{error}");
+    }
+
+    #[test]
+    fn the_default_verification_reports_a_package_that_is_still_installed() {
+        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
+        let package = Package::new("fake", "example");
+        let backend = ChangingBackend::new(vec![vec![package.clone()], vec![package.clone()]]);
+
+        let error = execute_removal(
+            &backend,
+            std::slice::from_ref(&package),
+            RemoveOpts::default(),
+        )
+        .expect_err("a package that is still there is a failure");
+        assert!(error.contains("still reports"), "{error}");
+    }
+
+    #[test]
+    fn the_default_verification_accepts_a_package_that_is_gone() {
+        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
+        let package = Package::new("fake", "example");
+        let backend = ChangingBackend::new(vec![vec![package.clone()], Vec::new()]);
+
+        execute_removal(
+            &backend,
+            std::slice::from_ref(&package),
+            RemoveOpts::default(),
+        )
+        .expect("the package was removed");
     }
 
     #[test]

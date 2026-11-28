@@ -7,6 +7,47 @@ use crate::safety;
 
 use super::Backend;
 
+/// Read the output of `snap list`.
+///
+/// The parser is kept apart from the command so a fixture can show that a
+/// snap and one of its parallel instances stay two installations.
+pub fn parse_list(out: &str) -> Vec<Package> {
+    let mut packages = Vec::new();
+    for line in out.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        // The header is "Name Version Rev Tracking Publisher Notes". A
+        // warning line before it must not hide the rows below it.
+        if line.starts_with("Name") && line.contains("Version") {
+            continue;
+        }
+        let f: Vec<&str> = line.split_whitespace().collect();
+        if f.len() < 5 {
+            continue;
+        }
+        let name = f[0];
+        if name == "No" || !valid_snap_name(name) {
+            continue;
+        }
+        let mut pkg = Package::new("snap", name);
+        pkg.version = f[1].to_string();
+        pkg.origin = f.get(4).copied().unwrap_or("").to_string();
+        // The file snap keeps on the disk carries the size of the package,
+        // compressed as it was installed.
+        pkg.size_kb = f.get(2).map(|rev| snap_size_kb(name, rev)).unwrap_or(0);
+
+        if let Some((protection, reason)) = safety::protection_of("snap", name) {
+            pkg.protection = Some(protection);
+            pkg.protected_reason = Some(reason);
+        }
+        packages.push(pkg);
+    }
+    packages.sort_by(|a, b| a.name.cmp(&b.name));
+    packages
+}
+
 /// Snap backend.
 pub struct SnapBackend;
 
@@ -42,41 +83,7 @@ impl Backend for SnapBackend {
     }
 
     fn list(&self) -> Result<Vec<Package>, String> {
-        let out = capture("snap", &["list"])?;
-        let mut packages = Vec::new();
-        for line in out.lines() {
-            let line = line.trim();
-            if line.is_empty() {
-                continue;
-            }
-            // The header is "Name Version Rev Tracking Publisher Notes". A
-            // warning line before it must not hide the rows below it.
-            if line.starts_with("Name") && line.contains("Version") {
-                continue;
-            }
-            let f: Vec<&str> = line.split_whitespace().collect();
-            if f.len() < 5 {
-                continue;
-            }
-            let name = f[0];
-            if name == "No" || !valid_snap_name(name) {
-                continue;
-            }
-            let mut pkg = Package::new("snap", name);
-            pkg.version = f[1].to_string();
-            pkg.origin = f.get(4).copied().unwrap_or("").to_string();
-            // The file snap keeps on the disk carries the size of the
-            // package, compressed as it was installed.
-            pkg.size_kb = f.get(2).map(|rev| snap_size_kb(name, rev)).unwrap_or(0);
-
-            if let Some((protection, reason)) = safety::protection_of("snap", name) {
-                pkg.protection = Some(protection);
-                pkg.protected_reason = Some(reason);
-            }
-            packages.push(pkg);
-        }
-        packages.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(packages)
+        Ok(parse_list(&capture("snap", &["list"])?))
     }
 
     fn remove_cmds(&self, pkg: &Package, opts: RemoveOpts) -> Vec<Cmd> {
@@ -213,20 +220,34 @@ mod tests {
     #[test]
     fn the_header_and_warning_lines_of_snap_list_are_not_packages() {
         let out = "\
+warning: a refresh is in progress
 Name    Version  Rev   Tracking       Publisher   Notes
 firefox 128.0    4500  latest/stable  mozilla**   -
 ";
-        let mut names = Vec::new();
-        for line in out.lines() {
-            let line = line.trim();
-            if line.is_empty() || (line.starts_with("Name") && line.contains("Version")) {
-                continue;
-            }
-            let f: Vec<&str> = line.split_whitespace().collect();
-            if f.len() >= 5 && valid_snap_name(f[0]) {
-                names.push(f[0].to_string());
-            }
-        }
+        let names: Vec<String> = parse_list(out).iter().map(|pkg| pkg.name.clone()).collect();
         assert_eq!(names, vec!["firefox".to_string()]);
+    }
+
+    /// A parallel instance carries a suffix in its name. It is a separate
+    /// installation and one command names both.
+    #[test]
+    fn parallel_instances_are_separate_installations() {
+        let out = "\
+Name            Version  Rev  Tracking       Publisher  Notes
+firefox         128.0    1    latest/stable  mozilla**  -
+firefox_beta    129.0    2    latest/edge    mozilla**  -
+";
+        let packages = parse_list(out);
+        assert_eq!(packages.len(), 2);
+        assert_ne!(packages[0].identity(), packages[1].identity());
+
+        let names: Vec<String> = packages.iter().map(|pkg| pkg.name.clone()).collect();
+        assert!(names.contains(&"firefox".to_string()));
+        assert!(names.contains(&"firefox_beta".to_string()));
+
+        let commands = remove_cmds_for(&packages, RemoveOpts::default());
+        assert_eq!(commands.len(), 1);
+        assert!(commands[0].args.iter().any(|arg| arg == "firefox"));
+        assert!(commands[0].args.iter().any(|arg| arg == "firefox_beta"));
     }
 }

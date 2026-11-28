@@ -22,6 +22,37 @@ use super::Backend;
 /// Manual / source backend.
 pub struct ManualBackend;
 
+/// Turn the found files into rows, leaving what another manager owns to it.
+///
+/// One question asks about all the paths, so the answer is a set rather than
+/// a query per file. Keeping this apart makes it possible to test the rule
+/// with a fixture instead of a package database.
+fn packages_from_candidates(candidates: Vec<Candidate>, owned: &HashSet<String>) -> Vec<Package> {
+    let mut packages: Vec<Package> = Vec::new();
+    let mut taken: Vec<String> = Vec::new();
+    for candidate in candidates {
+        if owned.contains(&candidate.target) || taken.contains(&candidate.target) {
+            continue;
+        }
+        taken.push(candidate.target.clone());
+        let target = PathBuf::from(&candidate.target);
+        let mut pkg = Package::new("manual", candidate.name);
+        pkg.version = "-".to_string();
+        pkg.description = candidate.description;
+        pkg.path = Some(candidate.target);
+        pkg.origin = candidate.origin;
+        // The desktop entry goes with the program.
+        pkg.meta = candidate.launcher;
+        pkg.size_kb = size_kb(&target);
+        packages.push(pkg);
+    }
+    packages.sort_by(|a, b| a.name.cmp(&b.name));
+    // Two programs with the same name in two folders are two programs: the
+    // path tells them apart, and dropping one of them would hide an
+    // installation that no other backend can remove.
+    packages
+}
+
 /// The paths, among the ones given, that a package manager of this machine
 /// owns.
 ///
@@ -307,34 +338,7 @@ impl Backend for ManualBackend {
         // One question for all the paths.
         let asked: Vec<String> = candidates.iter().map(|c| c.target.clone()).collect();
         let owned = owned_by_packages(&asked);
-
-        let mut packages: Vec<Package> = Vec::new();
-        let mut taken: Vec<String> = Vec::new();
-        for candidate in candidates {
-            if owned.contains(&candidate.target) {
-                continue;
-            }
-            if taken.contains(&candidate.target) {
-                continue;
-            }
-            taken.push(candidate.target.clone());
-            let target = PathBuf::from(&candidate.target);
-            let mut pkg = Package::new("manual", candidate.name);
-            pkg.version = "-".to_string();
-            pkg.description = candidate.description;
-            pkg.path = Some(candidate.target);
-            pkg.origin = candidate.origin;
-            // The desktop entry goes with the program.
-            pkg.meta = candidate.launcher;
-            pkg.size_kb = size_kb(&target);
-            packages.push(pkg);
-        }
-
-        packages.sort_by(|a, b| a.name.cmp(&b.name));
-        // Two programs with the same name in two folders are two programs:
-        // the path tells them apart, and dropping one of them would hide an
-        // installation that no other backend can remove.
-        Ok(packages)
+        Ok(packages_from_candidates(candidates, &owned))
     }
 
     fn remove_cmds(&self, pkg: &Package, _opts: RemoveOpts) -> Vec<Cmd> {
@@ -544,5 +548,52 @@ mod tests {
         for path in &owned {
             assert!(owned_by_packages(std::slice::from_ref(path)).contains(path));
         }
+    }
+
+    fn candidate(name: &str, target: &str) -> Candidate {
+        Candidate {
+            target: target.to_string(),
+            name: name.to_string(),
+            description: "program installed by hand".to_string(),
+            launcher: None,
+            origin: "/opt".to_string(),
+        }
+    }
+
+    /// A file that a package owns belongs to that package. Reporting it here
+    /// would give the user two ways to delete the same file.
+    #[test]
+    fn a_path_a_package_owns_is_not_a_manual_program() {
+        let owned: HashSet<String> = ["/usr/bin/ls".to_string()].into_iter().collect();
+        let packages = packages_from_candidates(
+            vec![
+                candidate("ls", "/usr/bin/ls"),
+                candidate("tool", "/opt/tool"),
+            ],
+            &owned,
+        );
+
+        let paths: Vec<&str> = packages
+            .iter()
+            .map(|pkg| pkg.path.as_deref().unwrap_or(""))
+            .collect();
+        assert_eq!(paths, vec!["/opt/tool"]);
+    }
+
+    /// Two programs with the same name in two folders are two rows. The
+    /// folder is part of the identity, so removing one never hides the other.
+    #[test]
+    fn two_programs_with_the_same_name_are_two_rows() {
+        let packages = packages_from_candidates(
+            vec![
+                candidate("Tool", "/opt/one/Tool"),
+                candidate("Tool", "/opt/two/Tool"),
+            ],
+            &HashSet::new(),
+        );
+
+        assert_eq!(packages.len(), 2);
+        assert_ne!(packages[0].identity(), packages[1].identity());
+        assert!(!packages[0].same_installation(&packages[1]));
     }
 }

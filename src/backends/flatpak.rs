@@ -5,6 +5,36 @@ use crate::proc::{capture, which, Cmd};
 
 use super::{Backend, CleanupPlan, RemovalPreview};
 
+/// Read the explicit columns of `flatpak list --app`.
+///
+/// Kept apart from the command so a fixture can show that one application
+/// installed for the system and the same one installed for the user are two
+/// installations, not a duplicate row.
+pub fn parse_columns(out: &str) -> Vec<Package> {
+    let mut packages = Vec::new();
+    for line in out.lines() {
+        let f: Vec<&str> = line.split('\t').map(|s| s.trim()).collect();
+        if f.is_empty() || f[0].is_empty() {
+            continue;
+        }
+        let mut pkg = Package::new("flatpak", f[0]);
+        pkg.version = f.get(1).copied().unwrap_or("").to_string();
+        pkg.description = f.get(2).copied().unwrap_or("").to_string();
+        pkg.origin = f.get(4).copied().unwrap_or("").to_string();
+        // The installation scope is the one flatpak reports. When the column
+        // is missing the scope stays unknown: guessing "system" would remove
+        // an installation the user made for themselves, with root.
+        let scope = f.get(5).copied().unwrap_or("").trim().to_string();
+        if !scope.is_empty() {
+            pkg.meta = Some(scope);
+        }
+        pkg.size_kb = f.get(6).map(|size| size_kb(size)).unwrap_or(0);
+        packages.push(pkg);
+    }
+    packages.sort_by(|a, b| a.name.cmp(&b.name));
+    packages
+}
+
 /// Flatpak backend.
 pub struct FlatpakBackend;
 
@@ -33,30 +63,8 @@ impl Backend for FlatpakBackend {
                 "--columns=application,version,description,branch,origin,installation,size",
             ],
         ) {
-            for line in out.lines() {
-                let f: Vec<&str> = line.split('\t').map(|s| s.trim()).collect();
-                if f.is_empty() || f[0].is_empty() {
-                    continue;
-                }
-                let mut pkg = Package::new("flatpak", f[0]);
-                pkg.version = f.get(1).copied().unwrap_or("").to_string();
-                pkg.description = f.get(2).copied().unwrap_or("").to_string();
-                pkg.origin = f.get(4).copied().unwrap_or("").to_string();
-                // The installation scope is the one flatpak reports. When
-                // the column is missing the scope stays unknown: guessing
-                // "system" would remove an installation the user made for
-                // themselves, with root.
-                let scope = f.get(5).copied().unwrap_or("").trim().to_string();
-                if !scope.is_empty() {
-                    pkg.meta = Some(scope);
-                }
-
-                // The place the application takes, as flatpak tells it.
-                pkg.size_kb = f.get(6).map(|size| size_kb(size)).unwrap_or(0);
-                packages.push(pkg);
-            }
+            packages = parse_columns(&out);
             if !packages.is_empty() {
-                packages.sort_by(|a, b| a.name.cmp(&b.name));
                 return Ok(packages);
             }
         }
@@ -539,5 +547,34 @@ mod tests {
             split_flatpak_package("org.example.App (unknown)"),
             Some(("org.example.App", "unknown"))
         );
+    }
+
+    /// The same application id installed in two places is two rows. The
+    /// scope travels with the row all the way to the removal command.
+    #[test]
+    fn a_system_and_a_user_installation_are_two_rows() {
+        let out = "\
+org.example.App\t1.0\tAn example\tmachine\tflathub\tsystem\t10.0 MB
+org.example.App\t1.0\tAn example\tuser\tsideload\tuser\t10.0 MB
+";
+        let packages = parse_columns(out);
+
+        assert_eq!(packages.len(), 2);
+        assert_ne!(packages[0].identity(), packages[1].identity());
+        let system = packages
+            .iter()
+            .find(|pkg| pkg.meta.as_deref() == Some("system"))
+            .expect("the system copy");
+        let user = packages
+            .iter()
+            .find(|pkg| pkg.meta.as_deref() == Some("user"))
+            .expect("the user copy");
+
+        let system_cmd = FlatpakBackend.remove_cmds(system, RemoveOpts::default());
+        assert!(system_cmd[0].args.iter().any(|arg| arg == "--system"));
+        assert!(system_cmd[0].needs_root);
+        let user_cmd = FlatpakBackend.remove_cmds(user, RemoveOpts::default());
+        assert!(user_cmd[0].args.iter().any(|arg| arg == "--user"));
+        assert!(!user_cmd[0].needs_root);
     }
 }

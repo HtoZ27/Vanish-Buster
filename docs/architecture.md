@@ -35,6 +35,8 @@ library that can be built and tested on a machine with no desktop stack.
 | `backends/rpmdb.rs` | Shared offline RPM inventory and native-frontend detection |
 | `pkg.rs` | `Package`, `Protection`, `RemoveOpts`, `GlobalOpts` |
 | `safety.rs` | Critical package lists, name validation, library/driver/dependency kind, warnings |
+| `errors.rs` | Actionable cause and next step for the common failures of a package manager |
+| `lock.rs` | One `flock` shared by the window and the terminal for the whole removal |
 | `kernels.rs` | Kernel package parsing, running/newest protection, old-kernel groups |
 | `leftovers.rs` | Home data folders of a package, running-process and mount-point checks |
 | `orphans.rs` | File-only home leftover scanner and the set of names installed applications own |
