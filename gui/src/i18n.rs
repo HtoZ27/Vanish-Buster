@@ -1354,4 +1354,36 @@ mod tests {
             assert!(!is_rtl(code));
         }
     }
+
+    /// Product names are not words to translate: a package manager must name
+    /// the same source in every language or the user cannot find it again.
+    #[test]
+    fn proper_names_are_the_same_in_every_language() {
+        for key in [
+            "app.title",
+            "source.apt",
+            "source.flatpak",
+            "source.snap",
+            "source.yum",
+            "source.apk",
+        ] {
+            let position = STRINGS.iter().position(|entry| entry.key == key).unwrap();
+            let row = TRANSLATIONS[position];
+            assert!(
+                row.iter().all(|cell| *cell == row[0]),
+                "{key} was translated"
+            );
+        }
+    }
+
+    /// French used to call a software package a subscription (`forfait`) or a
+    /// parcel (`colis`), which changes what the window promises to remove.
+    #[test]
+    fn french_names_packages_as_packages() {
+        for (entry, row) in STRINGS.iter().zip(TRANSLATIONS) {
+            let french = row[11].to_lowercase();
+            assert!(!french.contains("forfait"), "{}: forfait", entry.key);
+            assert!(!french.contains("colis"), "{}: colis", entry.key);
+        }
+    }
 }

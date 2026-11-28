@@ -39,6 +39,14 @@ fn build_window() -> Rid {
     window
 }
 
+/// Let the springs of Raven finish even when the tests run in parallel on a
+/// loaded machine. A single short settle was sometimes too little here.
+fn settle() {
+    for _ in 0..10 {
+        unsafe { Rtest_settle(0.1) };
+    }
+}
+
 /// Every check of the window, in one test.
 ///
 /// The library belongs to the thread that starts it, so the checks cannot be
@@ -440,6 +448,14 @@ fn the_numbers_of_the_sources_are_the_numbers_of_the_list() {
         let box_id = widget_find(window, "kind_application");
         unsafe { Rcheckbox_set_checked(box_id, 1) };
         crate::toggle_kind(box_id);
+        // A removal asked by an earlier check may still be running. Wait for
+        // it, then let the selection speak again before reading the button.
+        for _ in 0..50 {
+            if crate::state::state().lock().unwrap().job == crate::state::Job::Idle {
+                break;
+            }
+            unsafe { Rwait_frame(0.02) };
+        }
         unsafe {
             crate::on_selection_changed(widget_find(window, "table"), 0, crate::state::handle())
         };
@@ -1076,7 +1092,7 @@ fn the_table_can_be_scrolled_to_reach_the_rows_below() {
 
         let table = widget_find(window, "table");
         unsafe { Rtest_scroll(table, 0.0, -400.0) };
-        unsafe { Rtest_settle(0.5) };
+        settle();
         click_at(window, x, y);
         let second = crate::state::state().lock().unwrap().selected;
         assert_ne!(
@@ -1109,7 +1125,7 @@ fn the_sidebar_scrolls_to_the_maintenance_buttons() {
         unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
         let before = y;
         unsafe { Rtest_scroll(scroll, 0.0, -600.0) };
-        unsafe { Rtest_settle(0.5) };
+        settle();
         unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
         assert!(
             y < before - 20.0,
