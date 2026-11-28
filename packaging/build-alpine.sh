@@ -10,6 +10,11 @@
 
 set -euo pipefail
 
+# abuild writes the `packager` field of .PKGINFO from this variable, not from
+# APKBUILD. A build started by the release workflow has no value in its
+# environment, and the field used to say `Unknown`.
+export PACKAGER="${PACKAGER:-HtoZ27 <HtoZ27@users.noreply.github.com>}"
+
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 version=${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1)}
 out=${2:-$root/dist}
