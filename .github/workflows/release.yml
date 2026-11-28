@@ -138,6 +138,10 @@ jobs:
               set -e
               apk add --no-cache alpine-sdk cargo cmake gcc musl-dev libx11-dev \
                 vulkan-headers git bash sudo
+              # abuild resolves makedepends with a simulate pass first, and a
+              # simulate pass opens the indexes from the cache instead of
+              # downloading them. --no-cache above leaves that cache empty.
+              apk update
               adduser -D -s /bin/bash builder
               grep -q '^abuild:' /etc/group || addgroup -S abuild
               addgroup builder abuild
