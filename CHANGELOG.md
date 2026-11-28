@@ -44,8 +44,8 @@ The next release is **0.5.0**.
   `DisparaîtreBuster`); these are now the real names in every language.
   «Kind» as a category is a type in every language, not a friendly person.
   Two tests guard the proper names and the French wording from regressions.
-- The scanning mark in Clean orphans is now a large rotating clock instead of
-  a tiny braille dot. When the scan finds many folders, or the window is
+- The scanning mark in Clean orphans is now large circular braille dots instead of
+  a tiny mark. When the scan finds many folders, or the window is
   small, the whole dialog scrolls above its footer: Cancel and Clean stay in
   view instead of being pushed out of the window.
 - The apt mark no longer carries the dark drop shadow that read as a black

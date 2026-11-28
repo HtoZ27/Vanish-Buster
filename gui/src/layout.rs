@@ -338,7 +338,7 @@ pub const WINDOW_XML: &str = r##"
                         <VBox Spacing="10">
                             <HBox Name="orphan_scan_row" Spacing="10" Slot.VAlign="Center"
                                   Visibility="Collapsed">
-                                <Label Name="orphan_spin" Class="title" TextSize="42" Text="◴"
+                                <Label Name="orphan_spin" Class="title" TextSize="42" Text="⠋"
                                        Slot.VAlign="Center"/>
                                 <Label Name="orphan_scan" Class="row" Text="" Wrap="true"
                                        Slot.VAlign="Center"/>

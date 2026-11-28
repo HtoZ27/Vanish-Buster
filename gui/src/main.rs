@@ -2864,8 +2864,8 @@ fn open_orphans() {
     // A moving mark keeps the question alive while the home is read. It stops
     // as soon as the answer arrives, or when the dialog is closed.
     in_background(move || {
-        // Wide clock quarters: a braille dot at this size is still tiny.
-        const FRAMES: &[&str] = &["◴", "◷", "◶", "◵"];
+        // Braille dots going round a circle: a small sonar sweep.
+        const FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
         let message = i18n::get("orphans.scanning");
         let mut tick = 0usize;
         loop {
