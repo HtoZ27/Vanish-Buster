@@ -1190,6 +1190,26 @@ pub const STRINGS: &[Entry] = &[
         en: "Desktop blur (Vulkan)",
         ar: "ضباب سطح المكتب (فولكان)",
     },
+    Entry {
+        key: "action.history",
+        en: "History",
+        ar: "السجل",
+    },
+    Entry {
+        key: "history.title",
+        en: "Removal history",
+        ar: "سجل عمليات الحذف",
+    },
+    Entry {
+        key: "history.empty",
+        en: "Nothing has been removed yet.",
+        ar: "لم يُزل أي شيء بعد.",
+    },
+    Entry {
+        key: "history.clear",
+        en: "Clear history",
+        ar: "مسح السجل",
+    },
 ];
 
 // A row of the generated table belongs to exactly one text of this table.

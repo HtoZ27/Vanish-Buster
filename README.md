@@ -69,7 +69,9 @@ Windows or macOS build.
   to English.
 - The language and the theme are remembered between runs; a second window of
   the same user is refused, so two windows never remove at the same time.
-- A local history of removals and cleanups: `vanish-buster history`.
+- A local history of removals and cleanups, newest first in the History
+  dialog of the window and in the terminal with `vanish-buster history`. The
+  dialog can clear the log; the same file is shared by both interfaces.
 - A zero-dependency Rust engine: the command line and the package-manager
   layer use no external crates.
 

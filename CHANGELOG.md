@@ -6,7 +6,16 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ## [Unreleased]
 
-The next release is **0.5.0**.
+The next release is **0.6.0**.
+
+### Added
+
+- A History button in the header that opens the removal and cleanup log,
+  newest first, with the exact packages and the reason of a failure. The
+  dialog can clear the log; the window and `vanish-buster history` share the
+  same file.
+
+## [0.5.0] — 2026-11-28
 
 ### Added
 
@@ -196,4 +205,5 @@ The first public release.
 - The window needs a Vulkan 1.1 implementation; the command line works
   without one.
 
+[0.5.0]: https://github.com/HtoZ27/Vanish-Buster/releases/tag/v0.5.0
 [0.1.0]: https://github.com/HtoZ27/vanish-buster/releases/tag/v0.1.0

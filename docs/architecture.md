@@ -234,6 +234,8 @@ The settings file is a short `key = value` list (`language`, `theme`). It is
 written to a neighbour file and renamed, so a close during a write cannot leave
 half a setting. Unknown keys are ignored. The history is tab-separated, one
 operation per line, UTC timestamps, and is written on success and on failure.
+The History button in the header reads the same file through the engine, shows
+the last 200 operations newest first, and can clear the log.
 
 ## Build and release shape
 

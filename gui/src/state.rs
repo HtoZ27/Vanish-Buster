@@ -408,6 +408,10 @@ pub struct Ui {
     pub orphan_cmd: Rid,
     pub orphan_status: Rid,
     pub orphan_ok: Rid,
+    /// The removal history dialog.
+    pub history_root: Rid,
+    pub history_list: Rid,
+    pub history_no: Rid,
     pub kind_any: Rid,
     pub kind_application: Rid,
     pub kind_driver: Rid,

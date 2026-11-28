@@ -78,6 +78,7 @@ fn the_window_works_without_a_desktop() {
     the_cleanup_names_every_dependency_it_will_remove();
     a_kernel_box_answers_before_the_command_is_worked_out();
     the_scan_of_the_leftovers_shows_a_mark_while_it_runs();
+    the_history_shows_what_was_removed();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
 }
 
@@ -1787,6 +1788,79 @@ fn the_scan_of_the_leftovers_shows_a_mark_while_it_runs() {
                 Some(value) => std::env::set_var(key, value),
                 None => std::env::remove_var(key),
             }
+        }
+        let _ = std::fs::remove_dir_all(&temp);
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// The log of the program is shown newest first, and clearing it leaves the
+/// dialog saying that nothing is there.
+fn the_history_shows_what_was_removed() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+
+        let temp = std::env::temp_dir().join(format!("vb-history-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        let saved = std::env::var_os("XDG_STATE_HOME");
+        std::env::set_var("XDG_STATE_HOME", &temp);
+        let log = temp.join("vanish-buster/history.log");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        std::fs::write(
+            &log,
+            "2026-11-28 10:00:00Z\tremove\tapt\thtop\tok\t\n\
+             2026-11-28 11:00:00Z\tremove\tsnap\tfirefox\tfailed\tpermission denied\n",
+        )
+        .unwrap();
+
+        crate::open_history();
+        let ui = crate::state::ui();
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_root) },
+            R_VISIBLE,
+            "the history dialog did not open"
+        );
+        assert_eq!(
+            unsafe { Rwidget_get_child_count(ui.history_list) },
+            2,
+            "the history does not show both operations"
+        );
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_no) },
+            R_COLLAPSED,
+            "the empty message is shown over two operations"
+        );
+        let newest = unsafe { text(Rtest_get_text(Rwidget_get_child(ui.history_list, 0))) };
+        assert!(
+            newest.contains("firefox") && newest.contains("permission denied"),
+            "the newest operation is not first: {newest}"
+        );
+        let older = unsafe { text(Rtest_get_text(Rwidget_get_child(ui.history_list, 1))) };
+        assert!(
+            older.contains("htop"),
+            "the older operation is missing: {older}"
+        );
+
+        crate::clear_history();
+        assert_eq!(
+            unsafe { Rwidget_get_child_count(ui.history_list) },
+            0,
+            "the cleared history still has lines"
+        );
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_no) },
+            R_VISIBLE,
+            "the cleared history has no empty message"
+        );
+        assert!(!log.exists(), "the history file was not cleared");
+
+        crate::hide_history();
+        match saved {
+            Some(value) => std::env::set_var("XDG_STATE_HOME", value),
+            None => std::env::remove_var("XDG_STATE_HOME"),
         }
         let _ = std::fs::remove_dir_all(&temp);
         unsafe { Rwindow_destroy(window) };

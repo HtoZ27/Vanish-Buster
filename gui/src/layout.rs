@@ -51,6 +51,8 @@ pub const WINDOW_XML: &str = r##"
                     <HBox Spacing="2" Slot.VAlign="Center">
                         <Button Name="reload" Text="@toolbar.reload" Style="Flat" Class="quiet"
                                 OnClicked="app.reload" Tooltip="@toolbar.reload.tip" Slot.HAlign="Right"/>
+                        <Button Name="history" Text="@action.history" Style="Flat" Class="quiet"
+                                OnClicked="app.history.open" Tooltip="@history.title" Slot.HAlign="Right"/>
                     </HBox>
                     <Separator Orientation="Vertical" Height="20" Slot.VAlign="Center"/>
                     <!-- the look of the window: a circle of two halves opens
@@ -374,6 +376,41 @@ pub const WINDOW_XML: &str = r##"
                                 OnClicked="app.orphans.cancel"/>
                         <Button Name="orphan_ok" Text="@orphans.clean" Style="Primary" Class="danger"
                                 OnClicked="app.orphans.ok" Slot.Padding="18,8,18,8"/>
+                    </HBox>
+                </VBox>
+            </Border>
+        </Overlay>
+
+        <!-- The log of what this program removed: one line per operation,
+             newest first, with the package manager, the packages and the
+             reason of a failure. -->
+        <Overlay Name="history_root" Visibility="Collapsed">
+            <Border Name="history_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Border Name="history_dialog" Class="dialog" Width="760" Padding="22"
+                    Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
+                <VBox Spacing="12">
+                    <HBox Spacing="12">
+                        <Border Class="badge" Width="46" Height="46">
+                            <Label Class="badge-text" TextSize="19" Text="&#9776;"
+                                   Slot.HAlign="Center" Slot.VAlign="Center"/>
+                        </Border>
+                        <VBox Slot.Fill="1" Spacing="4" Slot.VAlign="Center">
+                            <Label Class="title" TextSize="20" Text="@history.title" Wrap="true"/>
+                        </VBox>
+                    </HBox>
+                    <ScrollBox Name="history_content" MaxHeight="420">
+                        <VBox Spacing="8">
+                            <VBox Name="history_list" Spacing="6"/>
+                            <Label Name="history_no" Class="hint" Text="@history.empty" Wrap="true"
+                                   Visibility="Collapsed"/>
+                        </VBox>
+                    </ScrollBox>
+                    <HBox Spacing="8">
+                        <Label Slot.Fill="1" Text=""/>
+                        <Button Name="history_clear" Text="@history.clear" Style="Flat" Class="quiet"
+                                OnClicked="app.history.clear"/>
+                        <Button Name="history_close" Text="@confirm.cancel" Style="Flat" Class="quiet"
+                                OnClicked="app.history.cancel"/>
                     </HBox>
                 </VBox>
             </Border>

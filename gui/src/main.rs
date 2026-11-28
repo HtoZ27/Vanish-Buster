@@ -656,6 +656,9 @@ fn build_app_window() -> Rid {
         orphan_cmd: widget_find(window, "orphan_cmd"),
         orphan_status: widget_find(window, "orphan_status"),
         orphan_ok: widget_find(window, "orphan_ok"),
+        history_root: widget_find(window, "history_root"),
+        history_list: widget_find(window, "history_list"),
+        history_no: widget_find(window, "history_no"),
         kind_any: widget_find(window, "kind_any"),
         kind_application: widget_find(window, "kind_application"),
         kind_driver: widget_find(window, "kind_driver"),
@@ -736,6 +739,7 @@ fn dump_ui() {
         ("main", ui.main),
         ("kernels", ui.kernels_root),
         ("orphans", ui.orphans_root),
+        ("history", ui.history_root),
         ("confirm", ui.confirm_root),
         ("languages", ui.lang_root),
     ] {
@@ -911,6 +915,9 @@ fn bind_actions() {
     action_bind("app.orphans.all", |_, _| toggle_orphans_all());
     action_bind("app.orphans.ok", |_, _| confirm_orphans());
     action_bind("app.orphans.cancel", |_, _| cancel_orphans());
+    action_bind("app.history.open", |_, _| open_history());
+    action_bind("app.history.clear", |_, _| clear_history());
+    action_bind("app.history.cancel", |_, _| hide_history());
     action_bind("app.kind", |sender, _| toggle_kind(sender));
     action_bind("app.lang", |_, _| open_languages());
     action_bind("app.settings", |_, _| open_languages());
@@ -3241,6 +3248,92 @@ fn hide_orphans() {
     hide_cmd_panel(ui.orphan_cmd_panel, ui.orphan_show_cmd);
 }
 
+// ------------------------------------------------------------------ history
+
+/// Open the log of what this program removed and cleaned.
+fn open_history() {
+    let entries = vanish_buster_core::history::entries(200).unwrap_or_default();
+    fill_history(&entries);
+    let ui = state::ui();
+    unsafe {
+        Rwidget_set_visibility(ui.history_root, R_VISIBLE);
+        Rwidget_set_enabled(ui.main, 0);
+        Rwidget_invalidate(ui.history_root);
+    }
+}
+
+/// Draw the entries newest first. The time and the package manager are kept
+/// exactly as they were written, so the line can be matched with the file.
+fn fill_history(entries: &[vanish_buster_core::history::Entry]) {
+    let ui = state::ui();
+    clear_children(ui.history_list);
+    for entry in entries.iter().rev() {
+        let action: &str = match entry.action.as_str() {
+            "remove" => i18n::get("action.remove"),
+            "clean" => i18n::get("orphans.clean"),
+            other => other,
+        };
+        let mark = if entry.result == "ok" {
+            "\u{2714}"
+        } else {
+            "\u{2716}"
+        };
+        let packages = if entry.packages.is_empty() {
+            "\u{2014}".to_string()
+        } else {
+            entry.packages.join(", ")
+        };
+        let mut text = format!(
+            "{mark}  {}  \u{00B7}  {}  \u{00B7}  {}  \u{00B7}  {}",
+            entry.time, action, entry.backend, packages
+        );
+        if !entry.detail.is_empty() {
+            text.push('\n');
+            text.push_str(&entry.detail);
+        }
+        let label = unsafe { Rlabel_create(cstr(&text).as_ptr()) };
+        if label == R_INVALID_ID {
+            continue;
+        }
+        unsafe {
+            Rwidget_add_class(label, cstr("row").as_ptr());
+            Rlabel_set_wrap(label, 1);
+            Rlabel_set_selectable(label, 1);
+            Rwidget_add_child(ui.history_list, label);
+        }
+    }
+    unsafe {
+        Rwidget_set_visibility(
+            ui.history_no,
+            if entries.is_empty() {
+                R_VISIBLE
+            } else {
+                R_COLLAPSED
+            },
+        );
+    }
+}
+
+/// Empty the log. The dialog is read again instead of being cleared in
+/// memory: a file that could not be written must not look empty.
+fn clear_history() {
+    let _ = vanish_buster_core::history::clear();
+    let entries = vanish_buster_core::history::entries(200).unwrap_or_default();
+    fill_history(&entries);
+}
+
+/// Close the history dialog.
+fn hide_history() {
+    let ui = state::ui();
+    if unsafe { Rwidget_get_visibility(ui.history_root) } == R_COLLAPSED {
+        return;
+    }
+    unsafe {
+        Rwidget_set_visibility(ui.history_root, R_COLLAPSED);
+        Rwidget_set_enabled(ui.main, 1);
+    }
+}
+
 /// Ask the usual question about the chosen leftover folders.
 fn confirm_orphans() {
     let (selected, possible) = {
@@ -3686,6 +3779,13 @@ fn escape() {
     if orphans {
         cancel_orphans();
         return;
+    }
+    {
+        let ui = state::ui();
+        if unsafe { Rwidget_get_visibility(ui.history_root) } == R_VISIBLE {
+            hide_history();
+            return;
+        }
     }
     let ui = state::ui();
     if unsafe { Rwidget_get_visibility(ui.lang_root) } == R_VISIBLE {

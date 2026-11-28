@@ -94,8 +94,8 @@ the package manager that will run.
   package in the confirmation, so the decision does not require closing it.
 - **Result card.** After the transaction, show per-package success or failure,
   the duration, the freed size and the paths moved to the Trash, with "open
-  history" and "copy log". The status bar and the history file exist today;
-  the per-package result does not.
+  history" and "copy log". The History dialog and the history file exist
+  today; the per-package result and the jump from it do not.
 - **Cancellation where it is safe.** Allow stopping the wait when the manager
   can abort without leaving a half-written database; never kill a transaction
   in the middle of a write. When the manager has no safe abort, disable the
