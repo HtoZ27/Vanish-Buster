@@ -55,10 +55,10 @@ static INSTANCE: OnceLock<instance::Guard> = OnceLock::new();
 
 /// The number of the current question of a removal.
 ///
-/// Every tick of a box starts another question in the background. Its answer
-/// can arrive after the answer of a newer question; the number says which
-/// question owns the dialog, so an older answer is dropped.
+/// Which question owns the dialog; an older answer is dropped.
 static REMOVAL_SEQ: AtomicU64 = AtomicU64::new(0);
+/// True while the answer of a question is still being prepared.
+static PREPARING: AtomicBool = AtomicBool::new(false);
 
 /// The number of the current scan of the cleanup dialog. An answer of a
 /// dialog that was closed, or of an older scan, is dropped.
@@ -1681,10 +1681,7 @@ fn hide_confirm_cmd() {
 /// one is on its way.
 fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
     let backends = state::backends().clone();
-    // The cleanup options belong to the package managers that really have
-    // them. Snap always removes the data of a snap and has no autoremove;
-    // dnf, yum and zypper own only the files they installed. A checkbox that
-    // promised more would describe the default as an option.
+    // A checkbox is shown only where the manager really has that option.
     let (purge_supported, deps_supported) = {
         let guard = backends.lock().unwrap();
         let mut purge_supported = true;
@@ -1702,19 +1699,17 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
         (deps || packages.iter().any(|p| settings::deps_for(p.backend, &[]))) && deps_supported;
 
     let seq = REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
+    PREPARING.store(true, Ordering::SeqCst);
     state::state().lock().unwrap().pending = Some(Pending::Remove {
         packages: packages.clone(),
         purge,
         deps,
     });
-    // The command line is written from the answer that is being prepared: the
-    // removal cannot be started until the line says what will really run.
+    // The removal waits until the command line says what will run.
     unsafe { Rwidget_set_enabled(state::ui().confirm_ok, 0) };
     set_busy(true);
     let count = packages.len();
-    // The size the package manager reports is the size of the files it knows
-    // about. It is used here because it is already in the list; a package
-    // whose size is unknown is measured from what is on the disk.
+    // The reported size is used; an unknown size is measured on disk.
     let freed_kb: u64 = packages.iter().map(estimate_freed_kb).sum();
     in_background(move || {
         let (
@@ -1896,6 +1891,7 @@ fn show_removal(packages: Vec<Package>, purge: bool, deps: bool) {
             if REMOVAL_SEQ.load(Ordering::SeqCst) != seq {
                 return;
             }
+            PREPARING.store(false, Ordering::SeqCst);
             set_busy(false);
 
             let ui = state::ui();
@@ -3319,6 +3315,11 @@ fn confirm_orphans() {
 
 /// Do what the user confirmed.
 fn confirm_pending() {
+    // A click that lands on the button before the answer is drawn, or while
+    // a removal is already running, must not consume the question.
+    if PREPARING.load(Ordering::SeqCst) || REMOVING.load(Ordering::Relaxed) > 0 {
+        return;
+    }
     let pending = state::state().lock().unwrap().pending.take();
     let Some(pending) = pending else {
         return;
@@ -3661,9 +3662,7 @@ fn confirm_pending() {
                     }
                 }
                 Err(error) => {
-                    // A zero fraction means that the bar is put away, and that
-                    // the work is over: the window must not stay busy after a
-                    // failure, or every later removal and reload is refused.
+                    // Zero puts the bar away and frees the window after a failure.
                     set_progress(0.0, i18n::get("error.failed"), "");
                     set_busy(false);
                     set_status(explain_failure(&error));

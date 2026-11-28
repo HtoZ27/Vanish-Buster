@@ -81,6 +81,7 @@ fn the_window_works_without_a_desktop() {
     the_history_shows_what_was_removed();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
     a_double_activation_prepares_only_one_question();
+    a_confirm_before_the_question_is_ready_is_ignored();
 }
 
 /// A package manager of the tests: it holds the packages it is given.
@@ -2002,6 +2003,50 @@ fn a_double_activation_prepares_only_one_question() {
         );
         drop(guard);
 
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// A second click that reaches the confirm button while the question is
+/// still being prepared must not start a removal over it.
+fn a_confirm_before_the_question_is_ready_is_ignored() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        fake_packages();
+        {
+            let mut g = crate::state::state().lock().unwrap();
+            g.pending = None;
+            g.job = crate::state::Job::Idle;
+            g.selected = Some(0);
+        }
+
+        crate::request_remove();
+        // The worker may already have finished; hold the flag so the state
+        // under test is exact: an answer that is not ready is ignored.
+        crate::PREPARING.store(true, std::sync::atomic::Ordering::SeqCst);
+        crate::confirm_pending();
+        assert!(
+            crate::state::state().lock().unwrap().pending.is_some(),
+            "an early click consumed the question before it was drawn"
+        );
+        assert_eq!(
+            crate::REMOVING.load(std::sync::atomic::Ordering::Relaxed),
+            0
+        );
+
+        for _ in 0..30 {
+            unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!crate::PREPARING.load(std::sync::atomic::Ordering::SeqCst));
+        crate::confirm_pending();
+        assert!(
+            crate::state::state().lock().unwrap().pending.is_none(),
+            "the ready question was not confirmed"
+        );
         unsafe { Rwindow_destroy(window) };
     });
 }
