@@ -20,9 +20,8 @@ description: |
   protected; libraries and drivers can be removed with a warning.
 grade: stable
 confinement: classic
-architectures:
-  - build-on: amd64
-    build-for: amd64
+platforms:
+  amd64:
 icon: io.github.vanishbuster.VanishBuster.png
 license: GPL-3.0-or-later
 website: https://github.com/HtoZ27/Vanish-Buster

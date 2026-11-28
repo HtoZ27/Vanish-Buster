@@ -73,6 +73,11 @@ The next release is **0.5.0**.
 - The OpenGL window on X11 no longer loads Mesa's EGL. GLX supplies the GL
   entry points and EGL is loaded only on Wayland. On an NVIDIA machine this
   removes the same LLVM and Mesa libraries from the process.
+- The Alpine package now writes the checksum with the source file name, so
+  `abuild` accepts the local tarball instead of reporting it missing from the
+  checksums. The snap recipe uses the `platforms` key that snapcraft requires
+  for `core24` instead of the unsupported `architectures` key, so the release
+  workflow can build both formats.
 - The cleanup dialog no longer waits for every folder size before it shows
   the folders. It lists them at once with «measuring…», and a few workers
   fill the sizes in row by row; closing the dialog stops them. On a home with

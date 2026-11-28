@@ -84,8 +84,9 @@ sudo apk add --allow-untrusted dist/vanish-buster-0.5.0-r0.apk
 ```
 
 [`APKBUILD`](APKBUILD) builds natively against musl. The GUI works on Alpine;
-the engine has no glibc-specific code. Before publishing, run
-`abuild checksum` and commit the real `sha512sums` instead of `SKIP`.
+the engine has no glibc-specific code. The build script writes the checksum of
+its tarball with the source file name, so `abuild` accepts it; the `SKIP` in
+the template is only a placeholder for a manual build.
 
 ## Snap
 

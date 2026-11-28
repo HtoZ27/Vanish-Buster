@@ -48,7 +48,7 @@ hash=$(sha512sum "$work/$name.tar.gz" | cut -d' ' -f1)
 sed -i \
     -e "s|^pkgver=.*|pkgver=$version|" \
     -e "s|^source=.*|source=\"$name.tar.gz\"|" \
-    -e "s|^sha512sums=.*|sha512sums=\"$hash\"|" \
+    -e "s|^sha512sums=.*|sha512sums=\"$hash  $name.tar.gz\"|" \
     "$work/APKBUILD"
 
 if [[ ! -f "$HOME/.abuild/abuild.conf" ]]; then
