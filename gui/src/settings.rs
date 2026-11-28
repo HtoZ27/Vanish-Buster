@@ -47,11 +47,11 @@ pub fn path() -> Option<PathBuf> {
 
 /// Read the settings. A missing or unreadable file is the default.
 pub fn load() -> Settings {
-    let mut settings = Settings::default();
+    let settings = Settings::default();
     let Some(path) = path() else {
         return settings;
     };
-    return load_from(&path);
+    load_from(&path)
 }
 
 /// Read a settings file at a known path. Kept apart so the rule can be
