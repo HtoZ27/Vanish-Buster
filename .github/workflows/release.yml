@@ -139,6 +139,8 @@ jobs:
               apk add --no-cache alpine-sdk cargo cmake gcc musl-dev libx11-dev \
                 vulkan-headers git bash sudo
               adduser -D -s /bin/bash builder
+              grep -q '^abuild:' /etc/group || addgroup -S abuild
+              addgroup builder abuild
               echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
               chown -R builder:builder /src
               su builder -c "set -e; export HOME=/home/builder; cd /src; abuild-keygen -a -n; packaging/build-alpine.sh $VERSION"

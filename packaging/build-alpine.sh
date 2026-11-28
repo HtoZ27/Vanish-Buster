@@ -22,6 +22,10 @@ if [[ $(id -u) -eq 0 ]]; then
     echo "abuild expects a normal user; run this script as one" >&2
     exit 1
 fi
+if ! id -nG | tr ' ' '\n' | grep -qx abuild; then
+    echo "the user must be in the abuild group: addgroup $(id -un) abuild, then start a new session" >&2
+    exit 1
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

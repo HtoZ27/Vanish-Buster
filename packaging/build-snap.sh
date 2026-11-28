@@ -42,12 +42,18 @@ sed -i 's|^Icon=.*|Icon=${SNAP}/meta/gui/icon.png|' \
     "$work/stage/share/applications/io.github.vanishbuster.VanishBuster.desktop"
 
 mkdir -p "$out"
-# The build runs in the temporary project, so a relative output directory
-# would point inside it and be deleted with it.
 out=$(cd "$out" && pwd)
 target="$out/vanish-buster_${version}_amd64.snap"
+# snapcraft refuses an output path outside the project tree, so it packs in
+# the project and the file is moved afterwards.
 (
     cd "$work"
-    snapcraft pack --destructive-mode --output "$target" >/dev/null
+    snapcraft pack --destructive-mode >/dev/null
 )
+built=$(find "$work" -maxdepth 1 -type f -name '*.snap' -print -quit)
+if [[ -z $built ]]; then
+    echo "snapcraft did not write a snap" >&2
+    exit 1
+fi
+mv "$built" "$target"
 printf '%s\n' "$target"

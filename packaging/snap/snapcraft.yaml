@@ -20,6 +20,8 @@ description: |
   protected; libraries and drivers can be removed with a warning.
 grade: stable
 confinement: classic
+contact: https://github.com/HtoZ27/Vanish-Buster/issues
+source-code: https://github.com/HtoZ27/Vanish-Buster
 platforms:
   amd64:
 icon: io.github.vanishbuster.VanishBuster.png

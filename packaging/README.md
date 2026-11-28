@@ -78,6 +78,7 @@ and fills the hash itself, so a release can be tested before it is pushed.
 
 ```sh
 sudo apk add alpine-sdk cargo cmake gcc musl-dev libx11-dev vulkan-headers
+sudo addgroup "$(id -un)" abuild   # once; start a new session afterwards
 abuild-keygen -a -n
 packaging/build-alpine.sh 0.5.0
 sudo apk add --allow-untrusted dist/vanish-buster-0.5.0-r0.apk
@@ -86,7 +87,9 @@ sudo apk add --allow-untrusted dist/vanish-buster-0.5.0-r0.apk
 [`APKBUILD`](APKBUILD) builds natively against musl. The GUI works on Alpine;
 the engine has no glibc-specific code. The build script writes the checksum of
 its tarball with the source file name, so `abuild` accepts it; the `SKIP` in
-the template is only a placeholder for a manual build.
+the template is only a placeholder for a manual build. `abuild` also requires
+the builder to be in the `abuild` group, so the script stops with a clear
+message when the group is missing from the session.
 
 ## Snap
 
