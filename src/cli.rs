@@ -15,12 +15,12 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Print a failure with its cause and next step, when one is known.
 ///
-/// The raw output comes first and is never replaced: the exact words of the
-/// package manager are the evidence. The second line is the short advice.
+/// The raw output and the advice are kept; the advice goes to stderr so the
+/// stdout of a `--json` call stays one document.
 fn report_failure(raw: &str) {
     ui::err(raw);
     if let Some(advice) = errors::explain(raw) {
-        ui::info(ui::tr(advice.en, advice.ar));
+        eprintln!("  {}", ui::tr(advice.en, advice.ar));
     }
 }
 
