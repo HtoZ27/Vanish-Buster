@@ -1396,6 +1396,26 @@ mod tests {
         }
     }
 
+    /// Editing an English text used to leave the old sentence in the other
+    /// columns. A retired sentence is never a translation, whatever the
+    /// language: the table must be updated in the same change as the source.
+    #[test]
+    fn no_language_keeps_a_retired_sentence() {
+        const RETIRED: &[&str] = &[
+            "The renderer is chosen when the window starts; the change takes effect after a restart.",
+        ];
+        for (entry, row) in STRINGS.iter().zip(TRANSLATIONS) {
+            for (index, cell) in row.iter().enumerate().skip(1) {
+                assert!(
+                    !RETIRED.contains(cell),
+                    "{} still has the retired text in {}",
+                    entry.key,
+                    languages()[index].code
+                );
+            }
+        }
+    }
+
     /// French used to call a software package a subscription (`forfait`) or a
     /// parcel (`colis`), which changes what the window promises to remove.
     #[test]

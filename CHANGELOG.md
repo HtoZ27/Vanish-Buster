@@ -48,6 +48,11 @@ The next release is **0.5.0**.
 
 ### Fixed
 
+- Every text of the settings popup and the about section is now translated
+  in all thirty languages. The glass-backdrop labels were only in Arabic and
+  English, and the restart hint still carried the old English sentence after
+  its wording changed. A test rejects retired English text in any column so
+  that editing a source string cannot leave stale translations behind.
 - The Vulkan window no longer maps the drivers of GPUs the machine does not
   have. The loader opens every installed driver, and the software and Radeon
   drivers both link LLVM: about 45 MB of unused shared libraries on an NVIDIA
