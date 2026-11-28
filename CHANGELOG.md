@@ -37,6 +37,10 @@ The next release is **0.5.0**.
 
 ### Fixed
 
+- The scanning mark in Clean orphans is now a large rotating clock instead of
+  a tiny braille dot. When the scan finds many folders, or the window is
+  small, the whole dialog scrolls above its footer: Cancel and Clean stay in
+  view instead of being pushed out of the window.
 - The apt mark no longer carries the dark drop shadow that read as a black
   ring around the icon on dark themes. Its new picture has a true transparent
   background and no outer shadow. A custom backend was also given every image

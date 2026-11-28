@@ -389,7 +389,10 @@ pub struct Ui {
     pub kernel_ok: Rid,
     /// The cleanup dialog.
     pub orphans_root: Rid,
+    pub orphans_content: Rid,
     pub orphan_list: Rid,
+    pub orphan_scan_row: Rid,
+    pub orphan_spin: Rid,
     pub orphan_scan: Rid,
     pub orphan_note: Rid,
     pub orphan_no: Rid,

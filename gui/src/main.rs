@@ -560,6 +560,7 @@ fn build_app_window() -> Rid {
     // The close of every environment ends the program, not only the button
     // of the header of the program.
     unsafe { Rwindow_set_close_callback(window, Some(on_window_close), std::ptr::null_mut()) };
+    unsafe { Rwindow_set_resize_callback(window, Some(on_window_resize), std::ptr::null_mut()) };
 
     let ui = Ui {
         window,
@@ -602,7 +603,10 @@ fn build_app_window() -> Rid {
         kernel_status: widget_find(window, "kernel_status"),
         kernel_ok: widget_find(window, "kernel_ok"),
         orphans_root: widget_find(window, "orphans_root"),
+        orphans_content: widget_find(window, "orphans_content"),
         orphan_list: widget_find(window, "orphan_list"),
+        orphan_scan_row: widget_find(window, "orphan_scan_row"),
+        orphan_spin: widget_find(window, "orphan_spin"),
         orphan_scan: widget_find(window, "orphan_scan"),
         orphan_note: widget_find(window, "orphan_note"),
         orphan_no: widget_find(window, "orphan_no"),
@@ -659,6 +663,9 @@ fn build_app_window() -> Rid {
         d_flag: widget_find(window, "d_flag"),
     };
     state::set_ui(ui);
+    let (mut width, mut height) = (0, 0);
+    unsafe { Rwindow_get_size(window, &mut width, &mut height) };
+    fit_orphans_content(height);
     apply_maintenance_icons();
     apply_header_colors();
     apply_about_text();
@@ -2807,6 +2814,27 @@ fn confirm_kernels() {
 /// Open the cleanup dialog: the folders left behind in the home are found in
 /// the background.
 ///
+/// The window shrank: cap the scrollable part of the cleanup dialog so its
+/// footer, with Cancel and Clean, stays inside the window. The heading, the
+/// footer and the margins keep about 230 logical units for themselves.
+fn fit_orphans_content(height: i32) {
+    let ui = state::ui();
+    let max = (height - 230).clamp(120, 520);
+    let name = cstr("MaxHeight");
+    let value = cstr(&max.to_string());
+    unsafe { Rwidget_set_attribute(ui.orphans_content, name.as_ptr(), value.as_ptr()) };
+}
+
+/// Raven tells the window after every resize; the dialogs follow it.
+unsafe extern "C" fn on_window_resize(
+    _window: Rid,
+    _width: i32,
+    height: i32,
+    _user_data: *mut c_void,
+) {
+    fit_orphans_content(height);
+}
+
 /// Nothing is moved from this dialog: it only names what can go, with a box
 /// on every line, and the question before the cleanup comes after it.
 fn open_orphans() {
@@ -2826,7 +2854,7 @@ fn open_orphans() {
         // promise the program cannot keep. A moving mark says that the scan
         // is running, and the buttons wait so nobody acts on an empty list.
         Rwidget_set_visibility(ui.orphan_no, R_COLLAPSED);
-        Rwidget_set_visibility(ui.orphan_scan, R_VISIBLE);
+        Rwidget_set_visibility(ui.orphan_scan_row, R_VISIBLE);
         Rwidget_set_enabled(ui.orphan_ok, 0);
         Rwidget_set_enabled(ui.orphan_all, 0);
         Rwidget_set_visibility(ui.orphans_root, R_VISIBLE);
@@ -2836,16 +2864,19 @@ fn open_orphans() {
     // A moving mark keeps the question alive while the home is read. It stops
     // as soon as the answer arrives, or when the dialog is closed.
     in_background(move || {
-        const FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-        let message = i18n::get("orphans.scanning").to_string();
+        // Wide clock quarters: a braille dot at this size is still tiny.
+        const FRAMES: &[&str] = &["◴", "◷", "◶", "◵"];
+        let message = i18n::get("orphans.scanning");
         let mut tick = 0usize;
         loop {
             if ORPHAN_SEQ.load(Ordering::SeqCst) != seq {
                 return;
             }
-            let text = format!("{} {}", FRAMES[tick % FRAMES.len()], message);
+            let frame = FRAMES[tick % FRAMES.len()];
             post_to_ui(move || {
-                state::set_text(state::ui().orphan_scan, &text);
+                let ui = state::ui();
+                state::set_text(ui.orphan_spin, frame);
+                state::set_text(ui.orphan_scan, message);
             });
             tick = tick.wrapping_add(1);
             std::thread::sleep(Duration::from_millis(120));
@@ -2888,7 +2919,7 @@ fn open_orphans() {
                 state::set_text(ui.orphan_status, &errors.join("   "));
             }
             unsafe {
-                Rwidget_set_visibility(state::ui().orphan_scan, R_COLLAPSED);
+                Rwidget_set_visibility(state::ui().orphan_scan_row, R_COLLAPSED);
             }
             // The answer is on the screen; the moving mark has done its job.
             ORPHAN_SEQ.fetch_add(1, Ordering::SeqCst);
@@ -3074,7 +3105,7 @@ fn cancel_orphans() {
 fn hide_orphans() {
     let ui = state::ui();
     unsafe {
-        Rwidget_set_visibility(ui.orphan_scan, R_COLLAPSED);
+        Rwidget_set_visibility(ui.orphan_scan_row, R_COLLAPSED);
         Rwidget_set_visibility(ui.orphans_root, R_COLLAPSED);
         Rwidget_set_enabled(ui.main, 1);
     }

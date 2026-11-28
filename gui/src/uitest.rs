@@ -1691,9 +1691,9 @@ fn the_scan_of_the_leftovers_shows_a_mark_while_it_runs() {
 
         crate::open_orphans();
         let ui = crate::state::ui();
-        assert_ne!(widget_find(window, "orphan_scan"), R_INVALID_ID);
+        assert_ne!(widget_find(window, "orphan_scan_row"), R_INVALID_ID);
         assert_eq!(
-            unsafe { Rwidget_get_visibility(ui.orphan_scan) },
+            unsafe { Rwidget_get_visibility(ui.orphan_scan_row) },
             R_VISIBLE,
             "the scan has no mark while it is running"
         );
@@ -1708,7 +1708,7 @@ fn the_scan_of_the_leftovers_shows_a_mark_while_it_runs() {
         for _ in 0..200 {
             unsafe { Rwait_frame(0.02) };
             std::thread::sleep(Duration::from_millis(20));
-            if unsafe { Rwidget_get_visibility(ui.orphan_scan) } == R_COLLAPSED {
+            if unsafe { Rwidget_get_visibility(ui.orphan_scan_row) } == R_COLLAPSED {
                 finished = true;
                 break;
             }

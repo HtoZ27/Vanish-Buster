@@ -331,33 +331,42 @@ pub const WINDOW_XML: &str = r##"
                             <Label Class="row" Text="@orphans.intro" Wrap="true"/>
                         </VBox>
                     </HBox>
+                    <!-- Everything above the buttons scrolls as one piece. The
+                         buttons stay outside: a long list, or a small window,
+                         can never push Clean and Cancel out of sight. -->
                     <ScrollBox Name="orphans_content" MaxHeight="380">
                         <VBox Spacing="10">
-                            <Label Name="orphan_scan" Class="row" Text="" Wrap="true"
-                                   Visibility="Collapsed"/>
+                            <HBox Name="orphan_scan_row" Spacing="10" Slot.VAlign="Center"
+                                  Visibility="Collapsed">
+                                <Label Name="orphan_spin" Class="title" TextSize="42" Text="◴"
+                                       Slot.VAlign="Center"/>
+                                <Label Name="orphan_scan" Class="row" Text="" Wrap="true"
+                                       Slot.VAlign="Center"/>
+                            </HBox>
                             <Label Name="orphan_note" Class="hint" Text="" Wrap="true"/>
                             <VBox Name="orphan_list" Spacing="4"/>
                             <Label Name="orphan_no" Class="hint" Text="@orphans.no_orphans" Wrap="true"/>
+                            <Separator/>
+                            <HBox Spacing="8">
+                                <Label Class="eyebrow" Text="@orphans.exactly" Slot.Fill="1"
+                                       Slot.VAlign="Center"/>
+                                <Button Name="orphan_all" Text="@orphans.select_all" Style="Flat"
+                                        Class="quiet" OnClicked="app.orphans.all"/>
+                            </HBox>
+                            <Label Name="orphan_summary" Class="row" Text="" Wrap="true"/>
+                            <Button Name="orphan_show_cmd" Text="@confirm.show_command" Style="Flat"
+                                    Class="quiet" OnClicked="app.orphans.cmd" Slot.HAlign="Right"/>
+                            <Border Name="orphan_cmd_panel" Class="code" Padding="10"
+                                    Visibility="Collapsed">
+                                <ScrollBox Name="orphan_cmd_box" MaxHeight="110">
+                                    <VBox Spacing="3">
+                                        <Label Name="orphan_cmd" Class="path" Text="" Wrap="true"
+                                               Font="monospace" Selectable="true"/>
+                                    </VBox>
+                                </ScrollBox>
+                            </Border>
                         </VBox>
                     </ScrollBox>
-                    <Separator/>
-                    <HBox Spacing="8">
-                        <Label Class="eyebrow" Text="@orphans.exactly" Slot.Fill="1"
-                               Slot.VAlign="Center"/>
-                        <Button Name="orphan_all" Text="@orphans.select_all" Style="Flat"
-                                Class="quiet" OnClicked="app.orphans.all"/>
-                    </HBox>
-                    <Label Name="orphan_summary" Class="row" Text="" Wrap="true"/>
-                    <Button Name="orphan_show_cmd" Text="@confirm.show_command" Style="Flat" Class="quiet"
-                            OnClicked="app.orphans.cmd" Slot.HAlign="Right"/>
-                    <Border Name="orphan_cmd_panel" Class="code" Padding="10" Visibility="Collapsed">
-                        <ScrollBox Name="orphan_cmd_box" MaxHeight="110">
-                            <VBox Spacing="3">
-                                <Label Name="orphan_cmd" Class="path" Text="" Wrap="true"
-                                       Font="monospace" Selectable="true"/>
-                            </VBox>
-                        </ScrollBox>
-                    </Border>
                     <HBox Spacing="8">
                         <Label Name="orphan_status" Class="hint" Text="" Wrap="true" Slot.Fill="1"
                                Slot.VAlign="Center"/>
