@@ -102,6 +102,11 @@ accepted.
     longer: extract the part being changed into a small module instead. Split
     along a real boundary (a parser, a classifier, a dialog), never at an
     arbitrary line number. This limit is checked in review, not by a tool.
+12. **Test in an isolated worktree.** Nothing is accepted on the strength
+    of a test run next to the edit. Put every change — repair, feature or
+    documentation rule — in its own worktree, run the checks of the previous
+    section there, and merge only after they are green. A change to the
+    interface also runs the headless self-test in that worktree.
 
 ## Adding a backend
 
