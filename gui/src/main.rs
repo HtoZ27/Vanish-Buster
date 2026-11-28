@@ -3728,7 +3728,7 @@ fn confirm_pending() {
                     &log_backend,
                     &log_packages,
                     "failed",
-                    error,
+                    &explain_failure(error),
                 );
             }
         }
@@ -4694,7 +4694,7 @@ fn refresh_status() {
 /// Keep the raw failure and add the cause and next step when one is known.
 fn explain_failure(error: &str) -> String {
     match vanish_buster_core::errors::explain(error) {
-        Some(advice) => format!("{} — {}", error, i18n::get(advice.key)),
+        Some(advice) => format!("{} — {}", i18n::get(advice.key), error),
         None => error.to_string(),
     }
 }
