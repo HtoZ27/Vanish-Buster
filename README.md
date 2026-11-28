@@ -35,7 +35,7 @@ explains that decision; it is yours to accept or to cancel.
   is refused, and anything that may still hold data is left unticked and marked
   `?` with its reason beside it: a Flatpak sandbox, Snap data, or a cache
   folder only.
-- A Raven interface with eleven themes (glass dark by default) and thirty
+- A Raven interface with eleven themes (neon violet by default) and thirty
   languages, including right-to-left Arabic, Urdu and Persian. Western digits
   are used in every language. Texts a language does not translate fall back
   to English.
@@ -47,8 +47,8 @@ explains that decision; it is yours to accept or to cancel.
 
 ## Themes
 
-The window ships with eleven looks. Three of them are wallpaper themes over
-the glass dark layout; every screenshot below is from the current build.
+The window ships with eleven looks. Three of them are wallpaper themes; the
+program opens on neon violet. Every screenshot below is from version 0.5.0.
 
 | Electric blue | Neon violet | Deep teal |
 |---|---|---|
@@ -108,7 +108,7 @@ The two binaries are written to `target/release/`:
 ./target/release/vanish-buster-gui
 ```
 
-The graphical interface needs an X11 session and a Vulkan driver. On a machine
+The graphical interface needs an X11 or Wayland session and a Vulkan driver. On a machine
 without a GPU driver, a software Vulkan implementation such as Mesa's
 `lavapipe` / `vulkan-swrast` is enough. If Vulkan is not available, the window
 can be drawn with OpenGL instead:

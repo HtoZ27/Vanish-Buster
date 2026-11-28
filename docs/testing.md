@@ -166,13 +166,14 @@ remove a critical package to "see what happens".
     reason and stay unticked; "select all" includes them; "deselect all"
     clears them; an application installed while the dialog is open protects
     its folder; a chosen folder goes to the Trash and can be restored.
-11. **Languages.** The popup is four columns by eight rows, marks the active
+11. **Languages.** The popup is six columns by five rows, marks the active
     language, and closes with Cancel and Escape. Arabic, Urdu and Persian are
     right-to-left; Western digits `0`-`9` appear in every language; no visible
     string falls back to English unless the table has no translation.
 12. **Themes.** Eleven entries; the menu never says "Raven"; the three
     wallpaper themes (electric blue, neon violet/pink, deep teal) match their
-    reference; the choice is remembered after a restart.
+    reference; the choice is remembered after a restart. The settings popup
+    offers the renderer and the glass backdrop; the wallpaper is the default.
 13. **Close and single instance.** Closing the window ends the process. A
     second launch while the first is open is refused with a message. Closing
     during a simulated long removal lets the guard wait instead of cutting the
@@ -231,34 +232,36 @@ process if the library has not let go.
 A screenshot shown to a user must come from the current build:
 
 - build the release binaries from the commit under test;
-- run them under Xvfb `:99` at 1400×900 with `xfwm4 --replace`; never use or
-  disturb `:0.0`, the real desktop;
+- capture the window at 1280×760 from a real X11 session. Use a dedicated
+  Xvfb display when one is available; the images in this release were captured
+  on the X11 session of the test machine, not from a mockup;
 - do not set a temporary `XDG_CONFIG_HOME` for a screenshot that is meant to
   show the real state of the machine; that changes the scan (a smaller package
   count, different leftovers);
-- keep the output in `review/shots/` while working. `review/` is local only
-  and is not committed.
+- keep working copies in `review/shots/` (local only), then replace
+  `docs/screenshots/` with the PNG files and `site/assets/shots/` with the
+  WebP files before calling the build current.
 
 ## 5. Packaging tests
 
 Build every format the machine can build:
 
 ```sh
-packaging/build-all.sh 0.1.0
+packaging/build-all.sh 0.5.0
 ```
 
 The script builds the workspace, stages one tree with
 `packaging/stage.sh`, and then builds:
 
-- `vanish-buster-0.1.0-x86_64-linux.tar.gz`
-- `vanish-buster_0.1.0_amd64.deb`
-- `vanish-buster-0.1.0-1.*.x86_64.rpm` (Fedora/RHEL names)
-- `vanish-buster-0.1.0-1.x86_64.opensuse.rpm` (openSUSE names, built in the
+- `vanish-buster-0.5.0-x86_64-linux.tar.gz`
+- `vanish-buster_0.5.0_amd64.deb`
+- `vanish-buster-0.5.0-1.*.x86_64.rpm` (Fedora/RHEL names)
+- `vanish-buster-0.5.0-1.x86_64.opensuse.rpm` (openSUSE names, built in the
   openSUSE job)
-- `vanish-buster-0.1.0-1-x86_64.pkg.tar.zst` (Arch)
-- `vanish-buster-0.1.0-r0.apk` (Alpine)
-- `vanish-buster_0.1.0_amd64.snap`
-- `VanishBuster-0.1.0-x86_64.AppImage`
+- `vanish-buster-0.5.0-1-x86_64.pkg.tar.zst` (Arch)
+- `vanish-buster-0.5.0-r0.apk` (Alpine)
+- `vanish-buster_0.5.0_amd64.snap`
+- `VanishBuster-0.5.0-x86_64.AppImage`
 
 A missing tool skips that format on a workstation. In the release workflow,
 `VANISH_STRICT=1` turns a skip into a failure, so a release cannot silently
@@ -283,8 +286,8 @@ For every format, in the distribution it belongs to:
 The tarball is also tested without root:
 
 ```sh
-tar xzf vanish-buster-0.1.0-x86_64-linux.tar.gz
-cd vanish-buster-0.1.0-x86_64-linux
+tar xzf vanish-buster-0.5.0-x86_64-linux.tar.gz
+cd vanish-buster-0.5.0-x86_64-linux
 PREFIX="$HOME/.local" ./install.sh
 test -f "$HOME/.local/share/doc/vanish-buster/NOTICE.md"
 test -f "$HOME/.local/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md"

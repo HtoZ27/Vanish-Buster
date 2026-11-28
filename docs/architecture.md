@@ -199,19 +199,21 @@ fallback is a per-uid directory under the temporary directory.
   high-contrast light, system dark and system light;
 - three wallpaper palettes: electric blue, neon violet/pink and deep teal.
 
-The default is `R_LOOK_RAVEN_GLASS_DARK`. The three wallpaper themes are
-palettes laid over the glass look; they change the field, surfaces, accent and
-row tint without shipping image files. The theme menu names the product looks,
+The default is the neon violet wallpaper palette, laid over the glass dark
+look. The three wallpaper themes are palettes laid over the glass look; they
+change the field, surfaces, accent and row tint without shipping image files.
+By default the glass frosts that field painted inside the window; the settings
+popup can keep the real desktop behind a see-through Vulkan window instead. The theme menu names the product looks,
 not the library that provides them, and marks the active entry.
 
 The window opens on the theme of the last run. If the saved key no longer
-exists, it falls back to glass dark.
+exists, it falls back to neon violet.
 
 ### Languages
 
 `gui/src/i18n.rs` registers every source string in Raven, and
 `gui/src/i18n_data.rs` holds the generated 30-language table. The language menu
-is one four-column, eight-row grid; the active language carries a check mark;
+is one six-column, five-row grid; the active language carries a check mark;
 Cancel and Escape close it. English is the fallback for any empty cell.
 
 Arabic, Urdu and Persian switch the window to right-to-left. Western digits

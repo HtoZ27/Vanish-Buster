@@ -12,14 +12,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="VanishBuster">
   <meta property="og:title" content="VanishBuster — uninstaller for Linux">
-  <meta property="og:description" content="Remove what you chose. Keep what the system needs. Nine backends, one transaction per package manager, and a Trash instead of rm -rf.">
+  <meta property="og:description" content="Remove what you chose. Keep what the system needs. Ten backends, one transaction per package manager, and a Trash instead of rm -rf.">
   <meta property="og:url" content="https://htoz27.github.io/Vanish-Buster/">
   <meta property="og:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="VanishBuster — uninstaller for Linux">
-  <meta name="twitter:description" content="Nine backends, one transaction per package manager, and a Trash instead of rm -rf.">
+  <meta name="twitter:description" content="Ten backends, one transaction per package manager, and a Trash instead of rm -rf.">
   <meta name="twitter:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
   <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
@@ -71,7 +71,7 @@
           <p class="lede">VanishBuster reads the package managers of your distribution, shows what every removal will really take with it, and leaves the decision to you. Libraries and drivers stay removable; only the essential packages are locked. Leftovers go to the Trash, not to <code>rm -rf</code>.</p>
           <div class="hero-pills">
             <span class="pill">GPL-3.0-or-later</span>
-            <span class="pill">Nine backends</span>
+            <span class="pill">Ten backends</span>
             <span class="pill">30 languages</span>
             <span class="pill">Arabic RTL</span>
             <span class="pill">No telemetry</span>
@@ -84,9 +84,9 @@
         <div class="hero-art">
           <figure class="shot-frame">
             <span class="stamp">Current build</span>
-            <img src="./assets/shots/main-teal.webp" alt="The VanishBuster main window in the deep teal theme: package rows grouped by APT, DNF, Flatpak and Snap, a search field, and a Remove button." width="1280" height="760" fetchpriority="high">
+            <img src="./assets/shots/main-teal.webp" alt="The VanishBuster main window in the deep teal theme: package rows grouped by APT, Flatpak, AppImage and manual installs, a search field, and a Remove button." width="1280" height="760" fetchpriority="high">
           </figure>
-          <p class="shot-caption"><strong>Deep teal</strong> <span>current build</span> <span>26 November 2026</span> <span>no mockup</span></p>
+          <p class="shot-caption"><strong>Deep teal</strong> <span>current build</span> <span>28 November 2026</span> <span>no mockup</span></p>
         </div>
       </div>
     </section>
@@ -96,7 +96,7 @@
         <div class="section-head">
           <p class="eyebrow">Themes</p>
           <h2>Three wallpapers, eleven themes.</h2>
-          <p>The glass dark layout is the default. The three newer themes add an electric blue, a neon violet and a deep teal wash without changing the text or the contrast of the dialogs. Every screenshot on this page comes from the current build.</p>
+          <p>The window opens on the neon violet wallpaper. Electric blue, neon violet and deep teal paint their field inside the glass; the gear button can put the real desktop behind it with Vulkan. The text and the contrast of the dialogs stay the same. Every screenshot on this page comes from the current build.</p>
         </div>
         <div class="theme-grid">
           <article class="theme-card">
@@ -149,7 +149,7 @@
         <div class="card-grid">
           <article class="card">
             <h3><span class="card-icon" aria-hidden="true">⇄</span> One transaction per backend</h3>
-            <p>Selected packages are grouped by the manager that owns them. APT, DNF, Zypper, Pacman, APK, Flatpak, Snap and AppImage each get one command, never a blind chain.</p>
+            <p>Selected packages are grouped by the manager that owns them. APT, DNF/YUM, Zypper, Pacman, APK, Flatpak, Snap, AppImage and manual installs each get one command, never a blind chain.</p>
           </article>
           <article class="card">
             <h3><span class="card-icon" aria-hidden="true">✓</span> Every name on the card</h3>
@@ -169,7 +169,7 @@
           </article>
           <article class="card">
             <h3><span class="card-icon" aria-hidden="true">✦</span> Thirty languages</h3>
-            <p>One four-column popup, the active language marked with a check, Arabic and other right-to-left scripts shaped correctly. The digits stay 0-9 in every language.</p>
+            <p>One six-column popup, the active language marked with a check, Arabic and other right-to-left scripts shaped correctly. The digits stay 0-9 in every language.</p>
           </article>
         </div>
       </div>
@@ -213,7 +213,7 @@
         <div class="section-head">
           <p class="eyebrow">Screenshots</p>
           <h2>The current build, on a real package database.</h2>
-          <p>Captured on 26 November 2026 from the release binary under Xvfb. The counts are this machine's, not a mockup: 3280 packages, 946 applications, 53 drivers and 109 essential packages.</p>
+          <p>Captured on 28 November 2026 from the 0.5.0 release binary on X11 at 1280×760. The counts are this machine's, not a mockup: 3280 packages, 946 applications, 53 drivers and 109 essential packages.</p>
         </div>
         <div class="gallery">
           <figure>
@@ -306,7 +306,7 @@
         <div class="section-head">
           <p class="eyebrow">Install</p>
           <h2>Pick the format your distribution already trusts.</h2>
-          <p>The first release is <strong>0.1.0</strong>. Debian and Ubuntu take the deb, any distribution can run the AppImage, and the tarball carries the same binaries, desktop entry, icons and notices. RPM, Arch, Alpine and Snap packages are built by the release workflow.</p>
+          <p>The files below are version <strong>0.5.0</strong>, prepared for release. Debian and Ubuntu take the deb, any distribution can run the AppImage, and the tarball carries the same binaries, desktop entry, icons and notices. RPM, Arch, Alpine and Snap packages are built by the release workflow.</p>
         </div>
         <div class="install-grid">
           <div class="install-block">
@@ -394,7 +394,7 @@ sudo ./vanish-buster-0.5.0-x86_64-linux/install.sh</code></pre>
             <img src="./assets/brand-mark.webp" alt="" width="32" height="32">
             <span>VanishBuster</span>
           </a>
-          <p>An uninstaller for Linux with nine backends, thirty languages and a Trash instead of <code>rm -rf</code>. English and Arabic, no analytics and no external fonts.</p>
+          <p>An uninstaller for Linux with ten backends, thirty languages and a Trash instead of <code>rm -rf</code>. The site is English and Arabic; the program has thirty languages. No analytics and no external fonts.</p>
         </div>
         <div class="footer-col">
           <h3>Site</h3>

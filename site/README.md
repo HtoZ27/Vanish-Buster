@@ -1,7 +1,7 @@
 # The VanishBuster website
 
 The static site in this directory is published with GitHub Pages at
-<https://htoz27.github.io/vanish-buster/>.
+<https://htoz27.github.io/Vanish-Buster/>.
 
 ## Preview
 

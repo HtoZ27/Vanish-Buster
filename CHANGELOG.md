@@ -31,6 +31,10 @@ The next release is **0.5.0**.
 
 ### Changed
 
+- The documentation and the website now describe this build: ten backends,
+  the six-column language popup, the neon violet default, the glass backdrop
+  choice and the current renderer notes. All eight screenshots were retaken
+  from the release binary and replaced in the repository and on the site.
 - The three wallpaper themes now paint their wallpaper inside the window by
   default in both renderers. Vulkan used to leave the window see-through and
   put only a faint veil over the desktop, which muted the colors of a theme;

@@ -82,7 +82,7 @@ libdecor — are not bundled. Their licenses are listed in
   process.
 - **No database of its own.** The package manager is the database. VanishBuster
   keeps a plain-text history and a small settings file.
-- **No embedded web view.** The window is drawn with Raven and Vulkan; the
+- **No embedded web view.** The window is drawn with Raven and Vulkan or OpenGL; the
   documentation and the website are separate.
 - **No telemetry library, crash reporter or analytics SDK.**
 
@@ -104,9 +104,9 @@ libraries are opened with `dlopen` and may not appear there.
 To verify that a package carries the notices:
 
 ```sh
-tar tzf dist/vanish-buster-0.1.0-x86_64-linux.tar.gz |
+tar tzf dist/vanish-buster-0.5.0-x86_64-linux.tar.gz |
     grep -E 'NOTICE|THIRD-PARTY|licenses/'
-dpkg-deb -c dist/vanish-buster_0.1.0_amd64.deb |
+dpkg-deb -c dist/vanish-buster_0.5.0_amd64.deb |
     grep -E 'NOTICE|THIRD-PARTY|licenses/'
 ```
 
