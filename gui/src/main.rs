@@ -7,6 +7,7 @@
 //! window.
 
 mod confirm;
+mod fit;
 mod i18n;
 mod i18n_data;
 mod icons;
@@ -713,7 +714,7 @@ fn build_app_window() -> Rid {
     state::set_ui(ui);
     let (mut width, mut height) = (0, 0);
     unsafe { Rwindow_get_size(window, &mut width, &mut height) };
-    fit_orphans_content(height);
+    fit::orphans(height);
     apply_maintenance_icons();
     apply_header_colors();
     apply_about_text();
@@ -2417,20 +2418,6 @@ fn confirm_kernels() {
 
 /* -------------------------------- orphans -------------------------------- */
 
-/// Open the cleanup dialog: the folders left behind in the home are found in
-/// the background.
-///
-/// The window shrank: cap the scrollable part of the cleanup dialog so its
-/// footer, with Cancel and Clean, stays inside the window. The heading, the
-/// footer and the margins keep about 230 logical units for themselves.
-fn fit_orphans_content(height: i32) {
-    let ui = state::ui();
-    let max = (height - 230).clamp(120, 520);
-    let name = cstr("MaxHeight");
-    let value = cstr(&max.to_string());
-    unsafe { Rwidget_set_attribute(ui.orphans_content, name.as_ptr(), value.as_ptr()) };
-}
-
 /// Raven tells the window after every resize; the dialogs follow it.
 unsafe extern "C" fn on_window_resize(
     _window: Rid,
@@ -2438,9 +2425,13 @@ unsafe extern "C" fn on_window_resize(
     height: i32,
     _user_data: *mut c_void,
 ) {
-    fit_orphans_content(height);
+    fit::orphans(height);
+    fit::confirm(height);
 }
 
+/// Open the cleanup dialog: the folders left behind in the home are found in
+/// the background.
+///
 /// Nothing is moved from this dialog: it only names what can go, with a box
 /// on every line, and the question before the cleanup comes after it.
 fn open_orphans() {
@@ -3668,6 +3659,7 @@ fn hide_languages() {
 /// Show the panel that asks for a confirmation.
 pub(crate) fn show_confirm() {
     let ui = state::ui();
+    fit::confirm_now();
     unsafe {
         Rwidget_set_visibility(ui.confirm_root, R_VISIBLE);
         Rwidget_set_enabled(ui.main, 0);
