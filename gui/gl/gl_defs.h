@@ -1,10 +1,11 @@
-/* Minimal EGL/OpenGL loader for the optional OpenGL backend.
+/* Minimal GLX/EGL/OpenGL loader for the optional OpenGL backend.
  *
- * Raven has no OpenGL renderer. This backend loads libEGL at run time and
- * takes every GL function from eglGetProcAddress, so the program keeps no
- * link-time dependency on libGL or libEGL: `--gl` simply fails with a clear
- * message on a machine that has no EGL. The constants below are the standard
- * ones from glcorearb.h and egl.h; no development headers are needed to build.
+ * Raven has no OpenGL renderer. This backend loads GLX on X11 and EGL on
+ * Wayland at run time, and takes every GL function from the loader of that
+ * session, so the program keeps no link-time dependency on libGL, libEGL or
+ * libX11: `--gl` simply fails with a clear message on a machine that has
+ * neither. The constants below are the standard ones from glcorearb.h and
+ * egl.h; no development headers are needed to build.
  */
 #ifndef VANISH_GL_DEFS_H
 #define VANISH_GL_DEFS_H

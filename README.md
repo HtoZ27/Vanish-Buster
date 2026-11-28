@@ -122,11 +122,20 @@ languages and the Vulkan/OpenGL choice. The renderer chosen there is remembered
 and applied the next time the window opens; `--gl` and `--vulkan` force one for
 a single run.
 
-The OpenGL renderer uses GLX on X11 and EGL on Wayland. It loads `libGL`,
-`libEGL` and `libX11` when it starts, so no extra development packages are
-needed to build it; on a machine with none of those libraries the flag reports
-the problem and exits instead of falling back silently. Vulkan stays the
-default without the flag.
+The OpenGL renderer uses GLX on X11 and EGL on Wayland. On X11 it loads
+`libGL` and `libX11`; on Wayland it loads `libEGL`. EGL is not opened on X11,
+so Mesa's EGL and its LLVM are not mapped for a session that never calls it.
+No extra development packages are needed to build it; on a machine without the
+session's libraries the flag reports the problem and exits instead of falling
+back silently. Vulkan stays the default without the flag.
+
+The Vulkan window asks the loader for the drivers of the GPUs that are
+present. The loader otherwise opens every installed driver, and the software
+and Radeon drivers both link LLVM: on a typical NVIDIA machine that is about
+45 MB of unused shared libraries. If the selected drivers cannot open a
+window, the program retries with the full list. Set `VK_ICD_FILENAMES` or
+`VK_LOADER_DRIVERS_DISABLE` yourself to take control; the program leaves both
+alone when they are already set.
 
 ## Install
 

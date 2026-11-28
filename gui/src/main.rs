@@ -18,6 +18,7 @@ mod state;
 mod theme;
 #[cfg(test)]
 mod uitest;
+mod vulkan;
 
 use std::os::raw::c_void;
 use std::process::ExitCode;
@@ -258,6 +259,11 @@ fn main() -> ExitCode {
         saved.backend.as_deref() == Some("gl")
     };
     USE_GL.store(use_gl, Ordering::Relaxed);
+    // The Vulkan loader opens every driver it finds, including the software
+    // renderer and the drivers of GPUs this machine does not have; two of
+    // them link LLVM, which is tens of megabytes of unused shared libraries.
+    // Name the absent drivers before the instance exists.
+    let mut vulkan_filter = None;
     desc.backend = if options.headless {
         R_BACKEND_NULL
     } else if use_gl {
@@ -269,11 +275,30 @@ fn main() -> ExitCode {
         }
         R_BACKEND_CUSTOM
     } else {
+        vulkan_filter = vulkan::apply();
         R_BACKEND_VULKAN
     };
     desc.headless = options.headless as i32;
     desc.app_name = app_name.as_ptr();
-    if unsafe { Rinit_ex(&desc) } == 0 {
+    let mut started = unsafe { Rinit_ex(&desc) } != 0;
+    if !started && vulkan_filter.is_some() {
+        // The card list can be incomplete: a container may hide the GPU, a
+        // laptop may switch its display to another card, or the chosen
+        // driver may not be able to present here. Give the loader its full
+        // list back and try once more before giving up.
+        vulkan::clear();
+        vulkan_filter = None;
+        started = unsafe { Rinit_ex(&desc) } != 0;
+    }
+    if let Some(list) = &vulkan_filter {
+        if std::env::var_os("VANISHBUSTER_DEBUG").is_some() {
+            eprintln!("vanish-buster-gui: Vulkan drivers disabled: {list}");
+        }
+        // The instance exists; do not pass the list to the package managers
+        // or to the browser that the program may start.
+        vulkan::clear();
+    }
+    if !started {
         eprintln!("vanish-buster-gui: the graphical library could not start");
         return ExitCode::from(1);
     }

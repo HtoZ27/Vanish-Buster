@@ -1,6 +1,11 @@
-/* Loads EGL and OpenGL at run time. No development headers or link-time
- * libraries: the optional backend degrades to a clear error when EGL is not
- * installed, and the Vulkan build stays untouched. */
+/* Loads GLX or EGL and OpenGL at run time. No development headers or
+ * link-time libraries: the optional backend degrades to a clear error when
+ * the session's libraries are not installed, and the Vulkan build stays
+ * untouched.
+ *
+ * X11 uses GLX and libGL. EGL belongs to Wayland and is not opened on X11:
+ * Mesa's EGL vendor would pull libgallium and LLVM (about 45 MB) into a
+ * process that never calls EGL. Wayland uses EGL alone. */
 #include "gl_defs.h"
 
 #include <dlfcn.h>
@@ -12,10 +17,21 @@ VanishGl vanish_gl;
 static void* egl_lib = NULL;
 static void* gl_lib = NULL;
 static void* x11_lib = NULL;
+static int loaded_x11 = 0;
+static int loaded_egl = 0;
 
 static void* load_egl(const char* name) {
     if (!egl_lib) return NULL;
     return dlsym(egl_lib, name);
+}
+
+static void* get_gl_proc(const char* name) {
+    void* proc = NULL;
+    if (vanish_gl.glXGetProcAddress) proc = vanish_gl.glXGetProcAddress(name);
+    if (!proc && vanish_gl.eglGetProcAddress)
+        proc = vanish_gl.eglGetProcAddress(name);
+    if (!proc && gl_lib) proc = dlsym(gl_lib, name);
+    return proc;
 }
 
 #define LOAD_EGL(member, name) \
@@ -23,14 +39,34 @@ static void* load_egl(const char* name) {
     if (!vanish_gl.member) fail = #name
 
 #define LOAD_GL(member, name) \
-    vanish_gl.member = (fn_##member)vanish_gl.eglGetProcAddress(name); \
-    if (!vanish_gl.member) fail = name
+    vanish_gl.member = (fn_##member)get_gl_proc(name); \
+    if (!vanish_gl.member) gl_fail = name
 
-int vanish_gl_load(void) {
-    const char* fail = NULL;
-    if (egl_lib) return 1;
-    /* GLX and Xlib stay optional: a Wayland session needs only EGL. */
+static const char* gl_fail = NULL;
+
+static void reset_loader(void) {
+    if (egl_lib) {
+        dlclose(egl_lib);
+        egl_lib = NULL;
+    }
+    if (gl_lib) {
+        dlclose(gl_lib);
+        gl_lib = NULL;
+    }
+    if (x11_lib) {
+        dlclose(x11_lib);
+        x11_lib = NULL;
+    }
+    memset(&vanish_gl, 0, sizeof(vanish_gl));
+    loaded_x11 = 0;
+    loaded_egl = 0;
+}
+
+static int load_x11(void) {
+    const char* missing = NULL;
+
     x11_lib = dlopen("libX11.so.6", RTLD_NOW | RTLD_LOCAL);
+    if (!x11_lib) x11_lib = dlopen("libX11.so", RTLD_NOW | RTLD_LOCAL);
     if (x11_lib) {
         vanish_gl.XDefaultRootWindow = (fn_XDefaultRootWindow)dlsym(x11_lib, "XDefaultRootWindow");
         vanish_gl.XDefaultScreen = (fn_XDefaultScreen)dlsym(x11_lib, "XDefaultScreen");
@@ -39,47 +75,86 @@ int vanish_gl_load(void) {
         vanish_gl.XCreateColormap = (fn_XCreateColormap)dlsym(x11_lib, "XCreateColormap");
         vanish_gl.XFree = (fn_XFree)dlsym(x11_lib, "XFree");
     }
+
     gl_lib = dlopen("libGL.so.1", RTLD_NOW | RTLD_LOCAL);
-    if (gl_lib) {
+    if (!gl_lib) gl_lib = dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL);
+    if (!gl_lib) {
+        fprintf(stderr, "OpenGL: libGL is not available: %s\n", dlerror());
+        reset_loader();
+        return 0;
+    }
+    vanish_gl.glXGetProcAddress =
+        (fn_glXGetProcAddress)dlsym(gl_lib, "glXGetProcAddressARB");
+    if (!vanish_gl.glXGetProcAddress)
         vanish_gl.glXGetProcAddress =
-            (fn_glXGetProcAddress)dlsym(gl_lib, "glXGetProcAddressARB");
-        if (!vanish_gl.glXGetProcAddress)
-            vanish_gl.glXGetProcAddress =
-                (fn_glXGetProcAddress)dlsym(gl_lib, "glXGetProcAddress");
-        vanish_gl.glXChooseFBConfig =
-            (fn_glXChooseFBConfig)dlsym(gl_lib, "glXChooseFBConfig");
-        vanish_gl.glXGetVisualFromFBConfig =
-            (fn_glXGetVisualFromFBConfig)dlsym(gl_lib, "glXGetVisualFromFBConfig");
-        vanish_gl.glXCreateContext =
-            (fn_glXCreateContext)dlsym(gl_lib, "glXCreateContext");
-        vanish_gl.glXCreateWindow =
-            (fn_glXCreateWindow)dlsym(gl_lib, "glXCreateWindow");
-        vanish_gl.glXMakeCurrent =
-            (fn_glXMakeCurrent)dlsym(gl_lib, "glXMakeCurrent");
-        vanish_gl.glXSwapBuffers =
-            (fn_glXSwapBuffers)dlsym(gl_lib, "glXSwapBuffers");
-        vanish_gl.glXDestroyContext =
-            (fn_glXDestroyContext)dlsym(gl_lib, "glXDestroyContext");
-        vanish_gl.glXDestroyWindow =
-            (fn_glXDestroyWindow)dlsym(gl_lib, "glXDestroyWindow");
-        vanish_gl.glXGetFBConfigAttrib =
-            (fn_glXGetFBConfigAttrib)dlsym(gl_lib, "glXGetFBConfigAttrib");
+            (fn_glXGetProcAddress)dlsym(gl_lib, "glXGetProcAddress");
+    vanish_gl.glXChooseFBConfig =
+        (fn_glXChooseFBConfig)dlsym(gl_lib, "glXChooseFBConfig");
+    vanish_gl.glXGetVisualFromFBConfig =
+        (fn_glXGetVisualFromFBConfig)dlsym(gl_lib, "glXGetVisualFromFBConfig");
+    vanish_gl.glXCreateContext =
+        (fn_glXCreateContext)dlsym(gl_lib, "glXCreateContext");
+    vanish_gl.glXCreateWindow =
+        (fn_glXCreateWindow)dlsym(gl_lib, "glXCreateWindow");
+    vanish_gl.glXMakeCurrent =
+        (fn_glXMakeCurrent)dlsym(gl_lib, "glXMakeCurrent");
+    vanish_gl.glXSwapBuffers =
+        (fn_glXSwapBuffers)dlsym(gl_lib, "glXSwapBuffers");
+    vanish_gl.glXDestroyContext =
+        (fn_glXDestroyContext)dlsym(gl_lib, "glXDestroyContext");
+    vanish_gl.glXDestroyWindow =
+        (fn_glXDestroyWindow)dlsym(gl_lib, "glXDestroyWindow");
+    vanish_gl.glXGetFBConfigAttrib =
+        (fn_glXGetFBConfigAttrib)dlsym(gl_lib, "glXGetFBConfigAttrib");
+
+    /* libGL exports the few Xlib names it needs; they are a fallback for a
+     * session where libX11 itself is not visible under its usual name. */
+    if (!vanish_gl.XDefaultRootWindow)
         vanish_gl.XDefaultRootWindow =
             (fn_XDefaultRootWindow)dlsym(gl_lib, "XDefaultRootWindow");
-        vanish_gl.XDefaultScreen =
-            (fn_XDefaultScreen)dlsym(gl_lib, "XDefaultScreen");
+    if (!vanish_gl.XDefaultScreen)
+        vanish_gl.XDefaultScreen = (fn_XDefaultScreen)dlsym(gl_lib, "XDefaultScreen");
+    if (!vanish_gl.XCreateSimpleWindow)
         vanish_gl.XCreateSimpleWindow =
             (fn_XCreateSimpleWindow)dlsym(gl_lib, "XCreateSimpleWindow");
-        vanish_gl.XCreateWindow =
-            (fn_XCreateWindow)dlsym(gl_lib, "XCreateWindow");
-        vanish_gl.XDestroyWindow =
-            (fn_XDestroyWindow)dlsym(gl_lib, "XDestroyWindow");
-        vanish_gl.XFree = (fn_XFree)dlsym(gl_lib, "XFree");
+    if (!vanish_gl.XCreateWindow)
+        vanish_gl.XCreateWindow = (fn_XCreateWindow)dlsym(gl_lib, "XCreateWindow");
+    if (!vanish_gl.XDestroyWindow)
+        vanish_gl.XDestroyWindow = (fn_XDestroyWindow)dlsym(gl_lib, "XDestroyWindow");
+    if (!vanish_gl.XFree) vanish_gl.XFree = (fn_XFree)dlsym(gl_lib, "XFree");
+
+    if (!vanish_gl.glXGetProcAddress) missing = "glXGetProcAddress";
+    else if (!vanish_gl.glXChooseFBConfig) missing = "glXChooseFBConfig";
+    else if (!vanish_gl.glXGetVisualFromFBConfig) missing = "glXGetVisualFromFBConfig";
+    else if (!vanish_gl.glXCreateContext) missing = "glXCreateContext";
+    else if (!vanish_gl.glXCreateWindow) missing = "glXCreateWindow";
+    else if (!vanish_gl.glXMakeCurrent) missing = "glXMakeCurrent";
+    else if (!vanish_gl.glXSwapBuffers) missing = "glXSwapBuffers";
+    else if (!vanish_gl.glXDestroyContext) missing = "glXDestroyContext";
+    else if (!vanish_gl.glXDestroyWindow) missing = "glXDestroyWindow";
+    else if (!vanish_gl.glXGetFBConfigAttrib) missing = "glXGetFBConfigAttrib";
+    else if (!vanish_gl.XDefaultRootWindow) missing = "XDefaultRootWindow";
+    else if (!vanish_gl.XDefaultScreen) missing = "XDefaultScreen";
+    else if (!vanish_gl.XCreateWindow) missing = "XCreateWindow";
+    else if (!vanish_gl.XDestroyWindow) missing = "XDestroyWindow";
+    else if (!vanish_gl.XCreateColormap) missing = "XCreateColormap";
+    else if (!vanish_gl.XFree) missing = "XFree";
+    if (missing) {
+        fprintf(stderr, "OpenGL: GLX is missing %s\n", missing);
+        reset_loader();
+        return 0;
     }
+    return 1;
+}
+
+static int load_egl_library(void) {
+    const char* fail = NULL;
+
     egl_lib = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL);
     if (!egl_lib) egl_lib = dlopen("libEGL.so", RTLD_NOW | RTLD_LOCAL);
     if (!egl_lib) {
         fprintf(stderr, "OpenGL: libEGL is not available: %s\n", dlerror());
+        reset_loader();
         return 0;
     }
 
@@ -119,22 +194,24 @@ int vanish_gl_load(void) {
             (fn_eglCreatePlatformWindowSurfaceEXT)load_egl("eglCreatePlatformWindowSurface");
     if (!vanish_gl.eglGetPlatformDisplayEXT || !vanish_gl.eglCreatePlatformWindowSurfaceEXT) {
         fprintf(stderr, "OpenGL: EGL has no platform window support\n");
-        dlclose(egl_lib); egl_lib = NULL;
-        memset(&vanish_gl, 0, sizeof(vanish_gl));
+        reset_loader();
         return 0;
     }
     if (fail) {
         fprintf(stderr, "OpenGL: EGL is missing %s\n", fail);
-        dlclose(egl_lib); egl_lib = NULL;
-        memset(&vanish_gl, 0, sizeof(vanish_gl));
+        reset_loader();
         return 0;
     }
     if (!vanish_gl.eglBindAPI(EGL_OPENGL_API)) {
         fprintf(stderr, "OpenGL: EGL cannot bind the OpenGL API\n");
-        dlclose(egl_lib); egl_lib = NULL;
-        memset(&vanish_gl, 0, sizeof(vanish_gl));
+        reset_loader();
         return 0;
     }
+    return 1;
+}
+
+static int load_gl_functions(void) {
+    gl_fail = NULL;
 
     LOAD_GL(glCreateShader, "glCreateShader");
     LOAD_GL(glShaderSource, "glShaderSource");
@@ -195,11 +272,28 @@ int vanish_gl_load(void) {
     LOAD_GL(glGetError, "glGetError");
     LOAD_GL(glBindSampler, "glBindSampler");
     LOAD_GL(glReadPixels, "glReadPixels");
-    if (fail) {
-        fprintf(stderr, "OpenGL: the driver has no %s\n", fail);
-        dlclose(egl_lib); egl_lib = NULL;
-        memset(&vanish_gl, 0, sizeof(vanish_gl));
+    if (gl_fail) {
+        fprintf(stderr, "OpenGL: the driver has no %s\n", gl_fail);
         return 0;
     }
+    return 1;
+}
+
+int vanish_gl_load(int x11) {
+    if (x11 ? loaded_x11 : loaded_egl) return 1;
+    /* One process draws on one window system; mixing the two loaders would
+     * leave the struct with one half missing. */
+    if (loaded_x11 || loaded_egl) return 0;
+    if (x11) {
+        if (!load_x11()) return 0;
+    } else {
+        if (!load_egl_library()) return 0;
+    }
+    if (!load_gl_functions()) {
+        reset_loader();
+        return 0;
+    }
+    if (x11) loaded_x11 = 1;
+    else loaded_egl = 1;
     return 1;
 }

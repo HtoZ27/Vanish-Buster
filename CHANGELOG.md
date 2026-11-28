@@ -19,8 +19,8 @@ The next release is **0.5.0**.
   is gone; the renderer choice is remembered and applied at the next start.
 - An optional OpenGL renderer for the window, selected with
   `vanish-buster-gui --gl`. It registers a custom Raven backend that uses GLX
-  on X11 and EGL on Wayland, loads `libGL`, `libEGL` and `libX11` at run time,
-  and needs no new build-time library. Vulkan remains the default.
+  on X11 and EGL on Wayland, loads only the libraries of the session at run
+  time, and needs no new build-time library. Vulkan remains the default.
 - A test that scrolls a short sidebar to its maintenance buttons, and a test
   that scrolls the package table to the rows below the visible ones.
 
@@ -37,6 +37,16 @@ The next release is **0.5.0**.
 
 ### Fixed
 
+- The Vulkan window no longer maps the drivers of GPUs the machine does not
+  have. The loader opens every installed driver, and the software and Radeon
+  drivers both link LLVM: about 45 MB of unused shared libraries on an NVIDIA
+  machine. The program names the absent drivers in
+  `VK_LOADER_DRIVERS_DISABLE`, retries with the full list if the window cannot
+  start, and removes the variable after start so that the package managers and
+  the browser do not inherit it.
+- The OpenGL window on X11 no longer loads Mesa's EGL. GLX supplies the GL
+  entry points and EGL is loaded only on Wayland. On an NVIDIA machine this
+  removes the same LLVM and Mesa libraries from the process.
 - The cleanup dialog no longer waits for every folder size before it shows
   the folders. It lists them at once with «measuring…», and a few workers
   fill the sizes in row by row; closing the dialog stops them. On a home with

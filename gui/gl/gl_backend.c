@@ -64,7 +64,7 @@ static struct {
     gl_surface* surfaces;
 } g;
 
-int vanish_gl_load(void);
+int vanish_gl_load(int x11);
 
 static void fail(const char* what, const char* detail) {
     fprintf(stderr, "OpenGL: %s%s%s\n", what, detail ? ": " : "", detail ? detail : "");
@@ -127,7 +127,7 @@ static int gl_init(const RBackendInitInfo* info) {
         "+texture(image,uv-step_size*1.384615))*0.316216;"
         "color+=(texture(image,uv+step_size*3.230769)"
         "+texture(image,uv-step_size*3.230769))*0.070270;}";
-    if (!vanish_gl_load()) return 0;
+    if (!vanish_gl_load(info->window_system == R_WINDOW_SYSTEM_X11)) return 0;
     memset(&g, 0, sizeof(g));
     if (info->window_system == R_WINDOW_SYSTEM_X11) {
         Display* dpy = (Display*)info->native_display;
@@ -817,7 +817,8 @@ static const RBackendVTable table = {
 };
 
 int vanish_gl_register(void) {
-    if (!vanish_gl_load()) return 0;
+    /* The window system is not known until Raven calls gl_init; the loader
+     * chooses GLX or EGL there and reports a clear error if it cannot. */
     Rbackend_register(&table);
     return 1;
 }
