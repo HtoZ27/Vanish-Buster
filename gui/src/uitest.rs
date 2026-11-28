@@ -80,6 +80,7 @@ fn the_window_works_without_a_desktop() {
     the_scan_of_the_leftovers_shows_a_mark_while_it_runs();
     the_history_shows_what_was_removed();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
+    a_double_activation_prepares_only_one_question();
 }
 
 /// A package manager of the tests: it holds the packages it is given.
@@ -1962,6 +1963,45 @@ fn a_program_that_needs_the_choice_stays_installed_with_a_warning() {
         for _ in 0..4 {
             unsafe { Rwait_frame(0.02) };
         }
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// A double click on a row is one request to remove it, not two. The first
+/// activation prepares the question; the second must not start another
+/// worker over the same answer.
+fn a_double_activation_prepares_only_one_question() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        fake_packages();
+
+        let order = std::sync::atomic::Ordering::SeqCst;
+        let before = crate::REMOVAL_SEQ.load(order);
+        let table = widget_find(window, "table");
+        unsafe {
+            crate::on_activated(table, 0, crate::state::handle());
+        }
+        let once = crate::REMOVAL_SEQ.load(order);
+        assert_eq!(once, before + 1, "the first activation did not ask");
+
+        unsafe {
+            crate::on_activated(table, 0, crate::state::handle());
+        }
+        assert_eq!(
+            crate::REMOVAL_SEQ.load(order),
+            once,
+            "the second click prepared another question and froze the window"
+        );
+        let guard = crate::state::state().lock().unwrap();
+        assert!(
+            matches!(guard.pending, Some(crate::state::Pending::Remove { .. })),
+            "the first activation did not leave a question open"
+        );
+        drop(guard);
+
         unsafe { Rwindow_destroy(window) };
     });
 }

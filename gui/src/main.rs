@@ -1235,6 +1235,10 @@ unsafe extern "C" fn on_activated(_table: Rid, row: i32, user_data: *mut c_void)
     let state = state::state_from(user_data);
     {
         let mut guard = state.lock().unwrap();
+        // A double click must not start two workers over one answer.
+        if guard.job != Job::Idle || guard.pending.is_some() {
+            return;
+        }
         guard.selected = if row < 0 {
             None
         } else {
@@ -1599,11 +1603,7 @@ fn request_remove() {
         return;
     }
 
-    // The settings are kept unless the user asks otherwise. The dependencies
-    // are not touched by default: the removal takes the chosen packages and
-    // the programs that depend on them, and nothing else. The user ticks the
-    // box of the cleanup to ask for the packages that the removal leaves
-    // unused.
+    // Cleanup stays off until the user ticks its box.
     let ui = state::ui();
     unsafe {
         Rcheckbox_set_checked(ui.confirm_purge, 0);

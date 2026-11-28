@@ -8,6 +8,12 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 The next release is **0.8.0**.
 
+### Fixed
+
+- A double click on a row no longer freezes the window. The first activation
+  owns the removal question; a second one while the answer is being prepared
+  is ignored instead of starting another worker over the same pending answer.
+
 ## [0.7.0] — 2026-11-28
 
 Phase 2 of the roadmap is closed: the confirmation shows the whole
