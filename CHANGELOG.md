@@ -37,6 +37,11 @@ The next release is **0.5.0**.
 
 ### Fixed
 
+- The cleanup dialog no longer waits for every folder size before it shows
+  the folders. It lists them at once with «measuring…», and a few workers
+  fill the sizes in row by row; closing the dialog stops them. On a home with
+  hundreds of folders and multi-gigabyte caches the list now appears in
+  seconds instead of minutes.
 - The translations were reviewed for changes of meaning, not only spelling.
   French called a software package a subscription (`forfait`) or a parcel
   (`colis`), and several languages translated the names of the package

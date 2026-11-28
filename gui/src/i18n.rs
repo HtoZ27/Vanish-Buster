@@ -403,6 +403,11 @@ pub const STRINGS: &[Entry] = &[
         ar: "جارٍ قراءة المجلدات المتبقية في منزلك…",
     },
     Entry {
+        key: "orphans.measuring",
+        en: "measuring…",
+        ar: "جاري قياس الحجم…",
+    },
+    Entry {
         key: "orphans.note",
         en: "{} folders are left behind by applications that are not installed. Untick any folder you need, and it stays.",
         ar: "{} مجلدًا خلفتها تطبيقات غير مثبَّتة. أزل العلامة عن أي مجلد تحتاجه فيبقى.",

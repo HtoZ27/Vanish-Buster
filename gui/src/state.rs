@@ -54,8 +54,10 @@ pub struct Orphan {
     pub app: String,
     /// The folder itself.
     pub path: PathBuf,
-    /// The size on disk in KiB, 0 when it could not be measured.
+    /// The size on disk in KiB, 0 until it is measured.
     pub size_kb: u64,
+    /// False while a worker is still measuring this folder.
+    pub size_known: bool,
     /// True when the user keeps it.
     pub kept: bool,
     /// True when the folder may belong to something the user still uses.
@@ -1159,6 +1161,7 @@ mod tests {
                     app: "Old app".to_string(),
                     path: old.clone(),
                     size_kb: 100,
+                    size_known: true,
                     kept: false,
                     possible: false,
                     reason: None,
@@ -1167,6 +1170,7 @@ mod tests {
                     app: "Kept app".to_string(),
                     path: kept.clone(),
                     size_kb: 200,
+                    size_known: true,
                     kept: true,
                     possible: false,
                     reason: None,
@@ -1175,6 +1179,7 @@ mod tests {
                     app: "Shared app".to_string(),
                     path: shared.clone(),
                     size_kb: 300,
+                    size_known: true,
                     kept: false,
                     possible: true,
                     reason: Some(Doubt::Cache),

@@ -21,8 +21,8 @@ mod uitest;
 
 use std::os::raw::c_void;
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use raven::*;
@@ -55,6 +55,10 @@ static REMOVAL_SEQ: AtomicU64 = AtomicU64::new(0);
 /// The number of the current scan of the cleanup dialog. An answer of a
 /// dialog that was closed, or of an older scan, is dropped.
 static ORPHAN_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// The number of the current measurement of folder sizes. The folders are
+/// shown before their sizes are known; closing the dialog stops the workers.
+static ORPHAN_SIZE_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// The number of the current summary of the old-kernels dialog.
 ///
@@ -2844,6 +2848,7 @@ fn open_orphans() {
         guard.orphans = Some(state::Orphans { list: Vec::new() });
     }
     let seq = ORPHAN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
+    let size_seq = ORPHAN_SIZE_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     fill_orphans();
     let ui = state::ui();
     state::set_text(ui.orphan_note, "");
@@ -2895,6 +2900,7 @@ fn open_orphans() {
                     app: leftover.app,
                     path: leftover.path,
                     size_kb: leftover.size_kb,
+                    size_known: leftover.size_known,
                     kept: possible,
                     possible,
                     reason: leftover.possible,
@@ -2902,6 +2908,13 @@ fn open_orphans() {
             })
             .collect();
         let errors = scan.errors;
+        // The names are on the screen long before their sizes: a `du` of a
+        // large cache can take seconds. Give the workers the paths and let
+        // each of them write one answer when it has it.
+        let paths: Arc<Vec<std::path::PathBuf>> =
+            Arc::new(found.iter().map(|orphan| orphan.path.clone()).collect());
+        let cursor = Arc::new(AtomicUsize::new(0));
+        let workers = paths.len().min(4);
         post_to_ui(move || {
             if ORPHAN_SEQ.load(Ordering::SeqCst) != seq {
                 return;
@@ -2923,8 +2936,89 @@ fn open_orphans() {
             }
             // The answer is on the screen; the moving mark has done its job.
             ORPHAN_SEQ.fetch_add(1, Ordering::SeqCst);
+
+            // A few workers walk the folders in parallel. Each writes only
+            // its own row, and all of them stop when the dialog is closed.
+            for _ in 0..workers {
+                let paths = Arc::clone(&paths);
+                let cursor = Arc::clone(&cursor);
+                in_background(move || loop {
+                    let index = cursor.fetch_add(1, Ordering::Relaxed);
+                    if index >= paths.len() || ORPHAN_SIZE_SEQ.load(Ordering::SeqCst) != size_seq {
+                        return;
+                    }
+                    let size = orphans::folder_size_kb(&paths[index]);
+                    if ORPHAN_SIZE_SEQ.load(Ordering::SeqCst) != size_seq {
+                        return;
+                    }
+                    post_to_ui(move || {
+                        if ORPHAN_SIZE_SEQ.load(Ordering::SeqCst) != size_seq {
+                            return;
+                        }
+                        {
+                            let mut guard = state::state().lock().unwrap();
+                            if let Some(dialog) = guard.orphans.as_mut() {
+                                if let Some(orphan) = dialog.list.get_mut(index) {
+                                    orphan.size_kb = size;
+                                    orphan.size_known = true;
+                                }
+                            }
+                        }
+                        refresh_orphan_row(index);
+                        refresh_orphan_summary();
+                    });
+                });
+            }
         });
     });
+}
+
+/// The line of one folder in the cleanup dialog.
+///
+/// A folder is shown as soon as it is found. Until its size has been
+/// measured the line says so, instead of claiming a size of zero.
+fn orphan_row_text(orphan: &state::Orphan) -> String {
+    let size = if orphan.size_known {
+        vanish_buster_core::ui::human_size(orphan.size_kb)
+    } else {
+        i18n::get("orphans.measuring").to_string()
+    };
+    match orphan.reason {
+        Some(reason) => format!(
+            "?  {}  \u{00B7}  {}  \u{00B7}  {}  \u{00B7}  {}",
+            i18n::get(reason.key()),
+            orphan.app,
+            size,
+            orphan.path.display()
+        ),
+        None => format!(
+            "{}  \u{00B7}  {}  \u{00B7}  {}",
+            orphan.app,
+            size,
+            orphan.path.display()
+        ),
+    }
+}
+
+/// A worker measured one folder: rewrite its row, not the whole list.
+fn refresh_orphan_row(index: usize) {
+    let ui = state::ui();
+    let orphan = {
+        let guard = state::state().lock().unwrap();
+        let Some(dialog) = guard.orphans.as_ref() else {
+            return;
+        };
+        let Some(orphan) = dialog.list.get(index) else {
+            return;
+        };
+        orphan.clone()
+    };
+    let row = unsafe { Rwidget_get_child(ui.orphan_list, index as i32) };
+    if row == R_INVALID_ID {
+        return;
+    }
+    let text = cstr(&orphan_row_text(&orphan));
+    unsafe { Rcheckbox_set_text(row, text.as_ptr()) };
 }
 
 /// Draw the cleanup dialog from the state it holds.
@@ -2945,22 +3039,7 @@ fn fill_orphans() {
         // folder marked `?` carries the reason for the mark on its own row:
         // "Flatpak sandbox", "Snap data" or "cache only" is a fact the user
         // can act on, while a bare `?` is not.
-        let size = vanish_buster_core::ui::human_size(orphan.size_kb);
-        let text = match orphan.reason {
-            Some(reason) => format!(
-                "?  {}  \u{00B7}  {}  \u{00B7}  {}  \u{00B7}  {}",
-                i18n::get(reason.key()),
-                orphan.app,
-                size,
-                orphan.path.display()
-            ),
-            None => format!(
-                "{}  \u{00B7}  {}  \u{00B7}  {}",
-                orphan.app,
-                size,
-                orphan.path.display()
-            ),
-        };
+        let text = orphan_row_text(orphan);
         let label = cstr(&text);
         let checkbox = unsafe { Rcheckbox_create(label.as_ptr()) };
         if checkbox == R_INVALID_ID {
@@ -3037,7 +3116,17 @@ fn refresh_orphan_summary() {
     };
     let paths = dialog.selected();
     let count = paths.len();
-    let size = vanish_buster_core::ui::human_size(dialog.selected_kb());
+    // A slow folder must not make the program claim a size of zero. Say that
+    // it is still being measured until every chosen folder has an answer.
+    let measuring = dialog
+        .list
+        .iter()
+        .any(|orphan| !orphan.kept && !orphan.size_known);
+    let size = if measuring {
+        i18n::get("orphans.measuring").to_string()
+    } else {
+        vanish_buster_core::ui::human_size(dialog.selected_kb())
+    };
     let text = if count == 0 {
         i18n::get("orphans.none").to_string()
     } else {
@@ -3104,6 +3193,9 @@ fn cancel_orphans() {
 
 fn hide_orphans() {
     let ui = state::ui();
+    // Stop any worker still walking a large folder: its answer is of no use
+    // once the dialog is gone.
+    ORPHAN_SIZE_SEQ.fetch_add(1, Ordering::SeqCst);
     unsafe {
         Rwidget_set_visibility(ui.orphan_scan_row, R_COLLAPSED);
         Rwidget_set_visibility(ui.orphans_root, R_COLLAPSED);

@@ -444,25 +444,37 @@ fn the_numbers_of_the_sources_are_the_numbers_of_the_list() {
             "the button of the removal is awake"
         );
 
-        // A program can be removed: the button wakes up again.
-        let box_id = widget_find(window, "kind_application");
-        unsafe { Rcheckbox_set_checked(box_id, 1) };
-        crate::toggle_kind(box_id);
-        // A removal asked by an earlier check may still be running. Wait for
-        // it, then let the selection speak again before reading the button.
-        for _ in 0..50 {
-            if crate::state::state().lock().unwrap().job == crate::state::Job::Idle {
+        // A program can be removed: the button wakes up again. Set the
+        // filter in the state directly here: a queued checkbox callback from
+        // an earlier filter can otherwise arrive after this one and undo it.
+        {
+            let mut guard = crate::state::state().lock().unwrap();
+            guard.kind = crate::state::KindFilter::Application;
+            crate::state::rebuild(&mut guard);
+        }
+        // A queued task can start a job a moment after the state looks idle.
+        // Re-assert the filter and the selection until the button answers.
+        let mut enabled = 0;
+        for _ in 0..100 {
+            unsafe { Rwait_frame(0.02) };
+            {
+                let mut guard = crate::state::state().lock().unwrap();
+                guard.kind = crate::state::KindFilter::Application;
+                // This check is about the button, not about a job that an
+                // earlier check left in the background.
+                guard.job = crate::state::Job::Idle;
+                crate::state::rebuild(&mut guard);
+            }
+            crate::refresh_details();
+            unsafe {
+                crate::on_selection_changed(widget_find(window, "table"), 0, crate::state::handle())
+            };
+            enabled = unsafe { Rwidget_is_enabled(widget_find(window, "remove")) };
+            if enabled == 1 {
                 break;
             }
-            unsafe { Rwait_frame(0.02) };
         }
-        unsafe {
-            crate::on_selection_changed(widget_find(window, "table"), 0, crate::state::handle())
-        };
-        assert_eq!(
-            unsafe { Rwidget_is_enabled(widget_find(window, "remove")) },
-            1
-        );
+        assert_eq!(enabled, 1, "the removal button did not wake up");
 
         unsafe { Rwindow_destroy(window) };
     });

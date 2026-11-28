@@ -59,8 +59,10 @@ pub struct Leftover {
     pub app: String,
     /// The folder itself.
     pub path: PathBuf,
-    /// The size on disk in KiB, 0 when it could not be measured.
+    /// The size on disk in KiB, filled in after the folder is shown.
     pub size_kb: u64,
+    /// False until the size is measured; the window shows a waiting mark.
+    pub size_known: bool,
     /// The reason the folder is only a guess, or nothing when it is a proven
     /// leftover.
     ///
@@ -684,11 +686,14 @@ pub fn scan(packages: &[Package]) -> Scan {
             }
             None => None,
         };
-        let size_kb = dir_size_kb(&candidate.path);
+        // Measuring a folder walks all of its files and can take seconds on
+        // a large cache. The list is shown first, with the size still
+        // unknown; a background worker fills it in when it has an answer.
         scan.leftovers.push(Leftover {
             app: pretty_name(&candidate.name),
             path: candidate.path,
-            size_kb,
+            size_kb: 0,
+            size_known: false,
             possible,
         });
     }
@@ -778,6 +783,11 @@ pub fn is_scan_root(path: &Path) -> bool {
 }
 
 /// The size of a folder in KiB.
+/// Measure one folder, in KiB. Called from a worker after the list is shown.
+pub fn folder_size_kb(path: &Path) -> u64 {
+    dir_size_kb(path)
+}
+
 fn dir_size_kb(path: &Path) -> u64 {
     // `du` walks the tree in C and stays on the disk of the folder: a home
     // can hold tens of gigabytes, and a walk in the interpreter would take
