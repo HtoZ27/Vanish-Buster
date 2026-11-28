@@ -21,7 +21,7 @@
 /// asks before removing anything.
 pub const WINDOW_XML: &str = r##"
 <Window Title="@app.title" Width="1280" Height="760" MinWidth="1040" MinHeight="640"
-        CustomHeader="true">
+        CustomHeader="true" Backdrop="Transparent">
     <Shortcut Keys="Ctrl+F" Action="focus:search"/>
     <Shortcut Keys="Ctrl+R" Action="app.reload"/>
     <Shortcut Keys="F5" Action="app.reload"/>
@@ -39,7 +39,7 @@ pub const WINDOW_XML: &str = r##"
             <HeaderBar Name="header" Buttons="All" Background="false" Title="" TitleAlign="Left" Height="56">
                 <HBox Spacing="10" Slot.Fill="1" Slot.Padding="10,0,12,0">
                     <HBox Spacing="9" Slot.VAlign="Center">
-                        <Image Name="brand" Width="28" Height="28" CornerRadius="7" Slot.VAlign="Center"/>
+                        <Image Name="brand" Width="28" CornerRadius="7" Slot.VAlign="Center"/>
                         <Label Name="app_name" Class="title" Text="@app.title" TextSize="17" Slot.VAlign="Center"/>
                     </HBox>
                     <TextInput Name="search" Placeholder="@toolbar.search.ph" Width="300" MaxWidth="420"
@@ -382,24 +382,34 @@ pub const WINDOW_XML: &str = r##"
         <!-- One popup with all thirty languages, in six columns -->
         <Overlay Name="lang_root" Visibility="Collapsed">
             <Border Name="lang_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
-            <Border Name="lang_dialog" Class="dialog" Width="960" Padding="22"
+            <Border Name="lang_dialog" Class="dialog" Width="960" Padding="14"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
-                <VBox Spacing="12">
+                <VBox Spacing="6">
                     <Label Class="title" TextSize="20" Text="@settings.title" Wrap="true"/>
                     <Label Class="eyebrow" Text="@toolbar.lang.tip" Slot.Padding="2,0,2,2"/>
-                    <HBox Name="lang_columns" Spacing="8"/>
+                    <HBox Name="lang_columns" Spacing="4"/>
                     <Separator/>
                     <Label Class="eyebrow" Text="@settings.display" Slot.Padding="2,0,2,2"/>
-                    <HBox Spacing="8">
+                    <HBox Spacing="12">
                         <Button Name="backend_vulkan" Text="@settings.backend.vulkan" Style="Flat"
-                                Class="quiet" OnClicked="app.backend.vulkan" Slot.Fill="1"/>
+                                Class="quiet" OnClicked="app.backend.vulkan" Width="240"/>
                         <Button Name="backend_opengl" Text="@settings.backend.opengl" Style="Flat"
-                                Class="quiet" OnClicked="app.backend.opengl" Slot.Fill="1"/>
+                                Class="quiet" OnClicked="app.backend.opengl" Width="240"/>
+                        <Label Slot.Fill="1" Text=""/>
                     </HBox>
                     <Label Class="hint" Text="@settings.restart" Wrap="true"/>
                     <Separator/>
+                    <Label Class="eyebrow" Text="@settings.backdrop" Slot.Padding="2,0,2,2"/>
+                    <HBox Spacing="12">
+                        <Button Name="backdrop_wallpaper" Text="@settings.backdrop.wallpaper" Style="Flat"
+                                Class="quiet" OnClicked="app.backdrop.wallpaper" Width="240"/>
+                        <Button Name="backdrop_desktop" Text="@settings.backdrop.desktop" Style="Flat"
+                                Class="quiet" OnClicked="app.backdrop.desktop" Width="240"/>
+                        <Label Slot.Fill="1" Text=""/>
+                    </HBox>
+                    <Separator/>
                     <Label Class="eyebrow" Text="@about.title" Slot.Padding="2,0,2,2"/>
-                    <VBox Name="about_box" Spacing="2">
+                    <VBox Name="about_box" Spacing="0">
                         <Label Name="about_developer" Class="hint" Wrap="true"/>
                         <Label Name="about_version" Class="hint" Wrap="true"/>
                         <Label Name="about_website" Class="hint" Wrap="true"/>
@@ -487,12 +497,15 @@ pub const WINDOW_XML: &str = r##"
 </Window>
 "##;
 
-/// The XML of the window. It is opaque in both renderers: the field of the
-/// theme is painted inside it, so the glass cards frost the wallpaper of the
-/// theme and no desktop shows through the bare parts. The colors of a theme
-/// then read the same with Vulkan and with OpenGL.
-pub fn window_xml() -> String {
-    WINDOW_XML.to_string()
+/// The XML of the window. A window that frosts the desktop needs an ARGB
+/// surface; one that paints the wallpaper of the theme inside it is opaque.
+/// OpenGL always takes the opaque window: it cannot read what is behind.
+pub fn window_xml(transparent: bool) -> String {
+    if transparent {
+        WINDOW_XML.to_string()
+    } else {
+        WINDOW_XML.replace("Backdrop=\"Transparent\"", "")
+    }
 }
 
 #[cfg(test)]
@@ -500,9 +513,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_window_asks_for_no_transparent_backdrop() {
-        let xml = window_xml();
-        assert!(!xml.contains("Backdrop="));
-        assert!(xml.contains("<Window"));
+    fn the_backdrop_of_the_window_follows_the_choice() {
+        assert!(window_xml(true).contains("Backdrop=\"Transparent\""));
+        let opaque = window_xml(false);
+        assert!(!opaque.contains("Backdrop="));
+        assert!(opaque.contains("<Window"));
     }
 }

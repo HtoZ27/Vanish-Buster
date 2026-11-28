@@ -17,6 +17,11 @@ The next release is **0.5.0**.
 - A settings button (the gear in the header) that opens the popup with all
   thirty languages and the choice of display renderer. The old language button
   is gone; the renderer choice is remembered and applied at the next start.
+- A glass backdrop choice in the settings popup: the wallpaper of the theme
+  (the default) or the real desktop behind a see-through Vulkan window. The
+  desktop veil carries a quarter of the accent of the theme, so the colors of
+  a theme still show; OpenGL always paints the wallpaper. The choice is kept
+  as `backdrop = wallpaper|desktop` and applies after a restart.
 - An optional OpenGL renderer for the window, selected with
   `vanish-buster-gui --gl`. It registers a custom Raven backend that uses GLX
   on X11 and EGL on Wayland, loads only the libraries of the session at run
@@ -26,12 +31,12 @@ The next release is **0.5.0**.
 
 ### Changed
 
-- The three wallpaper themes now paint their wallpaper inside the window in
-  both renderers. Vulkan used to leave the window see-through and put only a
-  faint veil over the desktop, which muted the colors of a theme; OpenGL
-  painted the wallpaper instead. The window is now opaque with either
-  renderer, the glass still frosts the wallpaper, and a theme reads the same
-  in both.
+- The three wallpaper themes now paint their wallpaper inside the window by
+  default in both renderers. Vulkan used to leave the window see-through and
+  put only a faint veil over the desktop, which muted the colors of a theme;
+  OpenGL painted the wallpaper instead. The window is now opaque with either
+  renderer unless the desktop backdrop is chosen, the glass still frosts the
+  wallpaper, and a theme reads the same in both.
 - The language popup lays the thirty languages out in six columns instead of
   four, five languages in each column.
 - The version is now 0.5.0 in the crate, the packages and the site.

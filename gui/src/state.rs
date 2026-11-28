@@ -360,6 +360,9 @@ pub struct Ui {
     /// The two renderers in the settings popup.
     pub backend_vulkan: Rid,
     pub backend_opengl: Rid,
+    /// The two glass backdrops in the settings popup.
+    pub backdrop_wallpaper: Rid,
+    pub backdrop_desktop: Rid,
     pub theme: Rid,
     pub settings: Rid,
     /// The five lines of the about section of the settings popup.

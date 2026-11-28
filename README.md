@@ -118,9 +118,16 @@ can be drawn with OpenGL instead:
 ```
 
 The gear button in the header opens the settings popup: it holds the thirty
-languages and the Vulkan/OpenGL choice. The renderer chosen there is remembered
-and applied the next time the window opens; `--gl` and `--vulkan` force one for
-a single run.
+languages, the Vulkan/OpenGL choice and the glass backdrop. The renderer and
+the backdrop are remembered and applied the next time the window opens;
+`--gl` and `--vulkan` force a renderer for a single run.
+
+The glass backdrop has two choices. **Theme wallpaper** (the default) paints
+the field of the theme inside the window, so the same theme reads the same
+with Vulkan and OpenGL. **Desktop blur** keeps the Vulkan window see-through
+and frosts the real desktop behind it; the veil carries a quarter of the
+accent of the theme so its colors still show. OpenGL always paints the
+wallpaper: it cannot read what is behind the window.
 
 The OpenGL renderer uses GLX on X11 and EGL on Wayland. On X11 it loads
 `libGL` and `libX11`; on Wayland it loads `libEGL`. EGL is not opened on X11,

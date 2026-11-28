@@ -62,10 +62,10 @@ use std::sync::Mutex;
 use raven::{
     cstr, text, RLook, Rid, Rlook_get, Rlook_set, Rtheme_get_color, Rtheme_get_wallpaper,
     Rtheme_load_from_memory, Rtheme_use, Rwindow_set_backdrop, Rwindow_set_background,
-    Rwindow_set_clear_color, R_BACKDROP_NONE, R_COLOR_POPUP, R_COLOR_WINDOW, R_INVALID_ID,
-    R_LOOK_NATIVE_DARK, R_LOOK_NATIVE_LIGHT, R_LOOK_RAVEN_DARK, R_LOOK_RAVEN_GLASS_DARK,
-    R_LOOK_RAVEN_GLASS_LIGHT, R_LOOK_RAVEN_HIGH_CONTRAST_DARK, R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT,
-    R_LOOK_RAVEN_LIGHT,
+    Rwindow_set_clear_color, R_BACKDROP_BLUR, R_BACKDROP_NONE, R_COLOR_ACCENT, R_COLOR_POPUP,
+    R_COLOR_WINDOW, R_INVALID_ID, R_LOOK_NATIVE_DARK, R_LOOK_NATIVE_LIGHT, R_LOOK_RAVEN_DARK,
+    R_LOOK_RAVEN_GLASS_DARK, R_LOOK_RAVEN_GLASS_LIGHT, R_LOOK_RAVEN_HIGH_CONTRAST_DARK,
+    R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT, R_LOOK_RAVEN_LIGHT,
 };
 
 /// The palette of one of the wallpaper themes.
@@ -621,7 +621,9 @@ pub fn apply() {
 /// is read from the theme as it stands laid — ours where we give one, the
 /// look's own where we keep our hands off — and under a glass look the
 /// wallpaper of the look is painted inside the window, so the cards frost a
-/// field of light that belongs to the theme in both renderers.
+/// field of light that belongs to the theme in both renderers. The user can
+/// choose the real desktop instead: with Vulkan the window then sees through
+/// and the veil carries a quarter of the accent of the theme.
 fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
     // The look goes first: a look that keeps its own palette gives the
     // question the color of its popups, and that color is read from the look
@@ -644,12 +646,33 @@ fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
     unsafe {
         let (mut r, mut g, mut b, mut alpha) = (0.0, 0.0, 0.0, 1.0);
         Rtheme_get_color(R_COLOR_WINDOW, &mut r, &mut g, &mut b, &mut alpha);
-        if look_is_glass(look) {
-            // The field of the theme is painted inside the window in both
-            // renderers. The glass cards frost it, and the bare parts (the
-            // bar, the status) take the color of the window over it. Nothing
-            // of the desktop washes out the colors: a theme looks the same
-            // with Vulkan and with OpenGL.
+        let glass = look_is_glass(look);
+        let desktop = glass
+            && crate::DESKTOP_BACKDROP.load(std::sync::atomic::Ordering::Relaxed)
+            && !crate::USE_GL.load(std::sync::atomic::Ordering::Relaxed);
+        if desktop {
+            // The real desktop stands behind the window, seen through every
+            // part that carries no surface of its own. A veil of the color
+            // of the window keeps the words readable; a quarter of the
+            // accent in it carries the colors of the theme instead of
+            // leaving a nearly black field over the desktop.
+            let (mut ar, mut ag, mut ab, mut aa) = (0.0, 0.0, 0.0, 1.0);
+            Rtheme_get_color(R_COLOR_ACCENT, &mut ar, &mut ag, &mut ab, &mut aa);
+            const ACCENT_MIX: f32 = 0.25;
+            Rwindow_set_backdrop(window, R_BACKDROP_BLUR);
+            Rwindow_set_background(window, R_INVALID_ID);
+            Rwindow_set_clear_color(
+                window,
+                r + (ar - r) * ACCENT_MIX,
+                g + (ag - g) * ACCENT_MIX,
+                b + (ab - b) * ACCENT_MIX,
+                0.62,
+            );
+        } else if glass {
+            // The field of the theme is painted inside the window. The glass
+            // cards frost it, and the bare parts (the bar, the status) take
+            // the color of the window over it. Nothing of the desktop washes
+            // out the colors: a theme reads the same with Vulkan and OpenGL.
             Rwindow_set_backdrop(window, R_BACKDROP_NONE);
             Rwindow_set_background(window, Rtheme_get_wallpaper());
             Rwindow_set_clear_color(window, r, g, b, 1.0);

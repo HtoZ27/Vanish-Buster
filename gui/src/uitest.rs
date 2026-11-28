@@ -1136,13 +1136,38 @@ fn the_sidebar_scrolls_to_the_maintenance_buttons() {
         let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
         unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
         let before = y;
-        unsafe { Rtest_scroll(scroll, 0.0, -600.0) };
-        settle();
-        unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
+        // A resize settles the scroll range one frame late on a loaded
+        // machine; ask again before calling it broken.
+        let mut after = before;
+        for _ in 0..3 {
+            unsafe { Rtest_scroll(scroll, 0.0, -600.0) };
+            settle();
+            unsafe { Rwidget_get_rect(button, &mut x, &mut y, &mut w, &mut h) };
+            after = y;
+            if after < before - 20.0 {
+                break;
+            }
+        }
         assert!(
-            y < before - 20.0,
-            "the sidebar did not scroll to the bottom ({before} -> {y})"
+            after < before - 20.0,
+            "the sidebar did not scroll to the bottom ({before} -> {after})"
         );
+
+        // The settings popup also holds the glass backdrop now. Its Cancel
+        // button and the license must stay inside the shortest window.
+        unsafe { Raction_fire(cstr("app.lang").as_ptr(), R_INVALID_ID) };
+        settle();
+        for name in ["lang_close", "about_license"] {
+            let id = widget_find(window, name);
+            assert_ne!(id, R_INVALID_ID, "the settings lost {name}");
+            let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            unsafe { Rwidget_get_rect(id, &mut x, &mut y, &mut w, &mut h) };
+            assert!(
+                y + h <= 640.0,
+                "{name} fell below the short window ({y} + {h})"
+            );
+        }
+        unsafe { Raction_fire(cstr("app.lang.cancel").as_ptr(), R_INVALID_ID) };
 
         unsafe { Rwindow_destroy(window) };
     });

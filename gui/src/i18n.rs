@@ -134,8 +134,8 @@ pub const STRINGS: &[Entry] = &[
     },
     Entry {
         key: "settings.restart",
-        en: "The renderer is chosen when the window starts; the change takes effect after a restart.",
-        ar: "يُختار محرك العرض عند بدء النافذة؛ ويسري التغيير بعد إعادة التشغيل.",
+        en: "The renderer and the glass backdrop are chosen when the window starts; the change takes effect after a restart.",
+        ar: "يُختار محرك العرض وخلفية الزجاج عند بدء النافذة؛ ويسري التغيير بعد إعادة التشغيل.",
     },
     Entry {
         key: "about.title",
@@ -1174,6 +1174,21 @@ pub const STRINGS: &[Entry] = &[
         key: "confirm.kept_broken",
         en: "These programs stay installed but may stop working, because a program they need was removed:",
         ar: "هذه البرامج تبقى مثبتة لكن قد تتوقف عن العمل، لأن برنامجاً تحتاجه قد أُزيل:",
+    },
+    Entry {
+        key: "settings.backdrop",
+        en: "Glass backdrop",
+        ar: "خلفية الزجاج",
+    },
+    Entry {
+        key: "settings.backdrop.wallpaper",
+        en: "Theme wallpaper",
+        ar: "ورق جدران الثيم",
+    },
+    Entry {
+        key: "settings.backdrop.desktop",
+        en: "Desktop blur (Vulkan)",
+        ar: "ضباب سطح المكتب (فولكان)",
     },
 ];
 

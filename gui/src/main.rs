@@ -43,6 +43,11 @@ static LOADED: AtomicBool = AtomicBool::new(false);
 /// for the next start.
 pub(crate) static USE_GL: AtomicBool = AtomicBool::new(false);
 
+/// What the glass frosts: the wallpaper of the theme, or the desktop behind
+/// the window. The desktop is only available with Vulkan; OpenGL paints the
+/// wallpaper either way.
+pub(crate) static DESKTOP_BACKDROP: AtomicBool = AtomicBool::new(false);
+
 /// The socket that says this is the only window of this user.
 static INSTANCE: OnceLock<instance::Guard> = OnceLock::new();
 
@@ -259,6 +264,10 @@ fn main() -> ExitCode {
         saved.backend.as_deref() == Some("gl")
     };
     USE_GL.store(use_gl, Ordering::Relaxed);
+    DESKTOP_BACKDROP.store(
+        saved.backdrop.as_deref() == Some("desktop"),
+        Ordering::Relaxed,
+    );
     // The Vulkan loader opens every driver it finds, including the software
     // renderer and the drivers of GPUs this machine does not have; two of
     // them link LLVM, which is tens of megabytes of unused shared libraries.
@@ -577,9 +586,10 @@ unsafe extern "C" fn on_window_close(window: Rid, _user_data: *mut c_void) -> i3
 /// bound here. The tests call this too, with the empty backend of the
 /// library: the window is the same, without a screen.
 fn build_app_window() -> Rid {
-    // Both renderers paint the field of the theme inside the window, so the
-    // colors of a theme read the same and no desktop washes them out.
-    let xml = layout::window_xml();
+    // A window that frosts the desktop must be see-through; one that paints
+    // the wallpaper of the theme is opaque. OpenGL cannot read the desktop.
+    let transparent = !USE_GL.load(Ordering::Relaxed) && DESKTOP_BACKDROP.load(Ordering::Relaxed);
+    let xml = layout::window_xml(transparent);
     let window = window_from_xml(&xml);
     if window == R_INVALID_ID {
         return R_INVALID_ID;
@@ -602,6 +612,8 @@ fn build_app_window() -> Rid {
         lang_columns: widget_find(window, "lang_columns"),
         backend_vulkan: widget_find(window, "backend_vulkan"),
         backend_opengl: widget_find(window, "backend_opengl"),
+        backdrop_wallpaper: widget_find(window, "backdrop_wallpaper"),
+        backdrop_desktop: widget_find(window, "backdrop_desktop"),
         theme: widget_find(window, "theme"),
         settings: widget_find(window, "settings"),
         about_developer: widget_find(window, "about_developer"),
@@ -905,6 +917,8 @@ fn bind_actions() {
     action_bind("app.lang.cancel", |_, _| hide_languages());
     action_bind("app.backend.vulkan", |_, _| choose_backend(false));
     action_bind("app.backend.opengl", |_, _| choose_backend(true));
+    action_bind("app.backdrop.wallpaper", |_, _| choose_backdrop(false));
+    action_bind("app.backdrop.desktop", |_, _| choose_backdrop(true));
     action_bind("app.theme", |_, _| open_theme_menu());
     action_bind("app.quit", |_, _| unsafe { Rquit(0) });
     action_bind("app.select.all", |_, _| toggle_select_all());
@@ -3865,7 +3879,7 @@ fn build_language_grid() -> Vec<Rid> {
     for _ in 0..6 {
         let column = unsafe { Rwidget_create(R_WIDGET_VBOX) };
         unsafe {
-            Rwidget_set_attribute(column, cstr("Spacing").as_ptr(), cstr("2").as_ptr());
+            Rwidget_set_attribute(column, cstr("Spacing").as_ptr(), cstr("0").as_ptr());
             Rwidget_add_child(ui.lang_columns, column);
         }
         columns.push(column);
@@ -3924,12 +3938,35 @@ fn refresh_language_grid() {
         ));
         unsafe { Rbutton_set_text(button, text.as_ptr()) };
     }
+    let desktop = DESKTOP_BACKDROP.load(Ordering::Relaxed);
+    for (button, mark) in [
+        (ui.backdrop_wallpaper, if desktop { " " } else { "✓" }),
+        (ui.backdrop_desktop, if desktop { "✓" } else { " " }),
+    ] {
+        let text = cstr(&format!(
+            "{}  {}",
+            mark,
+            i18n::get(if button == ui.backdrop_wallpaper {
+                "settings.backdrop.wallpaper"
+            } else {
+                "settings.backdrop.desktop"
+            })
+        ));
+        unsafe { Rbutton_set_text(button, text.as_ptr()) };
+    }
 }
 
 /// Remember the renderer for the next start and mark it in the popup.
 fn choose_backend(gl: bool) {
     USE_GL.store(gl, Ordering::Relaxed);
     settings::set_backend(if gl { "gl" } else { "vulkan" });
+    refresh_language_grid();
+}
+
+/// Remember what the glass frosts for the next start and mark it in the popup.
+fn choose_backdrop(desktop: bool) {
+    DESKTOP_BACKDROP.store(desktop, Ordering::Relaxed);
+    settings::set_backdrop(if desktop { "desktop" } else { "wallpaper" });
     refresh_language_grid();
 }
 

@@ -1,6 +1,7 @@
 //! The settings the window keeps between runs.
 //!
-//! Two things are remembered: the language and the look. The file is a
+//! Three things are remembered: the language, the look and how the window
+//! is drawn. The file is a
 //! short list of `key = value` lines, under the configuration directory of
 //! the desktop conventions. It is written by the program and read by the
 //! program; a line that is not understood is ignored, so a file from a
@@ -19,6 +20,10 @@ pub struct Settings {
     /// The display renderer: `vulkan` or `gl`. It is read when the window
     /// starts, because a renderer cannot be changed while Raven is running.
     pub backend: Option<String>,
+    /// What the glass of a wallpaper theme frosts: `wallpaper` (the field of
+    /// the theme, painted inside the window) or `desktop` (the real backdrop,
+    /// where the window system can blur it). Only Vulkan can use `desktop`.
+    pub backdrop: Option<String>,
 }
 
 /// The file of the settings, if the home of the user can be found.
@@ -61,6 +66,7 @@ pub fn load() -> Settings {
             "language" => settings.language = Some(value.to_string()),
             "theme" => settings.look = Some(value.to_string()),
             "backend" => settings.backend = Some(value.to_string()),
+            "backdrop" => settings.backdrop = Some(value.to_string()),
             _ => {}
         }
     }
@@ -84,6 +90,9 @@ pub fn save(settings: &Settings) -> std::io::Result<()> {
     }
     if let Some(backend) = &settings.backend {
         text.push_str(&format!("backend = {}\n", clean(backend)));
+    }
+    if let Some(backdrop) = &settings.backdrop {
+        text.push_str(&format!("backdrop = {}\n", clean(backdrop)));
     }
     // Write a neighbour and rename it: a window that closes while writing
     // never leaves half a setting behind.
@@ -110,6 +119,22 @@ pub fn set_look(key: &str) {
 pub fn set_backend(backend: &str) {
     let mut settings = load();
     settings.backend = Some(if backend == "gl" { "gl" } else { "vulkan" }.to_string());
+    let _ = save(&settings);
+}
+
+/// The two values the backdrop can take.
+fn backdrop_value(backdrop: &str) -> &'static str {
+    if backdrop == "desktop" {
+        "desktop"
+    } else {
+        "wallpaper"
+    }
+}
+
+/// Remember what the glass frosts, keeping the other settings.
+pub fn set_backdrop(backdrop: &str) {
+    let mut settings = load();
+    settings.backdrop = Some(backdrop_value(backdrop).to_string());
     let _ = save(&settings);
 }
 
@@ -143,7 +168,15 @@ mod tests {
                 language: None,
                 look: None,
                 backend: None,
+                backdrop: None,
             }
         );
+    }
+
+    #[test]
+    fn an_unknown_backdrop_falls_back_to_the_wallpaper() {
+        assert_eq!(backdrop_value("desktop"), "desktop");
+        assert_eq!(backdrop_value("wallpaper"), "wallpaper");
+        assert_eq!(backdrop_value("anything else"), "wallpaper");
     }
 }
