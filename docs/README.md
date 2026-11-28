@@ -14,6 +14,7 @@ introduction; this page is the map.
 | [Safety model](safety.md) | What is protected, how drivers and kernels are classified, and why user files go to the Trash. |
 | [Dependencies](dependencies.md) | What is needed at build time and at run time, and what is deliberately absent. |
 | [Testing](testing.md) | The Rust tests, the headless self-test, the distribution containers and the real-desktop checklist. |
+| [Roadmap](roadmap.md) | What 0.5.0 already ships, the gaps that remain to 1.0, and the release milestones. |
 
 ## Operate
 
