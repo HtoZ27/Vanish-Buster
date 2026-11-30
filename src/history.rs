@@ -100,6 +100,20 @@ pub fn log(
     let Some(path) = path() else {
         return Ok(());
     };
+    log_at(&path, action, backend, packages, result, detail)
+}
+
+/// Write one operation to a known file. A caller that moves a path to the
+/// trash uses this to audit every single path, and the test uses it without
+/// touching the log of the person running the tests.
+pub fn log_at(
+    path: &Path,
+    action: &str,
+    backend: &str,
+    packages: &[String],
+    result: &str,
+    detail: &str,
+) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -329,6 +343,27 @@ mod tests {
         let before = std::fs::read_to_string(&path).unwrap();
         rotate(&path).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_entry_goes_to_the_file_it_is_given() {
+        let dir = std::env::temp_dir().join(format!("vanish-log-at-{}", std::process::id()));
+        let path = dir.join("vanish-buster/history.log");
+        log_at(
+            &path,
+            "clean",
+            "trash",
+            &["/home/u/.config/app".to_string()],
+            "ok",
+            "",
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(path).unwrap();
+        assert!(
+            text.contains("clean\ttrash\t/home/u/.config/app\tok\t"),
+            "{text}"
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

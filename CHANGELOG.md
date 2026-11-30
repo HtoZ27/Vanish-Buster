@@ -13,6 +13,8 @@ The next release is **0.8.0**.
 - The orphan scan also reads `~/.local/state` (`XDG_STATE_HOME`), so the state
   folders an application leaves behind are offered with its configuration,
   data and cache.
+- Every path moved to the Trash gets its own history line, so a cleanup can
+  be audited one folder at a time.
 
 ### Fixed
 
