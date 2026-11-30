@@ -52,8 +52,11 @@ dependency consequence in the terms of the manager that will run.
 ### Changed
 
 - The confirmation text and the dependency rules moved into
-  `gui/src/confirm.rs` and `src/dependencies.rs`; the window shrank by 88
-  lines and stays inside the 400-line ceiling rule.
+  `gui/src/confirm.rs` and `src/dependencies.rs`, both inside the 400-line
+  ceiling; the window module shrank by 88 lines and remains grandfathered.
+- The 400-line ceiling is checked by `cargo test --test rules` instead of in
+  review alone: a new source file must stay under 400 lines, and a file that
+  was already longer may only shrink towards its recorded ceiling.
 
 ## [0.6.0] — 2026-11-28
 

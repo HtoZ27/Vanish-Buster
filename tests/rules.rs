@@ -3,6 +3,8 @@
 //! They run alone, without a window and without the system: the folders they
 //! need are made in a temporary directory of the test.
 
+use std::path::{Path, PathBuf};
+
 use vanish_buster_core::backends::{self, validate_removal};
 use vanish_buster_core::pkg::{Package, Protection, RemoveOpts};
 use vanish_buster_core::safety::{
@@ -132,5 +134,86 @@ fn kernels_and_the_boot_chain_are_refused_by_every_manager() {
             protection_reason_versioned("dnf", name, "").is_some(),
             "{name} is part of the boot chain"
         );
+    }
+}
+
+/// Files that were already longer than the ceiling when it was set. They may
+/// shrink, never grow past the size recorded here. The limit is rule 11 of
+/// `CONTRIBUTING.md`; extraction into a small module is the way to obey it.
+const GRANDFATHERED: &[(&str, usize)] = &[
+    ("gui/src/i18n_data.rs", 427),
+    ("gui/src/i18n.rs", 1519),
+    ("gui/src/icons.rs", 410),
+    ("gui/src/layout.rs", 559),
+    ("gui/src/main.rs", 4316),
+    ("gui/src/state.rs", 1202),
+    ("gui/src/theme.rs", 863),
+    ("gui/src/uitest.rs", 1905),
+    ("src/backends/apk.rs", 600),
+    ("src/backends/appimage.rs", 610),
+    ("src/backends/apt.rs", 795),
+    ("src/backends/flatpak.rs", 580),
+    ("src/backends/manual.rs", 599),
+    ("src/backends/mod.rs", 752),
+    ("src/backends/pacman.rs", 559),
+    ("src/backends/rpm.rs", 533),
+    ("src/backends/rpmdb.rs", 454),
+    ("src/backends/zypper.rs", 618),
+    ("src/cli.rs", 1440),
+    ("src/kernels.rs", 1251),
+    ("src/leftovers.rs", 470),
+    ("src/orphans.rs", 1798),
+    ("src/proc.rs", 657),
+    ("src/safety.rs", 1286),
+];
+
+/// Collect the sources of the program; a vendored library or a build output
+/// is not ours to measure.
+fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("the source directory is readable") {
+        let entry = entry.expect("a directory entry is readable");
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if path.is_dir() {
+            if !matches!(
+                name.as_ref(),
+                "vendor" | "target" | ".git" | "review" | "site"
+            ) {
+                sources(&path, found);
+            }
+        } else if name.ends_with(".rs") {
+            found.push(path);
+        }
+    }
+}
+
+/// No new source file reaches 400 lines, and a grandfathered one only gets
+/// shorter. A change that needs more space extracts its part into a module.
+#[test]
+fn every_source_file_respects_the_line_ceiling() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut found = Vec::new();
+    sources(root, &mut found);
+    assert!(!found.is_empty(), "the walk found no source file");
+    for path in found {
+        let text = std::fs::read_to_string(&path).expect("a source file is readable");
+        let lines = text.lines().count();
+        let relative = path
+            .strip_prefix(root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        if let Some((_, ceiling)) = GRANDFATHERED.iter().find(|(name, _)| *name == relative) {
+            assert!(
+                lines <= *ceiling,
+                "{relative} grew from {ceiling} to {lines} lines"
+            );
+        } else {
+            assert!(
+                lines < 400,
+                "{relative} is {lines} lines; extract the changed part into a small module"
+            );
+        }
     }
 }
