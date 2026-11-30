@@ -2,6 +2,8 @@
 
 use std::io::{IsTerminal, Write};
 
+mod cli_history;
+
 use crate::backends::{self, Backend};
 use crate::errors;
 use crate::json;
@@ -37,6 +39,7 @@ enum Command {
     Clean,
     History,
     HistoryClear,
+    HistoryRestore,
     Backends,
 }
 
@@ -73,8 +76,9 @@ pub fn run(argv: &[String]) -> Result<i32, String> {
         Command::Info(name) => cmd_info(&args.opts, &name),
         Command::Remove { names, purge } => cmd_remove(&args, names, purge),
         Command::Clean => cmd_clean(&args),
-        Command::History => cmd_history(&args),
-        Command::HistoryClear => cmd_history_clear(&args.opts),
+        Command::History => cli_history::history(&args.opts),
+        Command::HistoryClear => cli_history::clear(&args.opts),
+        Command::HistoryRestore => cli_history::restore(&args.opts),
         Command::Interactive => cmd_interactive(&args),
     }
 }
@@ -184,6 +188,8 @@ fn parse(argv: &[String]) -> Result<Args, String> {
         Some("history") | Some("log") => {
             if positional.iter().any(|word| word == "clear") {
                 Command::HistoryClear
+            } else if positional.iter().any(|word| word == "restore") {
+                Command::HistoryRestore
             } else {
                 Command::History
             }
@@ -1119,70 +1125,6 @@ fn cmd_clean(args: &Args) -> Result<i32, String> {
     Ok(if failed { 1 } else { 0 })
 }
 
-fn cmd_history(args: &Args) -> Result<i32, String> {
-    let entries = crate::history::entries(200)
-        .map_err(|error| format!("the history could not be read: {error}"))?;
-    if entries.is_empty() {
-        if args.opts.json {
-            println!("[]");
-            return Ok(0);
-        }
-        let msg = ui::tr("The history is empty.", "السجل فارغ.");
-        ui::info(msg);
-        return Ok(0);
-    }
-
-    if args.opts.json {
-        let items: Vec<String> = entries
-            .iter()
-            .map(|entry| {
-                format!(
-                    "{{\"time\":{},\"action\":{},\"backend\":{},\"packages\":{},\"result\":{},\"detail\":{}}}",
-                    json::string(&entry.time),
-                    json::string(&entry.action),
-                    json::string(&entry.backend),
-                    json::string_array(&entry.packages),
-                    json::string(&entry.result),
-                    json::string(&entry.detail),
-                )
-            })
-            .collect();
-        println!("[{}]", items.join(","));
-        return Ok(0);
-    }
-
-    for entry in &entries {
-        let mark = if entry.result == "ok" {
-            ui::green("\u{2714}")
-        } else {
-            ui::red("\u{2716}")
-        };
-        println!(
-            "{mark} {}  {}  [{}]  {}",
-            entry.time,
-            entry.action,
-            entry.backend,
-            entry.packages.join(", ")
-        );
-        if !entry.detail.is_empty() {
-            println!("   {}", entry.detail);
-        }
-    }
-    Ok(0)
-}
-
-fn cmd_history_clear(opts: &GlobalOpts) -> Result<i32, String> {
-    crate::history::clear()
-        .map_err(|error| format!("the history could not be cleared: {error}"))?;
-    if opts.json {
-        println!("{{\"cleared\":true}}");
-        return Ok(0);
-    }
-    let msg = ui::tr("The history was cleared.", "تم مسح السجل.");
-    ui::ok(msg);
-    Ok(0)
-}
-
 fn cmd_interactive(args: &Args) -> Result<i32, String> {
     let backends = select_backends(&args.opts)?;
     let (packages, warnings) = gather(&backends);
@@ -1400,6 +1342,7 @@ fn print_help() {
     println!("  vanish-buster clean                 remove orphaned / unused packages");
     println!("  vanish-buster history               show what this program removed");
     println!("  vanish-buster history clear         empty the log");
+    println!("  vanish-buster history restore       bring back the last cleanup");
     println!("  vanish-buster backends              show detected package ecosystems");
     println!();
 
