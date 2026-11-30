@@ -8,6 +8,12 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 The next release is **0.8.0**.
 
+### Added
+
+- The orphan scan also reads `~/.local/state` (`XDG_STATE_HOME`), so the state
+  folders an application leaves behind are offered with its configuration,
+  data and cache.
+
 ### Fixed
 
 - A double click on a row no longer freezes the window. The first activation
