@@ -35,12 +35,27 @@ pub fn move_to_trash(path: &Path) -> Result<(), String> {
             .output()
             .map_err(|e| format!("gio: {e}"))?;
         if out.status.success() {
+            audit(path);
             return Ok(());
         }
     }
 
     let root = trash_root().ok_or_else(|| "the home of the user is not known".to_string())?;
-    trash_into(&root, path, unix_seconds(SystemTime::now()))
+    trash_into(&root, path, unix_seconds(SystemTime::now()))?;
+    audit(path);
+    Ok(())
+}
+
+/// Record one path that has just been moved, for the audit of a cleanup.
+///
+/// The log is a courtesy: a path is never left in the trash just because its
+/// line could not be written.
+fn audit(path: &Path) {
+    let Some(log) = crate::history::path() else {
+        return;
+    };
+    let name = path.to_string_lossy().to_string();
+    let _ = crate::history::log_at(&log, "clean", "trash", &[name], "ok", "");
 }
 
 /// The trash of the home of the user.
