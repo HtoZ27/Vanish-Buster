@@ -12,7 +12,30 @@ use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+mod restore;
+
+pub use restore::restore_last;
+
+/// The batch of one cleanup, shared by every path it moves.
+static BATCH: OnceLock<Mutex<Option<u64>>> = OnceLock::new();
+
+fn batch() -> &'static Mutex<Option<u64>> {
+    BATCH.get_or_init(|| Mutex::new(None))
+}
+
+/// Mark the start of a cleanup. Every path moved until [`end_cleanup`] gets
+/// the same batch, so the trash can undo that cleanup and nothing else.
+pub fn begin_cleanup() {
+    *batch().lock().unwrap() = Some(unix_seconds(SystemTime::now()));
+}
+
+/// Close the batch; a later cleanup gets a new mark.
+pub fn end_cleanup() {
+    *batch().lock().unwrap() = None;
+}
 
 /// Move one path to the trash.
 ///
@@ -41,7 +64,8 @@ pub fn move_to_trash(path: &Path) -> Result<(), String> {
     }
 
     let root = trash_root().ok_or_else(|| "the home of the user is not known".to_string())?;
-    trash_into(&root, path, unix_seconds(SystemTime::now()))?;
+    let mark = *batch().lock().unwrap();
+    trash_into(&root, path, unix_seconds(SystemTime::now()), mark)?;
     audit(path);
     Ok(())
 }
@@ -79,7 +103,7 @@ fn trash_root() -> Option<PathBuf> {
 /// Split from [`move_to_trash`] so that the rules of the specification — a
 /// unique name, a `.trashinfo` entry with the original path and the date —
 /// are tested without touching the trash of the person running the tests.
-fn trash_into(root: &Path, path: &Path, now: u64) -> Result<(), String> {
+fn trash_into(root: &Path, path: &Path, now: u64, batch: Option<u64>) -> Result<(), String> {
     let files = root.join("files");
     let info = root.join("info");
     fs::create_dir_all(&files).map_err(|e| format!("{}: {e}", files.display()))?;
@@ -96,11 +120,16 @@ fn trash_into(root: &Path, path: &Path, now: u64) -> Result<(), String> {
 
     // The original path is written as the bytes it is: a name that is not
     // valid UTF-8 must still match the file the user wants back.
-    let entry = format!(
+    let mut entry = format!(
         "[Trash Info]\nPath={}\nDeletionDate={}\n",
         percent_encode_bytes(path.as_os_str().as_bytes()),
         date_time(now)
     );
+    if let Some(batch) = batch {
+        // Only a cleanup of this program carries a batch; a file the user
+        // trashed from the desktop is never part of an undo here.
+        entry.push_str(&format!("X-VanishBuster-Batch={batch}\n"));
+    }
     let mut entry_name = name.clone();
     entry_name.push(".trashinfo");
     let entry_path = info.join(&entry_name);
@@ -284,7 +313,7 @@ mod tests {
         let file = temp.0.join("note.txt");
         fs::write(&file, b"hello").unwrap();
 
-        trash_into(&root, &file, 0).unwrap();
+        trash_into(&root, &file, 0, None).unwrap();
 
         assert!(!file.exists());
         assert_eq!(fs::read(root.join("files/note.txt")).unwrap(), b"hello");
@@ -305,8 +334,8 @@ mod tests {
         fs::write(&first, b"first").unwrap();
         fs::write(&second, b"second").unwrap();
 
-        trash_into(&root, &first, 1).unwrap();
-        trash_into(&root, &second, 2).unwrap();
+        trash_into(&root, &first, 1, None).unwrap();
+        trash_into(&root, &second, 2, None).unwrap();
 
         assert_eq!(fs::read(root.join("files/report.log")).unwrap(), b"first");
         assert_eq!(
@@ -325,7 +354,7 @@ mod tests {
         let file = temp.0.join(&name);
         fs::write(&file, b"data").unwrap();
 
-        trash_into(&root, &file, 0).unwrap();
+        trash_into(&root, &file, 0, None).unwrap();
 
         assert!(root.join("files").join(&name).exists());
         let mut entry_name = name.clone();
@@ -343,7 +372,7 @@ mod tests {
         fs::create_dir_all(folder.join("deep")).unwrap();
         fs::write(folder.join("deep/value"), b"42").unwrap();
 
-        trash_into(&root, &folder, 3).unwrap();
+        trash_into(&root, &folder, 3, None).unwrap();
 
         assert!(!folder.exists());
         assert_eq!(

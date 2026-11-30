@@ -6,6 +6,7 @@
 //! worker threads; the results come back to the thread that draws the
 //! window.
 
+mod cleanup;
 mod confirm;
 mod fit;
 mod i18n;
@@ -2690,14 +2691,6 @@ unsafe extern "C" fn on_orphan_toggled(_checkbox: Rid, checked: i32, user_data: 
     refresh_orphan_summary();
 }
 
-/// The exact commands that move the chosen folders to the trash.
-fn orphan_commands(paths: &[std::path::PathBuf]) -> Vec<String> {
-    paths
-        .iter()
-        .map(|path| Cmd::to_trash(&path.to_string_lossy()).display_full())
-        .collect()
-}
-
 /// Write the sentence of exactly what the chosen lines will clean.
 fn refresh_orphan_summary() {
     let dialog = {
@@ -2727,7 +2720,7 @@ fn refresh_orphan_summary() {
             .replace("{count}", &count.to_string())
             .replace("{size}", &size)
     };
-    let commands = orphan_commands(&paths);
+    let commands = cleanup::commands(&paths);
     let ui = state::ui();
     state::set_text(ui.orphan_summary, &text);
     // The button says what the next press does: with every line already
@@ -2906,7 +2899,7 @@ fn confirm_orphans() {
     }
     let paths: Vec<std::path::PathBuf> =
         selected.iter().map(|orphan| orphan.path.clone()).collect();
-    let commands = orphan_commands(&paths);
+    let commands = cleanup::prepare(&paths);
     let mut lines: Vec<String> = selected
         .iter()
         .map(|orphan| match orphan.reason {

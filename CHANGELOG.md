@@ -15,6 +15,9 @@ The next release is **0.8.0**.
   data and cache.
 - Every path moved to the Trash gets its own history line, so a cleanup can
   be audited one folder at a time.
+- `history restore` brings back the folders of the last cleanup from the
+  Trash. A cleanup marks its paths as one batch; files the user trashed from
+  the desktop are never touched.
 
 ### Fixed
 
