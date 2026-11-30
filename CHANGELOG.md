@@ -30,6 +30,8 @@ The next release is **0.8.0**.
 - `history.log` is rotated after a thousand entries, so it cannot grow for
   ever. `history` still shows the last operations and `history clear` still
   empties the log.
+- A timed check names 220 dependents from one dependency read, so the reason
+  of each one cannot grow back into a command of its own.
 
 ## [0.7.0] — 2026-11-28
 

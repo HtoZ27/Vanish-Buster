@@ -177,6 +177,8 @@ fn classify(
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use super::*;
 
     #[test]
@@ -245,5 +247,43 @@ mod tests {
         let (aliases, kept) = classify(&dependents, &scoped, &[]);
         assert!(aliases.is_empty());
         assert_eq!(kept, vec!["file-roller".to_string()]);
+    }
+
+    /// One package with 220 dependents used to hold the window for 86
+    /// seconds. The reason of each one now comes from a single read and is
+    /// named in one pass; this check keeps that cost bounded.
+    #[test]
+    fn two_hundred_dependents_are_named_in_one_pass() {
+        let mut query = String::new();
+        for i in 0..320 {
+            let need = if i < 220 {
+                "adwaita-icon-theme"
+            } else {
+                "libc6"
+            };
+            query.push_str(&format!("ii \tprogram-{i}\t{need}\t\n"));
+        }
+        let removed = vec!["adwaita-icon-theme".to_string()];
+        let dependents: Vec<String> = (0..220).map(|i| format!("program-{i}")).collect();
+
+        let started = Instant::now();
+        let edges = parse_edges(&query);
+        let kept: Vec<String> = dependents
+            .iter()
+            .map(|name| format!("{name} — needs {}", reason(name, &removed, &edges)))
+            .collect();
+        let elapsed = started.elapsed();
+
+        assert_eq!(edges.len(), 320);
+        assert_eq!(kept.len(), 220);
+        assert!(
+            kept.iter()
+                .all(|line| line.ends_with("needs adwaita-icon-theme")),
+            "a dependent was given the wrong reason"
+        );
+        assert!(
+            elapsed < Duration::from_secs(1),
+            "naming 220 dependents took {elapsed:?}"
+        );
     }
 }
