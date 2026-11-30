@@ -14,6 +14,7 @@ mod i18n_data;
 mod icons;
 mod instance;
 mod layout;
+mod orphans_view;
 mod progress;
 mod removal;
 mod settings;
@@ -2042,7 +2043,7 @@ fn refresh_view_controls(selected: usize, selected_view: bool) {
 
 /// Write the two buttons of the Maintenance section, with the number of old
 /// kernels and the number of orphaned packages the last scan found.
-fn refresh_maintenance_buttons() {
+pub(crate) fn refresh_maintenance_buttons() {
     let (kernels, orphans) = {
         let guard = state::state().lock().unwrap();
         let kernels = vanish_buster_core::kernels::old_kernel_groups(&guard.packages).len();
@@ -2069,7 +2070,7 @@ fn refresh_maintenance_buttons() {
 }
 
 /// Empty a box of a dialog: its lines are destroyed, not only taken away.
-fn clear_children(parent: Rid) {
+pub(crate) fn clear_children(parent: Rid) {
     unsafe {
         for index in (0..Rwidget_get_child_count(parent)).rev() {
             let child = Rwidget_get_child(parent, index);
@@ -2569,9 +2570,10 @@ fn open_orphans() {
 
 /// The line of one folder in the cleanup dialog.
 ///
-/// A folder is shown as soon as it is found. Until its size has been
-/// measured the line says so, instead of claiming a size of zero.
-fn orphan_row_text(orphan: &state::Orphan) -> String {
+/// The application is the heading of its group, so the line names only the
+/// size and the folder. A folder is shown as soon as it is found; until its
+/// size has been measured the line says so instead of claiming zero.
+pub(crate) fn orphan_row_text(orphan: &state::Orphan) -> String {
     let size = if orphan.size_known {
         vanish_buster_core::ui::human_size(orphan.size_kb)
     } else {
@@ -2579,18 +2581,12 @@ fn orphan_row_text(orphan: &state::Orphan) -> String {
     };
     match orphan.reason {
         Some(reason) => format!(
-            "?  {}  \u{00B7}  {}  \u{00B7}  {}  \u{00B7}  {}",
+            "?  {}  \u{00B7}  {}  \u{00B7}  {}",
             i18n::get(reason.key()),
-            orphan.app,
             size,
             orphan.path.display()
         ),
-        None => format!(
-            "{}  \u{00B7}  {}  \u{00B7}  {}",
-            orphan.app,
-            size,
-            orphan.path.display()
-        ),
+        None => format!("{}  \u{00B7}  {}", size, orphan.path.display()),
     }
 }
 
@@ -2617,7 +2613,6 @@ fn refresh_orphan_row(index: usize) {
 
 /// Draw the cleanup dialog from the state it holds.
 fn fill_orphans() {
-    let ui = state::ui();
     let list = {
         let guard = state::state().lock().unwrap();
         let Some(dialog) = guard.orphans.as_ref() else {
@@ -2625,57 +2620,15 @@ fn fill_orphans() {
         };
         dialog.list.clone()
     };
-
-    clear_children(ui.orphan_list);
-    for (index, orphan) in list.iter().enumerate() {
-        // The exact folder is named, not just the application: the user must
-        // be able to see what will be moved before anything is ticked. A
-        // folder marked `?` carries the reason for the mark on its own row:
-        // "Flatpak sandbox", "Snap data" or "cache only" is a fact the user
-        // can act on, while a bare `?` is not.
-        let text = orphan_row_text(orphan);
-        let label = cstr(&text);
-        let checkbox = unsafe { Rcheckbox_create(label.as_ptr()) };
-        if checkbox == R_INVALID_ID {
-            continue;
-        }
-        unsafe {
-            Rwidget_add_class(checkbox, cstr("row").as_ptr());
-            Rcheckbox_set_checked(checkbox, if orphan.kept { 0 } else { 1 });
-            Rcheckbox_set_changed_callback(
-                checkbox,
-                Some(on_orphan_toggled),
-                (index + 1) as *mut c_void,
-            );
-            Rwidget_add_child(ui.orphan_list, checkbox);
-        }
-    }
-    unsafe {
-        Rwidget_set_visibility(
-            ui.orphan_no,
-            if list.is_empty() {
-                R_VISIBLE
-            } else {
-                R_COLLAPSED
-            },
-        );
-    }
-    let mut note = if list.is_empty() {
-        String::new()
-    } else {
-        i18n::get("orphans.note").replacen("{}", &list.len().to_string(), 1)
-    };
-    if list.iter().any(|orphan| orphan.possible) {
-        note.push('\n');
-        note.push_str(i18n::get("orphans.possible"));
-    }
-    state::set_text(ui.orphan_note, &note);
-    refresh_orphan_summary();
-    refresh_maintenance_buttons();
+    orphans_view::fill(&list);
 }
 
 /// The user ticked or unticked one orphaned package.
-unsafe extern "C" fn on_orphan_toggled(_checkbox: Rid, checked: i32, user_data: *mut c_void) {
+pub(crate) unsafe extern "C" fn on_orphan_toggled(
+    _checkbox: Rid,
+    checked: i32,
+    user_data: *mut c_void,
+) {
     let index = user_data as usize;
     if index == 0 {
         return;
@@ -2692,7 +2645,7 @@ unsafe extern "C" fn on_orphan_toggled(_checkbox: Rid, checked: i32, user_data: 
 }
 
 /// Write the sentence of exactly what the chosen lines will clean.
-fn refresh_orphan_summary() {
+pub(crate) fn refresh_orphan_summary() {
     let dialog = {
         let guard = state::state().lock().unwrap();
         guard.orphans.clone()

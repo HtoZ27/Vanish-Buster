@@ -13,6 +13,7 @@ use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+mod orphans;
 mod removal;
 
 use raven::*;
@@ -80,6 +81,7 @@ fn the_window_works_without_a_desktop() {
     the_cleanup_names_every_dependency_it_will_remove();
     a_kernel_box_answers_before_the_command_is_worked_out();
     the_scan_of_the_leftovers_shows_a_mark_while_it_runs();
+    orphans::a_folder_of_each_application_gets_one_heading();
     the_history_shows_what_was_removed();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
     a_double_activation_prepares_only_one_question();
