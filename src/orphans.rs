@@ -3,7 +3,7 @@
 //! A package manager removes the files it owns, and a Flatpak removes the
 //! sandbox it made. What stays is the configuration, the data and the cache
 //! that the program wrote in the home of the user: `~/.config/name`,
-//! `~/.local/share/name`, `~/.cache/name`, the private home of a Flatpak
+//! `~/.local/share/name`, `~/.local/state/name`, `~/.cache/name`, a Flatpak
 //! application in `~/.var/app/id`, and the data of a snap in `~/snap/name`.
 //! When the program is gone those folders stay for ever, because no package
 //! owns them.
@@ -25,6 +25,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::pkg::Package;
+
+mod sources;
 
 /// Why a folder is only a guess, and not a proven leftover.
 ///
@@ -526,41 +528,7 @@ pub fn roots() -> Vec<PathBuf> {
     let Some(home) = home() else {
         return Vec::new();
     };
-    let mut roots = Vec::new();
-    for (key, fallback) in [
-        ("XDG_CONFIG_HOME", home.join(".config")),
-        ("XDG_DATA_HOME", home.join(".local/share")),
-        ("XDG_CACHE_HOME", home.join(".cache")),
-    ] {
-        let path = xdg_root(key, fallback);
-        if real_dir(&path) && !roots.contains(&path) {
-            roots.push(path);
-        }
-    }
-    // The private home of a Flatpak application. Its name is the application
-    // ID, so ownership is exact: an installed Flatpak claims it, and the
-    // folder of an application that is gone is left behind like the others.
-    let sandboxes = home.join(".var/app");
-    if real_dir(&sandboxes) && !roots.contains(&sandboxes) {
-        roots.push(sandboxes);
-    }
-    // Snap keeps the data of every snap in a folder under `~/snap`, and
-    // `snap remove` without `--purge` leaves that folder behind.
-    let snap = home.join("snap");
-    if real_dir(&snap) && !roots.contains(&snap) {
-        roots.push(snap);
-    }
-    roots
-}
-
-/// True when the path is a directory and not a link to one.
-///
-/// A linked root is left alone, as in the reference script: moving a folder
-/// through it would clean a place that is not the home of this user.
-fn real_dir(path: &Path) -> bool {
-    fs::symlink_metadata(path)
-        .map(|meta| meta.file_type().is_dir())
-        .unwrap_or(false)
+    sources::roots(&home, |key, fallback| xdg_root(key, fallback))
 }
 
 /// The folder of the data of the user, whether it exists or not.
@@ -779,7 +747,9 @@ pub fn is_scan_root(path: &Path) -> bool {
     let Some(parent) = path.parent() else {
         return false;
     };
-    roots().iter().any(|root| root == parent && real_dir(root))
+    roots()
+        .iter()
+        .any(|root| root == parent && sources::real_dir(root))
 }
 
 /// The size of a folder in KiB.
