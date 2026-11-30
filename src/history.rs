@@ -13,8 +13,12 @@
 //! stays one name.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// The log keeps the last thousand operations. Older ones are not needed to
+/// answer what happened recently, and the file must not grow for ever.
+pub const MAX_ENTRIES: usize = 1000;
 
 /// One operation of the program.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +52,39 @@ pub fn path() -> Option<PathBuf> {
     Some(base.join("vanish-buster").join("history.log"))
 }
 
+/// The file used while the log is being shortened.
+fn temporary(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".tmp");
+    PathBuf::from(name)
+}
+
+/// Keep the last [`MAX_ENTRIES`] entries, oldest first.
+///
+/// A log that is written for years must not grow for ever. The new content is
+/// written beside the log and then swapped in, so an interrupted rotation
+/// leaves the old log intact.
+fn rotate(path: &Path) -> std::io::Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    let mut lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    if lines.len() <= MAX_ENTRIES {
+        return Ok(());
+    }
+    lines.drain(..lines.len() - MAX_ENTRIES);
+    let body = format!("{}\n", lines.join("\n"));
+    let temp = temporary(path);
+    std::fs::write(&temp, &body)?;
+    if std::fs::rename(&temp, path).is_err() {
+        // A platform that cannot rename over an existing file still gets a
+        // bounded log; the temporary file is harmless if this write fails.
+        std::fs::write(path, &body)?;
+    }
+    Ok(())
+}
+
 /// Write one operation.
 ///
 /// A log that cannot be written never fails the operation: the packages are
@@ -75,7 +112,7 @@ pub fn log(
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(path)?;
+        .open(&path)?;
     writeln!(
         file,
         "{}\t{}\t{}\t{}\t{}\t{}",
@@ -85,7 +122,11 @@ pub fn log(
         packages,
         one_line(result),
         detail
-    )
+    )?;
+    drop(file);
+    // The log is a courtesy: a failed rotation never fails an operation.
+    let _ = rotate(&path);
+    Ok(())
 }
 
 /// The last `limit` entries, oldest first.
@@ -113,6 +154,11 @@ pub fn clear() -> std::io::Result<()> {
     let Some(path) = path() else {
         return Ok(());
     };
+    match std::fs::remove_file(temporary(&path)) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
     match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -239,5 +285,50 @@ mod tests {
     #[test]
     fn a_detail_with_a_newline_stays_on_one_line() {
         assert_eq!(one_line("a\nb\tc"), "a b c");
+    }
+
+    /// A log with a known first line to drop and a known last line to keep.
+    fn log_in(dir: &Path, count: usize) -> PathBuf {
+        let path = dir.join("vanish-buster/history.log");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let lines = (0..count)
+            .map(|i| format!("2026-01-01 00:00:{:02}Z\tremove\tapt\tpkg{i}\tok\t", i % 60))
+            .collect::<Vec<_>>()
+            .join("\n");
+        std::fs::write(&path, format!("{lines}\n")).unwrap();
+        path
+    }
+
+    #[test]
+    fn a_long_log_keeps_only_the_last_entries() {
+        let dir = std::env::temp_dir().join(format!("vanish-rotate-{}", std::process::id()));
+        let path = log_in(&dir, MAX_ENTRIES + 25);
+        rotate(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), MAX_ENTRIES);
+        assert!(lines[0].contains("pkg25"), "the oldest kept entry is wrong");
+        assert!(
+            lines
+                .last()
+                .unwrap()
+                .contains(&format!("pkg{}", MAX_ENTRIES + 24)),
+            "the newest entry was lost"
+        );
+        assert!(
+            !temporary(&path).exists(),
+            "the temporary file was left behind"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_short_log_is_left_alone() {
+        let dir = std::env::temp_dir().join(format!("vanish-short-{}", std::process::id()));
+        let path = log_in(&dir, 5);
+        let before = std::fs::read_to_string(&path).unwrap();
+        rotate(&path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

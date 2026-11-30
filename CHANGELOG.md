@@ -27,6 +27,9 @@ The next release is **0.8.0**.
   inside the window when the list of warnings is long: the list scrolls,
   and its height follows the window, so the footer stays reachable in a
   short window too.
+- `history.log` is rotated after a thousand entries, so it cannot grow for
+  ever. `history` still shows the last operations and `history clear` still
+  empties the log.
 
 ## [0.7.0] — 2026-11-28
 
