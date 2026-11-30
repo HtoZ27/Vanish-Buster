@@ -1415,10 +1415,7 @@ fn a_removal_that_would_take_another_program_is_refused() {
             crate::state::rebuild(&mut guard);
         }
         crate::request_remove();
-        for _ in 0..12 {
-            unsafe { Rwait_frame(0.02) };
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        removal::wait_until_ready();
 
         let ui = crate::state::ui();
         let sim = unsafe { text(Rlabel_get_text(ui.confirm_sim)) };

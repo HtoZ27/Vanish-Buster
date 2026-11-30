@@ -11,6 +11,19 @@ use raven::*;
 
 use super::{click_at, fake_packages, with_library};
 
+/// Wait for the worker that prepares the answer. A fixed number of frames is
+/// not enough on a loaded machine: the answer can arrive much later.
+pub(super) fn wait_until_ready() {
+    for _ in 0..150 {
+        unsafe { Rwait_frame(0.02) };
+        std::thread::sleep(Duration::from_millis(20));
+        if !crate::PREPARING.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+    }
+    panic!("the question never became ready");
+}
+
 /// A package manager whose answer waits until the test lets it through.
 struct WaitingBackend;
 
