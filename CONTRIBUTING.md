@@ -101,7 +101,8 @@ accepted.
     that is already longer is grandfathered, but a change must not make it
     longer: extract the part being changed into a small module instead. Split
     along a real boundary (a parser, a classifier, a dialog), never at an
-    arbitrary line number. This limit is checked in review, not by a tool.
+    arbitrary line number. `cargo test --test rules` checks the limit: new
+    files must stay under 400 lines, and grandfathered files may only shrink.
 12. **Test in an isolated worktree.** Nothing is accepted on the strength
     of a test run next to the edit. Put every change — repair, feature or
     documentation rule — in its own worktree, run the checks of the previous
