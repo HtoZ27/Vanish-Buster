@@ -18,8 +18,10 @@ The next release is **0.8.0**.
 - Every path moved to the Trash gets its own history line, so a cleanup can
   be audited one folder at a time.
 - `history restore` brings back the folders of the last cleanup from the
-  Trash. A cleanup marks its paths as one batch; files the user trashed from
-  the desktop are never touched.
+  Trash. A cleanup marks its paths as one batch — also when `gio trash` wrote
+  the entry itself — and files the user trashed from the desktop are never
+  touched. The window offers the same restore, and a button that opens the
+  Trash, in the history dialog.
 
 ### Fixed
 
