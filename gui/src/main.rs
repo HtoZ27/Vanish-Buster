@@ -2852,7 +2852,7 @@ fn confirm_orphans() {
     }
     let paths: Vec<std::path::PathBuf> =
         selected.iter().map(|orphan| orphan.path.clone()).collect();
-    let commands = cleanup::prepare(&paths);
+    let commands = cleanup::commands(&paths);
     let mut lines: Vec<String> = selected
         .iter()
         .map(|orphan| match orphan.reason {
@@ -3165,6 +3165,10 @@ fn confirm_pending() {
             }
             Pending::Orphans { paths } => {
                 let _removal = Removal::new();
+                // One batch for the whole cleanup, opened where the moves
+                // run and closed whatever their outcome, so the undo reads
+                // exactly this cleanup and a cancelled one leaves no mark.
+                vanish_buster_core::trash::begin_cleanup();
                 // The folders are checked again before they are moved: an
                 // application may have been installed while the dialog was
                 // open, or the user may have removed the folder by hand.
@@ -3198,6 +3202,7 @@ fn confirm_pending() {
                     let time = progress::format_duration(run.elapsed(now));
                     post_to_ui(move || set_progress(fraction, &step, &time));
                 }
+                vanish_buster_core::trash::end_cleanup();
                 match error {
                     Some(error) => Err(error),
                     None => Ok((

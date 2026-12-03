@@ -16,6 +16,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod restore;
+mod tag;
 
 pub use restore::restore_last;
 
@@ -27,9 +28,15 @@ fn batch() -> &'static Mutex<Option<u64>> {
 }
 
 /// Mark the start of a cleanup. Every path moved until [`end_cleanup`] gets
-/// the same batch, so the trash can undo that cleanup and nothing else.
+/// the same batch, so the trash can undo that cleanup and nothing else. The
+/// mark is the nanosecond clock, so two cleanups of the same second stay
+/// two batches.
 pub fn begin_cleanup() {
-    *batch().lock().unwrap() = Some(unix_seconds(SystemTime::now()));
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|span| span.as_nanos() as u64)
+        .unwrap_or(0);
+    *batch().lock().unwrap() = Some(nanos);
 }
 
 /// Close the batch; a later cleanup gets a new mark.
@@ -51,6 +58,7 @@ pub fn move_to_trash(path: &Path) -> Result<(), String> {
 
     // The desktop knows the mount points and the trash of every one of them.
     if let Some(gio) = crate::proc::which("gio") {
+        let before = tag::snapshot(path);
         let out = Command::new(gio)
             .arg("trash")
             .arg("--")
@@ -58,6 +66,9 @@ pub fn move_to_trash(path: &Path) -> Result<(), String> {
             .output()
             .map_err(|e| format!("gio: {e}"))?;
         if out.status.success() {
+            // gio wrote the entry itself; give it the batch of this cleanup
+            // so the undo can find it.
+            tag::mark_new(path, &before);
             audit(path);
             return Ok(());
         }
