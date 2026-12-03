@@ -11,9 +11,12 @@ mod confirm;
 mod fit;
 mod i18n;
 mod i18n_data;
+mod i18n_data_extra;
+mod i18n_extra;
 mod icons;
 mod instance;
 mod layout;
+mod layout_dialogs;
 mod orphans_view;
 mod progress;
 mod removal;
@@ -924,8 +927,11 @@ fn bind_actions() {
     action_bind("app.orphans.all", |_, _| toggle_orphans_all());
     action_bind("app.orphans.ok", |_, _| confirm_orphans());
     action_bind("app.orphans.cancel", |_, _| cancel_orphans());
+    action_bind("app.orphans.sort", |_, _| orphans_view::toggle_sort());
     action_bind("app.history.open", |_, _| open_history());
     action_bind("app.history.clear", |_, _| clear_history());
+    action_bind("app.history.restore", |_, _| restore_last_cleanup());
+    action_bind("app.history.open_trash", |_, _| open_trash_folder());
     action_bind("app.history.cancel", |_, _| hide_history());
     action_bind("app.kind", |sender, _| toggle_kind(sender));
     action_bind("app.lang", |_, _| open_languages());
@@ -2592,7 +2598,6 @@ pub(crate) fn orphan_row_text(orphan: &state::Orphan) -> String {
 
 /// A worker measured one folder: rewrite its row, not the whole list.
 fn refresh_orphan_row(index: usize) {
-    let ui = state::ui();
     let orphan = {
         let guard = state::state().lock().unwrap();
         let Some(dialog) = guard.orphans.as_ref() else {
@@ -2603,10 +2608,9 @@ fn refresh_orphan_row(index: usize) {
         };
         orphan.clone()
     };
-    let row = unsafe { Rwidget_get_child(ui.orphan_list, index as i32) };
-    if row == R_INVALID_ID {
+    let Some(row) = orphans_view::row(index) else {
         return;
-    }
+    };
     let text = cstr(&orphan_row_text(&orphan));
     unsafe { Rcheckbox_set_text(row, text.as_ptr()) };
 }
@@ -2815,6 +2819,46 @@ fn clear_history() {
     let _ = vanish_buster_core::history::clear();
     let entries = vanish_buster_core::history::entries(200).unwrap_or_default();
     fill_history(&entries);
+}
+
+/// Bring back the folders of the last cleanup from the trash.
+fn restore_last_cleanup() {
+    in_background(|| {
+        let message = match vanish_buster_core::trash::restore_last() {
+            Ok(0) => i18n::get("history.nothing_to_restore").to_string(),
+            Ok(count) => i18n::get("history.restored").replacen("{}", &count.to_string(), 1),
+            Err(error) => i18n::get("history.restore.failed").replacen("{}", &error, 1),
+        };
+        let entries = vanish_buster_core::history::entries(200).unwrap_or_default();
+        post_to_ui(move || {
+            fill_history(&entries);
+            set_status(message);
+        });
+    });
+}
+
+/// Open the trash of the desktop in the file manager of the desktop.
+fn open_trash_folder() {
+    let dir = std::env::var_os("XDG_DATA_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".local/share"))
+        })
+        .map(|data| data.join("Trash"));
+    let Some(dir) = dir else {
+        return;
+    };
+    in_background(move || {
+        for tool in ["gio", "xdg-open"] {
+            if vanish_buster_core::proc::which(tool).is_some() {
+                let _ = std::process::Command::new(tool)
+                    .arg("open")
+                    .arg(&dir)
+                    .spawn();
+                return;
+            }
+        }
+    });
 }
 
 /// Close the history dialog.

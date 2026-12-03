@@ -11,7 +11,10 @@ The next release is **0.8.0**.
 ### Added
 
 - The cleanup dialog groups leftover folders under the application that left
-  them, instead of showing one flat row per folder.
+  them, instead of showing one flat row per folder. The groups open and
+  close, and a button sorts the folders by size, largest first.
+- The history dialog has a restore button that brings back the last cleanup
+  from the Trash, and a button that opens the Trash in the file manager.
 - The orphan scan also reads `~/.local/state` (`XDG_STATE_HOME`), so the state
   folders an application leaves behind are offered with its configuration,
   data and cache.
