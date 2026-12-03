@@ -18,6 +18,8 @@ use raven::{
 };
 
 use crate::i18n_data::{Language, LANGUAGES, TRANSLATIONS};
+use crate::i18n_data_extra::TRANSLATIONS2;
+use crate::i18n_extra::STRINGS2;
 
 /// One translated text.
 pub struct Entry {
@@ -31,8 +33,7 @@ pub struct Entry {
 }
 
 /// Every text of the interface.
-pub const STRINGS: &[Entry] = &[
-    Entry {
+pub const STRINGS: &[Entry] = &[    Entry {
         key: "confirm.dependents.list",
         en: "Removal refused: these programs need the selected one and would be removed with it:",
         ar: "رُفضت الإزالة: هذه البرامج تعتمد على البرنامج المحدد وستُزال معه:",
@@ -1230,60 +1231,10 @@ pub const STRINGS: &[Entry] = &[
         en: "The system refused the privilege request. Approve the authentication prompt, or run the command in a terminal as root.",
         ar: "رفض النظام طلب الصلاحية. وافق على نافذة المصادقة، أو نفّذ الأمر في طرفية بصلاحية الجذر.",
     },
-    Entry {
-        key: "error.advice.locked",
-        en: "The package database is locked by another program. Wait for it to finish, then try again.",
-        ar: "قاعدة بيانات الحزم مقفلة بواسطة برنامج آخر. انتظر حتى ينتهي ثم حاول مرة أخرى.",
-    },
-    Entry {
-        key: "error.advice.held",
-        en: "A package is held back or on hold. Release the hold or accept the held version, then try again.",
-        ar: "إحدى الحزم محتجزة أو مؤجلة. أزل الحجز أو اقبل النسخة المحتجزة ثم حاول مرة أخرى.",
-    },
-    Entry {
-        key: "error.advice.conflict",
-        en: "The removal conflicts with another package or dependency. Keep the conflicting package, or remove it first.",
-        ar: "تتعارض الإزالة مع حزمة أو تبعية أخرى. أبقِ الحزمة المتعارضة، أو أزلها أولاً.",
-    },
-    Entry {
-        key: "error.advice.network",
-        en: "A repository could not be reached. Check the network connection, refresh the package lists, then try again.",
-        ar: "تعذّر الوصول إلى مستودع. تحقق من اتصال الشبكة، وحدّث قوائم الحزم، ثم حاول مرة أخرى.",
-    },
-    Entry {
-        key: "confirm.unused.list",
-        en: "Unused dependencies (removed only if you tick Clean up unused dependencies):",
-        ar: "تبعيات غير مستخدمة (تُزال فقط إذا حددت تنظيف التبعيات غير المستخدمة):",
-    },
-    Entry {
-        key: "confirm.library.edge",
-        en: "{program} → needs {library}",
-        ar: "{program} → يحتاج {library}",
-    },
-    Entry {
-        key: "confirm.freed.breakdown",
-        en: "Dependencies: {deps} · Home folders: {home}",
-        ar: "التبعيات: {deps} · مجلدات المنزل: {home}",
-    },
-    Entry {
-        key: "confirm.gap.solver",
-        en: "This manager shows the whole transaction before it runs.",
-        ar: "يُظهر هذا المدير العملية كاملة قبل تنفيذها.",
-    },
-    Entry {
-        key: "confirm.gap.reverse",
-        en: "Alpine reports which packages need this one, but cannot show the whole transaction.",
-        ar: "تُبلّغ Alpine بأي الحزم تحتاج هذه الحزمة، لكنها لا تستطيع عرض العملية كاملة.",
-    },
-    Entry {
-        key: "confirm.gap.none",
-        en: "This source has no dependency graph: only what you selected is removed.",
-        ar: "لا يوجد رسم تبعي لهذا المصدر: لا يُزال إلا ما حددته.",
-    },
 ];
 
 // A row of the generated table belongs to exactly one text of this table.
-const _: () = assert!(TRANSLATIONS.len() == STRINGS.len());
+const _: () = assert!(TRANSLATIONS.len() + TRANSLATIONS2.len() == STRINGS.len() + STRINGS2.len());
 
 /// The column of the language in use. English is the first one.
 static CURRENT: AtomicUsize = AtomicUsize::new(0);
@@ -1369,12 +1320,23 @@ pub fn select(code: &str) {
 /// that is not in the table at all is empty: a missing text is visible but
 /// harmless.
 pub fn get(key: &str) -> &'static str {
-    let Some(index) = STRINGS.iter().position(|entry| entry.key == key) else {
+    let Some(index) = STRINGS
+        .iter()
+        .chain(STRINGS2)
+        .position(|entry| entry.key == key)
+    else {
         return "";
     };
-    let row = TRANSLATIONS[index];
-    let column = CURRENT.load(Ordering::Relaxed).min(row.len() - 1);
-    if row[column].is_empty() {
+    let row = TRANSLATIONS
+        .iter()
+        .chain(TRANSLATIONS2)
+        .nth(index)
+        .copied()
+        .unwrap_or(&[]);
+    let column = CURRENT
+        .load(Ordering::Relaxed)
+        .min(row.len().saturating_sub(1));
+    if row.is_empty() || row[column].is_empty() {
         entry_or_empty(index)
     } else {
         row[column]
@@ -1382,7 +1344,12 @@ pub fn get(key: &str) -> &'static str {
 }
 
 fn entry_or_empty(index: usize) -> &'static str {
-    STRINGS.get(index).map(|entry| entry.en).unwrap_or("")
+    STRINGS
+        .iter()
+        .chain(STRINGS2)
+        .nth(index)
+        .map(|entry| entry.en)
+        .unwrap_or("")
 }
 
 /// Quote one field of the CSV that Raven reads.
@@ -1403,7 +1370,11 @@ pub fn register() {
         csv.push_str(&csv_field(language.code));
     }
     csv.push('\n');
-    for (entry, row) in STRINGS.iter().zip(TRANSLATIONS) {
+    for (entry, row) in STRINGS
+        .iter()
+        .chain(STRINGS2)
+        .zip(TRANSLATIONS.iter().chain(TRANSLATIONS2))
+    {
         csv.push_str(&csv_field(entry.key));
         for value in *row {
             csv.push(',');
@@ -1431,8 +1402,15 @@ mod tests {
     #[test]
     fn thirty_languages_cover_every_text() {
         assert_eq!(languages().len(), 30);
-        assert_eq!(TRANSLATIONS.len(), STRINGS.len());
-        for (row, entry) in TRANSLATIONS.iter().zip(STRINGS) {
+        assert_eq!(
+            TRANSLATIONS.len() + TRANSLATIONS2.len(),
+            STRINGS.len() + STRINGS2.len()
+        );
+        for (row, entry) in TRANSLATIONS
+            .iter()
+            .chain(TRANSLATIONS2)
+            .zip(STRINGS.iter().chain(STRINGS2))
+        {
             assert_eq!(row.len(), 30);
             assert!(!row[0].is_empty(), "every text has English");
             assert_eq!(row[0], entry.en, "English cell of {}", entry.key);
@@ -1477,8 +1455,16 @@ mod tests {
             "source.yum",
             "source.apk",
         ] {
-            let position = STRINGS.iter().position(|entry| entry.key == key).unwrap();
-            let row = TRANSLATIONS[position];
+            let position = STRINGS
+                .iter()
+                .chain(STRINGS2)
+                .position(|entry| entry.key == key)
+                .unwrap();
+            let row = TRANSLATIONS
+                .iter()
+                .chain(TRANSLATIONS2)
+                .nth(position)
+                .unwrap();
             assert!(
                 row.iter().all(|cell| *cell == row[0]),
                 "{key} was translated"
@@ -1494,7 +1480,11 @@ mod tests {
         const RETIRED: &[&str] = &[
             "The renderer is chosen when the window starts; the change takes effect after a restart.",
         ];
-        for (entry, row) in STRINGS.iter().zip(TRANSLATIONS) {
+        for (entry, row) in STRINGS
+            .iter()
+            .chain(STRINGS2)
+            .zip(TRANSLATIONS.iter().chain(TRANSLATIONS2))
+        {
             for (index, cell) in row.iter().enumerate().skip(1) {
                 assert!(
                     !RETIRED.contains(cell),
@@ -1510,7 +1500,11 @@ mod tests {
     /// parcel (`colis`), which changes what the window promises to remove.
     #[test]
     fn french_names_packages_as_packages() {
-        for (entry, row) in STRINGS.iter().zip(TRANSLATIONS) {
+        for (entry, row) in STRINGS
+            .iter()
+            .chain(STRINGS2)
+            .zip(TRANSLATIONS.iter().chain(TRANSLATIONS2))
+        {
             let french = row[11].to_lowercase();
             assert!(!french.contains("forfait"), "{}: forfait", entry.key);
             assert!(!french.contains("colis"), "{}: colis", entry.key);

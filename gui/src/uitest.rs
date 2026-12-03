@@ -3,16 +3,14 @@
 //! Raven is started with its empty backend: there is no screen, no mouse and
 //! no keyboard of the system, but the whole library works — the widgets are
 //! built, they are laid out, they take the focus and they receive the keys
-//! that are given to them by hand. That is enough to try the search box, the
-//! filters and the buttons without touching the session of the user.
-//!
-//! The tests run one after the other because the library is global: it is
-//! started once and stopped at the end.
+//! that are given to them by hand. The tests run one after the other because
+//! the library is global: it is started once and stopped at the end.
 
 use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+mod history;
 mod orphans;
 mod removal;
 
@@ -37,7 +35,7 @@ fn with_library<F: FnOnce()>(work: F) {
 
 /// The window of the program, as it is built at the start.
 fn build_window() -> Rid {
-    let window = window_from_xml(crate::layout::WINDOW_XML);
+    let window = window_from_xml(&crate::layout::window_xml(true));
     assert_ne!(window, R_INVALID_ID, "the window was not built");
     window
 }
@@ -82,7 +80,9 @@ fn the_window_works_without_a_desktop() {
     a_kernel_box_answers_before_the_command_is_worked_out();
     the_scan_of_the_leftovers_shows_a_mark_while_it_runs();
     orphans::a_folder_of_each_application_gets_one_heading();
+    orphans::the_sort_by_size_puts_the_largest_first();
     the_history_shows_what_was_removed();
+    history::the_history_dialog_has_restore_and_trash_buttons();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
     a_double_activation_prepares_only_one_question();
     removal::a_confirm_before_the_question_is_ready_is_ignored();
