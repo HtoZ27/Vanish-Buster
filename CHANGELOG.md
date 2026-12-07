@@ -18,6 +18,10 @@ The next release is **0.8.0**.
 - The orphan scan also reads `~/.local/state` (`XDG_STATE_HOME`), so the state
   folders an application leaves behind are offered with its configuration,
   data and cache.
+- The orphan scan offers the private home and configuration folder an
+  AppImage keeps beside its file (`Name.AppImage.home`, `Name.AppImage.config`)
+  once the AppImage itself is gone. A folder whose AppImage is still there is
+  left alone.
 - Every path moved to the Trash gets its own history line, so a cleanup can
   be audited one folder at a time.
 - `history restore` brings back the folders of the last cleanup from the
@@ -28,6 +32,23 @@ The next release is **0.8.0**.
 
 ### Fixed
 
+- A cleanup and a removal now share one batch of the Trash: every path the
+  operation moves is marked, including the AppImage and the launcher a
+  removal moves, so `history restore` brings back the whole operation and
+  not only a cleanup of leftover folders. The restore refuses to run while
+  another operation is busy, and takes the same removal lock as the operation
+  it undoes.
+- A `.trashinfo` entry that `gio` wrote but that could not be marked is
+  recorded in the history with the reason instead of failing silently, so an
+  undo that cannot see the path leaves a trace.
+- The history rotation drops whole operations and their audited paths, not a
+  fixed number of lines: a cleanup of more than a thousand folders no longer
+  erases every operation before it.
+- The button that opens the Trash no longer passes an extra `open` argument
+  to `xdg-open`, and opens the desktop Trash view instead of the internal
+  `files` and `info` folders.
+- The sort button of the cleanup dialog shows that the size order is on, so
+  the choice is visible while the dialog is open.
 - A double click on a row no longer freezes the window. The first activation
   owns the removal question; a second one while the answer is being prepared
   is ignored instead of starting another worker over the same pending answer.

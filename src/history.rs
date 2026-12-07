@@ -59,11 +59,15 @@ fn temporary(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// Keep the last [`MAX_ENTRIES`] entries, oldest first.
+/// Keep the last [`MAX_ENTRIES`] operations, oldest first.
 ///
-/// A log that is written for years must not grow for ever. The new content is
-/// written beside the log and then swapped in, so an interrupted rotation
-/// leaves the old log intact.
+/// A log that is written for years must not grow for ever. An operation is a
+/// line that is not the audit of one moved path: the audit lines are written
+/// just before the summary of the operation they belong to, and they stay
+/// with it. A cleanup of ten thousand folders therefore cannot erase the
+/// history of every operation before it. The new content is written beside
+/// the log and then swapped in, so an interrupted rotation leaves the old
+/// log intact.
 fn rotate(path: &Path) -> std::io::Result<()> {
     let text = std::fs::read_to_string(path)?;
     let mut lines: Vec<&str> = text
@@ -73,7 +77,29 @@ fn rotate(path: &Path) -> std::io::Result<()> {
     if lines.len() <= MAX_ENTRIES {
         return Ok(());
     }
-    lines.drain(..lines.len() - MAX_ENTRIES);
+    let mut operations = 0;
+    let mut cut = None;
+    for (index, line) in lines.iter().enumerate().rev() {
+        if is_audit(line) {
+            continue;
+        }
+        operations += 1;
+        if operations > MAX_ENTRIES {
+            // Drop this operation, its audit lines and everything older.
+            cut = Some(index + 1);
+            break;
+        }
+    }
+    let cut = match cut {
+        Some(cut) => cut,
+        // A log with no summary line (a write interrupted before it) still
+        // has to stay bounded.
+        None if operations == 0 => lines.len() - MAX_ENTRIES,
+        // The newest operations alone are larger than the ceiling: keep them
+        // whole rather than cut a cleanup in half.
+        None => return Ok(()),
+    };
+    lines.drain(..cut);
     let body = format!("{}\n", lines.join("\n"));
     let temp = temporary(path);
     std::fs::write(&temp, &body)?;
@@ -83,6 +109,12 @@ fn rotate(path: &Path) -> std::io::Result<()> {
         std::fs::write(path, &body)?;
     }
     Ok(())
+}
+
+/// True when the line is the audit of one moved path, written before the
+/// summary of the operation that moved it.
+fn is_audit(line: &str) -> bool {
+    line.split('\t').nth(2) == Some("trash")
 }
 
 /// Write one operation.
@@ -257,113 +289,4 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_epoch_is_the_first_day_of_1970() {
-        assert_eq!(format_time(0), "1970-01-01 00:00:00Z");
-        assert_eq!(format_time(86_399), "1970-01-01 23:59:59Z");
-        assert_eq!(format_time(86_400), "1970-01-02 00:00:00Z");
-    }
-
-    #[test]
-    fn a_known_time_has_the_known_date() {
-        assert_eq!(format_time(1_700_000_000), "2023-11-14 22:13:20Z");
-        // A leap day.
-        assert_eq!(format_time(1_709_164_800), "2024-02-29 00:00:00Z");
-    }
-
-    #[test]
-    fn a_line_survives_a_round_trip() {
-        let entry = Entry {
-            time: "2026-01-02 03:04:05Z".to_string(),
-            action: "remove".to_string(),
-            backend: "apt".to_string(),
-            packages: vec!["htop".to_string(), "Brave Browser".to_string()],
-            result: "ok".to_string(),
-            detail: "nothing to say".to_string(),
-        };
-        let line = format!(
-            "{}\t{}\t{}\t{}\t{}\t{}",
-            entry.time,
-            entry.action,
-            entry.backend,
-            entry.packages.join("\u{1f}"),
-            entry.result,
-            entry.detail
-        );
-        assert_eq!(parse_line(&line), Some(entry));
-    }
-
-    #[test]
-    fn a_detail_with_a_newline_stays_on_one_line() {
-        assert_eq!(one_line("a\nb\tc"), "a b c");
-    }
-
-    /// A log with a known first line to drop and a known last line to keep.
-    fn log_in(dir: &Path, count: usize) -> PathBuf {
-        let path = dir.join("vanish-buster/history.log");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let lines = (0..count)
-            .map(|i| format!("2026-01-01 00:00:{:02}Z\tremove\tapt\tpkg{i}\tok\t", i % 60))
-            .collect::<Vec<_>>()
-            .join("\n");
-        std::fs::write(&path, format!("{lines}\n")).unwrap();
-        path
-    }
-
-    #[test]
-    fn a_long_log_keeps_only_the_last_entries() {
-        let dir = std::env::temp_dir().join(format!("vanish-rotate-{}", std::process::id()));
-        let path = log_in(&dir, MAX_ENTRIES + 25);
-        rotate(&path).unwrap();
-        let text = std::fs::read_to_string(&path).unwrap();
-        let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines.len(), MAX_ENTRIES);
-        assert!(lines[0].contains("pkg25"), "the oldest kept entry is wrong");
-        assert!(
-            lines
-                .last()
-                .unwrap()
-                .contains(&format!("pkg{}", MAX_ENTRIES + 24)),
-            "the newest entry was lost"
-        );
-        assert!(
-            !temporary(&path).exists(),
-            "the temporary file was left behind"
-        );
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn a_short_log_is_left_alone() {
-        let dir = std::env::temp_dir().join(format!("vanish-short-{}", std::process::id()));
-        let path = log_in(&dir, 5);
-        let before = std::fs::read_to_string(&path).unwrap();
-        rotate(&path).unwrap();
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn an_entry_goes_to_the_file_it_is_given() {
-        let dir = std::env::temp_dir().join(format!("vanish-log-at-{}", std::process::id()));
-        let path = dir.join("vanish-buster/history.log");
-        log_at(
-            &path,
-            "clean",
-            "trash",
-            &["/home/u/.config/app".to_string()],
-            "ok",
-            "",
-        )
-        .unwrap();
-        let text = std::fs::read_to_string(path).unwrap();
-        assert!(
-            text.contains("clean\ttrash\t/home/u/.config/app\tok\t"),
-            "{text}"
-        );
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-}
+mod tests;

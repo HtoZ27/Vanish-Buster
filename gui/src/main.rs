@@ -9,6 +9,7 @@
 mod cleanup;
 mod confirm;
 mod fit;
+mod history_view;
 mod i18n;
 mod i18n_data;
 mod i18n_data_extra;
@@ -930,8 +931,12 @@ fn bind_actions() {
     action_bind("app.orphans.sort", |_, _| orphans_view::toggle_sort());
     action_bind("app.history.open", |_, _| open_history());
     action_bind("app.history.clear", |_, _| clear_history());
-    action_bind("app.history.restore", |_, _| restore_last_cleanup());
-    action_bind("app.history.open_trash", |_, _| open_trash_folder());
+    action_bind("app.history.restore", |_, _| {
+        history_view::restore_last_cleanup()
+    });
+    action_bind("app.history.open_trash", |_, _| {
+        history_view::open_trash_folder()
+    });
     action_bind("app.history.cancel", |_, _| hide_history());
     action_bind("app.kind", |sender, _| toggle_kind(sender));
     action_bind("app.lang", |_, _| open_languages());
@@ -2763,7 +2768,7 @@ fn open_history() {
 
 /// Draw the entries newest first. The time and the package manager are kept
 /// exactly as they were written, so the line can be matched with the file.
-fn fill_history(entries: &[vanish_buster_core::history::Entry]) {
+pub(crate) fn fill_history(entries: &[vanish_buster_core::history::Entry]) {
     let ui = state::ui();
     clear_children(ui.history_list);
     for entry in entries.iter().rev() {
@@ -2819,46 +2824,6 @@ fn clear_history() {
     let _ = vanish_buster_core::history::clear();
     let entries = vanish_buster_core::history::entries(200).unwrap_or_default();
     fill_history(&entries);
-}
-
-/// Bring back the folders of the last cleanup from the trash.
-fn restore_last_cleanup() {
-    in_background(|| {
-        let message = match vanish_buster_core::trash::restore_last() {
-            Ok(0) => i18n::get("history.nothing_to_restore").to_string(),
-            Ok(count) => i18n::get("history.restored").replacen("{}", &count.to_string(), 1),
-            Err(error) => i18n::get("history.restore.failed").replacen("{}", &error, 1),
-        };
-        let entries = vanish_buster_core::history::entries(200).unwrap_or_default();
-        post_to_ui(move || {
-            fill_history(&entries);
-            set_status(message);
-        });
-    });
-}
-
-/// Open the trash of the desktop in the file manager of the desktop.
-fn open_trash_folder() {
-    let dir = std::env::var_os("XDG_DATA_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".local/share"))
-        })
-        .map(|data| data.join("Trash"));
-    let Some(dir) = dir else {
-        return;
-    };
-    in_background(move || {
-        for tool in ["gio", "xdg-open"] {
-            if vanish_buster_core::proc::which(tool).is_some() {
-                let _ = std::process::Command::new(tool)
-                    .arg("open")
-                    .arg(&dir)
-                    .spawn();
-                return;
-            }
-        }
-    });
 }
 
 /// Close the history dialog.
@@ -3020,6 +2985,11 @@ fn confirm_pending() {
         ),
     };
     in_background(move || {
+        // Every path this operation trashes belongs to one batch, also when
+        // it is a removal that moves an AppImage and its launcher rather than
+        // a cleanup of leftover folders. The guard closes the batch even on an
+        // early return, so the undo never mixes two operations.
+        let _batch = vanish_buster_core::trash::begin_batch();
         let result = match pending {
             Pending::Remove {
                 packages,
@@ -3209,54 +3179,57 @@ fn confirm_pending() {
             }
             Pending::Orphans { paths } => {
                 let _removal = Removal::new();
-                // One batch for the whole cleanup, opened where the moves
-                // run and closed whatever their outcome, so the undo reads
-                // exactly this cleanup and a cancelled one leaves no mark.
-                vanish_buster_core::trash::begin_cleanup();
-                // The folders are checked again before they are moved: an
-                // application may have been installed while the dialog was
-                // open, or the user may have removed the folder by hand.
-                let installed = orphans::Installed::new(&state::state().lock().unwrap().packages);
-                let mut run = Run::new();
-                let mut error = None;
-                let total = paths.len().max(1);
-                for (position, path) in paths.iter().enumerate() {
-                    if let Err(e) = orphans::still_leftover(path, &installed) {
-                        error = Some(e);
-                        break;
-                    }
-                    let command = Cmd::to_trash(&path.to_string_lossy());
-                    let outcome = command.run_streaming(|line| {
-                        if let Some((fraction, key)) = phase_of(line) {
+                // The trash is shared with the terminal: the cleanup takes
+                // the same lock as a removal for the whole set of moves.
+                match RemovalLock::acquire() {
+                    Err(error) => Err(error),
+                    Ok(_lock) => {
+                        // The folders are checked again before they are moved: an
+                        // application may have been installed while the dialog was
+                        // open, or the user may have removed the folder by hand.
+                        let installed =
+                            orphans::Installed::new(&state::state().lock().unwrap().packages);
+                        let mut run = Run::new();
+                        let mut error = None;
+                        let total = paths.len().max(1);
+                        for (position, path) in paths.iter().enumerate() {
+                            if let Err(e) = orphans::still_leftover(path, &installed) {
+                                error = Some(e);
+                                break;
+                            }
+                            let command = Cmd::to_trash(&path.to_string_lossy());
+                            let outcome = command.run_streaming(|line| {
+                                if let Some((fraction, key)) = phase_of(line) {
+                                    let now = Instant::now();
+                                    run.step(now, key, fraction);
+                                    let step = i18n::get(key).to_string();
+                                    let time = progress::format_duration(run.elapsed(now));
+                                    post_to_ui(move || set_progress(fraction, &step, &time));
+                                }
+                            });
+                            if let Err(e) = outcome {
+                                error = Some(e);
+                                break;
+                            }
+                            let fraction = (position + 1) as f32 / total as f32;
                             let now = Instant::now();
-                            run.step(now, key, fraction);
-                            let step = i18n::get(key).to_string();
+                            run.step(now, "progress.remove", fraction);
+                            let step = i18n::get("progress.done").to_string();
                             let time = progress::format_duration(run.elapsed(now));
                             post_to_ui(move || set_progress(fraction, &step, &time));
                         }
-                    });
-                    if let Err(e) = outcome {
-                        error = Some(e);
-                        break;
+                        match error {
+                            Some(error) => Err(error),
+                            None => Ok((
+                                paths
+                                    .iter()
+                                    .map(|path| path.display().to_string())
+                                    .collect::<Vec<_>>()
+                                    .join(", "),
+                                run.summary(Instant::now(), i18n::get),
+                            )),
+                        }
                     }
-                    let fraction = (position + 1) as f32 / total as f32;
-                    let now = Instant::now();
-                    run.step(now, "progress.remove", fraction);
-                    let step = i18n::get("progress.done").to_string();
-                    let time = progress::format_duration(run.elapsed(now));
-                    post_to_ui(move || set_progress(fraction, &step, &time));
-                }
-                vanish_buster_core::trash::end_cleanup();
-                match error {
-                    Some(error) => Err(error),
-                    None => Ok((
-                        paths
-                            .iter()
-                            .map(|path| path.display().to_string())
-                            .collect::<Vec<_>>()
-                            .join(", "),
-                        run.summary(Instant::now(), i18n::get),
-                    )),
                 }
             }
         };
@@ -4248,7 +4221,7 @@ fn explain_failure(error: &str) -> String {
     }
 }
 
-fn set_status(message: String) {
+pub(crate) fn set_status(message: String) {
     {
         let mut guard = state::state().lock().unwrap();
         guard.status = message;

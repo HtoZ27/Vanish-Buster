@@ -127,7 +127,11 @@ fn restore_one(item: &Trashed, home: &Path) -> Result<(), String> {
 }
 
 /// Restore the newest cleanup. Returns the number of paths brought back.
+///
+/// The move takes the same lock as a removal: a cleanup that is moving paths
+/// to the trash and an undo that is moving them back must not interleave.
 pub fn restore_last() -> Result<usize, String> {
+    let _lock = crate::lock::RemovalLock::acquire()?;
     let Some(home) = std::env::var_os("HOME") else {
         return Err("the home of the user is not known".to_string());
     };

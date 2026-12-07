@@ -26,6 +26,7 @@ use std::process::Command;
 
 use crate::pkg::Package;
 
+mod portable;
 mod sources;
 
 /// Why a folder is only a guess, and not a proven leftover.
@@ -629,6 +630,18 @@ pub fn scan(packages: &[Package]) -> Scan {
                 guarded,
             });
         }
+    }
+
+    // The private home and configuration of an AppImage live beside its
+    // file, outside the XDG folders: read them too, but only when the
+    // AppImage itself is gone.
+    for (path, name) in portable::leftovers() {
+        candidates.push(Candidate {
+            path,
+            name,
+            cache: false,
+            guarded: None,
+        });
     }
 
     for candidate in candidates {
