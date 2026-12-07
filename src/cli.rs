@@ -876,7 +876,9 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
     let mut failed = 0;
     // One answer may span several managers. The lock is taken once for all
     // of them: a command-line removal cannot slip between two transactions
-    // of this answer.
+    // of this answer. The batch groups every path this answer moves to the
+    // trash, so `history restore` can bring the whole answer back.
+    let _batch = crate::trash::begin_batch();
     let lock = crate::lock::RemovalLock::acquire()?;
     for (id, group) in &groups {
         let backend = backends
@@ -1213,6 +1215,7 @@ fn cmd_interactive(args: &Args) -> Result<i32, String> {
     }
 
     let logged = vec![pkg.name.clone()];
+    let _batch = crate::trash::begin_batch();
     match backends::execute_removal(backend.as_ref(), group, opts) {
         Ok(()) => {
             let _ = crate::history::log("remove", backend.id(), &logged, "ok", "");

@@ -54,9 +54,24 @@ and the honesty note of the manager that will run.
 | Safe persistence | `settings::deps_for` restores a saved tick only for the same backend and only when no shared library is reported now. | `settings::tests`, and the re-check in `show_removal` |
 | Tests | Fixtures for a shared dependency, a single-user dependency, an unused dependency and a solver refusal. | `src/dependencies.rs`, `src/report.rs`, `gui/src/confirm.rs` |
 
+## What 0.8.0 already does
+
+Phase 4 of the roadmap is closed, with the cache list left for a later phase.
+The cleanup of leftover folders is grouped, measured, sorted, undone and
+audited.
+
+| Item | Delivered in 0.8.0 | Evidence |
+|---|---|---|
+| Group by application | The cleanup dialog draws one expandable heading per application, and the header keeps the number of folders and their size. | `uitest/orphans.rs` |
+| Restore from the Trash | One action brings back the paths of the last operation, and another opens the desktop Trash. The restore holds the removal lock and refuses while the window is busy. | `trash::restore::tests`, `history_view.rs` |
+| More sources, same safety | XDG state (`~/.local/state`) is scanned, and so are the `Name.AppImage.home` and `Name.AppImage.config` folders of an AppImage that is gone. A folder whose AppImage is still there is not offered. | `orphans::tests`, `orphans::portable::tests` |
+| Sizes before ticking | Sizes are measured in the background, the dialog shows "measuring…" until the number is known, and the sort button shows that the size order is on. | `orphans_view::tests`, `uitest/orphans.rs` |
+| One batch per operation | Every path an operation moves carries the same mark, including the AppImage and the launcher of a removal, so the undo reads exactly that operation. A `.trashinfo` that cannot be marked is recorded with its reason. | `trash::batch`, `trash::tag::tests` |
+| Audit | Every moved path gets its own history line, `history --json` exports the log, and the rotation drops whole operations instead of a fixed number of lines. | `history::tests`, `src/cli/cli_history.rs` |
+
 ## What remains
 
-The phases below contain only work that is not complete in `0.7.0`. Each item
+The phases below contain only work that is not complete in `0.8.0`. Each item
 names the current gap and the evidence that closes it.
 
 ### Phase 3 — Removal experience (0.9.0)
@@ -81,24 +96,11 @@ names the current gap and the evidence that closes it.
 - **Bulk results.** Keep the existing multi-selection, but report each row
   separately and offer a retry for the rows that failed.
 
-### Phase 4 — Leftover cleanup (0.8.0)
+### Phase 4 — Leftover cleanup (0.9.0)
 
-- **Group by application.** One group per application with its configuration,
-  data and cache folders, expandable, instead of one flat row per folder.
-- **Restore from the Trash.** A "restore the last cleanup" action that reads
-  the `.trashinfo` entry, and a button that opens the desktop Trash.
-- **More sources, same safety.** The orphan scan covers configuration, data
-  and cache; add XDG state (`~/.local/state`) and the data an AppImage leaves
-  beside its file. Flatpak `~/.var/app` and Snap `~/snap` are already scanned.
-  `/etc` configuration is removed only through the package manager's own
-  purge. Shared or uncertain folders stay refused or marked `?`.
-- **Sizes before ticking.** Measure in the background, show "measuring…" until
-  the number is known, and allow sorting by size. The dialog already measures
-  in the background; the group view and the sort do not exist yet.
-- **Cache heuristics.** Expand the known-cache list, keep the `?` mark for a
-  cache-only folder, and never tick an uncertain row by default.
-- **Audit.** One history line per moved path, a JSON export, and the Trash as
-  the undo step.
+- **Cache heuristics.** Expand the known-cache list beyond the browsers, keep
+  the `?` mark for a cache-only folder, and never tick an uncertain row by
+  default.
 
 ### Phase 5 — Interface and performance (0.9.0)
 

@@ -41,15 +41,20 @@ pub fn snapshot(path: &Path) -> HashSet<PathBuf> {
 }
 
 /// Append the batch of the current cleanup to the entry `gio` just wrote.
-pub fn mark_new(path: &Path, before: &HashSet<PathBuf>) {
-    mark_new_in(&info_dirs(path), path, before);
+///
+/// An error means the entry was found but the mark could not be written, or
+/// that none of the info directories named the moved path. The caller keeps
+/// the move (it succeeded) and records the reason, so an undo that cannot
+/// see the path is not silent.
+pub fn mark_new(path: &Path, before: &HashSet<PathBuf>) -> Result<(), String> {
+    mark_new_in(&info_dirs(path), path, before)
 }
 
 /// The same over known info directories, so a test can use its own trash.
-fn mark_new_in(dirs: &[PathBuf], path: &Path, before: &HashSet<PathBuf>) {
+fn mark_new_in(dirs: &[PathBuf], path: &Path, before: &HashSet<PathBuf>) -> Result<(), String> {
     use std::os::unix::ffi::OsStrExt;
     let Some(batch) = *super::batch().lock().unwrap() else {
-        return;
+        return Ok(());
     };
     let encoded = super::percent_encode_bytes(path.as_os_str().as_bytes());
     for dir in dirs {
@@ -58,27 +63,34 @@ fn mark_new_in(dirs: &[PathBuf], path: &Path, before: &HashSet<PathBuf>) {
         };
         for entry in entries.flatten() {
             let entry = entry.path();
-            if !before.contains(&entry) && append_batch(&entry, &encoded, batch) {
-                return;
+            if before.contains(&entry) {
+                continue;
             }
+            let Ok(text) = fs::read_to_string(&entry) else {
+                continue;
+            };
+            if !names_path(&text, &encoded) {
+                continue;
+            }
+            if has_batch(&text) {
+                return Ok(());
+            }
+            return append_batch(&entry, batch);
         }
     }
+    Err("no new trash entry names the moved path".to_string())
 }
 
-/// Add the batch line to one entry when it names the moved path. True when
-/// the line was written.
-fn append_batch(info: &Path, encoded: &str, batch: u64) -> bool {
-    let Ok(mut text) = fs::read_to_string(info) else {
-        return false;
-    };
-    if !names_path(&text, encoded) || has_batch(&text) {
-        return false;
-    }
+/// Add the batch line to one entry. The entry was just written by `gio`, so
+/// nothing else rewrites it while the line is appended.
+fn append_batch(info: &Path, batch: u64) -> Result<(), String> {
+    let mut text =
+        fs::read_to_string(info).map_err(|error| format!("{}: {error}", info.display()))?;
     if !text.ends_with('\n') {
         text.push('\n');
     }
     text.push_str(&format!("X-VanishBuster-Batch={batch}\n"));
-    fs::write(info, text).is_ok()
+    fs::write(info, text).map_err(|error| format!("{}: {error}", info.display()))
 }
 
 /// True when the entry says the moved path was the original of the file.
@@ -218,7 +230,7 @@ mod tests {
         .unwrap();
         *super::super::batch().lock().unwrap() = Some(77);
         let before: HashSet<PathBuf> = [other.clone()].into_iter().collect();
-        mark_new_in(&[dir.join("info")], Path::new("/home/u/moved"), &before);
+        mark_new_in(&[dir.join("info")], Path::new("/home/u/moved"), &before).unwrap();
 
         let text = fs::read_to_string(&moved).unwrap();
         assert!(
@@ -231,7 +243,8 @@ mod tests {
             &[dir.join("info")],
             Path::new("/home/u/moved"),
             &HashSet::new(),
-        );
+        )
+        .unwrap();
         let text = fs::read_to_string(&moved).unwrap();
         assert_eq!(
             text.matches("X-VanishBuster-Batch=").count(),
@@ -248,9 +261,33 @@ mod tests {
     }
 
     #[test]
+    fn a_move_without_a_visible_entry_is_reported() {
+        let _guard = BATCH_LOCK.lock().unwrap();
+        let dir = temp("missing");
+        *super::super::batch().lock().unwrap() = Some(91);
+        let error = mark_new_in(
+            &[dir.join("Trash/info")],
+            Path::new("/home/u/gone"),
+            &HashSet::new(),
+        )
+        .expect_err("an entry that does not exist cannot be tagged");
+        assert!(error.contains("no new trash entry"), "{error}");
+        // A move outside a cleanup has no mark to write and is not an error.
+        *super::super::batch().lock().unwrap() = None;
+        mark_new_in(
+            &[dir.join("Trash/info")],
+            Path::new("/home/u/gone"),
+            &HashSet::new(),
+        )
+        .expect("no open cleanup means nothing to tag");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_gio_move_is_tagged_end_to_end_when_gio_exists() {
         let _guard = BATCH_LOCK.lock().unwrap();
         if crate::proc::which("gio").is_none() {
+            eprintln!("skipped: gio is not installed, the end-to-end move cannot run");
             return;
         }
         let home = temp("home");

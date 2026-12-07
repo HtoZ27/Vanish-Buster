@@ -12,37 +12,15 @@ use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod batch;
 mod restore;
 mod tag;
 
+pub(crate) use batch::batch;
+pub use batch::{begin_batch, begin_cleanup, end_cleanup, Batch};
 pub use restore::restore_last;
-
-/// The batch of one cleanup, shared by every path it moves.
-static BATCH: OnceLock<Mutex<Option<u64>>> = OnceLock::new();
-
-fn batch() -> &'static Mutex<Option<u64>> {
-    BATCH.get_or_init(|| Mutex::new(None))
-}
-
-/// Mark the start of a cleanup. Every path moved until [`end_cleanup`] gets
-/// the same batch, so the trash can undo that cleanup and nothing else. The
-/// mark is the nanosecond clock, so two cleanups of the same second stay
-/// two batches.
-pub fn begin_cleanup() {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|span| span.as_nanos() as u64)
-        .unwrap_or(0);
-    *batch().lock().unwrap() = Some(nanos);
-}
-
-/// Close the batch; a later cleanup gets a new mark.
-pub fn end_cleanup() {
-    *batch().lock().unwrap() = None;
-}
 
 /// Move one path to the trash.
 ///
@@ -67,9 +45,14 @@ pub fn move_to_trash(path: &Path) -> Result<(), String> {
             .map_err(|e| format!("gio: {e}"))?;
         if out.status.success() {
             // gio wrote the entry itself; give it the batch of this cleanup
-            // so the undo can find it.
-            tag::mark_new(path, &before);
-            audit(path);
+            // so the undo can find it. A tag that cannot be written is not a
+            // failed move, but it is recorded: the undo would miss the path
+            // without a trace.
+            let note = match tag::mark_new(path, &before) {
+                Ok(()) => String::new(),
+                Err(error) => format!("the undo cannot see this path: {error}"),
+            };
+            audit(path, &note);
             return Ok(());
         }
     }
@@ -77,7 +60,7 @@ pub fn move_to_trash(path: &Path) -> Result<(), String> {
     let root = trash_root().ok_or_else(|| "the home of the user is not known".to_string())?;
     let mark = *batch().lock().unwrap();
     trash_into(&root, path, unix_seconds(SystemTime::now()), mark)?;
-    audit(path);
+    audit(path, "");
     Ok(())
 }
 
@@ -85,12 +68,12 @@ pub fn move_to_trash(path: &Path) -> Result<(), String> {
 ///
 /// The log is a courtesy: a path is never left in the trash just because its
 /// line could not be written.
-fn audit(path: &Path) {
+fn audit(path: &Path, note: &str) {
     let Some(log) = crate::history::path() else {
         return;
     };
     let name = path.to_string_lossy().to_string();
-    let _ = crate::history::log_at(&log, "clean", "trash", &[name], "ok", "");
+    let _ = crate::history::log_at(&log, "clean", "trash", &[name], "ok", note);
 }
 
 /// The trash of the home of the user.

@@ -34,12 +34,40 @@ pub fn row(index: usize) -> Option<Rid> {
 pub fn toggle_sort() {
     let on = !SORT_BY_SIZE.load(Ordering::Relaxed);
     SORT_BY_SIZE.store(on, Ordering::Relaxed);
+    update_sort_button(on);
     crate::fill_orphans();
+}
+
+/// The label of the sort button carries the direction while the sort is on,
+/// so the choice is visible and not only remembered.
+fn update_sort_button(on: bool) {
+    let ui = state::ui();
+    let window = unsafe { Rwidget_get_window(ui.orphan_list) };
+    if window == R_INVALID_ID {
+        return;
+    }
+    let button = unsafe { Rwidget_find(window, cstr("orphan_sort").as_ptr()) };
+    if button == R_INVALID_ID {
+        return;
+    }
+    let label = crate::i18n::get("orphans.sort_size");
+    let text = sort_label(label, on);
+    unsafe { Rbutton_set_text(button, cstr(&text).as_ptr()) };
+}
+
+/// The label of the button: the direction is shown only while the sort is on.
+fn sort_label(label: &str, on: bool) -> String {
+    if on {
+        format!("{label} \u{2193}")
+    } else {
+        label.to_string()
+    }
 }
 
 /// Draw the folders, one expandable group per application.
 pub fn fill(list: &[state::Orphan]) {
     let ui = state::ui();
+    update_sort_button(SORT_BY_SIZE.load(Ordering::Relaxed));
     crate::clear_children(ui.orphan_list);
     *ROWS.lock().unwrap() = Some(HashMap::new());
 
@@ -161,4 +189,15 @@ unsafe extern "C" fn on_group_changed(expander: Rid, expanded: i32, _user: *mut 
         .unwrap()
         .get_or_insert_with(HashMap::new)
         .insert(title, expanded != 0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sort_label;
+
+    #[test]
+    fn the_sort_button_says_the_direction_only_while_it_is_on() {
+        assert_eq!(sort_label("Sort by size", false), "Sort by size");
+        assert_eq!(sort_label("Sort by size", true), "Sort by size \u{2193}");
+    }
 }
