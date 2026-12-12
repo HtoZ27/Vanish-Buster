@@ -6,7 +6,7 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ## [Unreleased]
 
-The next release is **0.8.0**.
+## [1.0.0] — 2026-12-12
 
 ### Added
 
@@ -29,6 +29,12 @@ The next release is **0.8.0**.
   the entry itself — and files the user trashed from the desktop are never
   touched. The window offers the same restore, and a button that opens the
   Trash, in the history dialog.
+- The known-cache list of the orphan scan now covers Edge, VS Code,
+  Discord, Element, JetBrains, Notion, Slack, Spotify and Telegram beside
+  the browsers, so their cache folders are offered without the question
+  mark; an unknown application keeps its `?`.
+- AppImage and manually installed programs now take their icon from the
+  desktop entry that starts them, and every resolved icon is cached.
 - Every package format installs the script fonts the window needs (Noto
   Sans Regular faces for the Latin, Arabic, Indic and Thai scripts) under
   `share/fonts/vanish-buster`. The renderer searches for them by file

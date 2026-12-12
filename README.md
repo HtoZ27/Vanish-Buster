@@ -25,7 +25,7 @@
 
 </div>
 
-**Current release:** `0.5.0`.
+**Current release:** `1.0.0`.
 
 VanishBuster lists the programs installed by the package managers of a Linux
 system, shows what each one is, and removes the ones you choose. The removal
@@ -36,7 +36,7 @@ provides. Programs that need it stay installed, are named before the removal,
 and may stop working because their dependency is gone. The confirmation
 explains that decision; it is yours to accept or to cancel.
 
-**Status:** `0.5.0`, Linux x86_64. The release ships eight formats: deb,
+**Status:** `1.0.0`, Linux x86_64. The release ships eight formats: deb,
 Fedora and openSUSE RPM, Arch, Alpine (musl), Snap, AppImage and tarball. They
 share one staged tree of binaries, desktop entry, icons and notices; the Alpine
 package rebuilds the two binaries against musl. X11 is the session behind the
@@ -334,8 +334,8 @@ points to.
 cargo test --workspace --all-targets
 ```
 
-The suite has 172 tests: 128 in the engine, 3 cross-module rules in
-`tests/rules.rs`, and 41 in the graphical interface. `--all-targets` is
+The suite has 259 tests: 199 in the engine, 6 cross-module rules in
+`tests/rules.rs`, and 54 in the graphical interface. `--all-targets` is
 deliberate: the vendored Raven binding has a doc comment that is not a
 compilable example, so doctests are left out. See
 [docs/testing.md](docs/testing.md) for the full test strategy and the manual

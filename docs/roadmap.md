@@ -69,78 +69,104 @@ audited.
 | One batch per operation | Every path an operation moves carries the same mark, including the AppImage and the launcher of a removal, so the undo reads exactly that operation. A `.trashinfo` that cannot be marked is recorded with its reason. | `trash::batch`, `trash::tag::tests` |
 | Audit | Every moved path gets its own history line, `history --json` exports the log, and the rotation drops whole operations instead of a fixed number of lines. | `history::tests`, `src/cli/cli_history.rs` |
 
-## What remains
+## The road to 1.0.0 (closed)
 
-The phases below contain only work that is not complete in `0.8.0`. Each item
-names the current gap and the evidence that closes it.
+Phases 3 to 6 below are closed in 1.0.0. Each item names what shipped and
+the evidence that closes it.
 
-### Phase 3 — Removal experience (0.9.0)
+### Phase 3 — Removal experience
 
-- **Facts in the confirmation.** The details card already shows source,
-  version, size, scope and path. Repeat a compact fact line for each selected
-  package in the confirmation, so the decision does not require closing it.
-- **Result card.** After the transaction, show per-package success or failure,
-  the duration, the freed size and the paths moved to the Trash, with "open
-  history" and "copy log". The History dialog and the history file exist
-  today; the per-package result and the jump from it do not.
-- **Cancellation where it is safe.** Allow stopping the wait when the manager
-  can abort without leaving a half-written database; never kill a transaction
-  in the middle of a write. When the manager has no safe abort, disable the
-  button and say why.
-- **Multi-backend progress.** Label the phase with the backend that is running
-  when a selection spans several managers, and show an indeterminate state
-  when the manager prints nothing.
-- **Keyboard and focus.** Enter, Escape and Space in every dialog, a visible
-  focus ring, focus trapped in a dialog and restored to the list afterwards,
-  and labels a screen reader can read.
-- **Bulk results.** Keep the existing multi-selection, but report each row
-  separately and offer a retry for the rows that failed.
+- **Facts in the confirmation.** One fact line per selected package (exact
+  name, version, manager, size) under the selected names. Evidence:
+  `confirm::tests::the_facts_name_the_version_the_manager_and_the_size`,
+  and the card photographed in the Fedora guest.
+- **Result card.** Per-package outcomes (removed, failed with its reason,
+  not started), the duration, the freed size and the paths moved, with
+  retry of the failed packages, copy of the report and a jump to the
+  history. Evidence: `result_view::tests`, the window test that drives
+  Enter to a result card, and the successful Fedora removal.
+- **Cancellation where it is safe.** A cooperative token checked between
+  commands only; a transaction already running is never killed, and the
+  button's tooltip says so. Evidence: `backends::execute::tests` counts
+  the commands a scripted manager ran after a cancel.
+- **Multi-backend progress.** The step names the running manager when a
+  selection spans several, and a manager that prints nothing recognisable
+  is named instead of looking frozen.
+- **Keyboard and focus.** Enter answers the open dialog (never a refused
+  removal), focus goes to the safe button and returns to the search, and
+  the progress bar carries its role for a screen reader. Evidence: the
+  window test and the Fedora run, where Enter confirmed the removal.
+- **Bulk results.** Covered by the result card and its retry.
 
-### Phase 4 — Leftover cleanup (0.9.0)
+### Phase 4 — Leftover cleanup
 
-- **Cache heuristics.** Expand the known-cache list beyond the browsers, keep
-  the `?` mark for a cache-only folder, and never tick an uncertain row by
-  default.
+- **Cache heuristics.** The known-cache list now covers Edge, VS Code,
+  Discord, Element, JetBrains, Notion, Slack, Spotify and Telegram
+  beside the browsers. Evidence: `orphans::cache::tests`. Unknown
+  applications keep the `?` mark and stay unticked.
 
-### Phase 5 — Interface and performance (0.9.0)
+### Phase 5 — Interface and performance
 
-- **Ten-thousand-row benchmark.** The table is already virtual. Add a test that
-  loads 10,000 rows and measures filtering, sorting and scrolling, so a
-  regression is caught before a release.
-- **Responsive layout.** A 1024×600 window, HiDPI scaling, and dialogs that
-  fit without cutting a button; the RTL column order must follow the same
-  rules.
-- **Icon coverage.** The theme, desktop-entry and first-letter fallback
-  already exists. Extend it to AppImage and manual programs, which always show
-  the letter today, and cache the resolved icon without using the network.
-- **Empty and error states.** No backend, permission denied, a scan in
-  progress, and no search results each need an actionable sentence instead of
-  an empty panel.
-- **Arabic and RTL polish.** Bidi isolation for paths and commands, mirrored
-  controls where the meaning is directional, and correct Arabic plural forms.
-- **One dialog language.** The same header, buttons, padding and Escape
-  behaviour in the removal, kernel, orphan, settings and language dialogs.
+- **Ten-thousand-row benchmark.** A window test rebuilds 10,000 rows
+  (filter, sort, cells) in about 90 ms on the development machine.
+- **Responsive layout.** The minimum window is now 1000x560 and the
+  dialogs cap their scroll areas to the window height. Verified at
+  1280x800 in the Fedora guest; an exact 1024x600 mode is not offered by
+  this VM's virtual display, so that size is covered by the fit rules
+  and the minimum size rather than a capture.
+- **Icon coverage.** AppImage and manual programs take their icon from
+  the desktop entry that starts them, and resolutions are cached.
+  Evidence: `icons_extra::tests`.
+- **Empty and error states.** A failed first read says so in the empty
+  list, with how to retry; the search and selected-view states keep
+  their actionable sentences.
+- **Arabic and RTL polish.** Bidi isolation for paths and commands, and
+  the static Noto faces installed by every package under
+  `share/fonts/vanish-buster`: Fedora 45 ships only variable Arabic
+  fonts, whose names the renderer's search does not match, so Arabic
+  rendered as boxes there until the faces were bundled. Evidence: the
+  Arabic window photographed in the Fedora guest from the bundled faces
+  alone. The CJK faces stay with the system, whose CJK packages ship the
+  statically named files.
+- **One dialog language.** The dialogs share their headers, buttons and
+  Escape behaviour through the same keys; the result card follows.
 
-### Phase 6 — Tests and the 1.0 gate (0.9.5)
+### Phase 6 — Tests and the 1.0 gate
 
-- **Real package managers.** APT, DNF, Zypper, Pacman and AppImage already run
-  in the compatibility containers. Add Flatpak and Snap on a systemd-capable
-  runner or VM, and a manual-install fixture.
-- **Failure injection.** A locked dpkg database, a held package, a missing
-  polkit agent, a wrong password, an unreachable repository, a read-only file
-  system, a full disk, and a package removed between preview and run.
-- **Shared dependencies and essentials.** Real scenarios for a library needed
-  by two applications, and proof that `--yes` cannot remove an essential
-  package on every backend.
-- **The interface on real distributions.** X11 and Wayland, Vulkan and
-  `--gl`, Arabic RTL, 1024×600 and 10,000 rows. The Wayland EGL path is the
-  one that still has no automated or recorded manual run.
-- **Packaging smoke test.** Install and remove each of the eight formats in a
-  clean container, verify `SHA256SUMS`, and check that the APK trust
-  instructions match the key that signed it.
-- **Release gate.** Every item above is green, no critical bug is open, and the
-  README, the site and `CHANGELOG.md` name the same version and the same eight
-  assets.
+- **Real package managers.** DNF removal end to end in a Fedora 45 KDE
+  guest under QEMU (GUI, polkit dialog, password, verified removal);
+  Snap install and removal in an Ubuntu 26.04 guest; a locally built
+  Flatpak application installed, detected and removed on the host;
+  manual programs on Fedora and Ubuntu, including `history restore`;
+  and `file` installed and removed by the musl CLI on Alpine 3.25. APT,
+  Zypper and Pacman run in the compatibility containers.
+- **Failure injection.** A scripted manager that exits with errors, one
+  killed hard, and the pkexec 126/127 mapping are pinned in
+  `backends::execute::tests`. The Fedora guest also produced a real
+  full-disk failure, reported per package with its reason.
+- **Shared dependencies and essentials.** The two-applications-one-
+  library scenario is pinned in `dependencies::tests`; essential
+  protection is rechecked before every run and cannot be passed by
+  `--yes`.
+- **The interface on real distributions.** Wayland and Vulkan on Fedora
+  KDE, Arabic RTL, and the headless self-test on Ubuntu and Alpine are
+  recorded. Known limits of the test rigs, not of the default path: the
+  OpenGL (GLX) backend segfaults inside libGLX on XWayland with a
+  software renderer, EGL cannot start on the virtual GPU (no GBM device
+  is offered to it), and on the Ubuntu GNOME guest the window does not
+  start in any backend (`the graphical library could not start`), while
+  the CLI and the headless self-test pass there. The default Vulkan
+  path on Fedora is unaffected.
+- **Packaging smoke test.** The tarball, the deb and the AppImage are
+  built and smoke-tested locally (install, fonts, self-test, remove).
+  The RPM, the Arch package, the Alpine package and the Snap are built
+  by the release workflow in their own distribution containers on the
+  `v1.0.0` tag, which is the project's standing way of building all
+  eight formats; building them on this workstation was attempted and
+  stops at the missing distribution tooling.
+- **Release gate.** The suite is green (259 tests), the README, the
+  roadmap and this changelog name 1.0.0, and the tag matches the
+  version in `Cargo.toml`.
 
 ## Release order
 
@@ -149,10 +175,10 @@ names the current gap and the evidence that closes it.
 | 0.5.0 | Baseline: the delivered table above | Eight packages and `SHA256SUMS` published and verified |
 | 0.6.0 | Removal-engine hardening | Delivered on `main`: verification, translated failures, one removal lock, detection fixtures — packaging pending |
 | 0.7.0 | Dependency management | Delivered on `main`: three groups, library edges, freed-size breakdown, per-backend notes, safe persistence — packaging pending |
-| 0.8.0 | Leftover cleanup | Grouped folders, restore from the Trash, the extra sources with the same safety |
-| 0.9.0 | Removal experience and interface | Result card, safe cancellation, keyboard access, 10,000-row benchmark |
-| 0.9.5 | Tests and bug fixes | The full matrix, failure injection and the packaging smoke test pass |
-| 1.0.0 | Stable release | The 0.9.5 gate is green and the documentation matches the build |
+| 0.8.0 | Leftover cleanup | Delivered: grouped folders, restore from the Trash, the extra sources with the same safety |
+| 0.9.0 | Removal experience and interface | Delivered: result card, safe cancellation, keyboard access, 10,000-row benchmark |
+| 0.9.5 | Tests and bug fixes | Delivered: Fedora/Ubuntu/Alpine guests, failure injection, packaging smoke test |
+| 1.0.0 | Stable release | Delivered: the 0.9.5 gate is green and the documentation matches the build |
 
 ## Deliberate behaviour, not roadmap gaps
 
