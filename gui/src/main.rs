@@ -6,8 +6,14 @@
 //! worker threads; the results come back to the thread that draws the
 //! window.
 
+mod bidi;
+pub(crate) use confirm::purge_note;
+pub(crate) use details::{refresh_counts, show_disk_usage, texture_of};
+pub(crate) use run_control::{hide_confirm, show_confirm};
 mod cleanup;
 mod confirm;
+mod details;
+mod dialog_state;
 mod fit;
 mod history_view;
 mod i18n;
@@ -21,6 +27,8 @@ mod layout_dialogs;
 mod orphans_view;
 mod progress;
 mod removal;
+mod result_view;
+mod run_control;
 mod settings;
 mod source_icons;
 mod state;
@@ -32,7 +40,7 @@ mod vulkan;
 use std::os::raw::c_void;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use raven::*;
@@ -699,6 +707,12 @@ fn build_app_window() -> Rid {
         confirm_cmd_panel: widget_find(window, "confirm_cmd_panel"),
         confirm_show_cmd: widget_find(window, "confirm_show_cmd"),
         confirm_ok: widget_find(window, "confirm_ok"),
+        confirm_cancel: widget_find(window, "confirm_cancel"),
+        run_cancel: widget_find(window, "run_cancel"),
+        result_root: widget_find(window, "result_root"),
+        result_body: widget_find(window, "result_body"),
+        result_retry: widget_find(window, "result_retry"),
+        result_close: widget_find(window, "result_close"),
         sources: widget_find(window, "sources"),
         d_body: widget_find(window, "d_body"),
         d_name: widget_find(window, "d_name"),
@@ -724,6 +738,7 @@ fn build_app_window() -> Rid {
     apply_maintenance_icons();
     apply_header_colors();
     apply_about_text();
+    unsafe { Rwidget_set_accessible_role(ui.progress, R_ROLE_PROGRESS_BAR) };
 
     // The mark of the question warns of a removal: it is red.
     let badge = cstr("danger-badge");
@@ -957,7 +972,13 @@ fn bind_actions() {
     action_bind("app.confirm.cmd", |sender, _| toggle_confirm_cmd(sender));
     action_bind("app.confirm.ok", |_, _| confirm_pending());
     action_bind("app.confirm.cancel", |_, _| cancel_pending());
-    action_bind("app.escape", |_, _| escape());
+    action_bind("app.escape", |_, _| run_control::escape());
+    action_bind("app.confirm.enter", |_, _| run_control::activate_enter());
+    action_bind("app.run.cancel", |_, _| run_control::request_cancel());
+    action_bind("app.result.close", |_, _| result_view::hide());
+    action_bind("app.result.copy", |_, _| result_view::copy());
+    action_bind("app.result.retry", |_, _| result_view::retry());
+    action_bind("app.result.history", |_, _| result_view::open_history());
 }
 
 fn bind_callbacks() {
@@ -1488,6 +1509,7 @@ fn reload_packages(announce: bool) {
             return;
         }
         guard.job = Job::Loading;
+        guard.load_failed = false;
     }
     set_busy(true);
     if announce {
@@ -1575,6 +1597,7 @@ fn reload_packages(announce: bool) {
                 // A package that was removed outside the program, or by it a
                 // moment ago, has no box left to tick.
                 guard.reconcile();
+                guard.load_failed = guard.packages.is_empty() && !warnings.is_empty();
             }
             refresh_table();
             refresh_details();
@@ -1697,39 +1720,6 @@ pub(crate) fn hide_confirm_cmd() {
     unsafe { Rwidget_set_visibility(ui.confirm_cmd_panel, R_COLLAPSED) };
     let label = cstr(i18n::get("confirm.show_command"));
     unsafe { Rbutton_set_text(ui.confirm_show_cmd, label.as_ptr()) };
-}
-
-/// The sentence that says what the selected purge option really removes.
-///
-/// A backend with a purge step of its own, a file-based backend whose settings
-/// live only in the home and flatpak all purge different things; one sentence
-/// that claimed the same for all of them would be false for two.
-pub(crate) fn purge_note(scopes: &[vanish_buster_core::backends::PurgeScope]) -> String {
-    use vanish_buster_core::backends::PurgeScope;
-
-    fn sentence(scope: PurgeScope) -> &'static str {
-        match scope {
-            PurgeScope::ConfigAndHome => i18n::get("confirm.note.purge"),
-            PurgeScope::Home => i18n::get("confirm.note.home"),
-            PurgeScope::AppData => i18n::get("confirm.note.appdata"),
-            PurgeScope::Snap => i18n::get("confirm.note.snap"),
-        }
-    }
-
-    let mut unique: Vec<PurgeScope> = Vec::new();
-    for scope in scopes {
-        if !unique.contains(scope) {
-            unique.push(*scope);
-        }
-    }
-    // A selection that mixes package managers purges different things. Each
-    // sentence stays true for its own programs; one sentence for all of them
-    // would be wrong for at least one.
-    unique
-        .iter()
-        .map(|scope| sentence(*scope))
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// The size that the removal is expected to free, in KiB.
@@ -2925,6 +2915,8 @@ fn confirm_pending() {
     REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst);
     hide_confirm();
     set_busy(true);
+    let token = run_control::begin();
+    run_control::show_button();
 
     let backends = state::backends().clone();
     // What the log will say, worked out before the operation consumes it.
@@ -2990,6 +2982,12 @@ fn confirm_pending() {
         // a cleanup of leftover folders. The guard closes the batch even on an
         // early return, so the undo never mixes two operations.
         let _batch = vanish_buster_core::trash::begin_batch();
+        // The report of this operation, package by package. Every arm first
+        // records its whole choice as not started, then marks what ran.
+        let mut outcomes: Vec<result_view::Outcome>;
+        let mut retry_packages: Vec<Package> = Vec::new();
+        let mut moved_paths: Vec<String> = Vec::new();
+        let mut freed_kb: u64 = 0;
         let result = match pending {
             Pending::Remove {
                 packages,
@@ -2997,6 +2995,10 @@ fn confirm_pending() {
                 deps,
                 ..
             } => {
+                outcomes = packages
+                    .iter()
+                    .map(|package| result_view::Outcome::not_started(package.label()))
+                    .collect();
                 // Last check before the command runs: the rules are enforced
                 // here, not only in the interface, so that a removal that
                 // would break the system is refused whatever happened in
@@ -3042,6 +3044,10 @@ fn confirm_pending() {
                             let mut error = None;
                             let total = groups.len().max(1);
                             for (position, (id, group)) in groups.iter().enumerate() {
+                                if token.is_cancelled() {
+                                    error = Some(token.stopped_error());
+                                    break;
+                                }
                                 let Some(backend) = guard.iter().find(|b| b.id() == *id) else {
                                     error = Some(i18n::get("error.no_backend").to_string());
                                     break;
@@ -3058,31 +3064,94 @@ fn confirm_pending() {
                                 // package managers, every one of them has its own
                                 // share of the bar.
                                 let done = position as f32;
-                                let outcome = backends::execute_removal_streaming_locked(
-                                    &lock,
-                                    backend.as_ref(),
-                                    group,
-                                    opts,
-                                    |line| {
-                                        if let Some((fraction, key)) = progress::phase_of(line) {
-                                            if fraction <= last {
-                                                return;
+                                let backend_label = backend.label().to_string();
+                                let outcome =
+                                    backends::execute_removal_streaming_locked_cancellable(
+                                        &lock,
+                                        backend.as_ref(),
+                                        group,
+                                        opts,
+                                        &token,
+                                        |line| {
+                                            if let Some((fraction, key)) = progress::phase_of(line)
+                                            {
+                                                if fraction <= last {
+                                                    return;
+                                                }
+                                                last = fraction;
+                                                let now = Instant::now();
+                                                run.step(now, key, fraction);
+                                                // With several managers the step names
+                                                // the one that is running now.
+                                                let step = if total > 1 {
+                                                    format!(
+                                                        "{} \u{2014} {}",
+                                                        backend_label,
+                                                        i18n::get(key)
+                                                    )
+                                                } else {
+                                                    i18n::get(key).to_string()
+                                                };
+                                                let time =
+                                                    progress::format_duration(run.elapsed(now));
+                                                let overall = (done + fraction) / total as f32;
+                                                post_to_ui(move || {
+                                                    set_progress(overall, &step, &time);
+                                                });
+                                            } else if !line.trim().is_empty() && last == 0.0 {
+                                                // A manager that printed nothing this
+                                                // program recognises (or stays
+                                                // silent): name it instead of
+                                                // looking frozen.
+                                                let name = if total > 1 {
+                                                    backend_label.clone()
+                                                } else {
+                                                    i18n::get("progress.check").to_string()
+                                                };
+                                                let step = format!("{name}\u{2026}");
+                                                let now = Instant::now();
+                                                let time =
+                                                    progress::format_duration(run.elapsed(now));
+                                                let overall = (done + last) / total as f32;
+                                                post_to_ui(move || {
+                                                    set_progress(overall, &step, &time);
+                                                });
                                             }
-                                            last = fraction;
-                                            let now = Instant::now();
-                                            run.step(now, key, fraction);
-                                            let step = i18n::get(key).to_string();
-                                            let time = progress::format_duration(run.elapsed(now));
-                                            let overall = (done + fraction) / total as f32;
-                                            post_to_ui(move || {
-                                                set_progress(overall, &step, &time);
-                                            });
+                                        },
+                                    );
+                                match outcome {
+                                    Ok(()) => {
+                                        for package in group {
+                                            result_view::mark(
+                                                &mut outcomes,
+                                                &package.label(),
+                                                result_view::OutcomeKind::Removed,
+                                                "",
+                                            );
                                         }
-                                    },
-                                );
-                                if let Err(e) = outcome {
-                                    error = Some(e);
-                                    break;
+                                        freed_kb +=
+                                            group.iter().map(estimate_freed_kb).sum::<u64>();
+                                    }
+                                    Err(e) => {
+                                        let detail = if e
+                                            .starts_with(vanish_buster_core::cancel::CANCELLED)
+                                        {
+                                            i18n::get("run.cancel.requested").to_string()
+                                        } else {
+                                            e.clone()
+                                        };
+                                        for package in group {
+                                            result_view::mark(
+                                                &mut outcomes,
+                                                &package.label(),
+                                                result_view::OutcomeKind::Failed,
+                                                &detail,
+                                            );
+                                        }
+                                        retry_packages.extend(group.iter().cloned());
+                                        error = Some(e);
+                                        break;
+                                    }
                                 }
                                 let _ = settings::set_deps(id, deps);
                             }
@@ -3102,6 +3171,10 @@ fn confirm_pending() {
                 }
             }
             Pending::OldKernels { packages } => {
+                outcomes = packages
+                    .iter()
+                    .map(|package| result_view::Outcome::not_started(package.label()))
+                    .collect();
                 let _removal = Removal::new();
                 let guard = backends.lock().unwrap();
                 let mut run = Run::new();
@@ -3126,6 +3199,10 @@ fn confirm_pending() {
                                 }
                             }
                             for (id, group) in groups {
+                                if token.is_cancelled() {
+                                    error = Some(token.stopped_error());
+                                    break;
+                                }
                                 let Some(backend) = guard.iter().find(|backend| backend.id() == id)
                                 else {
                                     error = Some(i18n::get("error.no_backend").to_string());
@@ -3136,30 +3213,64 @@ fn confirm_pending() {
                                     deps: false,
                                     assume_yes: true,
                                 };
-                                let outcome = backends::execute_removal_streaming_locked(
-                                    &lock,
-                                    backend.as_ref(),
-                                    &group,
-                                    opts,
-                                    |line| {
-                                        if let Some((fraction, key)) = progress::phase_of(line) {
-                                            if fraction <= last {
-                                                return;
+                                let outcome =
+                                    backends::execute_removal_streaming_locked_cancellable(
+                                        &lock,
+                                        backend.as_ref(),
+                                        &group,
+                                        opts,
+                                        &token,
+                                        |line| {
+                                            if let Some((fraction, key)) = progress::phase_of(line)
+                                            {
+                                                if fraction <= last {
+                                                    return;
+                                                }
+                                                last = fraction;
+                                                let now = Instant::now();
+                                                run.step(now, key, fraction);
+                                                let step = i18n::get(key).to_string();
+                                                let time =
+                                                    progress::format_duration(run.elapsed(now));
+                                                post_to_ui(move || {
+                                                    set_progress(fraction, &step, &time);
+                                                });
                                             }
-                                            last = fraction;
-                                            let now = Instant::now();
-                                            run.step(now, key, fraction);
-                                            let step = i18n::get(key).to_string();
-                                            let time = progress::format_duration(run.elapsed(now));
-                                            post_to_ui(move || {
-                                                set_progress(fraction, &step, &time);
-                                            });
+                                        },
+                                    );
+                                match outcome {
+                                    Ok(()) => {
+                                        for package in &group {
+                                            result_view::mark(
+                                                &mut outcomes,
+                                                &package.label(),
+                                                result_view::OutcomeKind::Removed,
+                                                "",
+                                            );
                                         }
-                                    },
-                                );
-                                if let Err(e) = outcome {
-                                    error = Some(e);
-                                    break;
+                                        freed_kb +=
+                                            group.iter().map(estimate_freed_kb).sum::<u64>();
+                                    }
+                                    Err(e) => {
+                                        let detail = if e
+                                            .starts_with(vanish_buster_core::cancel::CANCELLED)
+                                        {
+                                            i18n::get("run.cancel.requested").to_string()
+                                        } else {
+                                            e.clone()
+                                        };
+                                        for package in &group {
+                                            result_view::mark(
+                                                &mut outcomes,
+                                                &package.label(),
+                                                result_view::OutcomeKind::Failed,
+                                                &detail,
+                                            );
+                                        }
+                                        retry_packages.extend(group.iter().cloned());
+                                        error = Some(e);
+                                        break;
+                                    }
                                 }
                             }
                         }
@@ -3178,6 +3289,10 @@ fn confirm_pending() {
                 }
             }
             Pending::Orphans { paths } => {
+                outcomes = paths
+                    .iter()
+                    .map(|path| result_view::Outcome::not_started(path.display().to_string()))
+                    .collect();
                 let _removal = Removal::new();
                 // The trash is shared with the terminal: the cleanup takes
                 // the same lock as a removal for the whole set of moves.
@@ -3193,10 +3308,22 @@ fn confirm_pending() {
                         let mut error = None;
                         let total = paths.len().max(1);
                         for (position, path) in paths.iter().enumerate() {
+                            if token.is_cancelled() {
+                                error = Some(token.stopped_error());
+                                break;
+                            }
+                            let label = path.display().to_string();
                             if let Err(e) = orphans::still_leftover(path, &installed) {
+                                result_view::mark(
+                                    &mut outcomes,
+                                    &label,
+                                    result_view::OutcomeKind::Failed,
+                                    &e,
+                                );
                                 error = Some(e);
                                 break;
                             }
+                            let size_kb = orphans::folder_size_kb(path);
                             let command = Cmd::to_trash(&path.to_string_lossy());
                             let outcome = command.run_streaming(|line| {
                                 if let Some((fraction, key)) = phase_of(line) {
@@ -3208,9 +3335,23 @@ fn confirm_pending() {
                                 }
                             });
                             if let Err(e) = outcome {
+                                result_view::mark(
+                                    &mut outcomes,
+                                    &label,
+                                    result_view::OutcomeKind::Failed,
+                                    &e,
+                                );
                                 error = Some(e);
                                 break;
                             }
+                            result_view::mark(
+                                &mut outcomes,
+                                &label,
+                                result_view::OutcomeKind::Removed,
+                                "",
+                            );
+                            moved_paths.push(label);
+                            freed_kb += size_kb;
                             let fraction = (position + 1) as f32 / total as f32;
                             let now = Instant::now();
                             run.step(now, "progress.remove", fraction);
@@ -3245,16 +3386,27 @@ fn confirm_pending() {
                 );
             }
             Err(error) => {
+                // A stop asked for by the user is not a failure of the
+                // package manager, and the log says so.
+                let status = if error.starts_with(vanish_buster_core::cancel::CANCELLED) {
+                    "cancelled"
+                } else {
+                    "failed"
+                };
                 let _ = vanish_buster_core::history::log(
                     &log_action,
                     &log_backend,
                     &log_packages,
-                    "failed",
+                    status,
                     &explain_failure(error),
                 );
             }
         }
 
+        let duration_text = match &result {
+            Ok((_, timing)) => timing.clone(),
+            Err(_) => String::new(),
+        };
         post_to_ui(move || {
             set_busy(false);
             match result {
@@ -3277,6 +3429,16 @@ fn confirm_pending() {
                     set_status(explain_failure(&error));
                 }
             }
+            run_control::hide_button();
+            run_control::clear();
+            if !outcomes.is_empty() {
+                let mut report = result_view::Report::new(outcomes);
+                report.duration = duration_text;
+                report.freed_kb = freed_kb;
+                report.moved = moved_paths;
+                report.retry = retry_packages;
+                result_view::show(report);
+            }
             load_packages_quietly();
         });
     });
@@ -3293,61 +3455,6 @@ fn cancel_pending() {
     // The question may still have been checking the removal: that work is
     // not the work of the window any more.
     set_busy(false);
-}
-
-/// The Escape key: close the question of a removal, or empty the search.
-///
-/// Nothing dangerous is ever behind the key: it only takes the program a
-/// step back.
-fn escape() {
-    let (pending, kernels, orphans) = {
-        let guard = state::state().lock().unwrap();
-        (
-            guard.pending.is_some(),
-            guard.kernels.is_some(),
-            guard.orphans.is_some(),
-        )
-    };
-    if pending {
-        cancel_pending();
-        return;
-    }
-    if kernels {
-        cancel_kernels();
-        return;
-    }
-    if orphans {
-        cancel_orphans();
-        return;
-    }
-    {
-        let ui = state::ui();
-        if unsafe { Rwidget_get_visibility(ui.history_root) } == R_VISIBLE {
-            hide_history();
-            return;
-        }
-    }
-    let ui = state::ui();
-    if unsafe { Rwidget_get_visibility(ui.lang_root) } == R_VISIBLE {
-        hide_languages();
-        return;
-    }
-    let text = unsafe { text(Rtext_input_get_text(ui.search)) };
-    if text.is_empty() {
-        return;
-    }
-    let empty = cstr("");
-    unsafe { Rtext_input_set_text(ui.search, empty.as_ptr()) };
-    {
-        let mut guard = state::state().lock().unwrap();
-        guard.query.clear();
-        state::rebuild(&mut guard);
-    }
-    unsafe { Rtable_set_selected(ui.table, -1) };
-    refresh_sources();
-    refresh_table();
-    refresh_details();
-    refresh_status();
 }
 
 // ------------------------------------------------------------------- themes
@@ -3624,72 +3731,13 @@ fn hide_languages() {
 
 // ---------------------------------------------------------------- painting
 
-/// Show the panel that asks for a confirmation.
-pub(crate) fn show_confirm() {
-    let ui = state::ui();
-    fit::confirm_now();
-    unsafe {
-        Rwidget_set_visibility(ui.confirm_root, R_VISIBLE);
-        Rwidget_set_enabled(ui.main, 0);
-        // The words of the question are written while the panel is hidden.
-        // A fresh layout and paint are needed or a control whose place
-        // changes with the language keeps the pixels of its old place.
-        Rwidget_invalidate(ui.confirm_root);
-    }
-}
-
-/// Put the words of a command on lines that fit the box of the command.
-///
-/// The text of the command is not changed: only the places where a line
-/// ends. A word that is longer than a line is cut, so it cannot run under
-/// the edge of the box.
-pub(crate) fn wrap_command(command: &str, max: usize) -> String {
-    let mut lines: Vec<String> = Vec::new();
-    for line in command.split('\n') {
-        let mut current = String::new();
-        for word in line.split(' ') {
-            let mut word = word;
-            if !current.is_empty() && current.chars().count() + 1 + word.chars().count() > max {
-                lines.push(std::mem::take(&mut current));
-            }
-            while word.chars().count() > max {
-                let cut = word
-                    .char_indices()
-                    .nth(max)
-                    .map(|(index, _)| index)
-                    .unwrap_or(word.len());
-                if !current.is_empty() {
-                    lines.push(std::mem::take(&mut current));
-                }
-                lines.push(word[..cut].to_string());
-                word = &word[cut..];
-            }
-            if !current.is_empty() {
-                current.push(' ');
-            }
-            current.push_str(word);
-        }
-        lines.push(current);
-    }
-    lines.join("\n")
-}
-
-/// Hide the panel that asks for a confirmation.
-fn hide_confirm() {
-    let ui = state::ui();
-    unsafe {
-        Rwidget_set_visibility(ui.confirm_root, R_COLLAPSED);
-        Rwidget_set_enabled(ui.main, 1);
-    }
-}
-
 /// Put the rows of the table in the table.
 ///
 /// The numbers of the list change with the rows, so they are written again
 /// with them.
 fn refresh_table() {
     let ui = state::ui();
-    let (count, selected, loading, has_query, selected_view) = {
+    let (count, selected, loading, has_query, selected_view, load_failed) = {
         let guard = state::state().lock().unwrap();
         let count = guard.rows.len() as i32;
         let selected = guard.selected.and_then(|package| {
@@ -3705,6 +3753,7 @@ fn refresh_table() {
             guard.job == Job::Loading,
             !guard.query.is_empty(),
             guard.selected_view,
+            guard.load_failed,
         )
     };
     unsafe {
@@ -3718,6 +3767,8 @@ fn refresh_table() {
         ""
     } else if loading {
         i18n::get("table.loading")
+    } else if load_failed {
+        i18n::get("table.empty.error")
     } else if selected_view {
         // The selected view is empty because nothing is ticked, not because
         // a filter found nothing: it says how to leave.
@@ -3973,7 +4024,7 @@ fn refresh_details() {
     );
     state::set_text(
         ui.d_path,
-        &package.path.clone().unwrap_or_else(|| "-".to_string()),
+        &bidi::ltr(&package.path.clone().unwrap_or_else(|| "-".to_string())),
     );
     state::set_text(
         ui.d_origin,
@@ -4060,137 +4111,6 @@ fn show_icon(package: &Package) {
             });
         }
     });
-}
-
-/// The place the package takes on the disk, measured when it is selected.
-///
-/// The size of the table is the number the package manager reports; this is
-/// what the files really take, blocks and folders included. The measuring is
-/// done in a thread of its own, because a package can hold thousands of
-/// files, and it is only written when the same package is still selected.
-fn show_disk_usage(package: &Package) {
-    static MEASURED: OnceLock<Mutex<Option<(String, u64)>>> = OnceLock::new();
-    let ui = state::ui();
-    let wanted = state::AppState::key(package);
-
-    // A package that was measured a moment ago keeps its number: walking a
-    // big package again on every tick of a box would be wasted work. Only
-    // the number is kept, never the written line: the line is written again
-    // in the language of the moment.
-    let measured = MEASURED.get_or_init(|| Mutex::new(None));
-    {
-        let guard = measured.lock().unwrap();
-        if let Some((key, size)) = guard.as_ref() {
-            if key == &wanted {
-                let text = disk_text(*size);
-                drop(guard);
-                state::set_text(ui.d_disk, &text);
-                return;
-            }
-        }
-    }
-    state::set_text(ui.d_disk, "");
-
-    let package = package.clone();
-    in_background(move || {
-        if !still_selected(&wanted) {
-            return;
-        }
-        let Some(size) = vanish_buster_core::disk::usage_kb(&package) else {
-            return;
-        };
-        if size == 0 {
-            return;
-        }
-        *measured.lock().unwrap() = Some((wanted.clone(), size));
-        post_to_ui(move || {
-            if !still_selected(&wanted) {
-                return;
-            }
-            state::set_text(state::ui().d_disk, &disk_text(size));
-        });
-    });
-}
-
-/// The line that says how much room the files of a package take.
-fn disk_text(size: u64) -> String {
-    vanish_buster_core::ui::human_size(size)
-}
-
-/// True when the package is the one whose details are on the screen.
-fn still_selected(wanted: &str) -> bool {
-    let guard = state::state().lock().unwrap();
-    guard
-        .selected_package()
-        .map(state::AppState::key)
-        .is_some_and(|key| key == wanted)
-}
-
-/// The picture of a file, made once and kept.
-///
-/// The icons are visited one after the other when the rows are chosen: the
-/// texture of an icon that was already read is kept, so that the same file is
-/// never decoded twice. The cache is small, and the texture it drops is
-/// destroyed, so that walking through a long list of packages does not grow
-/// the memory of the program.
-///
-/// It returns nothing when the library cannot read the file: the card keeps
-/// the first letter, which always works.
-fn texture_of(path: &str) -> Option<Rid> {
-    static CACHE: OnceLock<Mutex<Vec<(String, Rid)>>> = OnceLock::new();
-    const KEPT: usize = 24;
-    let cache = CACHE.get_or_init(|| Mutex::new(Vec::new()));
-    let mut cache = cache.lock().unwrap();
-
-    // A picture that was read a moment ago is the first one to be used.
-    if let Some(position) = cache.iter().position(|(kept, _)| kept == path) {
-        let entry = cache.remove(position);
-        let texture = entry.1;
-        cache.push(entry);
-        if unsafe { Rtexture_is_valid(texture) } != 0 {
-            return Some(texture);
-        }
-        unsafe { Rtexture_destroy(texture) };
-    }
-
-    let file = cstr(path);
-    let texture = unsafe { Rtexture_create_from_file(file.as_ptr()) };
-    if texture == R_INVALID_ID || unsafe { Rtexture_is_valid(texture) } == 0 {
-        return None;
-    }
-    if cache.len() >= KEPT {
-        let (_, oldest) = cache.remove(0);
-        unsafe { Rtexture_destroy(oldest) };
-    }
-    cache.push((path.to_string(), texture));
-    Some(texture)
-}
-
-/// Write the numbers of the list: how many rows are shown, how many packages
-/// the machine holds, and how many boxes are ticked.
-///
-/// Every number is written once: the list of the sources says how many
-/// packages each package manager holds, and the details of the package say
-/// what is ticked.
-fn refresh_counts() {
-    let ui = state::ui();
-    let (shown, total, ticked) = {
-        let guard = state::state().lock().unwrap();
-        (guard.rows.len(), guard.packages.len(), guard.checked.len())
-    };
-    let mut text = if shown == total {
-        // Every package is shown: the total is the number of the list.
-        i18n::get("count.all").replace("{total}", &total.to_string())
-    } else {
-        i18n::get("count.shown")
-            .replace("{shown}", &shown.to_string())
-            .replace("{total}", &total.to_string())
-    };
-    if ticked > 0 {
-        text.push_str(" \u{00B7} ");
-        text.push_str(&i18n::get("count.ticked").replace("{count}", &ticked.to_string()));
-    }
-    state::set_text(ui.counts, &text);
 }
 
 /// Write the status bar.
