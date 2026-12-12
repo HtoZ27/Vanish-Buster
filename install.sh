@@ -52,6 +52,13 @@ uninstall() {
     for size in $SIZES; do
         rm -f "$root/share/icons/hicolor/${size}x${size}/apps/$APP_ID.png"
     done
+    for font in "$root"/share/fonts/vanish-buster/*.ttf; do
+        if [ -e "$font" ]; then
+            rm -f "$font"
+        fi
+    done
+    rmdir "$root/share/fonts/vanish-buster" 2>/dev/null || true
+    rmdir "$root/share/fonts" 2>/dev/null || true
     refresh "$root"
     # Leave no empty theme behind. rmdir refuses a folder that still holds
     # the icons of another program, so this only removes what became empty.
@@ -144,6 +151,13 @@ install_files() {
     for size in $SIZES; do
         put "$SELF_DIR/share/icons/hicolor/${size}x${size}/apps/$APP_ID.png" \
             "$root/share/icons/hicolor/${size}x${size}/apps/$APP_ID.png" 644
+    done
+    # The script fonts of the window (see stage.sh): without them a whole
+    # language of the interface is unreadable on a distribution that ships
+    # only variable fonts.
+    for font in "$SELF_DIR"/share/fonts/vanish-buster/*.ttf; do
+        [ -f "$font" ] || continue
+        put "$font" "$root/share/fonts/vanish-buster/${font##*/}" 644
     done
 
     refresh "$root"

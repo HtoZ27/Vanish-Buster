@@ -32,6 +32,7 @@ components compiled into it keep their own copyright and license:
 | Raven 0.3.0 | Apache-2.0 | Copyright 2026 Oscar Soirey |
 | Roboto (subset, embedded font) | Apache-2.0 | Copyright the Roboto authors |
 | Roboto Mono (subset, embedded font) | SIL OFL 1.1 | Copyright 2015 The Roboto Mono Project Authors |
+| Noto Sans families (bundled script fonts, installed under `share/fonts`) | SIL OFL 1.1 | Copyright the Noto Project Authors |
 | stb_truetype 1.26 | MIT or public domain | Copyright 2017 Sean Barrett |
 | stb_image 2.30 | MIT or public domain | Copyright 2017 Sean Barrett |
 | nanosvg / nanosvgrast | zlib | Copyright 2013-14 Mikko Mononen |
