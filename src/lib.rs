@@ -6,6 +6,7 @@
 //! are thin layers on top of it.
 
 pub mod backends;
+pub mod cancel;
 pub mod cli;
 pub mod dependencies;
 pub mod disk;
