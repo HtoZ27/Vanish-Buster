@@ -102,4 +102,54 @@ pub const STRINGS2: &[Entry] = &[
         en: "Show the largest folders first",
         ar: "عرض المجلدات الأكبر حجماً أولاً",
     },
+    Entry {
+        key: "result.title",
+        en: "Removal result",
+        ar: "نتيجة الإزالة",
+    },
+    Entry {
+        key: "result.ok",
+        en: "removed",
+        ar: "أُزيل",
+    },
+    Entry {
+        key: "result.failed",
+        en: "failed",
+        ar: "فشل",
+    },
+    Entry {
+        key: "result.not_started",
+        en: "not started",
+        ar: "لم يبدأ",
+    },
+    Entry {
+        key: "result.retry",
+        en: "Retry failed",
+        ar: "إعادة محاولة الفاشل",
+    },
+    Entry {
+        key: "result.copy",
+        en: "Copy result",
+        ar: "نسخ النتيجة",
+    },
+    Entry {
+        key: "result.summary",
+        en: "{ok} removed, {failed} failed, {skipped} not started",
+        ar: "أُزيلت {ok}، فشل {failed}، لم تبدأ {skipped}",
+    },
+    Entry {
+        key: "run.cancel.tip",
+        en: "Stops at the next step. A package manager transaction that is already running is not interrupted.",
+        ar: "يتوقف عند الخطوة التالية. لا تُقاطع عملية مدير الحزم الجارية حاليًا.",
+    },
+    Entry {
+        key: "run.cancel.requested",
+        en: "Stopping after the current step…",
+        ar: "التوقف بعد الخطوة الحالية…",
+    },
+    Entry {
+        key: "table.empty.error",
+        en: "The packages could not be read. Use Reload to try again.",
+        ar: "تعذّرت قراءة الحزم. استخدم إعادة التحميل للمحاولة مرة أخرى.",
+    },
 ];

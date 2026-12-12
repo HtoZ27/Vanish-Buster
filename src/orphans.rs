@@ -26,6 +26,7 @@ use std::process::Command;
 
 use crate::pkg::Package;
 
+mod cache;
 mod portable;
 mod sources;
 
@@ -688,24 +689,9 @@ pub fn scan(packages: &[Package]) -> Scan {
     scan
 }
 
-/// The cache folders that belong to an application even when no folder of
-/// the same name is kept beside them.
+/// The cache folder of a known application: see [`cache::known_cache_app`].
 fn known_cache_app(name: &str) -> bool {
-    let name = normalize(name);
-    const KNOWN: &[&str] = &[
-        "bravesoftware",
-        "chromium",
-        "firefox",
-        "googlechrome",
-        "googlechromefortesting",
-        "googlechromefortestingheadless",
-        "microsoft",
-        "mozilla",
-        "opera",
-        "thunderbird",
-        "vivaldi",
-    ];
-    KNOWN.contains(&name.as_str()) || name.starts_with("googlechrome")
+    cache::known_cache_app(name)
 }
 
 /// True when the folder is still a folder of the scan, and still unclaimed.

@@ -5,6 +5,10 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::proc_text::shell_quote;
+
+pub use crate::proc_text::join_cmd;
+
 /// True when the graphical interface asked for `pkexec` instead of `sudo`.
 static PREFER_PKEXEC: AtomicBool = AtomicBool::new(false);
 
@@ -452,13 +456,7 @@ impl Cmd {
             let code = status.code().unwrap_or(-1);
             // A dismissal of the password dialog is not a failure of the
             // package manager: say what actually happened.
-            let mut message = if program == "pkexec" && code == 126 {
-                "the removal was cancelled: no password was given".to_string()
-            } else if program == "pkexec" && code == 127 {
-                "authorization failed: the removal did not run".to_string()
-            } else {
-                format!("{program} exited with status {code}")
-            };
+            let mut message = streaming_failure_message(&program, code);
             append_tail(&mut message, &tail);
             Err(message)
         }
@@ -635,23 +633,17 @@ pub fn capture_partial(program: &str, args: &[&str]) -> String {
     }
 }
 
-/// Quote a single argument for shell display.
-pub fn shell_quote(s: &str) -> String {
-    let safe = !s.is_empty()
-        && s.chars()
-            .all(|c| c.is_ascii_alphanumeric() || "-_./:=@+,%^".contains(c));
-    if safe {
-        s.to_string()
+/// The first line of the error of a streamed command that failed.
+///
+/// A dismissal of the password dialog is not a failure of the package
+/// manager: `pkexec` exits 126 when the user cancels and 127 when the
+/// authorization itself fails, and both say what actually happened.
+pub(crate) fn streaming_failure_message(program: &str, code: i32) -> String {
+    if program == "pkexec" && code == 126 {
+        "the removal was cancelled: no password was given".to_string()
+    } else if program == "pkexec" && code == 127 {
+        "authorization failed: the removal did not run".to_string()
     } else {
-        format!("'{}'", s.replace('\'', r"'\''"))
+        format!("{program} exited with status {code}")
     }
-}
-
-/// Join a program and args into a printable command line.
-pub fn join_cmd(program: &str, args: &[String]) -> String {
-    let mut parts = vec![shell_quote(program)];
-    for a in args {
-        parts.push(shell_quote(a));
-    }
-    parts.join(" ")
 }

@@ -16,7 +16,7 @@ use crate::settings;
 use crate::state::{self, Pending};
 use crate::{
     estimate_freed_kb, hide_confirm_cmd, in_background, post_to_ui, purge_note, set_busy,
-    show_confirm, wrap_command, PREPARING, REMOVAL_SEQ,
+    show_confirm, PREPARING, REMOVAL_SEQ,
 };
 
 /// What each package manager can do, read once before any worker holds
@@ -290,18 +290,12 @@ pub(crate) fn show(packages: Vec<Package>, purge: bool, deps: bool) {
                     },
                 );
             }
-            // Every command is written; the list scrolls when it is long.
+            // Every command is written, wrapped to its box and kept whole
+            // for a right-to-left window; the list scrolls when it is long.
             let commands_text = if commands.is_empty() {
                 i18n::get("confirm.none").to_string()
             } else {
-                // A command can be longer than the box: its words are put
-                // on lines that fit, so no part of it is hidden under an
-                // edge. The command itself is untouched.
-                commands
-                    .iter()
-                    .map(|command| wrap_command(command, 72))
-                    .collect::<Vec<_>>()
-                    .join("\n")
+                confirm::command_block(&commands)
             };
             state::set_text(ui.confirm_cmd, &commands_text);
 
@@ -323,6 +317,7 @@ pub(crate) fn show(packages: Vec<Package>, purge: bool, deps: bool) {
             state::set_text(ui.confirm_sim, &simulation);
             state::set_text(ui.confirm_warn, &warning);
             let refused = !errors.is_empty() || commands.is_empty() || !dependents.is_empty();
+            crate::run_control::set_confirm_refused(refused);
 
             // The cleanup options stay where they are: a box is never taken
             // away under the pointer of the user. The command line says what

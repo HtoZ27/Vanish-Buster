@@ -122,3 +122,59 @@ pub(super) fn the_sort_by_size_puts_the_largest_first() {
         unsafe { Rwindow_destroy(window) };
     });
 }
+
+/// The Enter key answers the cleanup question that is open, exactly like
+/// its button: the card comes up, Enter takes it, and the operation ends
+/// on the result card with the folder reported.
+pub(super) fn enter_answers_the_cleanup_question() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        draw(vec![orphan("alpha", "/home/u/.config/one", 10)]);
+        let ui = crate::state::ui();
+        let action = cstr("app.orphans.ok");
+        unsafe { Raction_fire(action.as_ptr(), R_INVALID_ID) };
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.confirm_root) },
+            R_VISIBLE,
+            "the question did not come up"
+        );
+        let action = cstr("app.confirm.enter");
+        unsafe { Raction_fire(action.as_ptr(), R_INVALID_ID) };
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.confirm_root) },
+            R_COLLAPSED,
+            "Enter did not take the question"
+        );
+        // The folder does not exist on this machine, so the re-check
+        // refuses it and the result card reports the failure.
+        // The worker re-checks the folder against the installed set of
+        // this machine, which takes as long as it takes; wait for the card
+        // the way the removal checks wait for their answer.
+        let mut shown = false;
+        for _ in 0..600 {
+            unsafe { Rwait_frame(0.02) };
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            if unsafe { Rwidget_get_visibility(ui.result_root) } == R_VISIBLE {
+                shown = true;
+                break;
+            }
+        }
+        let status = unsafe { text(Rlabel_get_text(ui.status)) };
+        let body0 = unsafe { text(Rlabel_get_text(ui.result_body)) };
+        assert!(
+            shown,
+            "the result card never came up; status={status:?} body={body0:?} run_cancel={} job={:?}",
+            unsafe { Rwidget_get_visibility(ui.run_cancel) },
+            crate::state::state().lock().unwrap().job
+        );
+        let body = unsafe { text(Rlabel_get_text(ui.result_body)) };
+        assert!(body.contains("/home/u/.config/one"), "{body}");
+        unsafe { Rwindow_destroy(window) };
+    });
+}

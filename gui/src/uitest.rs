@@ -12,10 +12,10 @@ use std::time::{Duration, Instant};
 
 mod history;
 mod orphans;
+mod perf;
 mod removal;
 
 use raven::*;
-
 /// Start the library with its empty backend, and do the work.
 ///
 /// The library is global and it belongs to the thread that starts it: every
@@ -32,14 +32,12 @@ fn with_library<F: FnOnce()>(work: F) {
     work();
     unsafe { Rshutdown() };
 }
-
 /// The window of the program, as it is built at the start.
 fn build_window() -> Rid {
     let window = window_from_xml(&crate::layout::window_xml(true));
     assert_ne!(window, R_INVALID_ID, "the window was not built");
     window
 }
-
 /// Let the springs of Raven finish even when the tests run in parallel on a
 /// loaded machine. A single short settle was sometimes too little here.
 fn settle() {
@@ -81,6 +79,8 @@ fn the_window_works_without_a_desktop() {
     the_scan_of_the_leftovers_shows_a_mark_while_it_runs();
     orphans::a_folder_of_each_application_gets_one_heading();
     orphans::the_sort_by_size_puts_the_largest_first();
+    orphans::enter_answers_the_cleanup_question();
+    perf::ten_thousand_rows_rebuild_quickly();
     the_history_shows_what_was_removed();
     history::the_history_dialog_has_restore_and_trash_buttons();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();

@@ -315,4 +315,37 @@ mod tests {
         assert_eq!(result.users[0].library, "libshared");
         assert_eq!(result.gap, Gap::Solver);
     }
+    #[test]
+    fn a_library_shared_by_two_programs_survives_one_removal_and_goes_with_both() {
+        let mut shared = Package::new("apt", "libshared");
+        shared.size_kb = 4096;
+        let inventory = vec![
+            Package::new("apt", "app-one"),
+            Package::new("apt", "app-two"),
+            shared,
+        ];
+        // Removing only app-one: the solver keeps libshared for app-two and
+        // says why, in the edge form the managers report.
+        let one = preview(&[], &["app-two \u{2014} needs libshared"], &[]);
+        let impact = Impact::from_preview(&one, false);
+        assert!(impact
+            .kept_shared
+            .iter()
+            .any(|line| line.contains("libshared")));
+        assert!(!impact.removed.contains(&"libshared".to_string()));
+        let users = library_users(&one.kept_broken);
+        assert_eq!(users.len(), 1);
+        assert_eq!(users[0].library, "libshared");
+        assert_eq!(users[0].users, vec!["app-two"]);
+        assert_eq!(kb_of(&["libshared".to_string()], &inventory), 4096);
+
+        // Removing both applications: nothing needs the library any more,
+        // so it is the unused dependency the cleanup option offers.
+        let both = preview(&[], &[], &["libshared"]);
+        let offered = Impact::from_preview(&both, false);
+        assert_eq!(offered.unused, vec!["libshared"]);
+        let taken = Impact::from_preview(&both, true);
+        assert_eq!(taken.removed, vec!["libshared"]);
+        assert_eq!(kb_of(&taken.removed, &inventory), 4096);
+    }
 }

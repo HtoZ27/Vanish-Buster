@@ -10,6 +10,8 @@
 //! is found it is drawn over the card of the details; when there is none,
 //! the card keeps the first letter of the name, which always works.
 
+use std::sync::OnceLock;
+
 use vanish_buster_core::pkg::Package;
 
 /// The icon of a package, or nothing when it has none.
@@ -21,14 +23,34 @@ use vanish_buster_core::pkg::Package;
 /// 3. the icon of the same name in `/usr/share/pixmaps`;
 /// 4. for a flatpak, the icon that comes with it.
 pub fn icon_of(package: &Package) -> Option<String> {
-    match package.backend {
+    // The resolution asks the package manager or walks the themes, so it is
+    // remembered: clicking through the list must not ask twice for the
+    // same package. Only the path is kept, never a picture.
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    static CACHE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = format!(
+        "{}|{}|{}",
+        package.backend,
+        package.name,
+        package.path.as_deref().unwrap_or("")
+    );
+    if let Some(found) = cache.lock().unwrap().get(&key) {
+        return found.clone();
+    }
+    let found = match package.backend {
         "apt" => icon_from_dpkg(&package.name),
         "rpm" | "dnf" | "yum" => icon_from_rpm(&package.name),
         "pacman" => icon_from_pacman(&package.name),
         "flatpak" => icon_from_flatpak(&package.name),
-        "snap" => icon_from_snap(&package.name),
-        _ => None,
-    }
+        "snap" => crate::icons_extra::icon_from_snap(&package.name),
+        // An AppImage and a program installed by hand have no package
+        // manager to ask: the launcher that starts them names the icon.
+        _ => crate::icons_extra::icon_from_desktop(package),
+    };
+    cache.lock().unwrap().insert(key, found.clone());
+    found
 }
 
 /// The icon of a package of dpkg, read in the files it installed.
@@ -129,37 +151,8 @@ fn icon_from_flatpak(app: &str) -> Option<String> {
     None
 }
 
-/// The icon of a snap, in the folder it is installed in.
-fn icon_from_snap(name: &str) -> Option<String> {
-    let root = format!("/snap/{name}/current");
-    if let Some(path) = theme_icon(&root, name) {
-        return Some(path);
-    }
-    let user = format!("{}/snap/{}/current", home_file(".local"), name);
-    if let Some(path) = theme_icon(&user, name) {
-        return Some(path);
-    }
-    // The icons snap puts on the desktop: `<name>_<version>.png`.
-    let folder = "/var/lib/snapd/desktop/icons";
-    if let Ok(entries) = std::fs::read_dir(folder) {
-        let prefix = format!("{name}_");
-        for entry in entries.flatten() {
-            let file = entry.file_name();
-            let file = file.to_string_lossy();
-            if !file.starts_with(&prefix) || !is_picture(&file) {
-                continue;
-            }
-            let path = entry.path();
-            if path.is_file() {
-                return Some(path.to_string_lossy().to_string());
-            }
-        }
-    }
-    None
-}
-
 /// The name of the icon in a file of the desktop.
-fn icon_name(desktop: &str) -> Option<String> {
+pub(crate) fn icon_name(desktop: &str) -> Option<String> {
     for line in desktop.lines() {
         let line = line.trim();
         if let Some(value) = line.strip_prefix("Icon=") {
@@ -173,7 +166,7 @@ fn icon_name(desktop: &str) -> Option<String> {
 }
 
 /// True when the name ends in an extension of a picture.
-fn is_picture(name: &str) -> bool {
+pub(crate) fn is_picture(name: &str) -> bool {
     name.rsplit_once('.')
         .map(|(_, extension)| {
             matches!(
@@ -190,7 +183,7 @@ fn is_picture(name: &str) -> bool {
 /// as many files of the desktop do (`Icon=foo.png`). Otherwise it is looked
 /// for in the folders of the pixmaps, then in every theme of icons, from the
 /// biggest size to the smallest, so that the icon is drawn well on the card.
-fn resolve_icon(name: &str) -> Option<String> {
+pub(crate) fn resolve_icon(name: &str) -> Option<String> {
     resolve_icon_in(name, "/usr/share/pixmaps", theme_folders())
 }
 
@@ -284,7 +277,7 @@ fn theme_folders() -> &'static [String] {
 }
 
 /// The icon called `name` in a theme installed under `root`.
-fn theme_icon(root: &str, name: &str) -> Option<String> {
+pub(crate) fn theme_icon(root: &str, name: &str) -> Option<String> {
     let sizes = [
         "512x512", "256x256", "128x128", "96x96", "64x64", "48x48", "32x32",
     ];
@@ -302,7 +295,7 @@ fn theme_icon(root: &str, name: &str) -> Option<String> {
 }
 
 /// A file in the folder of the user.
-fn home_file(rest: &str) -> String {
+pub(crate) fn home_file(rest: &str) -> String {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/root".to_string());
     let home = home.trim_end_matches('/');
     format!("{home}/{rest}")

@@ -22,7 +22,7 @@
 /// The window before the cleanup dialog: toolbar, filters, list, details
 /// and the status bar.
 const WINDOW_HEAD: &str = r##"
-<Window Title="@app.title" Width="1280" Height="760" MinWidth="1040" MinHeight="640"
+<Window Title="@app.title" Width="1280" Height="760" MinWidth="1000" MinHeight="560"
         CustomHeader="true" Backdrop="Transparent">
     <Shortcut Keys="Ctrl+F" Action="focus:search"/>
     <Shortcut Keys="Ctrl+R" Action="app.reload"/>
@@ -31,6 +31,7 @@ const WINDOW_HEAD: &str = r##"
     <Shortcut Keys="Delete" Action="app.remove"/>
     <Shortcut Keys="Ctrl+Q" Action="app.quit"/>
     <Shortcut Keys="Escape" Action="app.escape"/>
+    <Shortcut Keys="Enter" Action="app.confirm.enter"/>
 
     <Overlay Name="root">
         <VBox Name="main" Spacing="0">
@@ -244,6 +245,12 @@ const WINDOW_HEAD: &str = r##"
                     <Button Name="clear_checked" Text="@action.clear" Style="Flat" Class="quiet"
                             OnClicked="app.clear.checked" Visibility="Collapsed"/>
                     <ProgressBar Name="progress" Width="180" Value="0" Visibility="Collapsed"/>
+                    <!-- Stops the running operation at its next step; the
+                         tooltip says that a transaction already running is
+                         not interrupted. Shown only while work runs. -->
+                    <Button Name="run_cancel" Text="@confirm.cancel" Style="Flat" Class="quiet"
+                            OnClicked="app.run.cancel" Tooltip="@run.cancel.tip"
+                            Visibility="Collapsed"/>
                     <Button Name="remove" Text="@action.remove" Style="Primary" Class="danger"
                             OnClicked="app.remove" Slot.Padding="18,8,18,8"/>
                 </HBox>
@@ -459,11 +466,12 @@ use crate::layout_dialogs;
 
 pub fn window_xml(transparent: bool) -> String {
     let xml = format!(
-        "{}{}{}{}{}",
+        "{}{}{}{}{}{}",
         WINDOW_HEAD,
         layout_dialogs::ORPHANS_XML,
         WINDOW_MID,
         layout_dialogs::HISTORY_XML,
+        layout_dialogs::RESULT_XML,
         WINDOW_TAIL
     );
     if transparent {

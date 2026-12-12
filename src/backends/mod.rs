@@ -3,6 +3,7 @@
 pub mod apk;
 pub mod appimage;
 pub mod apt;
+pub mod execute;
 pub mod flatpak;
 pub mod manual;
 pub mod pacman;
@@ -11,7 +12,6 @@ pub mod rpmdb;
 pub mod snap;
 pub mod zypper;
 
-use crate::lock::RemovalLock;
 use crate::pkg::{Package, RemoveOpts};
 use crate::proc::Cmd;
 use crate::safety;
@@ -442,7 +442,7 @@ pub fn preview_with_data(
 
 /// The commands of a checked removal, or a message that says why it cannot
 /// run.
-fn checked_removal_cmds(
+pub(super) fn checked_removal_cmds(
     backend: &dyn Backend,
     packages: &[Package],
     opts: RemoveOpts,
@@ -453,6 +453,12 @@ fn checked_removal_cmds(
 /// The prefix of the error of a plan that changed while the question was
 /// open. The interface can tell it apart from a package manager failure.
 pub const PLAN_CHANGED: &str = "the removal plan changed";
+
+pub use execute::{
+    execute_removal, execute_removal_captured, execute_removal_locked, execute_removal_streaming,
+    execute_removal_streaming_cancellable, execute_removal_streaming_locked,
+    execute_removal_streaming_locked_cancellable,
+};
 
 /// Re-read the installed set and stop when a selected package is no longer
 /// the installation the preview showed.
@@ -482,101 +488,6 @@ pub fn recheck_plan(backend: &dyn Backend, packages: &[Package]) -> Result<(), S
             changed.join(", ")
         ))
     }
-}
-
-/// Execute a removal, re-checking the safety rules first.
-pub fn execute_removal(
-    backend: &dyn Backend,
-    packages: &[Package],
-    opts: RemoveOpts,
-) -> Result<(), String> {
-    let lock = RemovalLock::acquire()?;
-    execute_removal_locked(&lock, backend, packages, opts)
-}
-
-/// Execute a removal while a lock taken by the caller is held.
-///
-/// An interface that removes packages from several managers in one answer
-/// takes the lock once around the whole loop, then calls this for each group.
-/// The package manager never sees a gap in which another process could start
-/// a second removal.
-pub fn execute_removal_locked(
-    _lock: &RemovalLock,
-    backend: &dyn Backend,
-    packages: &[Package],
-    opts: RemoveOpts,
-) -> Result<(), String> {
-    recheck_plan(backend, packages)?;
-    for cmd in checked_removal_cmds(backend, packages, opts)? {
-        cmd.run()?;
-    }
-    backend.verify_removal(packages)
-}
-
-/// Execute a removal and return what the package manager printed.
-///
-/// Same safety checks as [`execute_removal`]; the difference is that the
-/// output is collected instead of going to the terminal, for the graphical
-/// interface.
-pub fn execute_removal_captured(
-    backend: &dyn Backend,
-    packages: &[Package],
-    opts: RemoveOpts,
-) -> Result<String, String> {
-    let _lock = RemovalLock::acquire()?;
-    recheck_plan(backend, packages)?;
-    let mut log = String::new();
-    for cmd in checked_removal_cmds(backend, packages, opts)? {
-        let out = cmd.run_captured()?;
-        if !out.is_empty() {
-            if !log.is_empty() {
-                log.push('\n');
-            }
-            log.push_str(&out);
-        }
-    }
-    backend.verify_removal(packages)?;
-    Ok(log)
-}
-
-/// Execute a removal, following it line by line.
-///
-/// Same safety checks as [`execute_removal`]. The difference is that every
-/// line the package manager prints is given to `on_line` as it comes, so the
-/// graphical interface can show a progress bar that moves with the phases of
-/// the removal and time them.
-pub fn execute_removal_streaming<F>(
-    backend: &dyn Backend,
-    packages: &[Package],
-    opts: RemoveOpts,
-    on_line: F,
-) -> Result<(), String>
-where
-    F: FnMut(&str),
-{
-    let lock = RemovalLock::acquire()?;
-    execute_removal_streaming_locked(&lock, backend, packages, opts, on_line)
-}
-
-/// Follow a removal line by line while a lock taken by the caller is held.
-///
-/// See [`execute_removal_locked`]: the interface takes the lock once for a
-/// selection that spans several package managers.
-pub fn execute_removal_streaming_locked<F>(
-    _lock: &RemovalLock,
-    backend: &dyn Backend,
-    packages: &[Package],
-    opts: RemoveOpts,
-    mut on_line: F,
-) -> Result<(), String>
-where
-    F: FnMut(&str),
-{
-    recheck_plan(backend, packages)?;
-    for cmd in checked_removal_cmds(backend, packages, opts)? {
-        cmd.run_streaming(&mut on_line)?;
-    }
-    backend.verify_removal(packages)
 }
 
 #[cfg(test)]
@@ -614,7 +525,7 @@ mod tests {
     }
 
     /// The removal tests share one lock file, so they run one after another.
-    static REMOVAL_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    pub(super) static REMOVAL_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     /// A backend whose installed set can change between the calls.
     struct ChangingBackend {

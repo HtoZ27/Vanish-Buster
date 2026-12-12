@@ -109,3 +109,40 @@ pub const HISTORY_XML: &str = r##"
             </Border>
         </Overlay>
 "##;
+
+/// The card that reports the result of an operation, package by package.
+pub const RESULT_XML: &str = r##"
+<Overlay Name="result_root" Visibility="Collapsed">
+            <Border Name="result_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Border Name="result_dialog" Class="dialog" Width="640" Padding="22"
+                    Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
+                <VBox Spacing="12">
+                    <HBox Spacing="12">
+                        <Border Class="badge" Width="46" Height="46">
+                            <Label Class="badge-text" TextSize="19" Text="&#9776;"
+                                   Slot.HAlign="Center" Slot.VAlign="Center"/>
+                        </Border>
+                        <VBox Slot.Fill="1" Spacing="4" Slot.VAlign="Center">
+                            <Label Class="title" TextSize="20" Text="@result.title" Wrap="true"/>
+                        </VBox>
+                    </HBox>
+                    <ScrollBox Name="result_content" MaxHeight="380">
+                        <VBox Spacing="8">
+                            <Label Name="result_body" Class="row" Text="" Wrap="true"/>
+                        </VBox>
+                    </ScrollBox>
+                    <HBox Spacing="8">
+                        <Label Slot.Fill="1" Text=""/>
+                        <Button Name="result_retry" Text="@result.retry" Style="Flat" Class="quiet"
+                                OnClicked="app.result.retry" Visibility="Collapsed"/>
+                        <Button Name="result_copy" Text="@result.copy" Style="Flat" Class="quiet"
+                                OnClicked="app.result.copy"/>
+                        <Button Name="result_history" Text="@action.history" Style="Flat" Class="quiet"
+                                OnClicked="app.result.history"/>
+                        <Button Name="result_close" Text="@confirm.cancel" Style="Flat" Class="quiet"
+                                OnClicked="app.result.close"/>
+                    </HBox>
+                </VBox>
+            </Border>
+        </Overlay>
+"##;
