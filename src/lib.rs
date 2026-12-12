@@ -21,6 +21,7 @@ pub mod ownership;
 pub mod picker;
 pub mod pkg;
 pub mod proc;
+pub mod proc_text;
 pub mod report;
 pub mod safety;
 pub mod term;

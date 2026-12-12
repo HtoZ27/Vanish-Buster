@@ -324,4 +324,47 @@ mod tests {
         );
         std::fs::remove_dir_all(dir).unwrap();
     }
+    #[test]
+    fn a_manager_killed_hard_is_reported_instead_of_verified() {
+        let _guard = serialized();
+        let dir = temp("killed");
+        let script = script_in(&dir, "#!/bin/sh\necho Removing example ...\nkill -9 $$\n");
+        let backend = ScriptedBackend {
+            script,
+            commands: 1,
+            verified: Arc::new(AtomicBool::new(false)),
+        };
+        let packages = vec![Package::new("fake", "example")];
+        let error = execute_removal_streaming_cancellable(
+            &backend,
+            &packages,
+            opts(),
+            &CancelToken::new(),
+            |_| {},
+        )
+        .expect_err("a manager that dies must be reported");
+        assert!(error.contains("exited with status -1"), "{error}");
+        assert!(error.contains("Removing example"), "{error}");
+        assert!(
+            !backend.verified.load(Ordering::Relaxed),
+            "the removal was verified although its command died"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_dismissed_password_dialog_is_not_a_manager_failure() {
+        assert_eq!(
+            crate::proc::streaming_failure_message("pkexec", 126),
+            "the removal was cancelled: no password was given"
+        );
+        assert_eq!(
+            crate::proc::streaming_failure_message("pkexec", 127),
+            "authorization failed: the removal did not run"
+        );
+        assert_eq!(
+            crate::proc::streaming_failure_message("dnf", 1),
+            "dnf exited with status 1"
+        );
+    }
 }

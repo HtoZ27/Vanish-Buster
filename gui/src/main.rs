@@ -21,6 +21,7 @@ mod i18n_data;
 mod i18n_data_extra;
 mod i18n_extra;
 mod icons;
+mod icons_extra;
 mod instance;
 mod layout;
 mod layout_dialogs;
