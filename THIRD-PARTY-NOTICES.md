@@ -17,6 +17,7 @@ from the same staged tree.
 | Raven | 0.3.0 | Apache-2.0 | 2026 Oscar Soirey | the graphical interface, statically linked | yes |
 | Roboto Regular (subset) | Raven 0.3.0 copy | Apache-2.0 | the Roboto authors | default font of the window, embedded | yes |
 | Roboto Mono Regular (subset) | Raven 0.3.0 copy | SIL OFL 1.1 | 2015 The Roboto Mono Project Authors | fixed-width font, embedded | yes |
+| Noto Sans, Noto Sans Arabic, Noto Sans Bengali, Noto Sans Devanagari, Noto Sans Gujarati, Noto Sans Gurmukhi, Noto Sans Tamil, Noto Sans Telugu, Noto Sans Thai (Regular faces) | fonts-noto-core static faces, installed under `share/fonts/vanish-buster` | SIL OFL 1.1 | the Noto Project Authors | script faces the renderer searches for by file name | yes |
 | stb_truetype | 1.26 | MIT or public domain | 2009-2021 Sean Barrett | glyph outlines and rasterization | yes |
 | stb_image | 2.30 | MIT or public domain | 2017 Sean Barrett | PNG, JPEG, BMP and TGA decoding | yes |
 | nanosvg and nanosvgrast | copy of November 2026 | zlib | 2013-14 Mikko Mononen | SVG parsing and rasterization | yes |
@@ -85,6 +86,7 @@ on Arch and Alpine, or the same tree inside the Snap and the AppImage.
 | [wayland-protocols-MIT.txt](licenses/wayland-protocols-MIT.txt) | the Wayland protocol descriptions |
 | [Rust-MIT.txt](licenses/Rust-MIT.txt) and [Rust-Apache-2.0.txt](licenses/Rust-Apache-2.0.txt) | the Rust standard library |
 | [Rust-COPYRIGHT-library.html](licenses/Rust-COPYRIGHT-library.html) | the complete attribution of the Rust standard library |
+| [Noto-OFL-1.1.txt](licenses/Noto-OFL-1.1.txt) | the bundled Noto script fonts |
 
 ## What the licenses require
 
@@ -92,9 +94,13 @@ on Arch and Alpine, or the same tree inside the Snap and the AppImage.
   work, the NOTICE file of Raven must be kept, and modified files must be
   marked. The Raven NOTICE is copied verbatim; the local build-script change
   is described above and in the file itself.
-- **SIL OFL 1.1 (Roboto Mono).** The license text must travel with the font,
-  and the font may not be sold by itself. VanishBuster ships it inside the
-  program, not as a separate font product.
+- **SIL OFL 1.1 (Roboto Mono, the bundled Noto faces).** The license text
+  must travel with the font, and the font may not be sold by itself.
+  VanishBuster ships them inside the program, not as a separate font
+  product. The bundled Noto faces cover the Latin, Arabic, Indic and Thai
+  scripts of the thirty interface languages; the CJK faces are left to the
+  system, whose CJK packages ship the statically named files the renderer
+  searches for.
 - **MIT and zlib (stb, nanosvg, Wayland).** The copyright notice and the
   permission notice must be included in copies of the software. They are in
   the files listed above and in the release archives.

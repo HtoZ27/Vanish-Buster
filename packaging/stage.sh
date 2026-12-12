@@ -41,6 +41,7 @@ mkdir -p \
     "$stage/bin" \
     "$stage/share/applications" \
     "$stage/share/metainfo" \
+    "$stage/share/fonts/vanish-buster" \
     "$stage/share/doc/vanish-buster"
 
 install -m755 "$root/target/release/vanish-buster" "$stage/bin/vanish-buster"
@@ -62,6 +63,15 @@ for license in "$root/licenses/"*; do
         "$stage/share/doc/vanish-buster/licenses/${license##*/}"
 done
 install -m755 "$root/install.sh" "$stage/install.sh"
+# The script fonts the window needs, in the exact file names the renderer
+# searches for. A distribution may ship the same families only as variable
+# fonts, whose names the search does not match, leaving whole languages
+# unreadable: the program brings the faces it needs instead of trusting
+# the packaging of every distribution. They are OFL fonts; the license
+# text travels in the licenses folder above.
+for font in "$root/assets/fonts/"*.ttf; do
+    install -m644 "$font" "$stage/share/fonts/vanish-buster/${font##*/}"
+done
 
 for size in 32 48 64 128 256 512; do
     icon_dir="$stage/share/icons/hicolor/${size}x${size}/apps"

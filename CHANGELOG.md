@@ -29,6 +29,17 @@ The next release is **0.8.0**.
   the entry itself — and files the user trashed from the desktop are never
   touched. The window offers the same restore, and a button that opens the
   Trash, in the history dialog.
+- Every package format installs the script fonts the window needs (Noto
+  Sans Regular faces for the Latin, Arabic, Indic and Thai scripts) under
+  `share/fonts/vanish-buster`. The renderer searches for them by file
+  name, and a distribution that ships only variable fonts does not match
+  that search, which left whole languages unreadable on such a system.
+- A removal can now be stopped at its next step, ends on a card that
+  reports each package on its own (removed, failed with its reason, or
+  not started; failed packages can be ticked again from there), and the
+  confirmation card carries one fact line per package — name, version,
+  manager and size. Enter answers an open dialog, and the progress bar
+  names the manager that is running when several are involved.
 
 ### Fixed
 
