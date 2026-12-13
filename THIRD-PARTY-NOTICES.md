@@ -14,18 +14,18 @@ from the same staged tree.
 
 | Component | Version | License | Copyright | Used in | Bundled |
 |---|---|---|---|---|---|
-| Raven | 0.3.0 | Apache-2.0 | 2026 Oscar Soirey | the graphical interface, statically linked | yes |
-| Roboto Regular (subset) | Raven 0.3.0 copy | Apache-2.0 | the Roboto authors | default font of the window, embedded | yes |
-| Roboto Mono Regular (subset) | Raven 0.3.0 copy | SIL OFL 1.1 | 2015 The Roboto Mono Project Authors | fixed-width font, embedded | yes |
+| Raven | 0.3.1 | Apache-2.0 | 2026 Oscar Soirey | the graphical interface, statically linked | yes |
+| Roboto Regular (subset) | Raven 0.3.1 copy | Apache-2.0 | the Roboto authors | default font of the window, embedded | yes |
+| Roboto Mono Regular (subset) | Raven 0.3.1 copy | SIL OFL 1.1 | 2015 The Roboto Mono Project Authors | fixed-width font, embedded | yes |
 | Noto Sans, Noto Sans Arabic, Noto Sans Bengali, Noto Sans Devanagari, Noto Sans Gujarati, Noto Sans Gurmukhi, Noto Sans Tamil, Noto Sans Telugu, Noto Sans Thai (Regular faces) | fonts-noto-core static faces, installed under `share/fonts/vanish-buster` | SIL OFL 1.1 | the Noto Project Authors | script faces the renderer searches for by file name | yes |
 | stb_truetype | 1.26 | MIT or public domain | 2009-2021 Sean Barrett | glyph outlines and rasterization | yes |
 | stb_image | 2.30 | MIT or public domain | 2017 Sean Barrett | PNG, JPEG, BMP and TGA decoding | yes |
 | nanosvg and nanosvgrast | copy of November 2026 | zlib | 2013-14 Mikko Mononen | SVG parsing and rasterization | yes |
-| Wayland protocol descriptions | Raven 0.3.0 copy | MIT | 2008-2012 Kristian Høgsberg, 2010-2012 Intel, 2011 Benjamin Franzke, 2012 Collabora | generated Wayland platform header | yes |
+| Wayland protocol descriptions | Raven 0.3.1 copy | MIT | 2008-2012 Kristian Høgsberg, 2010-2012 Intel, 2011 Benjamin Franzke, 2012 Collabora | generated Wayland platform header | yes |
 | Rust standard library | the toolchain that built the release | MIT or Apache-2.0 | the Rust Project Developers | statically linked into both binaries | yes |
 
 The vendored Raven tree lives in [vendor/raven](vendor/raven/). It is the
-Raven 0.3.0 source tree. The Rust binding in that tree has a local build
+Raven 0.3.1 source tree. The Rust binding in that tree has a local build
 script change so that a fresh checkout builds the static C library with CMake;
 Raven documents its own modifications to stb and nanosvg in
 [vendor/raven/THIRD_PARTY.md](vendor/raven/THIRD_PARTY.md).

@@ -1030,11 +1030,10 @@ fn bind_callbacks() {
         Rtable_set_selection_changed_callback(ui.table, Some(on_selection_changed), handle);
         Rtable_set_activated_callback(ui.table, Some(on_activated), handle);
         Rtable_set_sort_callback(ui.table, Some(on_sort), handle);
-        Rtable_set_cell_clicked_callback(ui.table, Some(on_cell_clicked), handle);
+        Rtable_set_cell_edited_callback(ui.table, Some(on_cell_edited), handle);
         Rtable_set_cell_color_callback(ui.table, Some(on_cell_color), handle);
         Rlist_view_set_selection_changed_callback(ui.sources, Some(on_source_selected), handle);
         Rlist_view_set_item_color_callback(ui.sources, Some(on_source_color), handle);
-        Rlist_view_set_item_icon_callback(ui.sources, Some(on_source_icon), handle);
         Rtext_input_set_changed_callback(ui.search, Some(on_search_changed), handle);
         Rlocale_set_changed_callback(Some(on_language_changed), handle);
     }
@@ -1180,22 +1179,6 @@ unsafe extern "C" fn on_cell_color(
     1
 }
 
-/// The icon of a line of the list of the sources.
-///
-/// The line of "all" has no source and keeps no icon; every package manager
-/// shows the picture of its ecosystem, the same one the table shows in the
-/// source column.
-unsafe extern "C" fn on_source_icon(_list: Rid, index: i32, _user_data: *mut c_void) -> Rid {
-    let backend = {
-        let sources = state::sources().lock().unwrap();
-        sources
-            .get(index.max(0) as usize)
-            .map(|source| source.id.clone())
-            .unwrap_or_default()
-    };
-    crate::source_icons::texture(&backend)
-}
-
 /// The color of a line of the list of the sources.
 ///
 /// Every source has its own color: the list reads like a legend.
@@ -1257,45 +1240,64 @@ unsafe extern "C" fn on_source_selected(_list: Rid, index: i32, user_data: *mut 
     set_source_filter(&id);
 }
 
-/// The user clicked a cell of the table.
+/// The user kept an edit of a cell of the table.
 ///
-/// The first column holds the box that is ticked: clicking it ticks the box
-/// of the row, or unticks it.
-unsafe extern "C" fn on_cell_clicked(_table: Rid, row: i32, column: i32, user_data: *mut c_void) {
+/// The first column is a check box: clicking it (or pressing Space on it)
+/// edits its text to "1" or "0", and this callback keeps that answer in
+/// the ticked set. Any other column is not editable, so nothing else
+/// arrives here.
+unsafe extern "C" fn on_cell_edited(
+    _table: Rid,
+    row: i32,
+    column: i32,
+    text: *const std::ffi::c_char,
+    user_data: *mut c_void,
+) -> i32 {
     if column < 0 || row < 0 {
-        return;
+        return 0;
     }
     // The table draws its columns from the left: the box is the column of the
     // data, not the one that is seen.
     if state::visual_to_model(column as usize) != state::SELECT_COLUMN {
-        return;
+        return 0;
     }
+    let ticked = !text.is_null()
+        && unsafe { std::ffi::CStr::from_ptr(text) }
+            .to_str()
+            .unwrap_or("")
+            == "1";
     let state = state::state_from(user_data);
     {
         let mut guard = state.lock().unwrap();
         let Some(index) = guard.rows.get(row as usize).copied() else {
-            return;
+            return 0;
         };
         let Some(package) = guard.packages.get(index).cloned() else {
-            return;
+            return 0;
         };
         // The packages the system needs are never removed: their box cannot
-        // be ticked, and the program says why.
+        // be ticked, and the program says why. Refusing the edit keeps the
+        // box as it was.
         if package.is_protected() {
             let message = refusal_message(&package);
             drop(guard);
             set_status(message);
-            return;
+            return 0;
         }
         // A message about a refusal of another row is not about this row.
         guard.status.clear();
-        guard.toggle_checked(&package);
+        if ticked {
+            guard.checked.insert(state::AppState::key(&package));
+        } else {
+            guard.checked.remove(&state::AppState::key(&package));
+        }
         // The box of the row changed: the table is drawn again.
         state::rebuild(&mut guard);
     }
     refresh_table();
     refresh_details();
     refresh_status();
+    1
 }
 
 /// The row of the table that is selected changed.
@@ -1967,21 +1969,15 @@ fn action_name(id: &str) -> String {
     }
 }
 
-/// The text of a line of the sources: the name of the source, with its mark
-/// only when no icon is drawn for it.
+/// The text of a line of the sources: its mark and the name of the source.
 ///
-/// The list draws the picture of a package manager at the start of its line;
-/// repeating the letter next to the picture would say the same thing twice.
-/// "All" has no picture and keeps its mark, and so does a source that this
-/// copy of the program does not know.
+/// The list draws no pictures for its lines any more, so every line keeps
+/// its mark: the coloured symbol is also the colour the table gives the
+/// name of the source.
 fn source_text(id: &str) -> String {
     let style = state::source_style(id);
     let label = state::source_label(id);
-    if id.is_empty() || source_icons::bytes(id).is_none() {
-        format!("{} {label}", style.symbol)
-    } else {
-        label.to_string()
-    }
+    format!("{} {label}", style.symbol)
 }
 
 /// Write the text of the lines of the sources: the mark of the source, its
@@ -3805,7 +3801,6 @@ fn refresh_table() {
     };
     unsafe {
         Rtable_set_virtual_rows(ui.table, count, Some(state::cell_text), state::handle());
-        Rtable_set_cell_icon_callback(ui.table, Some(state::cell_icon), state::handle());
         Rtable_set_selected(ui.table, selected.unwrap_or(-1));
     }
     // An empty list says why it is empty: the packages are still being read,

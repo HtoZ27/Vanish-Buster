@@ -129,7 +129,7 @@ const WINDOW_HEAD: &str = r##"
                                  handle that can be dragged at any time. -->
                             <Table Name="table" Material="Solid" ShowHeader="true" Striped="true"
                                    GridLines="false" Slot.Fill="1">
-                                <Column Header="" Width="38" Fill="0" Sortable="false"/>
+                                <Column Header="" Width="38" Fill="0" Sortable="false" Kind="Check" Editable="true"/>
                                 <Column Header="Name" Width="200" Fill="4" Sortable="true"/>
                                 <Column Header="Version" Width="156" Fill="1" Sortable="true"/>
                                 <Column Header="Source" Width="116" Fill="0" Sortable="true"/>

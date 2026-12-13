@@ -95,6 +95,13 @@ static struct {
 	void (*Rclipboard_set_text)(const char*);
 	void (*Rclipboard_set_html)(const char*, const char*);
 	const char* (*Rclipboard_get_text)(void);
+	int (*Rclipboard_has_text)(void);
+	int (*Rclipboard_set_data)(const RDataItem*, int);
+	int (*Rclipboard_has_data)(const char*);
+	char* (*Rclipboard_get_data)(const char*, size_t*);
+	int (*Rclipboard_set_image)(const uint8_t*, int, int, int);
+	int (*Rclipboard_has_image)(void);
+	uint8_t* (*Rclipboard_get_image)(int*, int*);
 	RError (*Rerror_get_last)(const char**, RSeverity*);
 	const char* (*Rerror_to_string)(RError);
 	const char* (*Rseverity_to_string)(RSeverity);
@@ -104,6 +111,8 @@ static struct {
 	Rid (*Rwindow_create)(const char*, int, int, Ruint);
 	void (*Rwindow_destroy)(Rid);
 	int (*Rwindow_is_valid)(Rid);
+	int (*Rwindow_get_count)(void);
+	Rid (*Rwindow_get_at)(int);
 	void (*Rwindow_set_content)(Rid, Rid);
 	Rid (*Rwindow_get_content)(Rid);
 	void (*Rwindow_set_title)(Rid, const char*);
@@ -176,6 +185,7 @@ static struct {
 	void (*Rwindow_inject_composition)(Rid, const char*, int, int);
 	int (*Rwindow_inject_drag)(Rid, float, float, int);
 	int (*Rwindow_inject_drop)(Rid, float, float, const char*const*, int, const char*);
+	int (*Rwindow_inject_drag_end)(Rid, RDragOperation);
 	int (*Rwindow_inject_back)(Rid);
 	int (*Rwindow_is_key_down)(Rid, RKey);
 	int (*Rwindow_is_mouse_button_down)(Rid, RMouseButton);
@@ -199,8 +209,27 @@ static struct {
 	const char* (*Rdrag_get_type)(Rid);
 	const char* (*Rdrag_get_data)(Rid);
 	void (*Rdrag_cancel)(Rid);
+	int (*Rdrag_begin_external)(Rid, const RDataItem*, int, Ruint, RDragFinishedCallback, void*);
+	void (*Rdrag_set_image)(const uint8_t*, int, int);
+	int (*Rdrag_external_supported)(void);
+	int (*Rdrag_external_is_active)(void);
 	void (*Rwindow_register_shortcut)(Rid, RKey, Ruint, const char*);
 	void (*Rwindow_unregister_shortcut)(Rid, RKey, Ruint);
+	void (*Rapp_set_id)(const char*);
+	const char* (*Rapp_get_id)(void);
+	void (*Rwindow_set_remember)(Rid, const char*);
+	const char* (*Rwindow_get_remember)(Rid);
+	int (*Rwindow_save_state)(Rid);
+	int (*Rwindow_restore_state)(Rid);
+	void (*Rwidget_set_remember)(Rid, RRemember);
+	RRemember (*Rwidget_get_remember)(Rid);
+	void (*Rstate_set_string)(const char*, const char*);
+	const char* (*Rstate_get_string)(const char*, const char*);
+	void (*Rstate_clear)(void);
+	int (*Rstate_save)(void);
+	void (*Rstate_set_path)(const char*);
+	const char* (*Rstate_get_path)(void);
+	void (*Rstate_set_save_delay)(double);
 	void (*Rtouch_get_settings)(RTouchSettings*);
 	void (*Rtouch_set_settings)(const RTouchSettings*);
 	void (*Rtouch_get_default_settings)(RTouchSettings*);
@@ -266,12 +295,16 @@ static struct {
 	Rid (*Rtexture_create)(const char*, size_t);
 	Rid (*Rtexture_create_async)(const char*, size_t);
 	Rid (*Rtexture_create_from_svg)(const char*, size_t, float);
+	int (*Rtexture_uses_current_color)(Rid);
 	float (*Rtexture_get_density)(Rid);
 	Rid (*Rtexture_create_from_file)(const char*);
 	Rid (*Rtexture_create_from_file_async)(const char*);
+	Rid (*Rtexture_create_from_url_async)(const char*);
 	Rid (*Rtexture_create_from_pixels)(const uint8_t*, int, int);
 	void (*Rtexture_update)(Rid, const uint8_t*, int, int);
 	uint8_t* (*Rimage_decode)(const void*, size_t, int*, int*);
+	int (*Rimage_decode_info)(const void*, size_t, int*, int*, int*, int*);
+	uint8_t* (*Rimage_decode_frame)(const void*, size_t, int, int*, int*, double*);
 	void (*Rpixels_free)(uint8_t*);
 	uint8_t* (*Rimage_encode_png)(const uint8_t*, int, int, size_t*);
 	int (*Rimage_save_png)(const char*, const uint8_t*, int, int);
@@ -281,6 +314,9 @@ static struct {
 	int (*Rtexture_is_valid)(Rid);
 	void (*Rtexture_get_size)(Rid, int*, int*);
 	void (*Rtexture_set_filter)(Rid, RFilterType);
+	Rid (*Ricon_get)(const char*);
+	int (*Ricon_get_count)(void);
+	const char* (*Ricon_get_name)(int);
 	Rid (*Rwidget_create)(RWidgetType);
 	void (*Rwidget_destroy)(Rid);
 	int (*Rwidget_is_valid)(Rid);
@@ -427,6 +463,8 @@ static struct {
 	void (*Rlabel_set_color)(Rid, float, float, float, float);
 	void (*Rlabel_set_markdown)(Rid, int);
 	int (*Rlabel_get_markdown)(Rid);
+	void (*Rlabel_set_mermaid)(Rid, int);
+	int (*Rlabel_get_mermaid)(Rid);
 	void (*Rlabel_set_link_callback)(Rid, RLabelLinkCallback, void*);
 	const char* (*Rlabel_get_plain_text)(Rid);
 	void (*Rlabel_set_selectable)(Rid, int);
@@ -460,6 +498,19 @@ static struct {
 	void (*Rimage_set_stretch)(Rid, RStretch);
 	void (*Rimage_set_region)(Rid, float, float, float, float);
 	void (*Rimage_set_corner_radius)(Rid, float);
+	int (*Rimage_is_animated)(Rid);
+	int (*Rimage_get_frame_count)(Rid);
+	double (*Rimage_get_duration)(Rid);
+	double (*Rimage_get_frame_delay)(Rid, int);
+	void (*Rimage_play)(Rid);
+	void (*Rimage_pause)(Rid);
+	void (*Rimage_stop)(Rid);
+	int (*Rimage_is_playing)(Rid);
+	void (*Rimage_set_frame)(Rid, int);
+	int (*Rimage_get_frame)(Rid);
+	void (*Rimage_set_loop_count)(Rid, int);
+	int (*Rimage_get_loop_count)(Rid);
+	void (*Rimage_set_finished_callback)(Rid, RImageFinishedCallback, void*);
 	void (*Rtext_input_set_text)(Rid, const char*);
 	const char* (*Rtext_input_get_text)(Rid);
 	void (*Rtext_input_set_placeholder)(Rid, const char*);
@@ -475,6 +526,20 @@ static struct {
 	RReturnKey (*Rtext_input_get_return_key)(Rid);
 	void (*Rtext_input_set_changed_callback)(Rid, RTextChangedCallback, void*);
 	void (*Rtext_input_set_committed_callback)(Rid, RTextChangedCallback, void*);
+	void (*Rtext_input_set_spell_check)(Rid, int);
+	int (*Rtext_input_get_spell_check)(Rid);
+	void (*Rtext_input_set_spell_language)(Rid, const char*);
+	int (*Rspell_is_supported)(void);
+	int (*Rspell_get_language_count)(void);
+	const char* (*Rspell_get_language_at)(int);
+	int (*Rspell_set_language)(const char*);
+	const char* (*Rspell_get_language)(void);
+	int (*Rspell_check)(const char*, const char*);
+	int (*Rspell_get_misspelling)(int, int*, int*);
+	int (*Rspell_suggest)(const char*, const char*);
+	const char* (*Rspell_get_suggestion)(int);
+	void (*Rspell_learn)(const char*, const char*);
+	void (*Rspell_ignore)(const char*);
 	void (*Rspin_box_set_range)(Rid, double, double);
 	void (*Rspin_box_set_value)(Rid, double);
 	double (*Rspin_box_get_value)(Rid);
@@ -491,6 +556,15 @@ static struct {
 	void (*Rcombo_box_set_selected)(Rid, int);
 	int (*Rcombo_box_get_selected)(Rid);
 	void (*Rcombo_box_set_changed_callback)(Rid, RComboBoxChangedCallback, void*);
+	void (*Rcombo_box_set_editable)(Rid, int);
+	int (*Rcombo_box_is_editable)(Rid);
+	void (*Rcombo_box_set_searchable)(Rid, int);
+	int (*Rcombo_box_is_searchable)(Rid);
+	const char* (*Rcombo_box_get_text)(Rid);
+	void (*Rcombo_box_set_text)(Rid, const char*);
+	void (*Rcombo_box_set_text_changed_callback)(Rid, RComboBoxTextCallback, void*);
+	void (*Rcombo_box_set_open)(Rid, int);
+	int (*Rcombo_box_is_open)(Rid);
 	void (*Rseparator_set_orientation)(Rid, ROrientation);
 	int (*Rlist_view_add_item)(Rid, const char*);
 	void (*Rlist_view_set_item_text)(Rid, int, const char*);
@@ -582,6 +656,7 @@ static struct {
 	void (*Rtile_view_set_drop_highlight)(Rid, int);
 	void (*Rtile_view_set_drag_type)(Rid, const char*);
 	void (*Rtile_view_set_drag_data_callback)(Rid, RTileDragDataCallback, void*);
+	void (*Rtile_view_set_drag_out_callback)(Rid, RTileEventCallback, void*);
 	void (*Rtile_view_set_selection_changed_callback)(Rid, RTileEventCallback, void*);
 	void (*Rtile_view_set_activated_callback)(Rid, RTileEventCallback, void*);
 	void (*Rtile_view_set_context_callback)(Rid, RTileContextCallback, void*);
@@ -605,13 +680,20 @@ static struct {
 	void (*Rtable_set_cell_color_callback)(Rid, RTableCellColorCallback, void*);
 	void (*Rtable_set_cell_text_color)(Rid, int, int, float, float, float, float);
 	void (*Rtable_set_multi_select)(Rid, int);
+	void (*Rtable_set_selection_mode)(Rid, RTableSelectionMode);
+	RTableSelectionMode (*Rtable_get_selection_mode)(Rid);
 	void (*Rtable_set_row_selected)(Rid, int, int);
 	int (*Rtable_is_row_selected)(Rid, int);
+	void (*Rtable_select_range)(Rid, int, int, int);
+	void (*Rtable_select_all)(Rid);
 	void (*Rtable_clear_selection)(Rid);
 	int (*Rtable_get_selection_count)(Rid);
 	int (*Rtable_get_selection)(Rid, int);
+	int (*Rtable_get_selection_range_count)(Rid);
+	int (*Rtable_get_selection_range)(Rid, int, int*, int*);
 	void (*Rtable_set_selected)(Rid, int);
 	int (*Rtable_get_selected)(Rid);
+	int (*Rtable_get_current_row)(Rid);
 	void (*Rtable_scroll_to_row)(Rid, int);
 	void (*Rtable_sort)(Rid, int, int);
 	int (*Rtable_get_sort_column)(Rid);
@@ -622,6 +704,49 @@ static struct {
 	void (*Rtable_set_selection_changed_callback)(Rid, RTableEventCallback, void*);
 	void (*Rtable_set_activated_callback)(Rid, RTableEventCallback, void*);
 	void (*Rtable_set_sort_callback)(Rid, RTableSortCallback, void*);
+	void (*Rtable_set_column_editable)(Rid, int, int);
+	int (*Rtable_is_column_editable)(Rid, int);
+	void (*Rtable_set_cell_edited_callback)(Rid, RTableCellEditedCallback, void*);
+	int (*Rtable_edit_cell)(Rid, int, int);
+	int (*Rtable_is_editing)(Rid);
+	int (*Rtable_end_edit)(Rid, int);
+	void (*Rtable_set_frozen_columns)(Rid, int);
+	int (*Rtable_get_frozen_columns)(Rid);
+	void (*Rtable_set_column_kind)(Rid, int, RTableColumnKind);
+	RTableColumnKind (*Rtable_get_column_kind)(Rid, int);
+	int (*Rtable_is_cell_checked)(Rid, int, int);
+	void (*Rtable_set_cell_checked)(Rid, int, int, int);
+	int (*Rtree_table_add_node)(Rid, int, const char*);
+	int (*Rtree_table_insert_node)(Rid, int, int, const char*);
+	void (*Rtree_table_remove_node)(Rid, int);
+	int (*Rtree_table_move_node)(Rid, int, int, int);
+	int (*Rtree_table_is_node_valid)(Rid, int);
+	int (*Rtree_table_get_node_count)(Rid);
+	int (*Rtree_table_get_parent)(Rid, int);
+	int (*Rtree_table_get_child_count)(Rid, int);
+	int (*Rtree_table_get_child)(Rid, int, int);
+	int (*Rtree_table_get_depth)(Rid, int);
+	void (*Rtree_table_set_node_cell)(Rid, int, int, const char*);
+	const char* (*Rtree_table_get_node_cell)(Rid, int, int);
+	void (*Rtree_table_set_node_icon)(Rid, int, Rid);
+	Rid (*Rtree_table_get_node_icon)(Rid, int);
+	void (*Rtree_table_set_node_has_children)(Rid, int, int);
+	void (*Rtree_table_set_expanded)(Rid, int, int);
+	int (*Rtree_table_is_expanded)(Rid, int);
+	void (*Rtree_table_expand_all)(Rid, int);
+	void (*Rtree_table_collapse_all)(Rid, int);
+	int (*Rtree_table_get_row_node)(Rid, int);
+	int (*Rtree_table_get_node_row)(Rid, int);
+	void (*Rtree_table_reveal_node)(Rid, int);
+	void (*Rtree_table_select_node)(Rid, int);
+	int (*Rtree_table_get_selected_node)(Rid);
+	void (*Rtree_table_set_expanded_callback)(Rid, RTreeTableExpandCallback, void*);
+	void (*Rtree_table_set_virtual)(Rid, RTreeTableChildCountCallback, RTreeTableChildCallback, RTreeTableHasChildrenCallback, RTreeTableNodeTextCallback, void*);
+	void (*Rtree_table_set_icon_callback)(Rid, RTreeTableNodeIconCallback, void*);
+	void (*Rtree_table_refresh)(Rid, int);
+	void (*Rtree_table_set_guide_lines)(Rid, int);
+	int (*Rtree_table_get_guide_lines)(Rid);
+	void (*Rtree_table_set_type_search)(Rid, int);
 	void (*Rdate_picker_set_date)(Rid, int, int, int);
 	void (*Rdate_picker_get_date)(Rid, int*, int*, int*);
 	void (*Rdate_picker_set_range)(Rid, int, int, int, int, int, int);
@@ -631,11 +756,39 @@ static struct {
 	void (*Rdate_picker_set_open)(Rid, int);
 	int (*Rdate_picker_is_open)(Rid);
 	void (*Rdate_picker_set_changed_callback)(Rid, RDateChangedCallback, void*);
+	void (*Rdate_picker_set_time_zone)(Rid, const char*);
+	const char* (*Rdate_picker_get_time_zone)(Rid);
+	void (*Rdate_picker_set_instant)(Rid, double);
+	double (*Rdate_picker_get_instant)(Rid);
+	void (*Rdate_picker_set_selection_mode)(Rid, RDateSelectionMode);
+	RDateSelectionMode (*Rdate_picker_get_selection_mode)(Rid);
+	void (*Rdate_picker_set_selection)(Rid, int, int, int, int, int, int);
+	int (*Rdate_picker_get_selection)(Rid, int*, int*, int*, int*, int*, int*);
+	void (*Rdate_picker_clear_selection)(Rid);
+	int (*Rdate_picker_get_selection_instants)(Rid, double*, double*);
+	void (*Rdate_picker_set_selection_callback)(Rid, RDateSelectionCallback, void*);
+	void (*Rdate_picker_set_month_count)(Rid, int);
+	int (*Rdate_picker_get_month_count)(Rid);
+	void (*Rdate_picker_set_selection_limits)(Rid, int, int);
+	void (*Rdate_picker_set_placeholder)(Rid, const char*);
+	void (*Rdate_picker_add_preset)(Rid, const char*, int, int, int, int, int, int);
+	void (*Rdate_picker_clear_presets)(Rid);
+	int (*Rdate_picker_get_preset_count)(Rid);
 	void (*Rtime_picker_set_time)(Rid, int, int, int);
 	void (*Rtime_picker_get_time)(Rid, int*, int*, int*);
 	void (*Rtime_picker_set_seconds_visible)(Rid, int);
 	void (*Rtime_picker_set_minute_step)(Rid, int);
 	void (*Rtime_picker_set_changed_callback)(Rid, RTimeChangedCallback, void*);
+	void (*Rtime_picker_set_clock)(Rid, RClock);
+	RClock (*Rtime_picker_get_clock)(Rid);
+	const char* (*Rtime_picker_get_text)(Rid);
+	void (*Rtime_picker_set_time_zone)(Rid, const char*);
+	const char* (*Rtime_picker_get_time_zone)(Rid);
+	void (*Rtime_picker_set_time_zone_visible)(Rid, int);
+	void (*Rtime_picker_set_date)(Rid, int, int, int);
+	void (*Rtime_picker_get_date)(Rid, int*, int*, int*);
+	void (*Rtime_picker_set_instant)(Rid, double);
+	double (*Rtime_picker_get_instant)(Rid);
 	void (*Rtoast_show)(Rid, const char*, double);
 	void (*Rtoast_show_kind)(Rid, const char*, RToastKind, double);
 	void (*Rtoast_hide)(Rid);
@@ -840,6 +993,71 @@ static struct {
 	void (*Rmap_view_set_view_changed_callback)(Rid, RMapViewCallback, void*);
 	void (*Rmap_view_set_attribution)(Rid, const char*);
 	const char* (*Rmap_view_get_attribution)(Rid);
+	int (*Rsystem_web_view_is_supported)(void);
+	Rid (*Rsystem_web_view_create)(void);
+	void (*Rsystem_web_view_load_url)(Rid, const char*);
+	void (*Rsystem_web_view_load_file)(Rid, const char*);
+	void (*Rsystem_web_view_load_html)(Rid, const char*, const char*);
+	void (*Rsystem_web_view_reload)(Rid);
+	void (*Rsystem_web_view_stop)(Rid);
+	void (*Rsystem_web_view_go_back)(Rid);
+	void (*Rsystem_web_view_go_forward)(Rid);
+	int (*Rsystem_web_view_can_go_back)(Rid);
+	int (*Rsystem_web_view_can_go_forward)(Rid);
+	const char* (*Rsystem_web_view_get_url)(Rid);
+	const char* (*Rsystem_web_view_get_title)(Rid);
+	int (*Rsystem_web_view_is_loading)(Rid);
+	const char* (*Rsystem_web_view_get_error)(Rid);
+	void (*Rsystem_web_view_run_javascript)(Rid, const char*, RSystemWebViewResultCallback, void*);
+	void (*Rsystem_web_view_set_message_callback)(Rid, RSystemWebViewMessageCallback, void*);
+	void (*Rsystem_web_view_set_event_callback)(Rid, RSystemWebViewEventCallback, void*);
+	void* (*Rsystem_web_view_get_native_handle)(Rid);
+	int (*Rmedia_is_supported)(void);
+	const char* (*Rmedia_get_backend_name)(void);
+	Rid (*Rmedia_player_create)(void);
+	void (*Rmedia_player_destroy)(Rid);
+	int (*Rmedia_player_is_valid)(Rid);
+	int (*Rmedia_player_load_file)(Rid, const char*);
+	int (*Rmedia_player_load_url)(Rid, const char*);
+	void (*Rmedia_player_close)(Rid);
+	const char* (*Rmedia_player_get_source)(Rid);
+	void (*Rmedia_player_play)(Rid);
+	void (*Rmedia_player_pause)(Rid);
+	void (*Rmedia_player_stop)(Rid);
+	void (*Rmedia_player_seek)(Rid, double);
+	RMediaState (*Rmedia_player_get_state)(Rid);
+	double (*Rmedia_player_get_position)(Rid);
+	double (*Rmedia_player_get_duration)(Rid);
+	int (*Rmedia_player_get_video_size)(Rid, int*, int*);
+	int (*Rmedia_player_has_audio)(Rid);
+	const char* (*Rmedia_player_get_error)(Rid);
+	void (*Rmedia_player_set_volume)(Rid, float);
+	float (*Rmedia_player_get_volume)(Rid);
+	void (*Rmedia_player_set_muted)(Rid, int);
+	int (*Rmedia_player_is_muted)(Rid);
+	void (*Rmedia_player_set_loop)(Rid, int);
+	int (*Rmedia_player_get_loop)(Rid);
+	void (*Rmedia_player_set_rate)(Rid, float);
+	float (*Rmedia_player_get_rate)(Rid);
+	Rid (*Rmedia_player_get_texture)(Rid);
+	int (*Rmedia_player_get_frame_count)(Rid);
+	void (*Rmedia_player_set_event_callback)(Rid, RMediaEventCallback, void*);
+	Rid (*Rsound_play)(const char*, float);
+	void (*Rsound_stop_all)(void);
+	Rid (*Rvideo_view_create)(void);
+	Rid (*Rvideo_view_get_player)(Rid);
+	int (*Rvideo_view_load_file)(Rid, const char*);
+	int (*Rvideo_view_load_url)(Rid, const char*);
+	void (*Rvideo_view_set_autoplay)(Rid, int);
+	int (*Rvideo_view_get_autoplay)(Rid);
+	void (*Rvideo_view_set_stretch)(Rid, RStretch);
+	RStretch (*Rvideo_view_get_stretch)(Rid);
+	void (*Rvideo_view_set_controls)(Rid, int);
+	int (*Rvideo_view_get_controls)(Rid);
+	int (*Rvideo_view_are_controls_visible)(Rid);
+	void (*Rvideo_view_set_fullscreen_callback)(Rid, RVideoViewFullscreenCallback, void*);
+	void (*Rvideo_view_set_fullscreen)(Rid, int);
+	int (*Rvideo_view_is_fullscreen)(Rid);
 	Rid (*Rpdf_document_create)(void);
 	void (*Rpdf_document_delete)(Rid);
 	void (*Rpdf_document_set_title)(Rid, const char*);
@@ -881,6 +1099,23 @@ static struct {
 	int (*Rtext_editor_get_selection)(Rid, int*, int*, int*, int*);
 	const char* (*Rtext_editor_get_selected_text)(Rid);
 	void (*Rtext_editor_scroll_to_line)(Rid, int);
+	void (*Rtext_editor_add_cursor)(Rid, int, int);
+	void (*Rtext_editor_add_selection)(Rid, int, int, int, int);
+	int (*Rtext_editor_get_cursor_count)(Rid);
+	int (*Rtext_editor_get_cursor_at)(Rid, int, int*, int*, int*, int*);
+	int (*Rtext_editor_get_main_cursor)(Rid);
+	void (*Rtext_editor_clear_cursors)(Rid);
+	int (*Rtext_editor_add_next_occurrence)(Rid);
+	int (*Rtext_editor_select_all_occurrences)(Rid);
+	int (*Rtext_editor_fold)(Rid, int);
+	int (*Rtext_editor_unfold)(Rid, int);
+	void (*Rtext_editor_fold_all)(Rid);
+	void (*Rtext_editor_unfold_all)(Rid);
+	int (*Rtext_editor_is_folded)(Rid, int);
+	int (*Rtext_editor_is_line_hidden)(Rid, int);
+	int (*Rtext_editor_get_fold_end)(Rid, int);
+	void (*Rtext_editor_set_folding)(Rid, int);
+	int (*Rtext_editor_get_folding)(Rid);
 	void (*Rtext_editor_undo)(Rid);
 	void (*Rtext_editor_redo)(Rid);
 	int (*Rtext_editor_can_undo)(Rid);
@@ -906,6 +1141,9 @@ static struct {
 	const char* (*Rtext_editor_get_language)(Rid);
 	void (*Rtext_editor_set_markdown)(Rid, int);
 	int (*Rtext_editor_get_markdown)(Rid);
+	void (*Rtext_editor_set_spell_check)(Rid, int);
+	int (*Rtext_editor_get_spell_check)(Rid);
+	void (*Rtext_editor_set_spell_language)(Rid, const char*);
 	RToken (*Rtext_editor_get_token)(Rid, int, int);
 	void (*Rtext_editor_set_completion)(Rid, int);
 	void (*Rtext_editor_show_completions)(Rid);
@@ -919,10 +1157,71 @@ static struct {
 	void (*Rtext_editor_clear_markers)(Rid);
 	int (*Rtext_editor_get_marker_count)(Rid);
 	void (*Rtext_editor_set_hover_callback)(Rid, RTextEditorHoverCallback, void*);
+	void (*Rtext_editor_set_search)(Rid, const char*, Ruint);
+	const char* (*Rtext_editor_get_search)(Rid);
+	Ruint (*Rtext_editor_get_search_flags)(Rid);
+	int (*Rtext_editor_find_next)(Rid);
+	int (*Rtext_editor_find_previous)(Rid);
+	int (*Rtext_editor_get_match_count)(Rid);
+	int (*Rtext_editor_get_match_index)(Rid);
+	int (*Rtext_editor_get_match)(Rid, int, int*, int*, int*);
+	int (*Rtext_editor_select_match)(Rid, int);
+	int (*Rtext_editor_replace)(Rid, const char*);
+	int (*Rtext_editor_replace_all)(Rid, const char*);
+	void (*Rtext_editor_show_find)(Rid, int);
+	void (*Rtext_editor_hide_find)(Rid);
+	int (*Rtext_editor_is_find_shown)(Rid);
+	void (*Rtext_editor_set_find_bar)(Rid, int);
 	void (*Rtheme_set_token_color)(RToken, float, float, float, float);
 	void (*Rtheme_get_token_color)(RToken, float*, float*, float*, float*);
 	void (*Rtheme_clear_token_colors)(void);
 	void (*Rtext_editor_set_changed_callback)(Rid, RTextEditorChangedCallback, void*);
+	Rid (*Rrich_text_editor_create)(void);
+	void (*Rrich_text_editor_set_markdown)(Rid, const char*);
+	const char* (*Rrich_text_editor_get_markdown)(Rid);
+	void (*Rrich_text_editor_set_html)(Rid, const char*);
+	const char* (*Rrich_text_editor_get_html)(Rid);
+	void (*Rrich_text_editor_set_text)(Rid, const char*);
+	const char* (*Rrich_text_editor_get_text)(Rid);
+	void (*Rrich_text_editor_insert_text)(Rid, const char*);
+	void (*Rrich_text_editor_insert_html)(Rid, const char*);
+	void (*Rrich_text_editor_insert_markdown)(Rid, const char*);
+	int (*Rrich_text_editor_get_paragraph_count)(Rid);
+	const char* (*Rrich_text_editor_get_paragraph_text)(Rid, int);
+	RRichTextBlock (*Rrich_text_editor_get_paragraph_block)(Rid, int);
+	int (*Rrich_text_editor_get_paragraph_indent)(Rid, int);
+	Ruint (*Rrich_text_editor_get_style_at)(Rid, int, int);
+	void (*Rrich_text_editor_set_selection)(Rid, int, int, int, int);
+	void (*Rrich_text_editor_get_selection)(Rid, int*, int*, int*, int*);
+	void (*Rrich_text_editor_select_all)(Rid);
+	const char* (*Rrich_text_editor_get_selected_text)(Rid);
+	void (*Rrich_text_editor_set_style)(Rid, Ruint, int);
+	void (*Rrich_text_editor_toggle_style)(Rid, Ruint);
+	Ruint (*Rrich_text_editor_get_style)(Rid);
+	void (*Rrich_text_editor_set_block)(Rid, RRichTextBlock);
+	RRichTextBlock (*Rrich_text_editor_get_block)(Rid);
+	void (*Rrich_text_editor_indent)(Rid, int);
+	void (*Rrich_text_editor_set_link)(Rid, const char*);
+	const char* (*Rrich_text_editor_get_link)(Rid);
+	void (*Rrich_text_editor_edit_link)(Rid);
+	int (*Rrich_text_editor_undo)(Rid);
+	int (*Rrich_text_editor_redo)(Rid);
+	int (*Rrich_text_editor_can_undo)(Rid);
+	int (*Rrich_text_editor_can_redo)(Rid);
+	void (*Rrich_text_editor_clear_history)(Rid);
+	void (*Rrich_text_editor_set_read_only)(Rid, int);
+	int (*Rrich_text_editor_is_read_only)(Rid);
+	void (*Rrich_text_editor_set_placeholder)(Rid, const char*);
+	void (*Rrich_text_editor_set_toolbar)(Rid, int);
+	int (*Rrich_text_editor_get_toolbar)(Rid);
+	void (*Rrich_text_editor_set_markdown_shortcuts)(Rid, int);
+	void (*Rrich_text_editor_set_spell_check)(Rid, int);
+	void (*Rrich_text_editor_set_spell_language)(Rid, const char*);
+	void (*Rrich_text_editor_set_font)(Rid, Rid, float);
+	void (*Rrich_text_editor_scroll_to_caret)(Rid);
+	void (*Rrich_text_editor_set_changed_callback)(Rid, RRichTextChangedCallback, void*);
+	void (*Rrich_text_editor_set_selection_callback)(Rid, RRichTextChangedCallback, void*);
+	void (*Rrich_text_editor_set_link_callback)(Rid, RRichTextLinkCallback, void*);
 	Rid (*Rheader_bar_create)(const char*);
 	void (*Rheader_bar_set_title)(Rid, const char*);
 	void (*Rheader_bar_set_buttons)(Rid, Ruint);
@@ -1182,6 +1481,61 @@ static struct {
 	void (*Rblock_editor_select)(Rid, int, int);
 	void (*Rblock_editor_get_view)(Rid, float*, float*, float*);
 	void (*Rblock_editor_set_view)(Rid, float, float, float);
+	char* (*Rdiff_unified)(const char*, const char*, const char*, const char*, int, uint32_t, size_t*);
+	int (*Rdiff_count_changes)(const char*, const char*, uint32_t);
+	Rid (*Rdiff_view_create)(void);
+	void (*Rdiff_view_set_texts)(Rid, const char*, const char*);
+	void (*Rdiff_view_set_names)(Rid, const char*, const char*);
+	int (*Rdiff_view_load_files)(Rid, const char*, const char*);
+	int (*Rdiff_view_set_patch)(Rid, const char*);
+	void (*Rdiff_view_set_mode)(Rid, RDiffViewMode);
+	RDiffViewMode (*Rdiff_view_get_mode)(Rid);
+	void (*Rdiff_view_set_context)(Rid, int);
+	int (*Rdiff_view_get_context)(Rid);
+	void (*Rdiff_view_set_flags)(Rid, uint32_t);
+	uint32_t (*Rdiff_view_get_flags)(Rid);
+	void (*Rdiff_view_set_word_diff)(Rid, int);
+	void (*Rdiff_view_set_line_numbers)(Rid, int);
+	void (*Rdiff_view_set_language)(Rid, const char*);
+	int (*Rdiff_view_get_change_count)(Rid);
+	int (*Rdiff_view_get_change)(Rid, int, int*, int*, int*, int*);
+	void (*Rdiff_view_go_to_change)(Rid, int);
+	int (*Rdiff_view_get_current_change)(Rid);
+	int (*Rdiff_view_next_change)(Rid);
+	int (*Rdiff_view_prev_change)(Rid);
+	int (*Rdiff_view_get_row_count)(Rid);
+	RDiffRowKind (*Rdiff_view_get_row)(Rid, int, int*, int*);
+	const char* (*Rdiff_view_get_row_text)(Rid, int, RDiffSide);
+	int (*Rdiff_view_expand)(Rid, int);
+	int (*Rdiff_view_get_first_visible_row)(Rid);
+	void (*Rdiff_view_scroll_to_row)(Rid, int);
+	void (*Rdiff_view_add_annotation)(Rid, RDiffSide, int, const char*);
+	void (*Rdiff_view_clear_annotations)(Rid);
+	const char* (*Rdiff_view_get_selected_text)(Rid);
+	void (*Rdiff_view_set_line_clicked_callback)(Rid, RDiffViewLineCallback, void*);
+	Rid (*Rmermaid_view_create)(const char*);
+	void (*Rmermaid_view_set_source)(Rid, const char*);
+	const char* (*Rmermaid_view_get_source)(Rid);
+	int (*Rmermaid_view_load_file)(Rid, const char*);
+	RMermaidKind (*Rmermaid_view_get_kind)(Rid);
+	int (*Rmermaid_view_get_error_line)(Rid);
+	const char* (*Rmermaid_view_get_error)(Rid);
+	const char* (*Rmermaid_view_get_summary)(Rid);
+	int (*Rmermaid_view_get_node_count)(Rid);
+	int (*Rmermaid_view_get_node)(Rid, int, const char**, const char**, float*, float*, float*, float*);
+	int (*Rmermaid_view_get_edge_count)(Rid);
+	int (*Rmermaid_view_get_edge)(Rid, int, int*, int*, const char**);
+	void (*Rmermaid_view_get_diagram_size)(Rid, float*, float*);
+	void (*Rmermaid_view_set_fit)(Rid, RMermaidFit);
+	RMermaidFit (*Rmermaid_view_get_fit)(Rid);
+	void (*Rmermaid_view_set_zoom)(Rid, float);
+	float (*Rmermaid_view_get_zoom)(Rid);
+	float (*Rmermaid_view_get_scale)(Rid);
+	int (*Rmermaid_view_save_png)(Rid, const char*);
+	int (*Rmermaid_view_save_svg)(Rid, const char*);
+	char* (*Rmermaid_view_to_svg)(Rid, size_t*);
+	RMermaidKind (*Rmermaid_check)(const char*, int*);
+	char* (*Rmermaid_check_message)(const char*, size_t*);
 	void (*Rdialog_open)(Rid, Rid, RDialogClosedCallback, void*);
 	void (*Rdialog_close)(Rid, int);
 	int (*Rdialog_run)(Rid, Rid);
@@ -1222,6 +1576,27 @@ static struct {
 	int (*Rnotification_is_supported)(void);
 	void (*Rnotification_set_fallback)(RNotificationFallback, void*);
 	void (*Rnotification_set_clicked_callback)(RNotificationClickedCallback, void*);
+	int (*Rnotification_show_desc)(const RNotificationDesc*);
+	void (*Rnotification_close)(const char*);
+	void (*Rnotification_set_callback)(RNotificationCallback, void*);
+	void (*Rnotification_set_bring_to_front)(int);
+	void (*Rnotification_set_fallback_toast)(Rid);
+	int (*Rnotification_supports)(RNotificationFeature);
+	RPermissionStatus (*Rpermission_get_status)(RPermission);
+	void (*Rpermission_request)(RPermission, RPermissionCallback, void*);
+	int (*Rpermission_open_settings)(void);
+	const char* (*Rpermission_to_string)(RPermission);
+	const char* (*Rpermission_status_to_string)(RPermissionStatus);
+	void (*Rfile_open_async)(const RFileDialogDesc*, RDeviceCallback, void*);
+	void (*Rfile_save_async)(const RFileDialogDesc*, const void*, size_t, RDeviceCallback, void*);
+	void (*Rfile_export_async)(const RFileDialogDesc*, const char*, RDeviceCallback, void*);
+	void (*Rfile_select_folder_async)(const RFileDialogDesc*, RDeviceCallback, void*);
+	int (*Rcamera_is_available)(void);
+	void (*Rcamera_take_photo)(RDeviceCallback, void*);
+	void (*Rphoto_pick)(int, RDeviceCallback, void*);
+	int (*Rhaptic_is_supported)(void);
+	int (*Rhaptic_play)(RHaptic);
+	void (*Rshare_show)(const RShareDesc*, RDeviceCallback, void*);
 	void (*Rviewport_set_texture)(Rid, Rid);
 	void (*Rviewport_set_stretch)(Rid, RStretch);
 	void (*Rviewport_set_flip_y)(Rid, int);
@@ -1356,6 +1731,21 @@ static struct {
 	const char* (*Rtr_plural)(const char*, int);
 	void (*Rwidget_set_text_key)(Rid, const char*, const char*);
 	const char* (*Rlocale_format_number)(double, int);
+	void (*Rlocale_set_clock)(RClock);
+	RClock (*Rlocale_get_clock)(void);
+	int (*Rlocale_uses_12_hour_clock)(void);
+	const char* (*Rlocale_get_day_period)(int);
+	const char* (*Rlocale_format_time)(int, int, int, int);
+	const char* (*Rtimezone_get_system)(void);
+	void (*Rtimezone_set_directory)(const char*);
+	int (*Rtimezone_is_valid)(const char*);
+	int (*Rtimezone_to_local)(const char*, double, int*, int*, int*, int*, int*, int*);
+	double (*Rtimezone_from_local)(const char*, int, int, int, int, int, int);
+	int (*Rtimezone_count_local)(const char*, int, int, int, int, int, int);
+	int (*Rtimezone_get_offset)(const char*, double);
+	int (*Rtimezone_is_daylight_saving)(const char*, double);
+	const char* (*Rtimezone_get_abbreviation)(const char*, double);
+	const char* (*Rtimezone_get_label)(const char*, double);
 	void (*Raccessibility_set_text_scale)(float);
 	float (*Raccessibility_get_text_scale)(void);
 	void (*Raccessibility_set_high_contrast)(int);
@@ -1393,8 +1783,11 @@ static struct {
 	void (*Rhost_inject_composition)(Rid, const char*, int, int);
 	void (*Rhost_inject_focus)(Rid, int);
 	void (*Rhost_inject_close)(Rid);
+	void (*Rhost_permission_answer)(RPermission, RPermissionStatus);
+	void (*Rhost_service_complete)(Ruint, RDeviceResult, const RPickedFile*, int);
 	void (*Rtest_set_deterministic)(int);
 	int (*Rtest_is_deterministic)(void);
+	void (*Rtest_set_fake_media)(double, int, int, double);
 	const char* (*Rtest_get_platform_tag)(void);
 	Rid (*Rtest_find)(Rid, const char*);
 	int (*Rtest_click)(Rid);
@@ -1418,6 +1811,11 @@ static struct {
 	int (*Rtest_is_checked)(Rid);
 	int (*Rtest_expect_golden)(Rid, const char*, const RGoldenOptions*, RGoldenResult*);
 	int (*Rtest_compare_pixels)(const uint8_t*, const uint8_t*, int, int, int, int*, uint8_t*);
+	const char* (*Rtest_dump_tree)(Rid);
+	int (*Rtest_save_tree)(Rid, const char*);
+	int (*Rtest_save_png)(Rid, const char*);
+	int (*Rtest_run_script)(const char*, const char*);
+	const char* (*Rtest_get_script_error)(void);
 } rn;
 
 static const struct {
@@ -1489,6 +1887,13 @@ static const struct {
 	{"Rclipboard_set_text", offsetof(__typeof__(rn), Rclipboard_set_text)},
 	{"Rclipboard_set_html", offsetof(__typeof__(rn), Rclipboard_set_html)},
 	{"Rclipboard_get_text", offsetof(__typeof__(rn), Rclipboard_get_text)},
+	{"Rclipboard_has_text", offsetof(__typeof__(rn), Rclipboard_has_text)},
+	{"Rclipboard_set_data", offsetof(__typeof__(rn), Rclipboard_set_data)},
+	{"Rclipboard_has_data", offsetof(__typeof__(rn), Rclipboard_has_data)},
+	{"Rclipboard_get_data", offsetof(__typeof__(rn), Rclipboard_get_data)},
+	{"Rclipboard_set_image", offsetof(__typeof__(rn), Rclipboard_set_image)},
+	{"Rclipboard_has_image", offsetof(__typeof__(rn), Rclipboard_has_image)},
+	{"Rclipboard_get_image", offsetof(__typeof__(rn), Rclipboard_get_image)},
 	{"Rerror_get_last", offsetof(__typeof__(rn), Rerror_get_last)},
 	{"Rerror_to_string", offsetof(__typeof__(rn), Rerror_to_string)},
 	{"Rseverity_to_string", offsetof(__typeof__(rn), Rseverity_to_string)},
@@ -1498,6 +1903,8 @@ static const struct {
 	{"Rwindow_create", offsetof(__typeof__(rn), Rwindow_create)},
 	{"Rwindow_destroy", offsetof(__typeof__(rn), Rwindow_destroy)},
 	{"Rwindow_is_valid", offsetof(__typeof__(rn), Rwindow_is_valid)},
+	{"Rwindow_get_count", offsetof(__typeof__(rn), Rwindow_get_count)},
+	{"Rwindow_get_at", offsetof(__typeof__(rn), Rwindow_get_at)},
 	{"Rwindow_set_content", offsetof(__typeof__(rn), Rwindow_set_content)},
 	{"Rwindow_get_content", offsetof(__typeof__(rn), Rwindow_get_content)},
 	{"Rwindow_set_title", offsetof(__typeof__(rn), Rwindow_set_title)},
@@ -1570,6 +1977,7 @@ static const struct {
 	{"Rwindow_inject_composition", offsetof(__typeof__(rn), Rwindow_inject_composition)},
 	{"Rwindow_inject_drag", offsetof(__typeof__(rn), Rwindow_inject_drag)},
 	{"Rwindow_inject_drop", offsetof(__typeof__(rn), Rwindow_inject_drop)},
+	{"Rwindow_inject_drag_end", offsetof(__typeof__(rn), Rwindow_inject_drag_end)},
 	{"Rwindow_inject_back", offsetof(__typeof__(rn), Rwindow_inject_back)},
 	{"Rwindow_is_key_down", offsetof(__typeof__(rn), Rwindow_is_key_down)},
 	{"Rwindow_is_mouse_button_down", offsetof(__typeof__(rn), Rwindow_is_mouse_button_down)},
@@ -1593,8 +2001,27 @@ static const struct {
 	{"Rdrag_get_type", offsetof(__typeof__(rn), Rdrag_get_type)},
 	{"Rdrag_get_data", offsetof(__typeof__(rn), Rdrag_get_data)},
 	{"Rdrag_cancel", offsetof(__typeof__(rn), Rdrag_cancel)},
+	{"Rdrag_begin_external", offsetof(__typeof__(rn), Rdrag_begin_external)},
+	{"Rdrag_set_image", offsetof(__typeof__(rn), Rdrag_set_image)},
+	{"Rdrag_external_supported", offsetof(__typeof__(rn), Rdrag_external_supported)},
+	{"Rdrag_external_is_active", offsetof(__typeof__(rn), Rdrag_external_is_active)},
 	{"Rwindow_register_shortcut", offsetof(__typeof__(rn), Rwindow_register_shortcut)},
 	{"Rwindow_unregister_shortcut", offsetof(__typeof__(rn), Rwindow_unregister_shortcut)},
+	{"Rapp_set_id", offsetof(__typeof__(rn), Rapp_set_id)},
+	{"Rapp_get_id", offsetof(__typeof__(rn), Rapp_get_id)},
+	{"Rwindow_set_remember", offsetof(__typeof__(rn), Rwindow_set_remember)},
+	{"Rwindow_get_remember", offsetof(__typeof__(rn), Rwindow_get_remember)},
+	{"Rwindow_save_state", offsetof(__typeof__(rn), Rwindow_save_state)},
+	{"Rwindow_restore_state", offsetof(__typeof__(rn), Rwindow_restore_state)},
+	{"Rwidget_set_remember", offsetof(__typeof__(rn), Rwidget_set_remember)},
+	{"Rwidget_get_remember", offsetof(__typeof__(rn), Rwidget_get_remember)},
+	{"Rstate_set_string", offsetof(__typeof__(rn), Rstate_set_string)},
+	{"Rstate_get_string", offsetof(__typeof__(rn), Rstate_get_string)},
+	{"Rstate_clear", offsetof(__typeof__(rn), Rstate_clear)},
+	{"Rstate_save", offsetof(__typeof__(rn), Rstate_save)},
+	{"Rstate_set_path", offsetof(__typeof__(rn), Rstate_set_path)},
+	{"Rstate_get_path", offsetof(__typeof__(rn), Rstate_get_path)},
+	{"Rstate_set_save_delay", offsetof(__typeof__(rn), Rstate_set_save_delay)},
 	{"Rtouch_get_settings", offsetof(__typeof__(rn), Rtouch_get_settings)},
 	{"Rtouch_set_settings", offsetof(__typeof__(rn), Rtouch_set_settings)},
 	{"Rtouch_get_default_settings", offsetof(__typeof__(rn), Rtouch_get_default_settings)},
@@ -1660,12 +2087,16 @@ static const struct {
 	{"Rtexture_create", offsetof(__typeof__(rn), Rtexture_create)},
 	{"Rtexture_create_async", offsetof(__typeof__(rn), Rtexture_create_async)},
 	{"Rtexture_create_from_svg", offsetof(__typeof__(rn), Rtexture_create_from_svg)},
+	{"Rtexture_uses_current_color", offsetof(__typeof__(rn), Rtexture_uses_current_color)},
 	{"Rtexture_get_density", offsetof(__typeof__(rn), Rtexture_get_density)},
 	{"Rtexture_create_from_file", offsetof(__typeof__(rn), Rtexture_create_from_file)},
 	{"Rtexture_create_from_file_async", offsetof(__typeof__(rn), Rtexture_create_from_file_async)},
+	{"Rtexture_create_from_url_async", offsetof(__typeof__(rn), Rtexture_create_from_url_async)},
 	{"Rtexture_create_from_pixels", offsetof(__typeof__(rn), Rtexture_create_from_pixels)},
 	{"Rtexture_update", offsetof(__typeof__(rn), Rtexture_update)},
 	{"Rimage_decode", offsetof(__typeof__(rn), Rimage_decode)},
+	{"Rimage_decode_info", offsetof(__typeof__(rn), Rimage_decode_info)},
+	{"Rimage_decode_frame", offsetof(__typeof__(rn), Rimage_decode_frame)},
 	{"Rpixels_free", offsetof(__typeof__(rn), Rpixels_free)},
 	{"Rimage_encode_png", offsetof(__typeof__(rn), Rimage_encode_png)},
 	{"Rimage_save_png", offsetof(__typeof__(rn), Rimage_save_png)},
@@ -1675,6 +2106,9 @@ static const struct {
 	{"Rtexture_is_valid", offsetof(__typeof__(rn), Rtexture_is_valid)},
 	{"Rtexture_get_size", offsetof(__typeof__(rn), Rtexture_get_size)},
 	{"Rtexture_set_filter", offsetof(__typeof__(rn), Rtexture_set_filter)},
+	{"Ricon_get", offsetof(__typeof__(rn), Ricon_get)},
+	{"Ricon_get_count", offsetof(__typeof__(rn), Ricon_get_count)},
+	{"Ricon_get_name", offsetof(__typeof__(rn), Ricon_get_name)},
 	{"Rwidget_create", offsetof(__typeof__(rn), Rwidget_create)},
 	{"Rwidget_destroy", offsetof(__typeof__(rn), Rwidget_destroy)},
 	{"Rwidget_is_valid", offsetof(__typeof__(rn), Rwidget_is_valid)},
@@ -1821,6 +2255,8 @@ static const struct {
 	{"Rlabel_set_color", offsetof(__typeof__(rn), Rlabel_set_color)},
 	{"Rlabel_set_markdown", offsetof(__typeof__(rn), Rlabel_set_markdown)},
 	{"Rlabel_get_markdown", offsetof(__typeof__(rn), Rlabel_get_markdown)},
+	{"Rlabel_set_mermaid", offsetof(__typeof__(rn), Rlabel_set_mermaid)},
+	{"Rlabel_get_mermaid", offsetof(__typeof__(rn), Rlabel_get_mermaid)},
 	{"Rlabel_set_link_callback", offsetof(__typeof__(rn), Rlabel_set_link_callback)},
 	{"Rlabel_get_plain_text", offsetof(__typeof__(rn), Rlabel_get_plain_text)},
 	{"Rlabel_set_selectable", offsetof(__typeof__(rn), Rlabel_set_selectable)},
@@ -1854,6 +2290,19 @@ static const struct {
 	{"Rimage_set_stretch", offsetof(__typeof__(rn), Rimage_set_stretch)},
 	{"Rimage_set_region", offsetof(__typeof__(rn), Rimage_set_region)},
 	{"Rimage_set_corner_radius", offsetof(__typeof__(rn), Rimage_set_corner_radius)},
+	{"Rimage_is_animated", offsetof(__typeof__(rn), Rimage_is_animated)},
+	{"Rimage_get_frame_count", offsetof(__typeof__(rn), Rimage_get_frame_count)},
+	{"Rimage_get_duration", offsetof(__typeof__(rn), Rimage_get_duration)},
+	{"Rimage_get_frame_delay", offsetof(__typeof__(rn), Rimage_get_frame_delay)},
+	{"Rimage_play", offsetof(__typeof__(rn), Rimage_play)},
+	{"Rimage_pause", offsetof(__typeof__(rn), Rimage_pause)},
+	{"Rimage_stop", offsetof(__typeof__(rn), Rimage_stop)},
+	{"Rimage_is_playing", offsetof(__typeof__(rn), Rimage_is_playing)},
+	{"Rimage_set_frame", offsetof(__typeof__(rn), Rimage_set_frame)},
+	{"Rimage_get_frame", offsetof(__typeof__(rn), Rimage_get_frame)},
+	{"Rimage_set_loop_count", offsetof(__typeof__(rn), Rimage_set_loop_count)},
+	{"Rimage_get_loop_count", offsetof(__typeof__(rn), Rimage_get_loop_count)},
+	{"Rimage_set_finished_callback", offsetof(__typeof__(rn), Rimage_set_finished_callback)},
 	{"Rtext_input_set_text", offsetof(__typeof__(rn), Rtext_input_set_text)},
 	{"Rtext_input_get_text", offsetof(__typeof__(rn), Rtext_input_get_text)},
 	{"Rtext_input_set_placeholder", offsetof(__typeof__(rn), Rtext_input_set_placeholder)},
@@ -1869,6 +2318,20 @@ static const struct {
 	{"Rtext_input_get_return_key", offsetof(__typeof__(rn), Rtext_input_get_return_key)},
 	{"Rtext_input_set_changed_callback", offsetof(__typeof__(rn), Rtext_input_set_changed_callback)},
 	{"Rtext_input_set_committed_callback", offsetof(__typeof__(rn), Rtext_input_set_committed_callback)},
+	{"Rtext_input_set_spell_check", offsetof(__typeof__(rn), Rtext_input_set_spell_check)},
+	{"Rtext_input_get_spell_check", offsetof(__typeof__(rn), Rtext_input_get_spell_check)},
+	{"Rtext_input_set_spell_language", offsetof(__typeof__(rn), Rtext_input_set_spell_language)},
+	{"Rspell_is_supported", offsetof(__typeof__(rn), Rspell_is_supported)},
+	{"Rspell_get_language_count", offsetof(__typeof__(rn), Rspell_get_language_count)},
+	{"Rspell_get_language_at", offsetof(__typeof__(rn), Rspell_get_language_at)},
+	{"Rspell_set_language", offsetof(__typeof__(rn), Rspell_set_language)},
+	{"Rspell_get_language", offsetof(__typeof__(rn), Rspell_get_language)},
+	{"Rspell_check", offsetof(__typeof__(rn), Rspell_check)},
+	{"Rspell_get_misspelling", offsetof(__typeof__(rn), Rspell_get_misspelling)},
+	{"Rspell_suggest", offsetof(__typeof__(rn), Rspell_suggest)},
+	{"Rspell_get_suggestion", offsetof(__typeof__(rn), Rspell_get_suggestion)},
+	{"Rspell_learn", offsetof(__typeof__(rn), Rspell_learn)},
+	{"Rspell_ignore", offsetof(__typeof__(rn), Rspell_ignore)},
 	{"Rspin_box_set_range", offsetof(__typeof__(rn), Rspin_box_set_range)},
 	{"Rspin_box_set_value", offsetof(__typeof__(rn), Rspin_box_set_value)},
 	{"Rspin_box_get_value", offsetof(__typeof__(rn), Rspin_box_get_value)},
@@ -1885,6 +2348,15 @@ static const struct {
 	{"Rcombo_box_set_selected", offsetof(__typeof__(rn), Rcombo_box_set_selected)},
 	{"Rcombo_box_get_selected", offsetof(__typeof__(rn), Rcombo_box_get_selected)},
 	{"Rcombo_box_set_changed_callback", offsetof(__typeof__(rn), Rcombo_box_set_changed_callback)},
+	{"Rcombo_box_set_editable", offsetof(__typeof__(rn), Rcombo_box_set_editable)},
+	{"Rcombo_box_is_editable", offsetof(__typeof__(rn), Rcombo_box_is_editable)},
+	{"Rcombo_box_set_searchable", offsetof(__typeof__(rn), Rcombo_box_set_searchable)},
+	{"Rcombo_box_is_searchable", offsetof(__typeof__(rn), Rcombo_box_is_searchable)},
+	{"Rcombo_box_get_text", offsetof(__typeof__(rn), Rcombo_box_get_text)},
+	{"Rcombo_box_set_text", offsetof(__typeof__(rn), Rcombo_box_set_text)},
+	{"Rcombo_box_set_text_changed_callback", offsetof(__typeof__(rn), Rcombo_box_set_text_changed_callback)},
+	{"Rcombo_box_set_open", offsetof(__typeof__(rn), Rcombo_box_set_open)},
+	{"Rcombo_box_is_open", offsetof(__typeof__(rn), Rcombo_box_is_open)},
 	{"Rseparator_set_orientation", offsetof(__typeof__(rn), Rseparator_set_orientation)},
 	{"Rlist_view_add_item", offsetof(__typeof__(rn), Rlist_view_add_item)},
 	{"Rlist_view_set_item_text", offsetof(__typeof__(rn), Rlist_view_set_item_text)},
@@ -1976,6 +2448,7 @@ static const struct {
 	{"Rtile_view_set_drop_highlight", offsetof(__typeof__(rn), Rtile_view_set_drop_highlight)},
 	{"Rtile_view_set_drag_type", offsetof(__typeof__(rn), Rtile_view_set_drag_type)},
 	{"Rtile_view_set_drag_data_callback", offsetof(__typeof__(rn), Rtile_view_set_drag_data_callback)},
+	{"Rtile_view_set_drag_out_callback", offsetof(__typeof__(rn), Rtile_view_set_drag_out_callback)},
 	{"Rtile_view_set_selection_changed_callback", offsetof(__typeof__(rn), Rtile_view_set_selection_changed_callback)},
 	{"Rtile_view_set_activated_callback", offsetof(__typeof__(rn), Rtile_view_set_activated_callback)},
 	{"Rtile_view_set_context_callback", offsetof(__typeof__(rn), Rtile_view_set_context_callback)},
@@ -1999,13 +2472,20 @@ static const struct {
 	{"Rtable_set_cell_color_callback", offsetof(__typeof__(rn), Rtable_set_cell_color_callback)},
 	{"Rtable_set_cell_text_color", offsetof(__typeof__(rn), Rtable_set_cell_text_color)},
 	{"Rtable_set_multi_select", offsetof(__typeof__(rn), Rtable_set_multi_select)},
+	{"Rtable_set_selection_mode", offsetof(__typeof__(rn), Rtable_set_selection_mode)},
+	{"Rtable_get_selection_mode", offsetof(__typeof__(rn), Rtable_get_selection_mode)},
 	{"Rtable_set_row_selected", offsetof(__typeof__(rn), Rtable_set_row_selected)},
 	{"Rtable_is_row_selected", offsetof(__typeof__(rn), Rtable_is_row_selected)},
+	{"Rtable_select_range", offsetof(__typeof__(rn), Rtable_select_range)},
+	{"Rtable_select_all", offsetof(__typeof__(rn), Rtable_select_all)},
 	{"Rtable_clear_selection", offsetof(__typeof__(rn), Rtable_clear_selection)},
 	{"Rtable_get_selection_count", offsetof(__typeof__(rn), Rtable_get_selection_count)},
 	{"Rtable_get_selection", offsetof(__typeof__(rn), Rtable_get_selection)},
+	{"Rtable_get_selection_range_count", offsetof(__typeof__(rn), Rtable_get_selection_range_count)},
+	{"Rtable_get_selection_range", offsetof(__typeof__(rn), Rtable_get_selection_range)},
 	{"Rtable_set_selected", offsetof(__typeof__(rn), Rtable_set_selected)},
 	{"Rtable_get_selected", offsetof(__typeof__(rn), Rtable_get_selected)},
+	{"Rtable_get_current_row", offsetof(__typeof__(rn), Rtable_get_current_row)},
 	{"Rtable_scroll_to_row", offsetof(__typeof__(rn), Rtable_scroll_to_row)},
 	{"Rtable_sort", offsetof(__typeof__(rn), Rtable_sort)},
 	{"Rtable_get_sort_column", offsetof(__typeof__(rn), Rtable_get_sort_column)},
@@ -2016,6 +2496,49 @@ static const struct {
 	{"Rtable_set_selection_changed_callback", offsetof(__typeof__(rn), Rtable_set_selection_changed_callback)},
 	{"Rtable_set_activated_callback", offsetof(__typeof__(rn), Rtable_set_activated_callback)},
 	{"Rtable_set_sort_callback", offsetof(__typeof__(rn), Rtable_set_sort_callback)},
+	{"Rtable_set_column_editable", offsetof(__typeof__(rn), Rtable_set_column_editable)},
+	{"Rtable_is_column_editable", offsetof(__typeof__(rn), Rtable_is_column_editable)},
+	{"Rtable_set_cell_edited_callback", offsetof(__typeof__(rn), Rtable_set_cell_edited_callback)},
+	{"Rtable_edit_cell", offsetof(__typeof__(rn), Rtable_edit_cell)},
+	{"Rtable_is_editing", offsetof(__typeof__(rn), Rtable_is_editing)},
+	{"Rtable_end_edit", offsetof(__typeof__(rn), Rtable_end_edit)},
+	{"Rtable_set_frozen_columns", offsetof(__typeof__(rn), Rtable_set_frozen_columns)},
+	{"Rtable_get_frozen_columns", offsetof(__typeof__(rn), Rtable_get_frozen_columns)},
+	{"Rtable_set_column_kind", offsetof(__typeof__(rn), Rtable_set_column_kind)},
+	{"Rtable_get_column_kind", offsetof(__typeof__(rn), Rtable_get_column_kind)},
+	{"Rtable_is_cell_checked", offsetof(__typeof__(rn), Rtable_is_cell_checked)},
+	{"Rtable_set_cell_checked", offsetof(__typeof__(rn), Rtable_set_cell_checked)},
+	{"Rtree_table_add_node", offsetof(__typeof__(rn), Rtree_table_add_node)},
+	{"Rtree_table_insert_node", offsetof(__typeof__(rn), Rtree_table_insert_node)},
+	{"Rtree_table_remove_node", offsetof(__typeof__(rn), Rtree_table_remove_node)},
+	{"Rtree_table_move_node", offsetof(__typeof__(rn), Rtree_table_move_node)},
+	{"Rtree_table_is_node_valid", offsetof(__typeof__(rn), Rtree_table_is_node_valid)},
+	{"Rtree_table_get_node_count", offsetof(__typeof__(rn), Rtree_table_get_node_count)},
+	{"Rtree_table_get_parent", offsetof(__typeof__(rn), Rtree_table_get_parent)},
+	{"Rtree_table_get_child_count", offsetof(__typeof__(rn), Rtree_table_get_child_count)},
+	{"Rtree_table_get_child", offsetof(__typeof__(rn), Rtree_table_get_child)},
+	{"Rtree_table_get_depth", offsetof(__typeof__(rn), Rtree_table_get_depth)},
+	{"Rtree_table_set_node_cell", offsetof(__typeof__(rn), Rtree_table_set_node_cell)},
+	{"Rtree_table_get_node_cell", offsetof(__typeof__(rn), Rtree_table_get_node_cell)},
+	{"Rtree_table_set_node_icon", offsetof(__typeof__(rn), Rtree_table_set_node_icon)},
+	{"Rtree_table_get_node_icon", offsetof(__typeof__(rn), Rtree_table_get_node_icon)},
+	{"Rtree_table_set_node_has_children", offsetof(__typeof__(rn), Rtree_table_set_node_has_children)},
+	{"Rtree_table_set_expanded", offsetof(__typeof__(rn), Rtree_table_set_expanded)},
+	{"Rtree_table_is_expanded", offsetof(__typeof__(rn), Rtree_table_is_expanded)},
+	{"Rtree_table_expand_all", offsetof(__typeof__(rn), Rtree_table_expand_all)},
+	{"Rtree_table_collapse_all", offsetof(__typeof__(rn), Rtree_table_collapse_all)},
+	{"Rtree_table_get_row_node", offsetof(__typeof__(rn), Rtree_table_get_row_node)},
+	{"Rtree_table_get_node_row", offsetof(__typeof__(rn), Rtree_table_get_node_row)},
+	{"Rtree_table_reveal_node", offsetof(__typeof__(rn), Rtree_table_reveal_node)},
+	{"Rtree_table_select_node", offsetof(__typeof__(rn), Rtree_table_select_node)},
+	{"Rtree_table_get_selected_node", offsetof(__typeof__(rn), Rtree_table_get_selected_node)},
+	{"Rtree_table_set_expanded_callback", offsetof(__typeof__(rn), Rtree_table_set_expanded_callback)},
+	{"Rtree_table_set_virtual", offsetof(__typeof__(rn), Rtree_table_set_virtual)},
+	{"Rtree_table_set_icon_callback", offsetof(__typeof__(rn), Rtree_table_set_icon_callback)},
+	{"Rtree_table_refresh", offsetof(__typeof__(rn), Rtree_table_refresh)},
+	{"Rtree_table_set_guide_lines", offsetof(__typeof__(rn), Rtree_table_set_guide_lines)},
+	{"Rtree_table_get_guide_lines", offsetof(__typeof__(rn), Rtree_table_get_guide_lines)},
+	{"Rtree_table_set_type_search", offsetof(__typeof__(rn), Rtree_table_set_type_search)},
 	{"Rdate_picker_set_date", offsetof(__typeof__(rn), Rdate_picker_set_date)},
 	{"Rdate_picker_get_date", offsetof(__typeof__(rn), Rdate_picker_get_date)},
 	{"Rdate_picker_set_range", offsetof(__typeof__(rn), Rdate_picker_set_range)},
@@ -2025,11 +2548,39 @@ static const struct {
 	{"Rdate_picker_set_open", offsetof(__typeof__(rn), Rdate_picker_set_open)},
 	{"Rdate_picker_is_open", offsetof(__typeof__(rn), Rdate_picker_is_open)},
 	{"Rdate_picker_set_changed_callback", offsetof(__typeof__(rn), Rdate_picker_set_changed_callback)},
+	{"Rdate_picker_set_time_zone", offsetof(__typeof__(rn), Rdate_picker_set_time_zone)},
+	{"Rdate_picker_get_time_zone", offsetof(__typeof__(rn), Rdate_picker_get_time_zone)},
+	{"Rdate_picker_set_instant", offsetof(__typeof__(rn), Rdate_picker_set_instant)},
+	{"Rdate_picker_get_instant", offsetof(__typeof__(rn), Rdate_picker_get_instant)},
+	{"Rdate_picker_set_selection_mode", offsetof(__typeof__(rn), Rdate_picker_set_selection_mode)},
+	{"Rdate_picker_get_selection_mode", offsetof(__typeof__(rn), Rdate_picker_get_selection_mode)},
+	{"Rdate_picker_set_selection", offsetof(__typeof__(rn), Rdate_picker_set_selection)},
+	{"Rdate_picker_get_selection", offsetof(__typeof__(rn), Rdate_picker_get_selection)},
+	{"Rdate_picker_clear_selection", offsetof(__typeof__(rn), Rdate_picker_clear_selection)},
+	{"Rdate_picker_get_selection_instants", offsetof(__typeof__(rn), Rdate_picker_get_selection_instants)},
+	{"Rdate_picker_set_selection_callback", offsetof(__typeof__(rn), Rdate_picker_set_selection_callback)},
+	{"Rdate_picker_set_month_count", offsetof(__typeof__(rn), Rdate_picker_set_month_count)},
+	{"Rdate_picker_get_month_count", offsetof(__typeof__(rn), Rdate_picker_get_month_count)},
+	{"Rdate_picker_set_selection_limits", offsetof(__typeof__(rn), Rdate_picker_set_selection_limits)},
+	{"Rdate_picker_set_placeholder", offsetof(__typeof__(rn), Rdate_picker_set_placeholder)},
+	{"Rdate_picker_add_preset", offsetof(__typeof__(rn), Rdate_picker_add_preset)},
+	{"Rdate_picker_clear_presets", offsetof(__typeof__(rn), Rdate_picker_clear_presets)},
+	{"Rdate_picker_get_preset_count", offsetof(__typeof__(rn), Rdate_picker_get_preset_count)},
 	{"Rtime_picker_set_time", offsetof(__typeof__(rn), Rtime_picker_set_time)},
 	{"Rtime_picker_get_time", offsetof(__typeof__(rn), Rtime_picker_get_time)},
 	{"Rtime_picker_set_seconds_visible", offsetof(__typeof__(rn), Rtime_picker_set_seconds_visible)},
 	{"Rtime_picker_set_minute_step", offsetof(__typeof__(rn), Rtime_picker_set_minute_step)},
 	{"Rtime_picker_set_changed_callback", offsetof(__typeof__(rn), Rtime_picker_set_changed_callback)},
+	{"Rtime_picker_set_clock", offsetof(__typeof__(rn), Rtime_picker_set_clock)},
+	{"Rtime_picker_get_clock", offsetof(__typeof__(rn), Rtime_picker_get_clock)},
+	{"Rtime_picker_get_text", offsetof(__typeof__(rn), Rtime_picker_get_text)},
+	{"Rtime_picker_set_time_zone", offsetof(__typeof__(rn), Rtime_picker_set_time_zone)},
+	{"Rtime_picker_get_time_zone", offsetof(__typeof__(rn), Rtime_picker_get_time_zone)},
+	{"Rtime_picker_set_time_zone_visible", offsetof(__typeof__(rn), Rtime_picker_set_time_zone_visible)},
+	{"Rtime_picker_set_date", offsetof(__typeof__(rn), Rtime_picker_set_date)},
+	{"Rtime_picker_get_date", offsetof(__typeof__(rn), Rtime_picker_get_date)},
+	{"Rtime_picker_set_instant", offsetof(__typeof__(rn), Rtime_picker_set_instant)},
+	{"Rtime_picker_get_instant", offsetof(__typeof__(rn), Rtime_picker_get_instant)},
 	{"Rtoast_show", offsetof(__typeof__(rn), Rtoast_show)},
 	{"Rtoast_show_kind", offsetof(__typeof__(rn), Rtoast_show_kind)},
 	{"Rtoast_hide", offsetof(__typeof__(rn), Rtoast_hide)},
@@ -2234,6 +2785,71 @@ static const struct {
 	{"Rmap_view_set_view_changed_callback", offsetof(__typeof__(rn), Rmap_view_set_view_changed_callback)},
 	{"Rmap_view_set_attribution", offsetof(__typeof__(rn), Rmap_view_set_attribution)},
 	{"Rmap_view_get_attribution", offsetof(__typeof__(rn), Rmap_view_get_attribution)},
+	{"Rsystem_web_view_is_supported", offsetof(__typeof__(rn), Rsystem_web_view_is_supported)},
+	{"Rsystem_web_view_create", offsetof(__typeof__(rn), Rsystem_web_view_create)},
+	{"Rsystem_web_view_load_url", offsetof(__typeof__(rn), Rsystem_web_view_load_url)},
+	{"Rsystem_web_view_load_file", offsetof(__typeof__(rn), Rsystem_web_view_load_file)},
+	{"Rsystem_web_view_load_html", offsetof(__typeof__(rn), Rsystem_web_view_load_html)},
+	{"Rsystem_web_view_reload", offsetof(__typeof__(rn), Rsystem_web_view_reload)},
+	{"Rsystem_web_view_stop", offsetof(__typeof__(rn), Rsystem_web_view_stop)},
+	{"Rsystem_web_view_go_back", offsetof(__typeof__(rn), Rsystem_web_view_go_back)},
+	{"Rsystem_web_view_go_forward", offsetof(__typeof__(rn), Rsystem_web_view_go_forward)},
+	{"Rsystem_web_view_can_go_back", offsetof(__typeof__(rn), Rsystem_web_view_can_go_back)},
+	{"Rsystem_web_view_can_go_forward", offsetof(__typeof__(rn), Rsystem_web_view_can_go_forward)},
+	{"Rsystem_web_view_get_url", offsetof(__typeof__(rn), Rsystem_web_view_get_url)},
+	{"Rsystem_web_view_get_title", offsetof(__typeof__(rn), Rsystem_web_view_get_title)},
+	{"Rsystem_web_view_is_loading", offsetof(__typeof__(rn), Rsystem_web_view_is_loading)},
+	{"Rsystem_web_view_get_error", offsetof(__typeof__(rn), Rsystem_web_view_get_error)},
+	{"Rsystem_web_view_run_javascript", offsetof(__typeof__(rn), Rsystem_web_view_run_javascript)},
+	{"Rsystem_web_view_set_message_callback", offsetof(__typeof__(rn), Rsystem_web_view_set_message_callback)},
+	{"Rsystem_web_view_set_event_callback", offsetof(__typeof__(rn), Rsystem_web_view_set_event_callback)},
+	{"Rsystem_web_view_get_native_handle", offsetof(__typeof__(rn), Rsystem_web_view_get_native_handle)},
+	{"Rmedia_is_supported", offsetof(__typeof__(rn), Rmedia_is_supported)},
+	{"Rmedia_get_backend_name", offsetof(__typeof__(rn), Rmedia_get_backend_name)},
+	{"Rmedia_player_create", offsetof(__typeof__(rn), Rmedia_player_create)},
+	{"Rmedia_player_destroy", offsetof(__typeof__(rn), Rmedia_player_destroy)},
+	{"Rmedia_player_is_valid", offsetof(__typeof__(rn), Rmedia_player_is_valid)},
+	{"Rmedia_player_load_file", offsetof(__typeof__(rn), Rmedia_player_load_file)},
+	{"Rmedia_player_load_url", offsetof(__typeof__(rn), Rmedia_player_load_url)},
+	{"Rmedia_player_close", offsetof(__typeof__(rn), Rmedia_player_close)},
+	{"Rmedia_player_get_source", offsetof(__typeof__(rn), Rmedia_player_get_source)},
+	{"Rmedia_player_play", offsetof(__typeof__(rn), Rmedia_player_play)},
+	{"Rmedia_player_pause", offsetof(__typeof__(rn), Rmedia_player_pause)},
+	{"Rmedia_player_stop", offsetof(__typeof__(rn), Rmedia_player_stop)},
+	{"Rmedia_player_seek", offsetof(__typeof__(rn), Rmedia_player_seek)},
+	{"Rmedia_player_get_state", offsetof(__typeof__(rn), Rmedia_player_get_state)},
+	{"Rmedia_player_get_position", offsetof(__typeof__(rn), Rmedia_player_get_position)},
+	{"Rmedia_player_get_duration", offsetof(__typeof__(rn), Rmedia_player_get_duration)},
+	{"Rmedia_player_get_video_size", offsetof(__typeof__(rn), Rmedia_player_get_video_size)},
+	{"Rmedia_player_has_audio", offsetof(__typeof__(rn), Rmedia_player_has_audio)},
+	{"Rmedia_player_get_error", offsetof(__typeof__(rn), Rmedia_player_get_error)},
+	{"Rmedia_player_set_volume", offsetof(__typeof__(rn), Rmedia_player_set_volume)},
+	{"Rmedia_player_get_volume", offsetof(__typeof__(rn), Rmedia_player_get_volume)},
+	{"Rmedia_player_set_muted", offsetof(__typeof__(rn), Rmedia_player_set_muted)},
+	{"Rmedia_player_is_muted", offsetof(__typeof__(rn), Rmedia_player_is_muted)},
+	{"Rmedia_player_set_loop", offsetof(__typeof__(rn), Rmedia_player_set_loop)},
+	{"Rmedia_player_get_loop", offsetof(__typeof__(rn), Rmedia_player_get_loop)},
+	{"Rmedia_player_set_rate", offsetof(__typeof__(rn), Rmedia_player_set_rate)},
+	{"Rmedia_player_get_rate", offsetof(__typeof__(rn), Rmedia_player_get_rate)},
+	{"Rmedia_player_get_texture", offsetof(__typeof__(rn), Rmedia_player_get_texture)},
+	{"Rmedia_player_get_frame_count", offsetof(__typeof__(rn), Rmedia_player_get_frame_count)},
+	{"Rmedia_player_set_event_callback", offsetof(__typeof__(rn), Rmedia_player_set_event_callback)},
+	{"Rsound_play", offsetof(__typeof__(rn), Rsound_play)},
+	{"Rsound_stop_all", offsetof(__typeof__(rn), Rsound_stop_all)},
+	{"Rvideo_view_create", offsetof(__typeof__(rn), Rvideo_view_create)},
+	{"Rvideo_view_get_player", offsetof(__typeof__(rn), Rvideo_view_get_player)},
+	{"Rvideo_view_load_file", offsetof(__typeof__(rn), Rvideo_view_load_file)},
+	{"Rvideo_view_load_url", offsetof(__typeof__(rn), Rvideo_view_load_url)},
+	{"Rvideo_view_set_autoplay", offsetof(__typeof__(rn), Rvideo_view_set_autoplay)},
+	{"Rvideo_view_get_autoplay", offsetof(__typeof__(rn), Rvideo_view_get_autoplay)},
+	{"Rvideo_view_set_stretch", offsetof(__typeof__(rn), Rvideo_view_set_stretch)},
+	{"Rvideo_view_get_stretch", offsetof(__typeof__(rn), Rvideo_view_get_stretch)},
+	{"Rvideo_view_set_controls", offsetof(__typeof__(rn), Rvideo_view_set_controls)},
+	{"Rvideo_view_get_controls", offsetof(__typeof__(rn), Rvideo_view_get_controls)},
+	{"Rvideo_view_are_controls_visible", offsetof(__typeof__(rn), Rvideo_view_are_controls_visible)},
+	{"Rvideo_view_set_fullscreen_callback", offsetof(__typeof__(rn), Rvideo_view_set_fullscreen_callback)},
+	{"Rvideo_view_set_fullscreen", offsetof(__typeof__(rn), Rvideo_view_set_fullscreen)},
+	{"Rvideo_view_is_fullscreen", offsetof(__typeof__(rn), Rvideo_view_is_fullscreen)},
 	{"Rpdf_document_create", offsetof(__typeof__(rn), Rpdf_document_create)},
 	{"Rpdf_document_delete", offsetof(__typeof__(rn), Rpdf_document_delete)},
 	{"Rpdf_document_set_title", offsetof(__typeof__(rn), Rpdf_document_set_title)},
@@ -2275,6 +2891,23 @@ static const struct {
 	{"Rtext_editor_get_selection", offsetof(__typeof__(rn), Rtext_editor_get_selection)},
 	{"Rtext_editor_get_selected_text", offsetof(__typeof__(rn), Rtext_editor_get_selected_text)},
 	{"Rtext_editor_scroll_to_line", offsetof(__typeof__(rn), Rtext_editor_scroll_to_line)},
+	{"Rtext_editor_add_cursor", offsetof(__typeof__(rn), Rtext_editor_add_cursor)},
+	{"Rtext_editor_add_selection", offsetof(__typeof__(rn), Rtext_editor_add_selection)},
+	{"Rtext_editor_get_cursor_count", offsetof(__typeof__(rn), Rtext_editor_get_cursor_count)},
+	{"Rtext_editor_get_cursor_at", offsetof(__typeof__(rn), Rtext_editor_get_cursor_at)},
+	{"Rtext_editor_get_main_cursor", offsetof(__typeof__(rn), Rtext_editor_get_main_cursor)},
+	{"Rtext_editor_clear_cursors", offsetof(__typeof__(rn), Rtext_editor_clear_cursors)},
+	{"Rtext_editor_add_next_occurrence", offsetof(__typeof__(rn), Rtext_editor_add_next_occurrence)},
+	{"Rtext_editor_select_all_occurrences", offsetof(__typeof__(rn), Rtext_editor_select_all_occurrences)},
+	{"Rtext_editor_fold", offsetof(__typeof__(rn), Rtext_editor_fold)},
+	{"Rtext_editor_unfold", offsetof(__typeof__(rn), Rtext_editor_unfold)},
+	{"Rtext_editor_fold_all", offsetof(__typeof__(rn), Rtext_editor_fold_all)},
+	{"Rtext_editor_unfold_all", offsetof(__typeof__(rn), Rtext_editor_unfold_all)},
+	{"Rtext_editor_is_folded", offsetof(__typeof__(rn), Rtext_editor_is_folded)},
+	{"Rtext_editor_is_line_hidden", offsetof(__typeof__(rn), Rtext_editor_is_line_hidden)},
+	{"Rtext_editor_get_fold_end", offsetof(__typeof__(rn), Rtext_editor_get_fold_end)},
+	{"Rtext_editor_set_folding", offsetof(__typeof__(rn), Rtext_editor_set_folding)},
+	{"Rtext_editor_get_folding", offsetof(__typeof__(rn), Rtext_editor_get_folding)},
 	{"Rtext_editor_undo", offsetof(__typeof__(rn), Rtext_editor_undo)},
 	{"Rtext_editor_redo", offsetof(__typeof__(rn), Rtext_editor_redo)},
 	{"Rtext_editor_can_undo", offsetof(__typeof__(rn), Rtext_editor_can_undo)},
@@ -2300,6 +2933,9 @@ static const struct {
 	{"Rtext_editor_get_language", offsetof(__typeof__(rn), Rtext_editor_get_language)},
 	{"Rtext_editor_set_markdown", offsetof(__typeof__(rn), Rtext_editor_set_markdown)},
 	{"Rtext_editor_get_markdown", offsetof(__typeof__(rn), Rtext_editor_get_markdown)},
+	{"Rtext_editor_set_spell_check", offsetof(__typeof__(rn), Rtext_editor_set_spell_check)},
+	{"Rtext_editor_get_spell_check", offsetof(__typeof__(rn), Rtext_editor_get_spell_check)},
+	{"Rtext_editor_set_spell_language", offsetof(__typeof__(rn), Rtext_editor_set_spell_language)},
 	{"Rtext_editor_get_token", offsetof(__typeof__(rn), Rtext_editor_get_token)},
 	{"Rtext_editor_set_completion", offsetof(__typeof__(rn), Rtext_editor_set_completion)},
 	{"Rtext_editor_show_completions", offsetof(__typeof__(rn), Rtext_editor_show_completions)},
@@ -2313,10 +2949,71 @@ static const struct {
 	{"Rtext_editor_clear_markers", offsetof(__typeof__(rn), Rtext_editor_clear_markers)},
 	{"Rtext_editor_get_marker_count", offsetof(__typeof__(rn), Rtext_editor_get_marker_count)},
 	{"Rtext_editor_set_hover_callback", offsetof(__typeof__(rn), Rtext_editor_set_hover_callback)},
+	{"Rtext_editor_set_search", offsetof(__typeof__(rn), Rtext_editor_set_search)},
+	{"Rtext_editor_get_search", offsetof(__typeof__(rn), Rtext_editor_get_search)},
+	{"Rtext_editor_get_search_flags", offsetof(__typeof__(rn), Rtext_editor_get_search_flags)},
+	{"Rtext_editor_find_next", offsetof(__typeof__(rn), Rtext_editor_find_next)},
+	{"Rtext_editor_find_previous", offsetof(__typeof__(rn), Rtext_editor_find_previous)},
+	{"Rtext_editor_get_match_count", offsetof(__typeof__(rn), Rtext_editor_get_match_count)},
+	{"Rtext_editor_get_match_index", offsetof(__typeof__(rn), Rtext_editor_get_match_index)},
+	{"Rtext_editor_get_match", offsetof(__typeof__(rn), Rtext_editor_get_match)},
+	{"Rtext_editor_select_match", offsetof(__typeof__(rn), Rtext_editor_select_match)},
+	{"Rtext_editor_replace", offsetof(__typeof__(rn), Rtext_editor_replace)},
+	{"Rtext_editor_replace_all", offsetof(__typeof__(rn), Rtext_editor_replace_all)},
+	{"Rtext_editor_show_find", offsetof(__typeof__(rn), Rtext_editor_show_find)},
+	{"Rtext_editor_hide_find", offsetof(__typeof__(rn), Rtext_editor_hide_find)},
+	{"Rtext_editor_is_find_shown", offsetof(__typeof__(rn), Rtext_editor_is_find_shown)},
+	{"Rtext_editor_set_find_bar", offsetof(__typeof__(rn), Rtext_editor_set_find_bar)},
 	{"Rtheme_set_token_color", offsetof(__typeof__(rn), Rtheme_set_token_color)},
 	{"Rtheme_get_token_color", offsetof(__typeof__(rn), Rtheme_get_token_color)},
 	{"Rtheme_clear_token_colors", offsetof(__typeof__(rn), Rtheme_clear_token_colors)},
 	{"Rtext_editor_set_changed_callback", offsetof(__typeof__(rn), Rtext_editor_set_changed_callback)},
+	{"Rrich_text_editor_create", offsetof(__typeof__(rn), Rrich_text_editor_create)},
+	{"Rrich_text_editor_set_markdown", offsetof(__typeof__(rn), Rrich_text_editor_set_markdown)},
+	{"Rrich_text_editor_get_markdown", offsetof(__typeof__(rn), Rrich_text_editor_get_markdown)},
+	{"Rrich_text_editor_set_html", offsetof(__typeof__(rn), Rrich_text_editor_set_html)},
+	{"Rrich_text_editor_get_html", offsetof(__typeof__(rn), Rrich_text_editor_get_html)},
+	{"Rrich_text_editor_set_text", offsetof(__typeof__(rn), Rrich_text_editor_set_text)},
+	{"Rrich_text_editor_get_text", offsetof(__typeof__(rn), Rrich_text_editor_get_text)},
+	{"Rrich_text_editor_insert_text", offsetof(__typeof__(rn), Rrich_text_editor_insert_text)},
+	{"Rrich_text_editor_insert_html", offsetof(__typeof__(rn), Rrich_text_editor_insert_html)},
+	{"Rrich_text_editor_insert_markdown", offsetof(__typeof__(rn), Rrich_text_editor_insert_markdown)},
+	{"Rrich_text_editor_get_paragraph_count", offsetof(__typeof__(rn), Rrich_text_editor_get_paragraph_count)},
+	{"Rrich_text_editor_get_paragraph_text", offsetof(__typeof__(rn), Rrich_text_editor_get_paragraph_text)},
+	{"Rrich_text_editor_get_paragraph_block", offsetof(__typeof__(rn), Rrich_text_editor_get_paragraph_block)},
+	{"Rrich_text_editor_get_paragraph_indent", offsetof(__typeof__(rn), Rrich_text_editor_get_paragraph_indent)},
+	{"Rrich_text_editor_get_style_at", offsetof(__typeof__(rn), Rrich_text_editor_get_style_at)},
+	{"Rrich_text_editor_set_selection", offsetof(__typeof__(rn), Rrich_text_editor_set_selection)},
+	{"Rrich_text_editor_get_selection", offsetof(__typeof__(rn), Rrich_text_editor_get_selection)},
+	{"Rrich_text_editor_select_all", offsetof(__typeof__(rn), Rrich_text_editor_select_all)},
+	{"Rrich_text_editor_get_selected_text", offsetof(__typeof__(rn), Rrich_text_editor_get_selected_text)},
+	{"Rrich_text_editor_set_style", offsetof(__typeof__(rn), Rrich_text_editor_set_style)},
+	{"Rrich_text_editor_toggle_style", offsetof(__typeof__(rn), Rrich_text_editor_toggle_style)},
+	{"Rrich_text_editor_get_style", offsetof(__typeof__(rn), Rrich_text_editor_get_style)},
+	{"Rrich_text_editor_set_block", offsetof(__typeof__(rn), Rrich_text_editor_set_block)},
+	{"Rrich_text_editor_get_block", offsetof(__typeof__(rn), Rrich_text_editor_get_block)},
+	{"Rrich_text_editor_indent", offsetof(__typeof__(rn), Rrich_text_editor_indent)},
+	{"Rrich_text_editor_set_link", offsetof(__typeof__(rn), Rrich_text_editor_set_link)},
+	{"Rrich_text_editor_get_link", offsetof(__typeof__(rn), Rrich_text_editor_get_link)},
+	{"Rrich_text_editor_edit_link", offsetof(__typeof__(rn), Rrich_text_editor_edit_link)},
+	{"Rrich_text_editor_undo", offsetof(__typeof__(rn), Rrich_text_editor_undo)},
+	{"Rrich_text_editor_redo", offsetof(__typeof__(rn), Rrich_text_editor_redo)},
+	{"Rrich_text_editor_can_undo", offsetof(__typeof__(rn), Rrich_text_editor_can_undo)},
+	{"Rrich_text_editor_can_redo", offsetof(__typeof__(rn), Rrich_text_editor_can_redo)},
+	{"Rrich_text_editor_clear_history", offsetof(__typeof__(rn), Rrich_text_editor_clear_history)},
+	{"Rrich_text_editor_set_read_only", offsetof(__typeof__(rn), Rrich_text_editor_set_read_only)},
+	{"Rrich_text_editor_is_read_only", offsetof(__typeof__(rn), Rrich_text_editor_is_read_only)},
+	{"Rrich_text_editor_set_placeholder", offsetof(__typeof__(rn), Rrich_text_editor_set_placeholder)},
+	{"Rrich_text_editor_set_toolbar", offsetof(__typeof__(rn), Rrich_text_editor_set_toolbar)},
+	{"Rrich_text_editor_get_toolbar", offsetof(__typeof__(rn), Rrich_text_editor_get_toolbar)},
+	{"Rrich_text_editor_set_markdown_shortcuts", offsetof(__typeof__(rn), Rrich_text_editor_set_markdown_shortcuts)},
+	{"Rrich_text_editor_set_spell_check", offsetof(__typeof__(rn), Rrich_text_editor_set_spell_check)},
+	{"Rrich_text_editor_set_spell_language", offsetof(__typeof__(rn), Rrich_text_editor_set_spell_language)},
+	{"Rrich_text_editor_set_font", offsetof(__typeof__(rn), Rrich_text_editor_set_font)},
+	{"Rrich_text_editor_scroll_to_caret", offsetof(__typeof__(rn), Rrich_text_editor_scroll_to_caret)},
+	{"Rrich_text_editor_set_changed_callback", offsetof(__typeof__(rn), Rrich_text_editor_set_changed_callback)},
+	{"Rrich_text_editor_set_selection_callback", offsetof(__typeof__(rn), Rrich_text_editor_set_selection_callback)},
+	{"Rrich_text_editor_set_link_callback", offsetof(__typeof__(rn), Rrich_text_editor_set_link_callback)},
 	{"Rheader_bar_create", offsetof(__typeof__(rn), Rheader_bar_create)},
 	{"Rheader_bar_set_title", offsetof(__typeof__(rn), Rheader_bar_set_title)},
 	{"Rheader_bar_set_buttons", offsetof(__typeof__(rn), Rheader_bar_set_buttons)},
@@ -2576,6 +3273,61 @@ static const struct {
 	{"Rblock_editor_select", offsetof(__typeof__(rn), Rblock_editor_select)},
 	{"Rblock_editor_get_view", offsetof(__typeof__(rn), Rblock_editor_get_view)},
 	{"Rblock_editor_set_view", offsetof(__typeof__(rn), Rblock_editor_set_view)},
+	{"Rdiff_unified", offsetof(__typeof__(rn), Rdiff_unified)},
+	{"Rdiff_count_changes", offsetof(__typeof__(rn), Rdiff_count_changes)},
+	{"Rdiff_view_create", offsetof(__typeof__(rn), Rdiff_view_create)},
+	{"Rdiff_view_set_texts", offsetof(__typeof__(rn), Rdiff_view_set_texts)},
+	{"Rdiff_view_set_names", offsetof(__typeof__(rn), Rdiff_view_set_names)},
+	{"Rdiff_view_load_files", offsetof(__typeof__(rn), Rdiff_view_load_files)},
+	{"Rdiff_view_set_patch", offsetof(__typeof__(rn), Rdiff_view_set_patch)},
+	{"Rdiff_view_set_mode", offsetof(__typeof__(rn), Rdiff_view_set_mode)},
+	{"Rdiff_view_get_mode", offsetof(__typeof__(rn), Rdiff_view_get_mode)},
+	{"Rdiff_view_set_context", offsetof(__typeof__(rn), Rdiff_view_set_context)},
+	{"Rdiff_view_get_context", offsetof(__typeof__(rn), Rdiff_view_get_context)},
+	{"Rdiff_view_set_flags", offsetof(__typeof__(rn), Rdiff_view_set_flags)},
+	{"Rdiff_view_get_flags", offsetof(__typeof__(rn), Rdiff_view_get_flags)},
+	{"Rdiff_view_set_word_diff", offsetof(__typeof__(rn), Rdiff_view_set_word_diff)},
+	{"Rdiff_view_set_line_numbers", offsetof(__typeof__(rn), Rdiff_view_set_line_numbers)},
+	{"Rdiff_view_set_language", offsetof(__typeof__(rn), Rdiff_view_set_language)},
+	{"Rdiff_view_get_change_count", offsetof(__typeof__(rn), Rdiff_view_get_change_count)},
+	{"Rdiff_view_get_change", offsetof(__typeof__(rn), Rdiff_view_get_change)},
+	{"Rdiff_view_go_to_change", offsetof(__typeof__(rn), Rdiff_view_go_to_change)},
+	{"Rdiff_view_get_current_change", offsetof(__typeof__(rn), Rdiff_view_get_current_change)},
+	{"Rdiff_view_next_change", offsetof(__typeof__(rn), Rdiff_view_next_change)},
+	{"Rdiff_view_prev_change", offsetof(__typeof__(rn), Rdiff_view_prev_change)},
+	{"Rdiff_view_get_row_count", offsetof(__typeof__(rn), Rdiff_view_get_row_count)},
+	{"Rdiff_view_get_row", offsetof(__typeof__(rn), Rdiff_view_get_row)},
+	{"Rdiff_view_get_row_text", offsetof(__typeof__(rn), Rdiff_view_get_row_text)},
+	{"Rdiff_view_expand", offsetof(__typeof__(rn), Rdiff_view_expand)},
+	{"Rdiff_view_get_first_visible_row", offsetof(__typeof__(rn), Rdiff_view_get_first_visible_row)},
+	{"Rdiff_view_scroll_to_row", offsetof(__typeof__(rn), Rdiff_view_scroll_to_row)},
+	{"Rdiff_view_add_annotation", offsetof(__typeof__(rn), Rdiff_view_add_annotation)},
+	{"Rdiff_view_clear_annotations", offsetof(__typeof__(rn), Rdiff_view_clear_annotations)},
+	{"Rdiff_view_get_selected_text", offsetof(__typeof__(rn), Rdiff_view_get_selected_text)},
+	{"Rdiff_view_set_line_clicked_callback", offsetof(__typeof__(rn), Rdiff_view_set_line_clicked_callback)},
+	{"Rmermaid_view_create", offsetof(__typeof__(rn), Rmermaid_view_create)},
+	{"Rmermaid_view_set_source", offsetof(__typeof__(rn), Rmermaid_view_set_source)},
+	{"Rmermaid_view_get_source", offsetof(__typeof__(rn), Rmermaid_view_get_source)},
+	{"Rmermaid_view_load_file", offsetof(__typeof__(rn), Rmermaid_view_load_file)},
+	{"Rmermaid_view_get_kind", offsetof(__typeof__(rn), Rmermaid_view_get_kind)},
+	{"Rmermaid_view_get_error_line", offsetof(__typeof__(rn), Rmermaid_view_get_error_line)},
+	{"Rmermaid_view_get_error", offsetof(__typeof__(rn), Rmermaid_view_get_error)},
+	{"Rmermaid_view_get_summary", offsetof(__typeof__(rn), Rmermaid_view_get_summary)},
+	{"Rmermaid_view_get_node_count", offsetof(__typeof__(rn), Rmermaid_view_get_node_count)},
+	{"Rmermaid_view_get_node", offsetof(__typeof__(rn), Rmermaid_view_get_node)},
+	{"Rmermaid_view_get_edge_count", offsetof(__typeof__(rn), Rmermaid_view_get_edge_count)},
+	{"Rmermaid_view_get_edge", offsetof(__typeof__(rn), Rmermaid_view_get_edge)},
+	{"Rmermaid_view_get_diagram_size", offsetof(__typeof__(rn), Rmermaid_view_get_diagram_size)},
+	{"Rmermaid_view_set_fit", offsetof(__typeof__(rn), Rmermaid_view_set_fit)},
+	{"Rmermaid_view_get_fit", offsetof(__typeof__(rn), Rmermaid_view_get_fit)},
+	{"Rmermaid_view_set_zoom", offsetof(__typeof__(rn), Rmermaid_view_set_zoom)},
+	{"Rmermaid_view_get_zoom", offsetof(__typeof__(rn), Rmermaid_view_get_zoom)},
+	{"Rmermaid_view_get_scale", offsetof(__typeof__(rn), Rmermaid_view_get_scale)},
+	{"Rmermaid_view_save_png", offsetof(__typeof__(rn), Rmermaid_view_save_png)},
+	{"Rmermaid_view_save_svg", offsetof(__typeof__(rn), Rmermaid_view_save_svg)},
+	{"Rmermaid_view_to_svg", offsetof(__typeof__(rn), Rmermaid_view_to_svg)},
+	{"Rmermaid_check", offsetof(__typeof__(rn), Rmermaid_check)},
+	{"Rmermaid_check_message", offsetof(__typeof__(rn), Rmermaid_check_message)},
 	{"Rdialog_open", offsetof(__typeof__(rn), Rdialog_open)},
 	{"Rdialog_close", offsetof(__typeof__(rn), Rdialog_close)},
 	{"Rdialog_run", offsetof(__typeof__(rn), Rdialog_run)},
@@ -2616,6 +3368,27 @@ static const struct {
 	{"Rnotification_is_supported", offsetof(__typeof__(rn), Rnotification_is_supported)},
 	{"Rnotification_set_fallback", offsetof(__typeof__(rn), Rnotification_set_fallback)},
 	{"Rnotification_set_clicked_callback", offsetof(__typeof__(rn), Rnotification_set_clicked_callback)},
+	{"Rnotification_show_desc", offsetof(__typeof__(rn), Rnotification_show_desc)},
+	{"Rnotification_close", offsetof(__typeof__(rn), Rnotification_close)},
+	{"Rnotification_set_callback", offsetof(__typeof__(rn), Rnotification_set_callback)},
+	{"Rnotification_set_bring_to_front", offsetof(__typeof__(rn), Rnotification_set_bring_to_front)},
+	{"Rnotification_set_fallback_toast", offsetof(__typeof__(rn), Rnotification_set_fallback_toast)},
+	{"Rnotification_supports", offsetof(__typeof__(rn), Rnotification_supports)},
+	{"Rpermission_get_status", offsetof(__typeof__(rn), Rpermission_get_status)},
+	{"Rpermission_request", offsetof(__typeof__(rn), Rpermission_request)},
+	{"Rpermission_open_settings", offsetof(__typeof__(rn), Rpermission_open_settings)},
+	{"Rpermission_to_string", offsetof(__typeof__(rn), Rpermission_to_string)},
+	{"Rpermission_status_to_string", offsetof(__typeof__(rn), Rpermission_status_to_string)},
+	{"Rfile_open_async", offsetof(__typeof__(rn), Rfile_open_async)},
+	{"Rfile_save_async", offsetof(__typeof__(rn), Rfile_save_async)},
+	{"Rfile_export_async", offsetof(__typeof__(rn), Rfile_export_async)},
+	{"Rfile_select_folder_async", offsetof(__typeof__(rn), Rfile_select_folder_async)},
+	{"Rcamera_is_available", offsetof(__typeof__(rn), Rcamera_is_available)},
+	{"Rcamera_take_photo", offsetof(__typeof__(rn), Rcamera_take_photo)},
+	{"Rphoto_pick", offsetof(__typeof__(rn), Rphoto_pick)},
+	{"Rhaptic_is_supported", offsetof(__typeof__(rn), Rhaptic_is_supported)},
+	{"Rhaptic_play", offsetof(__typeof__(rn), Rhaptic_play)},
+	{"Rshare_show", offsetof(__typeof__(rn), Rshare_show)},
 	{"Rviewport_set_texture", offsetof(__typeof__(rn), Rviewport_set_texture)},
 	{"Rviewport_set_stretch", offsetof(__typeof__(rn), Rviewport_set_stretch)},
 	{"Rviewport_set_flip_y", offsetof(__typeof__(rn), Rviewport_set_flip_y)},
@@ -2750,6 +3523,21 @@ static const struct {
 	{"Rtr_plural", offsetof(__typeof__(rn), Rtr_plural)},
 	{"Rwidget_set_text_key", offsetof(__typeof__(rn), Rwidget_set_text_key)},
 	{"Rlocale_format_number", offsetof(__typeof__(rn), Rlocale_format_number)},
+	{"Rlocale_set_clock", offsetof(__typeof__(rn), Rlocale_set_clock)},
+	{"Rlocale_get_clock", offsetof(__typeof__(rn), Rlocale_get_clock)},
+	{"Rlocale_uses_12_hour_clock", offsetof(__typeof__(rn), Rlocale_uses_12_hour_clock)},
+	{"Rlocale_get_day_period", offsetof(__typeof__(rn), Rlocale_get_day_period)},
+	{"Rlocale_format_time", offsetof(__typeof__(rn), Rlocale_format_time)},
+	{"Rtimezone_get_system", offsetof(__typeof__(rn), Rtimezone_get_system)},
+	{"Rtimezone_set_directory", offsetof(__typeof__(rn), Rtimezone_set_directory)},
+	{"Rtimezone_is_valid", offsetof(__typeof__(rn), Rtimezone_is_valid)},
+	{"Rtimezone_to_local", offsetof(__typeof__(rn), Rtimezone_to_local)},
+	{"Rtimezone_from_local", offsetof(__typeof__(rn), Rtimezone_from_local)},
+	{"Rtimezone_count_local", offsetof(__typeof__(rn), Rtimezone_count_local)},
+	{"Rtimezone_get_offset", offsetof(__typeof__(rn), Rtimezone_get_offset)},
+	{"Rtimezone_is_daylight_saving", offsetof(__typeof__(rn), Rtimezone_is_daylight_saving)},
+	{"Rtimezone_get_abbreviation", offsetof(__typeof__(rn), Rtimezone_get_abbreviation)},
+	{"Rtimezone_get_label", offsetof(__typeof__(rn), Rtimezone_get_label)},
 	{"Raccessibility_set_text_scale", offsetof(__typeof__(rn), Raccessibility_set_text_scale)},
 	{"Raccessibility_get_text_scale", offsetof(__typeof__(rn), Raccessibility_get_text_scale)},
 	{"Raccessibility_set_high_contrast", offsetof(__typeof__(rn), Raccessibility_set_high_contrast)},
@@ -2787,8 +3575,11 @@ static const struct {
 	{"Rhost_inject_composition", offsetof(__typeof__(rn), Rhost_inject_composition)},
 	{"Rhost_inject_focus", offsetof(__typeof__(rn), Rhost_inject_focus)},
 	{"Rhost_inject_close", offsetof(__typeof__(rn), Rhost_inject_close)},
+	{"Rhost_permission_answer", offsetof(__typeof__(rn), Rhost_permission_answer)},
+	{"Rhost_service_complete", offsetof(__typeof__(rn), Rhost_service_complete)},
 	{"Rtest_set_deterministic", offsetof(__typeof__(rn), Rtest_set_deterministic)},
 	{"Rtest_is_deterministic", offsetof(__typeof__(rn), Rtest_is_deterministic)},
+	{"Rtest_set_fake_media", offsetof(__typeof__(rn), Rtest_set_fake_media)},
 	{"Rtest_get_platform_tag", offsetof(__typeof__(rn), Rtest_get_platform_tag)},
 	{"Rtest_find", offsetof(__typeof__(rn), Rtest_find)},
 	{"Rtest_click", offsetof(__typeof__(rn), Rtest_click)},
@@ -2812,6 +3603,11 @@ static const struct {
 	{"Rtest_is_checked", offsetof(__typeof__(rn), Rtest_is_checked)},
 	{"Rtest_expect_golden", offsetof(__typeof__(rn), Rtest_expect_golden)},
 	{"Rtest_compare_pixels", offsetof(__typeof__(rn), Rtest_compare_pixels)},
+	{"Rtest_dump_tree", offsetof(__typeof__(rn), Rtest_dump_tree)},
+	{"Rtest_save_tree", offsetof(__typeof__(rn), Rtest_save_tree)},
+	{"Rtest_save_png", offsetof(__typeof__(rn), Rtest_save_png)},
+	{"Rtest_run_script", offsetof(__typeof__(rn), Rtest_run_script)},
+	{"Rtest_get_script_error", offsetof(__typeof__(rn), Rtest_get_script_error)},
 };
 
 /* ---- threads */
@@ -2943,29 +3739,51 @@ static int rn_get_view(napi_env env, napi_value v, void** data, size_t* size) {
 	return 0;
 }
 
+static int rn_range_error(napi_env env, const char* message) {
+	if (napi_throw_range_error(env, NULL, message) != napi_ok) napi_throw_error(env, NULL, message);
+	return 0;
+}
+
+/** The largest integer a number holds exactly: 2^53 - 1. */
+#define RN_SAFE_INTEGER 9007199254740991.0
+
+/**
+ * An address given as a number: what the binding gave before addresses were
+ * bigints, and what the Bun binding gives. Only an integer that a number holds
+ * exactly is one; a larger address has lost its low bits already.
+ */
+static int rn_ptr_number(napi_env env, double value, void** out) {
+	if (!(value >= 0 && value <= RN_SAFE_INTEGER) || value != (double)(uint64_t)value) {
+		return rn_range_error(env, "Raven: an address given as a number must be an integer from 0 to 2^53 - 1: give it as a bigint");
+	}
+	*out = (void*)(uintptr_t)(uint64_t)value;
+	return 1;
+}
+
 static int rn_ptr_slow(napi_env env, napi_value v, void** out) {
 	napi_valuetype type;
 	size_t size;
+	double number;
 	if (napi_typeof(env, v, &type) != napi_ok) return rn_type_error(env, "Raven: expected a pointer");
 	if (type == napi_null || type == napi_undefined) {
 		*out = NULL;
 		return 1;
 	}
-	if (type == napi_bigint) {
-		uint64_t value;
-		bool lossless;
-		napi_get_value_bigint_uint64(env, v, &value, &lossless);
-		*out = (void*)(uintptr_t)value;
-		return 1;
-	}
+	if (type == napi_number && napi_get_value_double(env, v, &number) == napi_ok) return rn_ptr_number(env, number, out);
+	if (type == napi_bigint) return rn_range_error(env, "Raven: the bigint is outside the range of an address");
 	if (type == napi_object && rn_get_view(env, v, out, &size)) return 1;
-	return rn_type_error(env, "Raven: expected an address, a typed array or null");
+	return rn_type_error(env, "Raven: expected an address (a bigint), a typed array or null");
 }
 
-/** An address given as a number (what the library returned), memory of JavaScript for the call, or NULL. */
+/**
+ * An address given as a bigint (what the library returned: all 64 bits, the tag
+ * in the top byte of a pointer of Android included), as a number below 2^53,
+ * memory of JavaScript for the call, or NULL.
+ */
 static inline int rn_get_ptr(napi_env env, napi_value v, void** out) {
-	double value;
-	if (napi_get_value_double(env, v, &value) == napi_ok) {
+	uint64_t value;
+	bool lossless;
+	if (napi_get_value_bigint_uint64(env, v, &value, &lossless) == napi_ok && lossless && (uint64_t)(uintptr_t)value == value) {
 		*out = (void*)(uintptr_t)value;
 		return 1;
 	}
@@ -3094,10 +3912,11 @@ static inline napi_value rn_make_text(napi_env env, const char* text) {
 	return v;
 }
 
+/** An address for JavaScript: a bigint, which holds all 64 bits where a number holds 53; null for NULL. */
 static inline napi_value rn_make_ptr(napi_env env, const void* address) {
 	napi_value v;
 	if (!address) return rn_null(env);
-	napi_create_double(env, (double)(uintptr_t)address, &v);
+	napi_create_bigint_uint64(env, (uint64_t)(uintptr_t)address, &v);
 	return v;
 }
 
@@ -3664,6 +4483,7 @@ static void rn_t_RActionParametersCallback(RActionContext*, void*);
 static void rn_t_RDeviceResetCallback(void*);
 static void rn_t_RKeyboardCallback(Rid, int, float, void*);
 static int rn_t_RDropCallback(Rid, const RDropEvent*, void*);
+static void rn_t_RDragFinishedCallback(Rid, RDragOperation, void*);
 static int rn_t_RBackCallback(Rid, void*);
 static int rn_t_RWindowCloseCallback(Rid, void*);
 static void rn_t_RWindowResizeCallback(Rid, int, int, void*);
@@ -3680,9 +4500,11 @@ static void rn_t_RLabelLinkCallback(Rid, const char*, void*);
 static void rn_t_RButtonClickedCallback(Rid, void*);
 static void rn_t_RCheckboxChangedCallback(Rid, int, void*);
 static void rn_t_RSliderChangedCallback(Rid, float, void*);
+static void rn_t_RImageFinishedCallback(Rid, void*);
 static void rn_t_RTextChangedCallback(Rid, const char*, void*);
 static void rn_t_RSpinBoxChangedCallback(Rid, double, void*);
 static void rn_t_RComboBoxChangedCallback(Rid, int, void*);
+static void rn_t_RComboBoxTextCallback(Rid, const char*, void*);
 static const char* rn_t_RListItemTextCallback(Rid, int, void*);
 static int rn_t_RListItemColorCallback(Rid, int, float*, float*, float*, float*, void*);
 static void rn_t_RListEventCallback(Rid, int, void*);
@@ -3698,7 +4520,15 @@ static const char* rn_t_RTableCellTextCallback(Rid, int, int, void*);
 static int rn_t_RTableCellColorCallback(Rid, int, int, float*, float*, float*, float*, void*);
 static void rn_t_RTableEventCallback(Rid, int, void*);
 static void rn_t_RTableSortCallback(Rid, int, int, void*);
+static int rn_t_RTableCellEditedCallback(Rid, int, int, const char*, void*);
+static void rn_t_RTreeTableExpandCallback(Rid, int, int, void*);
+static int rn_t_RTreeTableChildCountCallback(Rid, int, void*);
+static int rn_t_RTreeTableChildCallback(Rid, int, int, void*);
+static int rn_t_RTreeTableHasChildrenCallback(Rid, int, void*);
+static const char* rn_t_RTreeTableNodeTextCallback(Rid, int, int, void*);
+static Rid rn_t_RTreeTableNodeIconCallback(Rid, int, void*);
 static void rn_t_RDateChangedCallback(Rid, int, int, int, void*);
+static void rn_t_RDateSelectionCallback(Rid, int, int, int, int, int, int, void*);
 static void rn_t_RTimeChangedCallback(Rid, int, int, int, void*);
 static void rn_t_RToastCallback(Rid, void*);
 static void rn_t_RBreadcrumbCallback(Rid, int, void*);
@@ -3714,10 +4544,17 @@ static void rn_t_RCarouselPageChangedCallback(Rid, int, void*);
 static void rn_t_RMapTileCallback(Rid, int, int, int, void*);
 static void rn_t_RMapMarkerCallback(Rid, int, void*);
 static void rn_t_RMapViewCallback(Rid, double, double, double, void*);
+static void rn_t_RSystemWebViewResultCallback(Rid, const char*, const char*, void*);
+static void rn_t_RSystemWebViewMessageCallback(Rid, const char*, void*);
+static void rn_t_RSystemWebViewEventCallback(Rid, RSystemWebViewEvent, void*);
+static void rn_t_RMediaEventCallback(Rid, RMediaEvent, void*);
+static void rn_t_RVideoViewFullscreenCallback(Rid, int, void*);
 static void rn_t_RTextEditorZoomCallback(Rid, float, void*);
 static void rn_t_RCompletionCallback(Rid, const char*, void*);
 static const char* rn_t_RTextEditorHoverCallback(Rid, int, int, void*);
 static void rn_t_RTextEditorChangedCallback(Rid, void*);
+static void rn_t_RRichTextChangedCallback(Rid, void*);
+static void rn_t_RRichTextLinkCallback(Rid, const char*, void*);
 static void rn_t_RTrayClickedCallback(Rid, RMouseButton, void*);
 static int rn_t_RDockCloseCallback(Rid, Rid, void*);
 static Rid rn_t_RDockFloatWindowCallback(Rid, Rid, Rid, Rid, void*);
@@ -3732,10 +4569,14 @@ static void rn_t_RNodeGraphContextCallback(Rid, int, float, float, void*);
 static void rn_t_RNodeGraphPointCallback(Rid, int, float, float, void*);
 static void rn_t_RBlockEditorCallback(Rid, int, void*);
 static void rn_t_RBlockEditorContextCallback(Rid, int, float, float, void*);
+static void rn_t_RDiffViewLineCallback(Rid, RDiffSide, int, int, void*);
 static void rn_t_RDialogClosedCallback(Rid, int, void*);
 static void rn_t_RFileBrowserCallback(Rid, const char*, void*);
 static void rn_t_RNotificationFallback(const char*, const char*, RNotificationUrgency, void*);
 static void rn_t_RNotificationClickedCallback(void*);
+static void rn_t_RNotificationCallback(const char*, RNotificationEvent, const char*, void*);
+static void rn_t_RPermissionCallback(RPermission, RPermissionStatus, void*);
+static void rn_t_RDeviceCallback(RDeviceResult, const RPickedFile*, int, void*);
 static void rn_t_RViewportResizeCallback(Rid, int, int, void*);
 static void rn_t_RPaintCallback(Rid, RPainter*, float, float, void*);
 static void rn_t_RMeasureCallback(Rid, float*, float*, void*);
@@ -3864,6 +4705,21 @@ static int rn_t_RDropCallback(Rid a0, const RDropEvent* a1, void* a2) {
 	napi_close_handle_scope(env, scope);
 	rn_cb_leave(cb);
 	return value;
+}
+
+static void rn_t_RDragFinishedCallback(Rid a0, RDragOperation a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 3, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
 }
 
 static int rn_t_RBackCallback(Rid a0, void* a1) {
@@ -4136,6 +4992,20 @@ static void rn_t_RSliderChangedCallback(Rid a0, float a1, void* a2) {
 	rn_cb_leave(cb);
 }
 
+static void rn_t_RImageFinishedCallback(Rid a0, void* a1) {
+	rn_cb* cb = (rn_cb*)a1;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[2];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	argv[1] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 2, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
 static void rn_t_RTextChangedCallback(Rid a0, const char* a1, void* a2) {
 	rn_cb* cb = (rn_cb*)a2;
 	napi_env env = cb->env;
@@ -4175,6 +5045,21 @@ static void rn_t_RComboBoxChangedCallback(Rid a0, int a1, void* a2) {
 	cb->depth++;
 	napi_create_uint32(env, a0, &argv[0]);
 	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 3, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RComboBoxTextCallback(Rid a0, const char* a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	argv[1] = rn_make_text(env, a1);
 	argv[2] = rn_make_ptr(env, cb->user_data);
 	rn_call(cb, 0, 3, argv);
 	napi_close_handle_scope(env, scope);
@@ -4441,6 +5326,140 @@ static void rn_t_RTableSortCallback(Rid a0, int a1, int a2, void* a3) {
 	rn_cb_leave(cb);
 }
 
+static int rn_t_RTableCellEditedCallback(Rid a0, int a1, int a2, const char* a3, void* a4) {
+	rn_cb* cb = (rn_cb*)a4;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[5];
+	napi_value result;
+	int value;
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	napi_create_int32(env, (int32_t)a2, &argv[2]);
+	argv[3] = rn_make_text(env, a3);
+	argv[4] = rn_make_ptr(env, cb->user_data);
+	result = rn_call(cb, 0, 5, argv);
+	value = rn_result_int(env, result);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+	return value;
+}
+
+static void rn_t_RTreeTableExpandCallback(Rid a0, int a1, int a2, void* a3) {
+	rn_cb* cb = (rn_cb*)a3;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[4];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	napi_create_int32(env, (int32_t)a2, &argv[2]);
+	argv[3] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 4, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static int rn_t_RTreeTableChildCountCallback(Rid a0, int a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_value result;
+	int value;
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	result = rn_call(cb, 0, 3, argv);
+	value = rn_result_int(env, result);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+	return value;
+}
+
+static int rn_t_RTreeTableChildCallback(Rid a0, int a1, int a2, void* a3) {
+	rn_cb* cb = (rn_cb*)a3;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[4];
+	napi_value result;
+	int value;
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	napi_create_int32(env, (int32_t)a2, &argv[2]);
+	argv[3] = rn_make_ptr(env, cb->user_data);
+	result = rn_call(cb, 1, 4, argv);
+	value = rn_result_int(env, result);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+	return value;
+}
+
+static int rn_t_RTreeTableHasChildrenCallback(Rid a0, int a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_value result;
+	int value;
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	result = rn_call(cb, 2, 3, argv);
+	value = rn_result_int(env, result);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+	return value;
+}
+
+static const char* rn_t_RTreeTableNodeTextCallback(Rid a0, int a1, int a2, void* a3) {
+	rn_cb* cb = (rn_cb*)a3;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[4];
+	napi_value result;
+	const char* value;
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	napi_create_int32(env, (int32_t)a2, &argv[2]);
+	argv[3] = rn_make_ptr(env, cb->user_data);
+	result = rn_call(cb, 3, 4, argv);
+	value = rn_result_text(cb, env, result);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+	return value;
+}
+
+static Rid rn_t_RTreeTableNodeIconCallback(Rid a0, int a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_value result;
+	Rid value;
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	result = rn_call(cb, 0, 3, argv);
+	value = rn_result_id(env, result);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+	return value;
+}
+
 static void rn_t_RDateChangedCallback(Rid a0, int a1, int a2, int a3, void* a4) {
 	rn_cb* cb = (rn_cb*)a4;
 	napi_env env = cb->env;
@@ -4454,6 +5473,26 @@ static void rn_t_RDateChangedCallback(Rid a0, int a1, int a2, int a3, void* a4) 
 	napi_create_int32(env, (int32_t)a3, &argv[3]);
 	argv[4] = rn_make_ptr(env, cb->user_data);
 	rn_call(cb, 0, 5, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RDateSelectionCallback(Rid a0, int a1, int a2, int a3, int a4, int a5, int a6, void* a7) {
+	rn_cb* cb = (rn_cb*)a7;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[8];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	napi_create_int32(env, (int32_t)a2, &argv[2]);
+	napi_create_int32(env, (int32_t)a3, &argv[3]);
+	napi_create_int32(env, (int32_t)a4, &argv[4]);
+	napi_create_int32(env, (int32_t)a5, &argv[5]);
+	napi_create_int32(env, (int32_t)a6, &argv[6]);
+	argv[7] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 8, argv);
 	napi_close_handle_scope(env, scope);
 	rn_cb_leave(cb);
 }
@@ -4692,6 +5731,82 @@ static void rn_t_RMapViewCallback(Rid a0, double a1, double a2, double a3, void*
 	rn_cb_leave(cb);
 }
 
+static void rn_t_RSystemWebViewResultCallback(Rid a0, const char* a1, const char* a2, void* a3) {
+	rn_cb* cb = (rn_cb*)a3;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[4];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	argv[1] = rn_make_text(env, a1);
+	argv[2] = rn_make_text(env, a2);
+	argv[3] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 4, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RSystemWebViewMessageCallback(Rid a0, const char* a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	argv[1] = rn_make_text(env, a1);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 3, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RSystemWebViewEventCallback(Rid a0, RSystemWebViewEvent a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 3, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RMediaEventCallback(Rid a0, RMediaEvent a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 3, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RVideoViewFullscreenCallback(Rid a0, int a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 3, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
 static void rn_t_RTextEditorZoomCallback(Rid a0, float a1, void* a2) {
 	rn_cb* cb = (rn_cb*)a2;
 	napi_env env = cb->env;
@@ -4752,6 +5867,35 @@ static void rn_t_RTextEditorChangedCallback(Rid a0, void* a1) {
 	napi_create_uint32(env, a0, &argv[0]);
 	argv[1] = rn_make_ptr(env, cb->user_data);
 	rn_call(cb, 0, 2, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RRichTextChangedCallback(Rid a0, void* a1) {
+	rn_cb* cb = (rn_cb*)a1;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[2];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	argv[1] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 2, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RRichTextLinkCallback(Rid a0, const char* a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	argv[1] = rn_make_text(env, a1);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 3, argv);
 	napi_close_handle_scope(env, scope);
 	rn_cb_leave(cb);
 }
@@ -4989,6 +6133,23 @@ static void rn_t_RBlockEditorContextCallback(Rid a0, int a1, float a2, float a3,
 	rn_cb_leave(cb);
 }
 
+static void rn_t_RDiffViewLineCallback(Rid a0, RDiffSide a1, int a2, int a3, void* a4) {
+	rn_cb* cb = (rn_cb*)a4;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[5];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_uint32(env, a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	napi_create_int32(env, (int32_t)a2, &argv[2]);
+	napi_create_int32(env, (int32_t)a3, &argv[3]);
+	argv[4] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 5, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
 static void rn_t_RDialogClosedCallback(Rid a0, int a1, void* a2) {
 	rn_cb* cb = (rn_cb*)a2;
 	napi_env env = cb->env;
@@ -5044,6 +6205,53 @@ static void rn_t_RNotificationClickedCallback(void* a0) {
 	cb->depth++;
 	argv[0] = rn_make_ptr(env, cb->user_data);
 	rn_call(cb, 0, 1, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RNotificationCallback(const char* a0, RNotificationEvent a1, const char* a2, void* a3) {
+	rn_cb* cb = (rn_cb*)a3;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[4];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	argv[0] = rn_make_text(env, a0);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_text(env, a2);
+	argv[3] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 4, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RPermissionCallback(RPermission a0, RPermissionStatus a1, void* a2) {
+	rn_cb* cb = (rn_cb*)a2;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[3];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_int32(env, (int32_t)a0, &argv[0]);
+	napi_create_int32(env, (int32_t)a1, &argv[1]);
+	argv[2] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 3, argv);
+	napi_close_handle_scope(env, scope);
+	rn_cb_leave(cb);
+}
+
+static void rn_t_RDeviceCallback(RDeviceResult a0, const RPickedFile* a1, int a2, void* a3) {
+	rn_cb* cb = (rn_cb*)a3;
+	napi_env env = cb->env;
+	napi_handle_scope scope;
+	napi_value argv[4];
+	napi_open_handle_scope(env, &scope);
+	cb->depth++;
+	napi_create_int32(env, (int32_t)a0, &argv[0]);
+	argv[1] = rn_make_ptr(env, a1);
+	napi_create_int32(env, (int32_t)a2, &argv[2]);
+	argv[3] = rn_make_ptr(env, cb->user_data);
+	rn_call(cb, 0, 4, argv);
 	napi_close_handle_scope(env, scope);
 	rn_cb_leave(cb);
 }
@@ -6121,6 +7329,123 @@ static napi_value rn_w_Rclipboard_get_text(napi_env env, napi_callback_info info
 	return result_;
 }
 
+static napi_value rn_w_Rclipboard_has_text(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rclipboard_has_text();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rclipboard_set_data(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rclipboard_set_data((const RDataItem*)a0, a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rclipboard_has_data(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	int value_ = rn.Rclipboard_has_data(a0.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rclipboard_get_data(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	size_t a1 = 0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	{
+		char* owned_ = rn.Rclipboard_get_data(a0.p, &a1);
+		void* copy_;
+		napi_value buffer_;
+		if (!owned_) {
+			result_ = rn_null(env);
+		} else {
+			size_t size_ = (size_t)a1;
+			napi_create_arraybuffer(env, size_, &copy_, &buffer_);
+			if (size_ > 0) memcpy(copy_, owned_, size_);
+			rn.Rmemory_free(owned_);
+			napi_create_typedarray(env, napi_uint8_array, size_, buffer_, 0, &result_);
+		}
+	}
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rclipboard_set_image(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	int a1;
+	int a2;
+	int a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	int value_ = rn.Rclipboard_set_image((const uint8_t*)a0, (int)a1, (int)a2, (int)a3);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rclipboard_has_image(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rclipboard_has_image();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rclipboard_get_image(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	int a0 = 0;
+	int a1 = 0;
+	(void)info;
+	result_ = rn_make_ptr(env, rn.Rclipboard_get_image(&a0, &a1));
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a0, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a1, &o1_);
+		{
+			const napi_value values_[3] = {result_, o0_, o1_};
+			result_ = rn_tuple(env, 3, values_);
+		}
+	}
+	return result_;
+}
+
 static napi_value rn_w_Rerror_get_last(napi_env env, napi_callback_info info) {
 	napi_value result_ = NULL;
 	(void)env;
@@ -6280,6 +7605,28 @@ static napi_value rn_w_Rwindow_is_valid(napi_env env, napi_callback_info info) {
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	int value_ = rn.Rwindow_is_valid((Rid)a0);
 	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_get_count(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rwindow_get_count();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_get_at(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	Rid value_ = rn.Rwindow_get_at((int)a0);
+	napi_create_uint32(env, value_, &result_);
 	return result_;
 }
 
@@ -7435,6 +8782,21 @@ done:
 	return result_;
 }
 
+static napi_value rn_w_Rwindow_inject_drag_end(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rwindow_inject_drag_end((Rid)a0, (RDragOperation)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
 static napi_value rn_w_Rwindow_inject_back(napi_env env, napi_callback_info info) {
 	size_t argc = 1;
 	napi_value argv[1];
@@ -7819,6 +9181,72 @@ static napi_value rn_w_Rdrag_cancel(napi_env env, napi_callback_info info) {
 	return result_;
 }
 
+static napi_value rn_w_Rdrag_begin_external(napi_env env, napi_callback_info info) {
+	size_t argc = 6;
+	napi_value argv[6];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a1;
+	int a2;
+	uint32_t a3;
+	void* a5;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_uint32(env, argv[3], &a3)) return NULL;
+	if (!rn_get_ptr(env, argv[5], &a5)) return NULL;
+	k0_ = rn_callback_arg(env, argv[4], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[4], 1, a5);
+		if (!cb_) return NULL;
+	}
+	int value_ = rn.Rdrag_begin_external((Rid)a0, (const RDataItem*)a1, a2, (Ruint)a3, cb_ ? (RDragFinishedCallback)rn_t_RDragFinishedCallback : (RDragFinishedCallback)n0_, cb_ ? (void*)cb_ : a5);
+	rn_bind(a0, RN_OWNER_WIDGET, 17, NULL, cb_);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdrag_set_image(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rdrag_set_image((const uint8_t*)a0, (int)a1, (int)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rdrag_external_supported(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rdrag_external_supported();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdrag_external_is_active(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rdrag_external_is_active();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
 static napi_value rn_w_Rwindow_register_shortcut(napi_env env, napi_callback_info info) {
 	size_t argc = 4;
 	napi_value argv[4];
@@ -7853,6 +9281,203 @@ static napi_value rn_w_Rwindow_unregister_shortcut(napi_env env, napi_callback_i
 	if (!rn_get_int(env, argv[1], &a1)) return NULL;
 	if (!rn_get_uint32(env, argv[2], &a2)) return NULL;
 	rn.Rwindow_unregister_shortcut((Rid)a0, (RKey)a1, (Ruint)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rapp_set_id(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	rn.Rapp_set_id(a0.p);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rapp_get_id(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	result_ = rn_make_text(env, rn.Rapp_get_id());
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_set_remember(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rwindow_set_remember((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_get_remember(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rwindow_get_remember((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_save_state(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rwindow_save_state((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_restore_state(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rwindow_restore_state((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rwidget_set_remember(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rwidget_set_remember((Rid)a0, (RRemember)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rwidget_get_remember(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rwidget_get_remember((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rstate_set_string(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rstate_set_string(a0.p, a1.p);
+done:
+	free(a0.heap);
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rstate_get_string(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	result_ = rn_make_text(env, rn.Rstate_get_string(a0.p, a1.p));
+done:
+	free(a0.heap);
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rstate_clear(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	rn.Rstate_clear();
+	return result_;
+}
+
+static napi_value rn_w_Rstate_save(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rstate_save();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rstate_set_path(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	rn.Rstate_set_path(a0.p);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rstate_get_path(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	result_ = rn_make_text(env, rn.Rstate_get_path());
+	return result_;
+}
+
+static napi_value rn_w_Rstate_set_save_delay(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	double a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_double(env, argv[0], &a0)) return NULL;
+	rn.Rstate_set_save_delay((double)a0);
 	return result_;
 }
 
@@ -8024,7 +9649,7 @@ static napi_value rn_w_Rwidget_set_touch_callback(napi_env env, napi_callback_in
 		if (!cb_) return NULL;
 	}
 	rn.Rwidget_set_touch_callback((Rid)a0, cb_ ? (RTouchCallback)rn_t_RTouchCallback : (RTouchCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 17, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 18, NULL, cb_);
 	return result_;
 }
 
@@ -8049,7 +9674,7 @@ static napi_value rn_w_Rwidget_set_pen_callback(napi_env env, napi_callback_info
 		if (!cb_) return NULL;
 	}
 	rn.Rwidget_set_pen_callback((Rid)a0, cb_ ? (RPenCallback)rn_t_RPenCallback : (RPenCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 18, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 19, NULL, cb_);
 	return result_;
 }
 
@@ -8074,7 +9699,7 @@ static napi_value rn_w_Rwidget_set_gesture_callback(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Rwidget_set_gesture_callback((Rid)a0, cb_ ? (RGestureCallback)rn_t_RGestureCallback : (RGestureCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 19, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 20, NULL, cb_);
 	return result_;
 }
 
@@ -8851,6 +10476,19 @@ done:
 	return result_;
 }
 
+static napi_value rn_w_Rtexture_uses_current_color(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtexture_uses_current_color((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
 static napi_value rn_w_Rtexture_get_density(napi_env env, napi_callback_info info) {
 	size_t argc = 1;
 	napi_value argv[1];
@@ -8890,6 +10528,22 @@ static napi_value rn_w_Rtexture_create_from_file_async(napi_env env, napi_callba
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
 	if (!rn_str_get(env, argv[0], &a0)) goto done;
 	Rid value_ = rn.Rtexture_create_from_file_async(a0.p);
+	napi_create_uint32(env, value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtexture_create_from_url_async(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	Rid value_ = rn.Rtexture_create_from_url_async(a0.p);
 	napi_create_uint32(env, value_, &result_);
 done:
 	free(a0.heap);
@@ -8951,6 +10605,68 @@ static napi_value rn_w_Rimage_decode(napi_env env, napi_callback_info info) {
 		{
 			const napi_value values_[3] = {result_, o0_, o1_};
 			result_ = rn_tuple(env, 3, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rimage_decode_info(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	size_t a0_size;
+	int a2 = 0;
+	int a3 = 0;
+	int a4 = 0;
+	int a5 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_bytes(env, argv[0], &a0, &a0_size)) return NULL;
+	int value_ = rn.Rimage_decode_info((const void*)a0, a0_size, &a2, &a3, &a4, &a5);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a2, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a3, &o1_);
+		napi_value o2_;
+		napi_create_int32(env, (int32_t)a4, &o2_);
+		napi_value o3_;
+		napi_create_int32(env, (int32_t)a5, &o3_);
+		{
+			const napi_value values_[5] = {result_, o0_, o1_, o2_, o3_};
+			result_ = rn_tuple(env, 5, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rimage_decode_frame(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	size_t a0_size;
+	int a2;
+	int a3 = 0;
+	int a4 = 0;
+	double a5 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_bytes(env, argv[0], &a0, &a0_size)) return NULL;
+	if (!rn_get_int(env, argv[1], &a2)) return NULL;
+	result_ = rn_make_ptr(env, rn.Rimage_decode_frame((const void*)a0, a0_size, (int)a2, &a3, &a4, &a5));
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a3, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a4, &o1_);
+		napi_value o2_;
+		napi_create_double(env, a5, &o2_);
+		{
+			const napi_value values_[4] = {result_, o0_, o1_, o2_};
+			result_ = rn_tuple(env, 4, values_);
 		}
 	}
 	return result_;
@@ -9100,6 +10816,43 @@ static napi_value rn_w_Rtexture_set_filter(napi_env env, napi_callback_info info
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	if (!rn_get_int(env, argv[1], &a1)) return NULL;
 	rn.Rtexture_set_filter((Rid)a0, (RFilterType)a1);
+	return result_;
+}
+
+static napi_value rn_w_Ricon_get(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	Rid value_ = rn.Ricon_get(a0.p);
+	napi_create_uint32(env, value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Ricon_get_count(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Ricon_get_count();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Ricon_get_name(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Ricon_get_name((int)a0));
 	return result_;
 }
 
@@ -9938,7 +11691,7 @@ static napi_value rn_w_Rwidget_set_event_callback(napi_env env, napi_callback_in
 		if (!cb_) return NULL;
 	}
 	rn.Rwidget_set_event_callback((Rid)a0, cb_ ? (RWidgetEventCallback)rn_t_RWidgetEventCallback : (RWidgetEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 21, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 22, NULL, cb_);
 	return result_;
 }
 
@@ -9992,7 +11745,7 @@ static napi_value rn_w_Rwidget_set_drop_callback(napi_env env, napi_callback_inf
 		if (!cb_) return NULL;
 	}
 	rn.Rwidget_set_drop_callback((Rid)a0, cb_ ? (RDropCallback)rn_t_RDropCallback : (RDropCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 22, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 23, NULL, cb_);
 	return result_;
 }
 
@@ -10977,7 +12730,7 @@ static napi_value rn_w_Rtab_view_set_changed_callback(napi_env env, napi_callbac
 		if (!cb_) return NULL;
 	}
 	rn.Rtab_view_set_changed_callback((Rid)a0, cb_ ? (RTabChangedCallback)rn_t_RTabChangedCallback : (RTabChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 23, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 24, NULL, cb_);
 	return result_;
 }
 
@@ -11134,7 +12887,7 @@ static napi_value rn_w_Rtab_view_set_close_callback(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Rtab_view_set_close_callback((Rid)a0, cb_ ? (RTabCloseCallback)rn_t_RTabCloseCallback : (RTabCloseCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 24, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 25, NULL, cb_);
 	return result_;
 }
 
@@ -11215,7 +12968,7 @@ static napi_value rn_w_Rexpander_set_changed_callback(napi_env env, napi_callbac
 		if (!cb_) return NULL;
 	}
 	rn.Rexpander_set_changed_callback((Rid)a0, cb_ ? (RExpanderChangedCallback)rn_t_RExpanderChangedCallback : (RExpanderChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 25, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 26, NULL, cb_);
 	return result_;
 }
 
@@ -11419,6 +13172,33 @@ static napi_value rn_w_Rlabel_get_markdown(napi_env env, napi_callback_info info
 	return result_;
 }
 
+static napi_value rn_w_Rlabel_set_mermaid(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rlabel_set_mermaid((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rlabel_get_mermaid(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rlabel_get_mermaid((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
 static napi_value rn_w_Rlabel_set_link_callback(napi_env env, napi_callback_info info) {
 	size_t argc = 3;
 	napi_value argv[3];
@@ -11440,7 +13220,7 @@ static napi_value rn_w_Rlabel_set_link_callback(napi_env env, napi_callback_info
 		if (!cb_) return NULL;
 	}
 	rn.Rlabel_set_link_callback((Rid)a0, cb_ ? (RLabelLinkCallback)rn_t_RLabelLinkCallback : (RLabelLinkCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 26, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 27, NULL, cb_);
 	return result_;
 }
 
@@ -11587,7 +13367,7 @@ static napi_value rn_w_Rbutton_set_clicked_callback(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Rbutton_set_clicked_callback((Rid)a0, cb_ ? (RButtonClickedCallback)rn_t_RButtonClickedCallback : (RButtonClickedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 27, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 28, NULL, cb_);
 	return result_;
 }
 
@@ -11698,7 +13478,7 @@ static napi_value rn_w_Rcheckbox_set_changed_callback(napi_env env, napi_callbac
 		if (!cb_) return NULL;
 	}
 	rn.Rcheckbox_set_changed_callback((Rid)a0, cb_ ? (RCheckboxChangedCallback)rn_t_RCheckboxChangedCallback : (RCheckboxChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 28, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 29, NULL, cb_);
 	return result_;
 }
 
@@ -11821,7 +13601,7 @@ static napi_value rn_w_Rslider_set_changed_callback(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Rslider_set_changed_callback((Rid)a0, cb_ ? (RSliderChangedCallback)rn_t_RSliderChangedCallback : (RSliderChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 29, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 30, NULL, cb_);
 	return result_;
 }
 
@@ -11945,6 +13725,188 @@ static napi_value rn_w_Rimage_set_corner_radius(napi_env env, napi_callback_info
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	if (!rn_get_float(env, argv[1], &a1)) return NULL;
 	rn.Rimage_set_corner_radius((Rid)a0, (float)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_is_animated(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rimage_is_animated((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_get_frame_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rimage_get_frame_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_get_duration(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	double value_ = rn.Rimage_get_duration((Rid)a0);
+	napi_create_double(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_get_frame_delay(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	double value_ = rn.Rimage_get_frame_delay((Rid)a0, (int)a1);
+	napi_create_double(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_play(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rimage_play((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_pause(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rimage_pause((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_stop(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rimage_stop((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_is_playing(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rimage_is_playing((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_set_frame(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rimage_set_frame((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_get_frame(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rimage_get_frame((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_set_loop_count(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rimage_set_loop_count((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_get_loop_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rimage_get_loop_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_set_finished_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rimage_set_finished_callback((Rid)a0, cb_ ? (RImageFinishedCallback)rn_t_RImageFinishedCallback : (RImageFinishedCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 31, NULL, cb_);
 	return result_;
 }
 
@@ -12153,7 +14115,7 @@ static napi_value rn_w_Rtext_input_set_changed_callback(napi_env env, napi_callb
 		if (!cb_) return NULL;
 	}
 	rn.Rtext_input_set_changed_callback((Rid)a0, cb_ ? (RTextChangedCallback)rn_t_RTextChangedCallback : (RTextChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 30, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 32, NULL, cb_);
 	return result_;
 }
 
@@ -12178,7 +14140,216 @@ static napi_value rn_w_Rtext_input_set_committed_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rtext_input_set_committed_callback((Rid)a0, cb_ ? (RTextChangedCallback)rn_t_RTextChangedCallback : (RTextChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 31, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 33, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_input_set_spell_check(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtext_input_set_spell_check((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_input_get_spell_check(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_input_get_spell_check((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_input_set_spell_language(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rtext_input_set_spell_language((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rspell_is_supported(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rspell_is_supported();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rspell_get_language_count(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rspell_get_language_count();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rspell_get_language_at(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rspell_get_language_at((int)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rspell_set_language(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	int value_ = rn.Rspell_set_language(a0.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rspell_get_language(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	result_ = rn_make_text(env, rn.Rspell_get_language());
+	return result_;
+}
+
+static napi_value rn_w_Rspell_check(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rspell_check(a0.p, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rspell_get_misspelling(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	int a1 = 0;
+	int a2 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rspell_get_misspelling((int)a0, &a1, &a2);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a1, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a2, &o1_);
+		{
+			const napi_value values_[3] = {result_, o0_, o1_};
+			result_ = rn_tuple(env, 3, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rspell_suggest(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rspell_suggest(a0.p, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rspell_get_suggestion(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rspell_get_suggestion((int)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rspell_learn(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rspell_learn(a0.p, a1.p);
+done:
+	free(a0.heap);
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rspell_ignore(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	rn.Rspell_ignore(a0.p);
+done:
+	free(a0.heap);
 	return result_;
 }
 
@@ -12328,7 +14499,7 @@ static napi_value rn_w_Rspin_box_set_changed_callback(napi_env env, napi_callbac
 		if (!cb_) return NULL;
 	}
 	rn.Rspin_box_set_changed_callback((Rid)a0, cb_ ? (RSpinBoxChangedCallback)rn_t_RSpinBoxChangedCallback : (RSpinBoxChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 32, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 34, NULL, cb_);
 	return result_;
 }
 
@@ -12437,7 +14608,142 @@ static napi_value rn_w_Rcombo_box_set_changed_callback(napi_env env, napi_callba
 		if (!cb_) return NULL;
 	}
 	rn.Rcombo_box_set_changed_callback((Rid)a0, cb_ ? (RComboBoxChangedCallback)rn_t_RComboBoxChangedCallback : (RComboBoxChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 33, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 35, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_set_editable(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rcombo_box_set_editable((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_is_editable(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rcombo_box_is_editable((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_set_searchable(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rcombo_box_set_searchable((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_is_searchable(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rcombo_box_is_searchable((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_get_text(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rcombo_box_get_text((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_set_text(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rcombo_box_set_text((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_set_text_changed_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rcombo_box_set_text_changed_callback((Rid)a0, cb_ ? (RComboBoxTextCallback)rn_t_RComboBoxTextCallback : (RComboBoxTextCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 36, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_set_open(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rcombo_box_set_open((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_is_open(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rcombo_box_is_open((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
 	return result_;
 }
 
@@ -12568,7 +14874,7 @@ static napi_value rn_w_Rlist_view_set_virtual_items(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Rlist_view_set_virtual_items((Rid)a0, (int)a1, cb_ ? (RListItemTextCallback)rn_t_RListItemTextCallback : (RListItemTextCallback)n0_, cb_ ? (void*)cb_ : a3);
-	rn_bind(a0, RN_OWNER_WIDGET, 34, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 37, NULL, cb_);
 	return result_;
 }
 
@@ -12593,7 +14899,7 @@ static napi_value rn_w_Rlist_view_set_item_color_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rlist_view_set_item_color_callback((Rid)a0, cb_ ? (RListItemColorCallback)rn_t_RListItemColorCallback : (RListItemColorCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 35, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 38, NULL, cb_);
 	return result_;
 }
 
@@ -12659,7 +14965,7 @@ static napi_value rn_w_Rlist_view_set_selection_changed_callback(napi_env env, n
 		if (!cb_) return NULL;
 	}
 	rn.Rlist_view_set_selection_changed_callback((Rid)a0, cb_ ? (RListEventCallback)rn_t_RListEventCallback : (RListEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 36, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 39, NULL, cb_);
 	return result_;
 }
 
@@ -12684,7 +14990,7 @@ static napi_value rn_w_Rlist_view_set_activated_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rlist_view_set_activated_callback((Rid)a0, cb_ ? (RListEventCallback)rn_t_RListEventCallback : (RListEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 37, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 40, NULL, cb_);
 	return result_;
 }
 
@@ -12944,7 +15250,7 @@ static napi_value rn_w_Rtree_view_set_selection_changed_callback(napi_env env, n
 		if (!cb_) return NULL;
 	}
 	rn.Rtree_view_set_selection_changed_callback((Rid)a0, cb_ ? (RTreeEventCallback)rn_t_RTreeEventCallback : (RTreeEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 38, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 41, NULL, cb_);
 	return result_;
 }
 
@@ -12969,7 +15275,7 @@ static napi_value rn_w_Rtree_view_set_activated_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rtree_view_set_activated_callback((Rid)a0, cb_ ? (RTreeEventCallback)rn_t_RTreeEventCallback : (RTreeEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 39, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 42, NULL, cb_);
 	return result_;
 }
 
@@ -13131,7 +15437,7 @@ static napi_value rn_w_Rtree_view_set_context_callback(napi_env env, napi_callba
 		if (!cb_) return NULL;
 	}
 	rn.Rtree_view_set_context_callback((Rid)a0, cb_ ? (RTreeContextCallback)rn_t_RTreeContextCallback : (RTreeContextCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 40, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 43, NULL, cb_);
 	return result_;
 }
 
@@ -13477,7 +15783,7 @@ static napi_value rn_w_Rmenu_item_set_clicked_callback(napi_env env, napi_callba
 		if (!cb_) return NULL;
 	}
 	rn.Rmenu_item_set_clicked_callback((Rid)a0, cb_ ? (RMenuItemClickedCallback)rn_t_RMenuItemClickedCallback : (RMenuItemClickedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 41, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 44, NULL, cb_);
 	return result_;
 }
 
@@ -13534,7 +15840,7 @@ static napi_value rn_w_Rtile_view_set_items(napi_env env, napi_callback_info inf
 		if (!cb_) return NULL;
 	}
 	rn.Rtile_view_set_items((Rid)a0, (int)a1, cb_ ? (RTileItemCallback)rn_t_RTileItemCallback : (RTileItemCallback)n0_, cb_ ? (void*)cb_ : a3);
-	rn_bind(a0, RN_OWNER_WIDGET, 42, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 45, NULL, cb_);
 	return result_;
 }
 
@@ -13635,7 +15941,7 @@ static napi_value rn_w_Rtile_view_set_sections(napi_env env, napi_callback_info 
 		if (!cb_) return NULL;
 	}
 	rn.Rtile_view_set_sections((Rid)a0, (int)a1, cb_ ? (RTileSectionCallback)rn_t_RTileSectionCallback : (RTileSectionCallback)n0_, cb_ ? (void*)cb_ : a3);
-	rn_bind(a0, RN_OWNER_WIDGET, 43, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 46, NULL, cb_);
 	return result_;
 }
 
@@ -13736,7 +16042,7 @@ static napi_value rn_w_Rtile_view_set_section_toggled_callback(napi_env env, nap
 		if (!cb_) return NULL;
 	}
 	rn.Rtile_view_set_section_toggled_callback((Rid)a0, cb_ ? (RTileEventCallback)rn_t_RTileEventCallback : (RTileEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 44, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 47, NULL, cb_);
 	return result_;
 }
 
@@ -13921,7 +16227,32 @@ static napi_value rn_w_Rtile_view_set_drag_data_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rtile_view_set_drag_data_callback((Rid)a0, cb_ ? (RTileDragDataCallback)rn_t_RTileDragDataCallback : (RTileDragDataCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 45, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 48, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rtile_view_set_drag_out_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rtile_view_set_drag_out_callback((Rid)a0, cb_ ? (RTileEventCallback)rn_t_RTileEventCallback : (RTileEventCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 49, NULL, cb_);
 	return result_;
 }
 
@@ -13946,7 +16277,7 @@ static napi_value rn_w_Rtile_view_set_selection_changed_callback(napi_env env, n
 		if (!cb_) return NULL;
 	}
 	rn.Rtile_view_set_selection_changed_callback((Rid)a0, cb_ ? (RTileEventCallback)rn_t_RTileEventCallback : (RTileEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 46, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 50, NULL, cb_);
 	return result_;
 }
 
@@ -13971,7 +16302,7 @@ static napi_value rn_w_Rtile_view_set_activated_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rtile_view_set_activated_callback((Rid)a0, cb_ ? (RTileEventCallback)rn_t_RTileEventCallback : (RTileEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 47, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 51, NULL, cb_);
 	return result_;
 }
 
@@ -13996,7 +16327,7 @@ static napi_value rn_w_Rtile_view_set_context_callback(napi_env env, napi_callba
 		if (!cb_) return NULL;
 	}
 	rn.Rtile_view_set_context_callback((Rid)a0, cb_ ? (RTileContextCallback)rn_t_RTileContextCallback : (RTileContextCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 48, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 52, NULL, cb_);
 	return result_;
 }
 
@@ -14274,7 +16605,7 @@ static napi_value rn_w_Rtable_set_virtual_rows(napi_env env, napi_callback_info 
 		if (!cb_) return NULL;
 	}
 	rn.Rtable_set_virtual_rows((Rid)a0, (int)a1, cb_ ? (RTableCellTextCallback)rn_t_RTableCellTextCallback : (RTableCellTextCallback)n0_, cb_ ? (void*)cb_ : a3);
-	rn_bind(a0, RN_OWNER_WIDGET, 49, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 53, NULL, cb_);
 	return result_;
 }
 
@@ -14299,7 +16630,7 @@ static napi_value rn_w_Rtable_set_cell_color_callback(napi_env env, napi_callbac
 		if (!cb_) return NULL;
 	}
 	rn.Rtable_set_cell_color_callback((Rid)a0, cb_ ? (RTableCellColorCallback)rn_t_RTableCellColorCallback : (RTableCellColorCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 50, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 54, NULL, cb_);
 	return result_;
 }
 
@@ -14341,6 +16672,35 @@ static napi_value rn_w_Rtable_set_multi_select(napi_env env, napi_callback_info 
 	return result_;
 }
 
+static napi_value rn_w_Rtable_set_selection_mode(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtable_set_selection_mode((Rid)a0, (RTableSelectionMode)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_get_selection_mode(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rtable_get_selection_mode((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
 static napi_value rn_w_Rtable_set_row_selected(napi_env env, napi_callback_info info) {
 	size_t argc = 3;
 	napi_value argv[3];
@@ -14369,6 +16729,36 @@ static napi_value rn_w_Rtable_is_row_selected(napi_env env, napi_callback_info i
 	if (!rn_get_int(env, argv[1], &a1)) return NULL;
 	int value_ = rn.Rtable_is_row_selected((Rid)a0, (int)a1);
 	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_select_range(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	int a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	rn.Rtable_select_range((Rid)a0, (int)a1, (int)a2, (int)a3);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_select_all(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rtable_select_all((Rid)a0);
 	return result_;
 }
 
@@ -14412,6 +16802,46 @@ static napi_value rn_w_Rtable_get_selection(napi_env env, napi_callback_info inf
 	return result_;
 }
 
+static napi_value rn_w_Rtable_get_selection_range_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtable_get_selection_range_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_get_selection_range(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2 = 0;
+	int a3 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtable_get_selection_range((Rid)a0, (int)a1, &a2, &a3);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a2, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a3, &o1_);
+		{
+			const napi_value values_[3] = {result_, o0_, o1_};
+			result_ = rn_tuple(env, 3, values_);
+		}
+	}
+	return result_;
+}
+
 static napi_value rn_w_Rtable_set_selected(napi_env env, napi_callback_info info) {
 	size_t argc = 2;
 	napi_value argv[2];
@@ -14435,6 +16865,19 @@ static napi_value rn_w_Rtable_get_selected(napi_env env, napi_callback_info info
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	int value_ = rn.Rtable_get_selected((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_get_current_row(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtable_get_current_row((Rid)a0);
 	napi_create_int32(env, (int32_t)value_, &result_);
 	return result_;
 }
@@ -14558,7 +17001,7 @@ static napi_value rn_w_Rtable_set_selection_changed_callback(napi_env env, napi_
 		if (!cb_) return NULL;
 	}
 	rn.Rtable_set_selection_changed_callback((Rid)a0, cb_ ? (RTableEventCallback)rn_t_RTableEventCallback : (RTableEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 51, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 55, NULL, cb_);
 	return result_;
 }
 
@@ -14583,7 +17026,7 @@ static napi_value rn_w_Rtable_set_activated_callback(napi_env env, napi_callback
 		if (!cb_) return NULL;
 	}
 	rn.Rtable_set_activated_callback((Rid)a0, cb_ ? (RTableEventCallback)rn_t_RTableEventCallback : (RTableEventCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 52, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 56, NULL, cb_);
 	return result_;
 }
 
@@ -14608,7 +17051,730 @@ static napi_value rn_w_Rtable_set_sort_callback(napi_env env, napi_callback_info
 		if (!cb_) return NULL;
 	}
 	rn.Rtable_set_sort_callback((Rid)a0, cb_ ? (RTableSortCallback)rn_t_RTableSortCallback : (RTableSortCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 53, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 57, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_set_column_editable(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rtable_set_column_editable((Rid)a0, (int)a1, (int)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_is_column_editable(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtable_is_column_editable((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_set_cell_edited_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rtable_set_cell_edited_callback((Rid)a0, cb_ ? (RTableCellEditedCallback)rn_t_RTableCellEditedCallback : (RTableCellEditedCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 58, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_edit_cell(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	int value_ = rn.Rtable_edit_cell((Rid)a0, (int)a1, (int)a2);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_is_editing(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtable_is_editing((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_end_edit(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtable_end_edit((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_set_frozen_columns(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtable_set_frozen_columns((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_get_frozen_columns(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtable_get_frozen_columns((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_set_column_kind(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rtable_set_column_kind((Rid)a0, (int)a1, (RTableColumnKind)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_get_column_kind(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	{
+		int value_ = (int)rn.Rtable_get_column_kind((Rid)a0, (int)a1);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rtable_is_cell_checked(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	int value_ = rn.Rtable_is_cell_checked((Rid)a0, (int)a1, (int)a2);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtable_set_cell_checked(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	int a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	rn.Rtable_set_cell_checked((Rid)a0, (int)a1, (int)a2, (int)a3);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_add_node(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	rn_str a2;
+	a2.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_get_int(env, argv[1], &a1)) goto done;
+	if (!rn_str_get(env, argv[2], &a2)) goto done;
+	int value_ = rn.Rtree_table_add_node((Rid)a0, (int)a1, a2.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a2.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_insert_node(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	rn_str a3;
+	a3.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_get_int(env, argv[1], &a1)) goto done;
+	if (!rn_get_int(env, argv[2], &a2)) goto done;
+	if (!rn_str_get(env, argv[3], &a3)) goto done;
+	int value_ = rn.Rtree_table_insert_node((Rid)a0, (int)a1, (int)a2, a3.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a3.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_remove_node(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtree_table_remove_node((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_move_node(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	int a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	int value_ = rn.Rtree_table_move_node((Rid)a0, (int)a1, (int)a2, (int)a3);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_is_node_valid(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtree_table_is_node_valid((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_node_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtree_table_get_node_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_parent(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtree_table_get_parent((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_child_count(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtree_table_get_child_count((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_child(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	int value_ = rn.Rtree_table_get_child((Rid)a0, (int)a1, (int)a2);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_depth(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtree_table_get_depth((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_set_node_cell(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	rn_str a3;
+	a3.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_get_int(env, argv[1], &a1)) goto done;
+	if (!rn_get_int(env, argv[2], &a2)) goto done;
+	if (!rn_str_get(env, argv[3], &a3)) goto done;
+	rn.Rtree_table_set_node_cell((Rid)a0, (int)a1, (int)a2, a3.p);
+done:
+	free(a3.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_node_cell(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	result_ = rn_make_text(env, rn.Rtree_table_get_node_cell((Rid)a0, (int)a1, (int)a2));
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_set_node_icon(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	uint32_t a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_uint32(env, argv[2], &a2)) return NULL;
+	rn.Rtree_table_set_node_icon((Rid)a0, (int)a1, (Rid)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_node_icon(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	Rid value_ = rn.Rtree_table_get_node_icon((Rid)a0, (int)a1);
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_set_node_has_children(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rtree_table_set_node_has_children((Rid)a0, (int)a1, (int)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_set_expanded(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rtree_table_set_expanded((Rid)a0, (int)a1, (int)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_is_expanded(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtree_table_is_expanded((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_expand_all(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtree_table_expand_all((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_collapse_all(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtree_table_collapse_all((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_row_node(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtree_table_get_row_node((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_node_row(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtree_table_get_node_row((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_reveal_node(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtree_table_reveal_node((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_select_node(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtree_table_select_node((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_selected_node(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtree_table_get_selected_node((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_set_expanded_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rtree_table_set_expanded_callback((Rid)a0, cb_ ? (RTreeTableExpandCallback)rn_t_RTreeTableExpandCallback : (RTreeTableExpandCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 59, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_set_virtual(napi_env env, napi_callback_info info) {
+	size_t argc = 6;
+	napi_value argv[6];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a5;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	void* n1_;
+	int k1_;
+	void* n2_;
+	int k2_;
+	void* n3_;
+	int k3_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[5], &a5)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	k1_ = rn_callback_arg(env, argv[2], &n1_);
+	if (k1_ == RN_CALLBACK_THROWN) return NULL;
+	if (k1_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	k2_ = rn_callback_arg(env, argv[3], &n2_);
+	if (k2_ == RN_CALLBACK_THROWN) return NULL;
+	if (k2_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	k3_ = rn_callback_arg(env, argv[4], &n3_);
+	if (k3_ == RN_CALLBACK_THROWN) return NULL;
+	if (k3_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		napi_value fns_[2];
+		fns_[0] = argv[1];
+		fns_[1] = argv[2];
+		cb_ = rn_cb_new(env, fns_, 2, a5);
+		if (!cb_) return NULL;
+	}
+	rn.Rtree_table_set_virtual((Rid)a0, cb_ ? (RTreeTableChildCountCallback)rn_t_RTreeTableChildCountCallback : (RTreeTableChildCountCallback)n0_, cb_ ? (RTreeTableChildCallback)rn_t_RTreeTableChildCallback : (RTreeTableChildCallback)n1_, cb_ ? (RTreeTableHasChildrenCallback)rn_t_RTreeTableHasChildrenCallback : (RTreeTableHasChildrenCallback)n2_, cb_ ? (RTreeTableNodeTextCallback)rn_t_RTreeTableNodeTextCallback : (RTreeTableNodeTextCallback)n3_, cb_ ? (void*)cb_ : a5);
+	rn_bind(a0, RN_OWNER_WIDGET, 60, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_set_icon_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rtree_table_set_icon_callback((Rid)a0, cb_ ? (RTreeTableNodeIconCallback)rn_t_RTreeTableNodeIconCallback : (RTreeTableNodeIconCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 61, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_refresh(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtree_table_refresh((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_set_guide_lines(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtree_table_set_guide_lines((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_get_guide_lines(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtree_table_get_guide_lines((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_table_set_type_search(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtree_table_set_type_search((Rid)a0, (int)a1);
 	return result_;
 }
 
@@ -14772,7 +17938,329 @@ static napi_value rn_w_Rdate_picker_set_changed_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rdate_picker_set_changed_callback((Rid)a0, cb_ ? (RDateChangedCallback)rn_t_RDateChangedCallback : (RDateChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 54, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 62, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_set_time_zone(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rdate_picker_set_time_zone((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_get_time_zone(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rdate_picker_get_time_zone((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_set_instant(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	double a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_double(env, argv[1], &a1)) return NULL;
+	rn.Rdate_picker_set_instant((Rid)a0, (double)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_get_instant(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	double value_ = rn.Rdate_picker_get_instant((Rid)a0);
+	napi_create_double(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_set_selection_mode(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rdate_picker_set_selection_mode((Rid)a0, (RDateSelectionMode)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_get_selection_mode(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rdate_picker_get_selection_mode((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_set_selection(napi_env env, napi_callback_info info) {
+	size_t argc = 7;
+	napi_value argv[7];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	int a3;
+	int a4;
+	int a5;
+	int a6;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	if (!rn_get_int(env, argv[4], &a4)) return NULL;
+	if (!rn_get_int(env, argv[5], &a5)) return NULL;
+	if (!rn_get_int(env, argv[6], &a6)) return NULL;
+	rn.Rdate_picker_set_selection((Rid)a0, (int)a1, (int)a2, (int)a3, (int)a4, (int)a5, (int)a6);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_get_selection(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1 = 0;
+	int a2 = 0;
+	int a3 = 0;
+	int a4 = 0;
+	int a5 = 0;
+	int a6 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdate_picker_get_selection((Rid)a0, &a1, &a2, &a3, &a4, &a5, &a6);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a1, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a2, &o1_);
+		napi_value o2_;
+		napi_create_int32(env, (int32_t)a3, &o2_);
+		napi_value o3_;
+		napi_create_int32(env, (int32_t)a4, &o3_);
+		napi_value o4_;
+		napi_create_int32(env, (int32_t)a5, &o4_);
+		napi_value o5_;
+		napi_create_int32(env, (int32_t)a6, &o5_);
+		{
+			const napi_value values_[7] = {result_, o0_, o1_, o2_, o3_, o4_, o5_};
+			result_ = rn_tuple(env, 7, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_clear_selection(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rdate_picker_clear_selection((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_get_selection_instants(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	double a1 = 0;
+	double a2 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdate_picker_get_selection_instants((Rid)a0, &a1, &a2);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_double(env, a1, &o0_);
+		napi_value o1_;
+		napi_create_double(env, a2, &o1_);
+		{
+			const napi_value values_[3] = {result_, o0_, o1_};
+			result_ = rn_tuple(env, 3, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_set_selection_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rdate_picker_set_selection_callback((Rid)a0, cb_ ? (RDateSelectionCallback)rn_t_RDateSelectionCallback : (RDateSelectionCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 63, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_set_month_count(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rdate_picker_set_month_count((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_get_month_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdate_picker_get_month_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_set_selection_limits(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rdate_picker_set_selection_limits((Rid)a0, (int)a1, (int)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_set_placeholder(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rdate_picker_set_placeholder((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_add_preset(napi_env env, napi_callback_info info) {
+	size_t argc = 8;
+	napi_value argv[8];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	int a2;
+	int a3;
+	int a4;
+	int a5;
+	int a6;
+	int a7;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_get_int(env, argv[2], &a2)) goto done;
+	if (!rn_get_int(env, argv[3], &a3)) goto done;
+	if (!rn_get_int(env, argv[4], &a4)) goto done;
+	if (!rn_get_int(env, argv[5], &a5)) goto done;
+	if (!rn_get_int(env, argv[6], &a6)) goto done;
+	if (!rn_get_int(env, argv[7], &a7)) goto done;
+	rn.Rdate_picker_add_preset((Rid)a0, a1.p, (int)a2, (int)a3, (int)a4, (int)a5, (int)a6, (int)a7);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_clear_presets(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rdate_picker_clear_presets((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rdate_picker_get_preset_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdate_picker_get_preset_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
 	return result_;
 }
 
@@ -14870,7 +18358,163 @@ static napi_value rn_w_Rtime_picker_set_changed_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rtime_picker_set_changed_callback((Rid)a0, cb_ ? (RTimeChangedCallback)rn_t_RTimeChangedCallback : (RTimeChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 55, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 64, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_set_clock(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtime_picker_set_clock((Rid)a0, (RClock)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_get_clock(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rtime_picker_get_clock((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_get_text(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rtime_picker_get_text((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_set_time_zone(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rtime_picker_set_time_zone((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_get_time_zone(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rtime_picker_get_time_zone((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_set_time_zone_visible(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtime_picker_set_time_zone_visible((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_set_date(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	int a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	rn.Rtime_picker_set_date((Rid)a0, (int)a1, (int)a2, (int)a3);
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_get_date(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1 = 0;
+	int a2 = 0;
+	int a3 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rtime_picker_get_date((Rid)a0, &a1, &a2, &a3);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a1, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a2, &o1_);
+		napi_value o2_;
+		napi_create_int32(env, (int32_t)a3, &o2_);
+		{
+			const napi_value values_[3] = {o0_, o1_, o2_};
+			result_ = rn_tuple(env, 3, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_set_instant(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	double a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_double(env, argv[1], &a1)) return NULL;
+	rn.Rtime_picker_set_instant((Rid)a0, (double)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtime_picker_get_instant(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	double value_ = rn.Rtime_picker_get_instant((Rid)a0);
+	napi_create_double(env, value_, &result_);
 	return result_;
 }
 
@@ -15071,7 +18715,7 @@ static napi_value rn_w_Rtoast_set_action_callback(napi_env env, napi_callback_in
 		if (!cb_) return NULL;
 	}
 	rn.Rtoast_set_action_callback((Rid)a0, cb_ ? (RToastCallback)rn_t_RToastCallback : (RToastCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 56, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 65, NULL, cb_);
 	return result_;
 }
 
@@ -15172,7 +18816,7 @@ static napi_value rn_w_Rbreadcrumb_set_clicked_callback(napi_env env, napi_callb
 		if (!cb_) return NULL;
 	}
 	rn.Rbreadcrumb_set_clicked_callback((Rid)a0, cb_ ? (RBreadcrumbCallback)rn_t_RBreadcrumbCallback : (RBreadcrumbCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 57, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 66, NULL, cb_);
 	return result_;
 }
 
@@ -15293,7 +18937,7 @@ static napi_value rn_w_Rrating_set_changed_callback(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Rrating_set_changed_callback((Rid)a0, cb_ ? (RRatingChangedCallback)rn_t_RRatingChangedCallback : (RRatingChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 58, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 67, NULL, cb_);
 	return result_;
 }
 
@@ -15386,7 +19030,7 @@ static napi_value rn_w_Rpagination_set_changed_callback(napi_env env, napi_callb
 		if (!cb_) return NULL;
 	}
 	rn.Rpagination_set_changed_callback((Rid)a0, cb_ ? (RPageChangedCallback)rn_t_RPageChangedCallback : (RPageChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 59, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 68, NULL, cb_);
 	return result_;
 }
 
@@ -16322,7 +19966,7 @@ static napi_value rn_w_Rplot_set_view_changed_callback(napi_env env, napi_callba
 		if (!cb_) return NULL;
 	}
 	rn.Rplot_set_view_changed_callback((Rid)a0, cb_ ? (RPlotViewCallback)rn_t_RPlotViewCallback : (RPlotViewCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 60, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 69, NULL, cb_);
 	return result_;
 }
 
@@ -16347,7 +19991,7 @@ static napi_value rn_w_Rplot_set_drag_line_callback(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Rplot_set_drag_line_callback((Rid)a0, cb_ ? (RPlotDragLineCallback)rn_t_RPlotDragLineCallback : (RPlotDragLineCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 61, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 70, NULL, cb_);
 	return result_;
 }
 
@@ -16372,7 +20016,7 @@ static napi_value rn_w_Rplot_set_series_toggled_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rplot_set_series_toggled_callback((Rid)a0, cb_ ? (RPlotSeriesCallback)rn_t_RPlotSeriesCallback : (RPlotSeriesCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 62, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 71, NULL, cb_);
 	return result_;
 }
 
@@ -16752,7 +20396,7 @@ static napi_value rn_w_Rchart_set_slice_clicked_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rchart_set_slice_clicked_callback((Rid)a0, cb_ ? (RChartSliceCallback)rn_t_RChartSliceCallback : (RChartSliceCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 63, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 72, NULL, cb_);
 	return result_;
 }
 
@@ -17067,7 +20711,7 @@ static napi_value rn_w_Rchart_set_cell_clicked_callback(napi_env env, napi_callb
 		if (!cb_) return NULL;
 	}
 	rn.Rchart_set_cell_clicked_callback((Rid)a0, cb_ ? (RChartCellCallback)rn_t_RChartCellCallback : (RChartCellCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 64, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 73, NULL, cb_);
 	return result_;
 }
 
@@ -17412,7 +21056,7 @@ static napi_value rn_w_Rpdf_view_set_page_changed_callback(napi_env env, napi_ca
 		if (!cb_) return NULL;
 	}
 	rn.Rpdf_view_set_page_changed_callback((Rid)a0, cb_ ? (RPdfPageChangedCallback)rn_t_RPdfPageChangedCallback : (RPdfPageChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 65, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 74, NULL, cb_);
 	return result_;
 }
 
@@ -17649,7 +21293,7 @@ static napi_value rn_w_Rcarousel_set_page_changed_callback(napi_env env, napi_ca
 		if (!cb_) return NULL;
 	}
 	rn.Rcarousel_set_page_changed_callback((Rid)a0, cb_ ? (RCarouselPageChangedCallback)rn_t_RCarouselPageChangedCallback : (RCarouselPageChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 66, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 75, NULL, cb_);
 	return result_;
 }
 
@@ -17879,7 +21523,7 @@ static napi_value rn_w_Rmap_view_set_tile_callback(napi_env env, napi_callback_i
 		if (!cb_) return NULL;
 	}
 	rn.Rmap_view_set_tile_callback((Rid)a0, cb_ ? (RMapTileCallback)rn_t_RMapTileCallback : (RMapTileCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 67, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 76, NULL, cb_);
 	return result_;
 }
 
@@ -17904,7 +21548,7 @@ static napi_value rn_w_Rmap_view_set_tile_cancel_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rmap_view_set_tile_cancel_callback((Rid)a0, cb_ ? (RMapTileCallback)rn_t_RMapTileCallback : (RMapTileCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 68, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 77, NULL, cb_);
 	return result_;
 }
 
@@ -18228,7 +21872,7 @@ static napi_value rn_w_Rmap_view_set_marker_clicked_callback(napi_env env, napi_
 		if (!cb_) return NULL;
 	}
 	rn.Rmap_view_set_marker_clicked_callback((Rid)a0, cb_ ? (RMapMarkerCallback)rn_t_RMapMarkerCallback : (RMapMarkerCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 69, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 78, NULL, cb_);
 	return result_;
 }
 
@@ -18253,7 +21897,7 @@ static napi_value rn_w_Rmap_view_set_view_changed_callback(napi_env env, napi_ca
 		if (!cb_) return NULL;
 	}
 	rn.Rmap_view_set_view_changed_callback((Rid)a0, cb_ ? (RMapViewCallback)rn_t_RMapViewCallback : (RMapViewCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 70, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 79, NULL, cb_);
 	return result_;
 }
 
@@ -18283,6 +21927,937 @@ static napi_value rn_w_Rmap_view_get_attribution(napi_env env, napi_callback_inf
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	result_ = rn_make_text(env, rn.Rmap_view_get_attribution((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_is_supported(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rsystem_web_view_is_supported();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_create(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	Rid value_ = rn.Rsystem_web_view_create();
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_load_url(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rsystem_web_view_load_url((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_load_file(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rsystem_web_view_load_file((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_load_html(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	rn_str a2;
+	a1.heap = NULL;
+	a2.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_str_get(env, argv[2], &a2)) goto done;
+	rn.Rsystem_web_view_load_html((Rid)a0, a1.p, a2.p);
+done:
+	free(a1.heap);
+	free(a2.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_reload(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rsystem_web_view_reload((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_stop(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rsystem_web_view_stop((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_go_back(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rsystem_web_view_go_back((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_go_forward(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rsystem_web_view_go_forward((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_can_go_back(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rsystem_web_view_can_go_back((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_can_go_forward(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rsystem_web_view_can_go_forward((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_get_url(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rsystem_web_view_get_url((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_get_title(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rsystem_web_view_get_title((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_is_loading(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rsystem_web_view_is_loading((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_get_error(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rsystem_web_view_get_error((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_run_javascript(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	void* a3;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_get_ptr(env, argv[3], &a3)) goto done;
+	k0_ = rn_callback_arg(env, argv[2], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) goto done;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) goto done;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[2], 1, a3);
+		if (!cb_) goto done;
+	}
+	rn.Rsystem_web_view_run_javascript((Rid)a0, a1.p, cb_ ? (RSystemWebViewResultCallback)rn_t_RSystemWebViewResultCallback : (RSystemWebViewResultCallback)n0_, cb_ ? (void*)cb_ : a3);
+	rn_bind(a0, RN_OWNER_WIDGET, 80, NULL, cb_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_set_message_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rsystem_web_view_set_message_callback((Rid)a0, cb_ ? (RSystemWebViewMessageCallback)rn_t_RSystemWebViewMessageCallback : (RSystemWebViewMessageCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 81, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_set_event_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rsystem_web_view_set_event_callback((Rid)a0, cb_ ? (RSystemWebViewEventCallback)rn_t_RSystemWebViewEventCallback : (RSystemWebViewEventCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 82, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rsystem_web_view_get_native_handle(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_ptr(env, rn.Rsystem_web_view_get_native_handle((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_is_supported(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rmedia_is_supported();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_get_backend_name(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	result_ = rn_make_text(env, rn.Rmedia_get_backend_name());
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_create(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	Rid value_ = rn.Rmedia_player_create();
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_destroy(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rmedia_player_destroy((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_is_valid(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rmedia_player_is_valid((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_load_file(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rmedia_player_load_file((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_load_url(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rmedia_player_load_url((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_close(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rmedia_player_close((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_source(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rmedia_player_get_source((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_play(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rmedia_player_play((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_pause(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rmedia_player_pause((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_stop(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rmedia_player_stop((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_seek(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	double a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_double(env, argv[1], &a1)) return NULL;
+	rn.Rmedia_player_seek((Rid)a0, (double)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_state(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rmedia_player_get_state((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_position(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	double value_ = rn.Rmedia_player_get_position((Rid)a0);
+	napi_create_double(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_duration(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	double value_ = rn.Rmedia_player_get_duration((Rid)a0);
+	napi_create_double(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_video_size(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1 = 0;
+	int a2 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rmedia_player_get_video_size((Rid)a0, &a1, &a2);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a1, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a2, &o1_);
+		{
+			const napi_value values_[3] = {result_, o0_, o1_};
+			result_ = rn_tuple(env, 3, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_has_audio(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rmedia_player_has_audio((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_error(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rmedia_player_get_error((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_set_volume(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	rn.Rmedia_player_set_volume((Rid)a0, (float)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_volume(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	float value_ = rn.Rmedia_player_get_volume((Rid)a0);
+	napi_create_double(env, (double)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_set_muted(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rmedia_player_set_muted((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_is_muted(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rmedia_player_is_muted((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_set_loop(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rmedia_player_set_loop((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_loop(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rmedia_player_get_loop((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_set_rate(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	rn.Rmedia_player_set_rate((Rid)a0, (float)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_rate(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	float value_ = rn.Rmedia_player_get_rate((Rid)a0);
+	napi_create_double(env, (double)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_texture(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	Rid value_ = rn.Rmedia_player_get_texture((Rid)a0);
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_get_frame_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rmedia_player_get_frame_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmedia_player_set_event_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rmedia_player_set_event_callback((Rid)a0, cb_ ? (RMediaEventCallback)rn_t_RMediaEventCallback : (RMediaEventCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 83, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rsound_play(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	float a1;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_get_float(env, argv[1], &a1)) goto done;
+	Rid value_ = rn.Rsound_play(a0.p, (float)a1);
+	napi_create_uint32(env, value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rsound_stop_all(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	rn.Rsound_stop_all();
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_create(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	Rid value_ = rn.Rvideo_view_create();
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_get_player(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	Rid value_ = rn.Rvideo_view_get_player((Rid)a0);
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_load_file(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rvideo_view_load_file((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_load_url(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rvideo_view_load_url((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_set_autoplay(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rvideo_view_set_autoplay((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_get_autoplay(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rvideo_view_get_autoplay((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_set_stretch(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rvideo_view_set_stretch((Rid)a0, (RStretch)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_get_stretch(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rvideo_view_get_stretch((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_set_controls(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rvideo_view_set_controls((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_get_controls(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rvideo_view_get_controls((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_are_controls_visible(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rvideo_view_are_controls_visible((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_set_fullscreen_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rvideo_view_set_fullscreen_callback((Rid)a0, cb_ ? (RVideoViewFullscreenCallback)rn_t_RVideoViewFullscreenCallback : (RVideoViewFullscreenCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 84, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_set_fullscreen(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rvideo_view_set_fullscreen((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rvideo_view_is_fullscreen(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rvideo_view_is_fullscreen((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
 	return result_;
 }
 
@@ -19016,6 +23591,265 @@ static napi_value rn_w_Rtext_editor_scroll_to_line(napi_env env, napi_callback_i
 	return result_;
 }
 
+static napi_value rn_w_Rtext_editor_add_cursor(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rtext_editor_add_cursor((Rid)a0, (int)a1, (int)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_add_selection(napi_env env, napi_callback_info info) {
+	size_t argc = 5;
+	napi_value argv[5];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	int a3;
+	int a4;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	if (!rn_get_int(env, argv[4], &a4)) return NULL;
+	rn.Rtext_editor_add_selection((Rid)a0, (int)a1, (int)a2, (int)a3, (int)a4);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_cursor_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_get_cursor_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_cursor_at(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2 = 0;
+	int a3 = 0;
+	int a4 = 0;
+	int a5 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtext_editor_get_cursor_at((Rid)a0, (int)a1, &a2, &a3, &a4, &a5);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a2, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a3, &o1_);
+		napi_value o2_;
+		napi_create_int32(env, (int32_t)a4, &o2_);
+		napi_value o3_;
+		napi_create_int32(env, (int32_t)a5, &o3_);
+		{
+			const napi_value values_[5] = {result_, o0_, o1_, o2_, o3_};
+			result_ = rn_tuple(env, 5, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_main_cursor(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_get_main_cursor((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_clear_cursors(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rtext_editor_clear_cursors((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_add_next_occurrence(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_add_next_occurrence((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_select_all_occurrences(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_select_all_occurrences((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_fold(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtext_editor_fold((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_unfold(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtext_editor_unfold((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_fold_all(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rtext_editor_fold_all((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_unfold_all(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rtext_editor_unfold_all((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_is_folded(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtext_editor_is_folded((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_is_line_hidden(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtext_editor_is_line_hidden((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_fold_end(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtext_editor_get_fold_end((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_set_folding(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtext_editor_set_folding((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_folding(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_get_folding((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
 static napi_value rn_w_Rtext_editor_undo(napi_env env, napi_callback_info info) {
 	size_t argc = 1;
 	napi_value argv[1];
@@ -19245,7 +24079,7 @@ static napi_value rn_w_Rtext_editor_set_zoom_callback(napi_env env, napi_callbac
 		if (!cb_) return NULL;
 	}
 	rn.Rtext_editor_set_zoom_callback((Rid)a0, cb_ ? (RTextEditorZoomCallback)rn_t_RTextEditorZoomCallback : (RTextEditorZoomCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 71, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 85, NULL, cb_);
 	return result_;
 }
 
@@ -19372,6 +24206,50 @@ static napi_value rn_w_Rtext_editor_get_markdown(napi_env env, napi_callback_inf
 	return result_;
 }
 
+static napi_value rn_w_Rtext_editor_set_spell_check(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtext_editor_set_spell_check((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_spell_check(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_get_spell_check((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_set_spell_language(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rtext_editor_set_spell_language((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
 static napi_value rn_w_Rtext_editor_get_token(napi_env env, napi_callback_info info) {
 	size_t argc = 3;
 	napi_value argv[3];
@@ -19451,7 +24329,7 @@ static napi_value rn_w_Rtext_editor_set_completion_callback(napi_env env, napi_c
 		if (!cb_) return NULL;
 	}
 	rn.Rtext_editor_set_completion_callback((Rid)a0, cb_ ? (RCompletionCallback)rn_t_RCompletionCallback : (RCompletionCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 72, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 86, NULL, cb_);
 	return result_;
 }
 
@@ -19600,7 +24478,237 @@ static napi_value rn_w_Rtext_editor_set_hover_callback(napi_env env, napi_callba
 		if (!cb_) return NULL;
 	}
 	rn.Rtext_editor_set_hover_callback((Rid)a0, cb_ ? (RTextEditorHoverCallback)rn_t_RTextEditorHoverCallback : (RTextEditorHoverCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 73, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 87, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_set_search(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	uint32_t a2;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_get_uint32(env, argv[2], &a2)) goto done;
+	rn.Rtext_editor_set_search((Rid)a0, a1.p, (Ruint)a2);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_search(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rtext_editor_get_search((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_search_flags(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	Ruint value_ = rn.Rtext_editor_get_search_flags((Rid)a0);
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_find_next(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_find_next((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_find_previous(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_find_previous((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_match_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_get_match_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_match_index(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_get_match_index((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_match(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2 = 0;
+	int a3 = 0;
+	int a4 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtext_editor_get_match((Rid)a0, (int)a1, &a2, &a3, &a4);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a2, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a3, &o1_);
+		napi_value o2_;
+		napi_create_int32(env, (int32_t)a4, &o2_);
+		{
+			const napi_value values_[4] = {result_, o0_, o1_, o2_};
+			result_ = rn_tuple(env, 4, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_select_match(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtext_editor_select_match((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_replace(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rtext_editor_replace((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_replace_all(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rtext_editor_replace_all((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_show_find(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtext_editor_show_find((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_hide_find(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rtext_editor_hide_find((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_is_find_shown(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_is_find_shown((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_set_find_bar(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtext_editor_set_find_bar((Rid)a0, (int)a1);
 	return result_;
 }
 
@@ -19683,7 +24791,714 @@ static napi_value rn_w_Rtext_editor_set_changed_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rtext_editor_set_changed_callback((Rid)a0, cb_ ? (RTextEditorChangedCallback)rn_t_RTextEditorChangedCallback : (RTextEditorChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 74, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 88, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_create(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	Rid value_ = rn.Rrich_text_editor_create();
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_markdown(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rrich_text_editor_set_markdown((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_markdown(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rrich_text_editor_get_markdown((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_html(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rrich_text_editor_set_html((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_html(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rrich_text_editor_get_html((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_text(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rrich_text_editor_set_text((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_text(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rrich_text_editor_get_text((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_insert_text(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rrich_text_editor_insert_text((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_insert_html(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rrich_text_editor_insert_html((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_insert_markdown(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rrich_text_editor_insert_markdown((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_paragraph_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rrich_text_editor_get_paragraph_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_paragraph_text(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	result_ = rn_make_text(env, rn.Rrich_text_editor_get_paragraph_text((Rid)a0, (int)a1));
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_paragraph_block(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	{
+		int value_ = (int)rn.Rrich_text_editor_get_paragraph_block((Rid)a0, (int)a1);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_paragraph_indent(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rrich_text_editor_get_paragraph_indent((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_style_at(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	Ruint value_ = rn.Rrich_text_editor_get_style_at((Rid)a0, (int)a1, (int)a2);
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_selection(napi_env env, napi_callback_info info) {
+	size_t argc = 5;
+	napi_value argv[5];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	int a3;
+	int a4;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	if (!rn_get_int(env, argv[4], &a4)) return NULL;
+	rn.Rrich_text_editor_set_selection((Rid)a0, (int)a1, (int)a2, (int)a3, (int)a4);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_selection(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1 = 0;
+	int a2 = 0;
+	int a3 = 0;
+	int a4 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rrich_text_editor_get_selection((Rid)a0, &a1, &a2, &a3, &a4);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a1, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a2, &o1_);
+		napi_value o2_;
+		napi_create_int32(env, (int32_t)a3, &o2_);
+		napi_value o3_;
+		napi_create_int32(env, (int32_t)a4, &o3_);
+		{
+			const napi_value values_[4] = {o0_, o1_, o2_, o3_};
+			result_ = rn_tuple(env, 4, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_select_all(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rrich_text_editor_select_all((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_selected_text(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rrich_text_editor_get_selected_text((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_style(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	uint32_t a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_uint32(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rrich_text_editor_set_style((Rid)a0, (Ruint)a1, (int)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_toggle_style(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	uint32_t a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_uint32(env, argv[1], &a1)) return NULL;
+	rn.Rrich_text_editor_toggle_style((Rid)a0, (Ruint)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_style(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	Ruint value_ = rn.Rrich_text_editor_get_style((Rid)a0);
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_block(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rrich_text_editor_set_block((Rid)a0, (RRichTextBlock)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_block(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rrich_text_editor_get_block((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_indent(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rrich_text_editor_indent((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_link(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rrich_text_editor_set_link((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_link(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rrich_text_editor_get_link((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_edit_link(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rrich_text_editor_edit_link((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_undo(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rrich_text_editor_undo((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_redo(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rrich_text_editor_redo((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_can_undo(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rrich_text_editor_can_undo((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_can_redo(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rrich_text_editor_can_redo((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_clear_history(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rrich_text_editor_clear_history((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_read_only(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rrich_text_editor_set_read_only((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_is_read_only(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rrich_text_editor_is_read_only((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_placeholder(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rrich_text_editor_set_placeholder((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_toolbar(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rrich_text_editor_set_toolbar((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_get_toolbar(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rrich_text_editor_get_toolbar((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_markdown_shortcuts(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rrich_text_editor_set_markdown_shortcuts((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_spell_check(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rrich_text_editor_set_spell_check((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_spell_language(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rrich_text_editor_set_spell_language((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_font(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	uint32_t a1;
+	float a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_uint32(env, argv[1], &a1)) return NULL;
+	if (!rn_get_float(env, argv[2], &a2)) return NULL;
+	rn.Rrich_text_editor_set_font((Rid)a0, (Rid)a1, (float)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_scroll_to_caret(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rrich_text_editor_scroll_to_caret((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_changed_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rrich_text_editor_set_changed_callback((Rid)a0, cb_ ? (RRichTextChangedCallback)rn_t_RRichTextChangedCallback : (RRichTextChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 89, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_selection_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rrich_text_editor_set_selection_callback((Rid)a0, cb_ ? (RRichTextChangedCallback)rn_t_RRichTextChangedCallback : (RRichTextChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 90, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rrich_text_editor_set_link_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rrich_text_editor_set_link_callback((Rid)a0, cb_ ? (RRichTextLinkCallback)rn_t_RRichTextLinkCallback : (RRichTextLinkCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 91, NULL, cb_);
 	return result_;
 }
 
@@ -20070,7 +25885,7 @@ static napi_value rn_w_Rdock_area_set_close_callback(napi_env env, napi_callback
 		if (!cb_) return NULL;
 	}
 	rn.Rdock_area_set_close_callback((Rid)a0, cb_ ? (RDockCloseCallback)rn_t_RDockCloseCallback : (RDockCloseCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 75, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 92, NULL, cb_);
 	return result_;
 }
 
@@ -20138,7 +25953,7 @@ static napi_value rn_w_Rdock_area_set_float_window(napi_env env, napi_callback_i
 		if (!cb_) return NULL;
 	}
 	rn.Rdock_area_set_float_window((Rid)a0, (Ruint)a1, cb_ ? (RDockFloatWindowCallback)rn_t_RDockFloatWindowCallback : (RDockFloatWindowCallback)n0_, cb_ ? (void*)cb_ : a3);
-	rn_bind(a0, RN_OWNER_WIDGET, 76, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 93, NULL, cb_);
 	return result_;
 }
 
@@ -20211,7 +26026,7 @@ static napi_value rn_w_Rdock_area_set_changed_callback(napi_env env, napi_callba
 		if (!cb_) return NULL;
 	}
 	rn.Rdock_area_set_changed_callback((Rid)a0, cb_ ? (RDockChangedCallback)rn_t_RDockChangedCallback : (RDockChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 77, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 94, NULL, cb_);
 	return result_;
 }
 
@@ -20368,7 +26183,7 @@ static napi_value rn_w_Risland_set_changed_callback(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Risland_set_changed_callback((Rid)a0, cb_ ? (RIslandChangedCallback)rn_t_RIslandChangedCallback : (RIslandChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 78, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 95, NULL, cb_);
 	return result_;
 }
 
@@ -20589,7 +26404,7 @@ static napi_value rn_w_Rtray_set_clicked_callback(napi_env env, napi_callback_in
 		if (!cb_) return NULL;
 	}
 	rn.Rtray_set_clicked_callback((Rid)a0, cb_ ? (RTrayClickedCallback)rn_t_RTrayClickedCallback : (RTrayClickedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_PLAIN, 79, NULL, cb_);
+	rn_bind(a0, RN_OWNER_PLAIN, 96, NULL, cb_);
 	return result_;
 }
 
@@ -20903,7 +26718,7 @@ static napi_value rn_w_Rcolor_picker_set_changed_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rcolor_picker_set_changed_callback((Rid)a0, cb_ ? (RColorChangedCallback)rn_t_RColorChangedCallback : (RColorChangedCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 80, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 97, NULL, cb_);
 	return result_;
 }
 
@@ -21830,7 +27645,7 @@ static napi_value rn_w_Rtimeline_set_time_callback(napi_env env, napi_callback_i
 		if (!cb_) return NULL;
 	}
 	rn.Rtimeline_set_time_callback((Rid)a0, cb_ ? (RTimelineTimeCallback)rn_t_RTimelineTimeCallback : (RTimelineTimeCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 81, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 98, NULL, cb_);
 	return result_;
 }
 
@@ -21855,7 +27670,7 @@ static napi_value rn_w_Rtimeline_set_changed_callback(napi_env env, napi_callbac
 		if (!cb_) return NULL;
 	}
 	rn.Rtimeline_set_changed_callback((Rid)a0, cb_ ? (RTimelineItemCallback)rn_t_RTimelineItemCallback : (RTimelineItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 82, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 99, NULL, cb_);
 	return result_;
 }
 
@@ -21880,7 +27695,7 @@ static napi_value rn_w_Rtimeline_set_selection_callback(napi_env env, napi_callb
 		if (!cb_) return NULL;
 	}
 	rn.Rtimeline_set_selection_callback((Rid)a0, cb_ ? (RTimelineItemCallback)rn_t_RTimelineItemCallback : (RTimelineItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 83, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 100, NULL, cb_);
 	return result_;
 }
 
@@ -21905,7 +27720,7 @@ static napi_value rn_w_Rtimeline_set_activated_callback(napi_env env, napi_callb
 		if (!cb_) return NULL;
 	}
 	rn.Rtimeline_set_activated_callback((Rid)a0, cb_ ? (RTimelineItemCallback)rn_t_RTimelineItemCallback : (RTimelineItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 84, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 101, NULL, cb_);
 	return result_;
 }
 
@@ -21930,7 +27745,7 @@ static napi_value rn_w_Rtimeline_set_removed_callback(napi_env env, napi_callbac
 		if (!cb_) return NULL;
 	}
 	rn.Rtimeline_set_removed_callback((Rid)a0, cb_ ? (RTimelineItemCallback)rn_t_RTimelineItemCallback : (RTimelineItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 85, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 102, NULL, cb_);
 	return result_;
 }
 
@@ -22950,7 +28765,7 @@ static napi_value rn_w_Rnode_graph_set_connect_callback(napi_env env, napi_callb
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_connect_callback((Rid)a0, cb_ ? (RNodeGraphConnectCallback)rn_t_RNodeGraphConnectCallback : (RNodeGraphConnectCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 86, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 103, NULL, cb_);
 	return result_;
 }
 
@@ -22975,7 +28790,7 @@ static napi_value rn_w_Rnode_graph_set_linked_callback(napi_env env, napi_callba
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_linked_callback((Rid)a0, cb_ ? (RNodeGraphItemCallback)rn_t_RNodeGraphItemCallback : (RNodeGraphItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 87, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 104, NULL, cb_);
 	return result_;
 }
 
@@ -23000,7 +28815,7 @@ static napi_value rn_w_Rnode_graph_set_unlinked_callback(napi_env env, napi_call
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_unlinked_callback((Rid)a0, cb_ ? (RNodeGraphItemCallback)rn_t_RNodeGraphItemCallback : (RNodeGraphItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 88, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 105, NULL, cb_);
 	return result_;
 }
 
@@ -23025,7 +28840,7 @@ static napi_value rn_w_Rnode_graph_set_moved_callback(napi_env env, napi_callbac
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_moved_callback((Rid)a0, cb_ ? (RNodeGraphItemCallback)rn_t_RNodeGraphItemCallback : (RNodeGraphItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 89, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 106, NULL, cb_);
 	return result_;
 }
 
@@ -23050,7 +28865,7 @@ static napi_value rn_w_Rnode_graph_set_selection_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_selection_callback((Rid)a0, cb_ ? (RNodeGraphItemCallback)rn_t_RNodeGraphItemCallback : (RNodeGraphItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 90, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 107, NULL, cb_);
 	return result_;
 }
 
@@ -23075,7 +28890,7 @@ static napi_value rn_w_Rnode_graph_set_removed_callback(napi_env env, napi_callb
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_removed_callback((Rid)a0, cb_ ? (RNodeGraphItemCallback)rn_t_RNodeGraphItemCallback : (RNodeGraphItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 91, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 108, NULL, cb_);
 	return result_;
 }
 
@@ -23100,7 +28915,7 @@ static napi_value rn_w_Rnode_graph_set_activated_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_activated_callback((Rid)a0, cb_ ? (RNodeGraphItemCallback)rn_t_RNodeGraphItemCallback : (RNodeGraphItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 92, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 109, NULL, cb_);
 	return result_;
 }
 
@@ -23125,7 +28940,7 @@ static napi_value rn_w_Rnode_graph_set_context_callback(napi_env env, napi_callb
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_context_callback((Rid)a0, cb_ ? (RNodeGraphContextCallback)rn_t_RNodeGraphContextCallback : (RNodeGraphContextCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 93, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 110, NULL, cb_);
 	return result_;
 }
 
@@ -23150,7 +28965,7 @@ static napi_value rn_w_Rnode_graph_set_canvas_activated_callback(napi_env env, n
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_canvas_activated_callback((Rid)a0, cb_ ? (RNodeGraphPointCallback)rn_t_RNodeGraphPointCallback : (RNodeGraphPointCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 94, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 111, NULL, cb_);
 	return result_;
 }
 
@@ -23175,7 +28990,7 @@ static napi_value rn_w_Rnode_graph_set_wire_dropped_callback(napi_env env, napi_
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_wire_dropped_callback((Rid)a0, cb_ ? (RNodeGraphPointCallback)rn_t_RNodeGraphPointCallback : (RNodeGraphPointCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 95, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 112, NULL, cb_);
 	return result_;
 }
 
@@ -23200,7 +29015,7 @@ static napi_value rn_w_Rnode_graph_set_pin_clicked_callback(napi_env env, napi_c
 		if (!cb_) return NULL;
 	}
 	rn.Rnode_graph_set_pin_clicked_callback((Rid)a0, cb_ ? (RNodeGraphPointCallback)rn_t_RNodeGraphPointCallback : (RNodeGraphPointCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 96, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 113, NULL, cb_);
 	return result_;
 }
 
@@ -23956,7 +29771,7 @@ static napi_value rn_w_Rblock_editor_set_changed_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rblock_editor_set_changed_callback((Rid)a0, cb_ ? (RBlockEditorCallback)rn_t_RBlockEditorCallback : (RBlockEditorCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 97, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 114, NULL, cb_);
 	return result_;
 }
 
@@ -23981,7 +29796,7 @@ static napi_value rn_w_Rblock_editor_set_clicked_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rblock_editor_set_clicked_callback((Rid)a0, cb_ ? (RBlockEditorCallback)rn_t_RBlockEditorCallback : (RBlockEditorCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 98, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 115, NULL, cb_);
 	return result_;
 }
 
@@ -24006,7 +29821,7 @@ static napi_value rn_w_Rblock_editor_set_context_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rblock_editor_set_context_callback((Rid)a0, cb_ ? (RBlockEditorContextCallback)rn_t_RBlockEditorContextCallback : (RBlockEditorContextCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 99, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 116, NULL, cb_);
 	return result_;
 }
 
@@ -24179,6 +29994,982 @@ static napi_value rn_w_Rblock_editor_set_view(napi_env env, napi_callback_info i
 	return result_;
 }
 
+static napi_value rn_w_Rdiff_unified(napi_env env, napi_callback_info info) {
+	size_t argc = 6;
+	napi_value argv[6];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	rn_str a2;
+	rn_str a3;
+	int a4;
+	uint32_t a5;
+	size_t a6 = 0;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	a2.heap = NULL;
+	a3.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_str_get(env, argv[2], &a2)) goto done;
+	if (!rn_str_get(env, argv[3], &a3)) goto done;
+	if (!rn_get_int(env, argv[4], &a4)) goto done;
+	if (!rn_get_uint32(env, argv[5], &a5)) goto done;
+	{
+		char* owned_ = rn.Rdiff_unified(a0.p, a1.p, a2.p, a3.p, (int)a4, (uint32_t)a5, &a6);
+		void* copy_;
+		napi_value buffer_;
+		if (!owned_) {
+			result_ = rn_null(env);
+		} else {
+			size_t size_ = (size_t)a6;
+			napi_create_arraybuffer(env, size_, &copy_, &buffer_);
+			if (size_ > 0) memcpy(copy_, owned_, size_);
+			rn.Rmemory_free(owned_);
+			napi_create_typedarray(env, napi_uint8_array, size_, buffer_, 0, &result_);
+		}
+	}
+done:
+	free(a0.heap);
+	free(a1.heap);
+	free(a2.heap);
+	free(a3.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_count_changes(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	uint32_t a2;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_get_uint32(env, argv[2], &a2)) goto done;
+	int value_ = rn.Rdiff_count_changes(a0.p, a1.p, (uint32_t)a2);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_create(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	Rid value_ = rn.Rdiff_view_create();
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_texts(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	rn_str a2;
+	a1.heap = NULL;
+	a2.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_str_get(env, argv[2], &a2)) goto done;
+	rn.Rdiff_view_set_texts((Rid)a0, a1.p, a2.p);
+done:
+	free(a1.heap);
+	free(a2.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_names(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	rn_str a2;
+	a1.heap = NULL;
+	a2.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_str_get(env, argv[2], &a2)) goto done;
+	rn.Rdiff_view_set_names((Rid)a0, a1.p, a2.p);
+done:
+	free(a1.heap);
+	free(a2.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_load_files(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	rn_str a2;
+	a1.heap = NULL;
+	a2.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_str_get(env, argv[2], &a2)) goto done;
+	int value_ = rn.Rdiff_view_load_files((Rid)a0, a1.p, a2.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	free(a2.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_patch(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rdiff_view_set_patch((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_mode(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rdiff_view_set_mode((Rid)a0, (RDiffViewMode)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_mode(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rdiff_view_get_mode((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_context(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rdiff_view_set_context((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_context(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdiff_view_get_context((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_flags(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	uint32_t a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_uint32(env, argv[1], &a1)) return NULL;
+	rn.Rdiff_view_set_flags((Rid)a0, (uint32_t)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_flags(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	uint32_t value_ = rn.Rdiff_view_get_flags((Rid)a0);
+	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_word_diff(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rdiff_view_set_word_diff((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_line_numbers(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rdiff_view_set_line_numbers((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_language(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rdiff_view_set_language((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_change_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdiff_view_get_change_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_change(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2 = 0;
+	int a3 = 0;
+	int a4 = 0;
+	int a5 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rdiff_view_get_change((Rid)a0, (int)a1, &a2, &a3, &a4, &a5);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a2, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a3, &o1_);
+		napi_value o2_;
+		napi_create_int32(env, (int32_t)a4, &o2_);
+		napi_value o3_;
+		napi_create_int32(env, (int32_t)a5, &o3_);
+		{
+			const napi_value values_[5] = {result_, o0_, o1_, o2_, o3_};
+			result_ = rn_tuple(env, 5, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_go_to_change(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rdiff_view_go_to_change((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_current_change(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdiff_view_get_current_change((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_next_change(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdiff_view_next_change((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_prev_change(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdiff_view_prev_change((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_row_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdiff_view_get_row_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_row(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2 = 0;
+	int a3 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	{
+		int value_ = (int)rn.Rdiff_view_get_row((Rid)a0, (int)a1, &a2, &a3);
+		napi_create_int32(env, value_, &result_);
+	}
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a2, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a3, &o1_);
+		{
+			const napi_value values_[3] = {result_, o0_, o1_};
+			result_ = rn_tuple(env, 3, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_row_text(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	result_ = rn_make_text(env, rn.Rdiff_view_get_row_text((Rid)a0, (int)a1, (RDiffSide)a2));
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_expand(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rdiff_view_expand((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_first_visible_row(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdiff_view_get_first_visible_row((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_scroll_to_row(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rdiff_view_scroll_to_row((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_add_annotation(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	rn_str a3;
+	a3.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_get_int(env, argv[1], &a1)) goto done;
+	if (!rn_get_int(env, argv[2], &a2)) goto done;
+	if (!rn_str_get(env, argv[3], &a3)) goto done;
+	rn.Rdiff_view_add_annotation((Rid)a0, (RDiffSide)a1, (int)a2, a3.p);
+done:
+	free(a3.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_clear_annotations(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rdiff_view_clear_annotations((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_selected_text(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rdiff_view_get_selected_text((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_set_line_clicked_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwidget_is_valid(a0)) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rdiff_view_set_line_clicked_callback((Rid)a0, cb_ ? (RDiffViewLineCallback)rn_t_RDiffViewLineCallback : (RDiffViewLineCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rn_bind(a0, RN_OWNER_WIDGET, 117, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_create(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	Rid value_ = rn.Rmermaid_view_create(a0.p);
+	napi_create_uint32(env, value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_set_source(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rmermaid_view_set_source((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_source(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rmermaid_view_get_source((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_load_file(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rmermaid_view_load_file((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_kind(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rmermaid_view_get_kind((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_error_line(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rmermaid_view_get_error_line((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_error(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rmermaid_view_get_error((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_summary(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rmermaid_view_get_summary((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_node_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rmermaid_view_get_node_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_node(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	const char* a2 = NULL;
+	const char* a3 = NULL;
+	float a4 = 0;
+	float a5 = 0;
+	float a6 = 0;
+	float a7 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rmermaid_view_get_node((Rid)a0, (int)a1, &a2, &a3, &a4, &a5, &a6, &a7);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		o0_ = rn_make_text(env, a2);
+		napi_value o1_;
+		o1_ = rn_make_text(env, a3);
+		napi_value o2_;
+		napi_create_double(env, (double)a4, &o2_);
+		napi_value o3_;
+		napi_create_double(env, (double)a5, &o3_);
+		napi_value o4_;
+		napi_create_double(env, (double)a6, &o4_);
+		napi_value o5_;
+		napi_create_double(env, (double)a7, &o5_);
+		{
+			const napi_value values_[7] = {result_, o0_, o1_, o2_, o3_, o4_, o5_};
+			result_ = rn_tuple(env, 7, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_edge_count(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rmermaid_view_get_edge_count((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_edge(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2 = 0;
+	int a3 = 0;
+	const char* a4 = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rmermaid_view_get_edge((Rid)a0, (int)a1, &a2, &a3, &a4);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a2, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a3, &o1_);
+		napi_value o2_;
+		o2_ = rn_make_text(env, a4);
+		{
+			const napi_value values_[4] = {result_, o0_, o1_, o2_};
+			result_ = rn_tuple(env, 4, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_diagram_size(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1 = 0;
+	float a2 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rmermaid_view_get_diagram_size((Rid)a0, &a1, &a2);
+	{
+		napi_value o0_;
+		napi_create_double(env, (double)a1, &o0_);
+		napi_value o1_;
+		napi_create_double(env, (double)a2, &o1_);
+		{
+			const napi_value values_[2] = {o0_, o1_};
+			result_ = rn_tuple(env, 2, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_set_fit(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rmermaid_view_set_fit((Rid)a0, (RMermaidFit)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_fit(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rmermaid_view_get_fit((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_set_zoom(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	rn.Rmermaid_view_set_zoom((Rid)a0, (float)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_zoom(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	float value_ = rn.Rmermaid_view_get_zoom((Rid)a0);
+	napi_create_double(env, (double)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_get_scale(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	float value_ = rn.Rmermaid_view_get_scale((Rid)a0);
+	napi_create_double(env, (double)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_save_png(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rmermaid_view_save_png((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_save_svg(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rmermaid_view_save_svg((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_view_to_svg(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	size_t a1 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		char* owned_ = rn.Rmermaid_view_to_svg((Rid)a0, &a1);
+		void* copy_;
+		napi_value buffer_;
+		if (!owned_) {
+			result_ = rn_null(env);
+		} else {
+			size_t size_ = (size_t)a1;
+			napi_create_arraybuffer(env, size_, &copy_, &buffer_);
+			if (size_ > 0) memcpy(copy_, owned_, size_);
+			rn.Rmemory_free(owned_);
+			napi_create_typedarray(env, napi_uint8_array, size_, buffer_, 0, &result_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_check(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	int a1 = 0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	{
+		int value_ = (int)rn.Rmermaid_check(a0.p, &a1);
+		napi_create_int32(env, value_, &result_);
+	}
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a1, &o0_);
+		{
+			const napi_value values_[2] = {result_, o0_};
+			result_ = rn_tuple(env, 2, values_);
+		}
+	}
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rmermaid_check_message(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	size_t a1 = 0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	{
+		char* owned_ = rn.Rmermaid_check_message(a0.p, &a1);
+		void* copy_;
+		napi_value buffer_;
+		if (!owned_) {
+			result_ = rn_null(env);
+		} else {
+			size_t size_ = (size_t)a1;
+			napi_create_arraybuffer(env, size_, &copy_, &buffer_);
+			if (size_ > 0) memcpy(copy_, owned_, size_);
+			rn.Rmemory_free(owned_);
+			napi_create_typedarray(env, napi_uint8_array, size_, buffer_, 0, &result_);
+		}
+	}
+done:
+	free(a0.heap);
+	return result_;
+}
+
 static napi_value rn_w_Rdialog_open(napi_env env, napi_callback_info info) {
 	size_t argc = 4;
 	napi_value argv[4];
@@ -24197,14 +30988,14 @@ static napi_value rn_w_Rdialog_open(napi_env env, napi_callback_info info) {
 	k0_ = rn_callback_arg(env, argv[2], &n0_);
 	if (k0_ == RN_CALLBACK_THROWN) return NULL;
 	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
-	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwindow_is_valid(a0) && rn.Rwidget_is_valid(a1) && !rn_dialog_pending(a1, 100)) {
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Rwindow_is_valid(a0) && rn.Rwidget_is_valid(a1) && !rn_dialog_pending(a1, 118)) {
 		cb_ = rn_cb_new(env, &argv[2], 1, a3);
 		if (!cb_) return NULL;
 	}
 	rn.Rdialog_open((Rid)a0, (Rid)a1, cb_ ? (RDialogClosedCallback)rn_t_RDialogClosedCallback : (RDialogClosedCallback)n0_, cb_ ? (void*)cb_ : a3);
 	if (cb_) {
 		cb_->once = 1;
-		rn_bind(a1, RN_OWNER_WIDGET, 100, NULL, cb_);
+		rn_bind(a1, RN_OWNER_WIDGET, 118, NULL, cb_);
 	}
 	return result_;
 }
@@ -24265,7 +31056,7 @@ static napi_value rn_w_Rpopup_open(napi_env env, napi_callback_info info) {
 		if (!cb_) return NULL;
 	}
 	rn.Rpopup_open((Rid)a0, (Rid)a1, (float)a2, (float)a3, cb_ ? (RDialogClosedCallback)rn_t_RDialogClosedCallback : (RDialogClosedCallback)n0_, cb_ ? (void*)cb_ : a5);
-	rn_bind(a0, RN_OWNER_WIDGET, 101, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 119, NULL, cb_);
 	return result_;
 }
 
@@ -24728,7 +31519,7 @@ static napi_value rn_w_Rfile_browser_set_accepted_callback(napi_env env, napi_ca
 		if (!cb_) return NULL;
 	}
 	rn.Rfile_browser_set_accepted_callback((Rid)a0, cb_ ? (RFileBrowserCallback)rn_t_RFileBrowserCallback : (RFileBrowserCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 102, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 120, NULL, cb_);
 	return result_;
 }
 
@@ -24753,7 +31544,7 @@ static napi_value rn_w_Rfile_browser_set_cancelled_callback(napi_env env, napi_c
 		if (!cb_) return NULL;
 	}
 	rn.Rfile_browser_set_cancelled_callback((Rid)a0, cb_ ? (RFileBrowserCallback)rn_t_RFileBrowserCallback : (RFileBrowserCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 103, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 121, NULL, cb_);
 	return result_;
 }
 
@@ -24778,7 +31569,7 @@ static napi_value rn_w_Rfile_browser_set_selection_changed_callback(napi_env env
 		if (!cb_) return NULL;
 	}
 	rn.Rfile_browser_set_selection_changed_callback((Rid)a0, cb_ ? (RFileBrowserCallback)rn_t_RFileBrowserCallback : (RFileBrowserCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 104, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 122, NULL, cb_);
 	return result_;
 }
 
@@ -24832,7 +31623,7 @@ static napi_value rn_w_Rnotification_set_fallback(napi_env env, napi_callback_in
 		if (!cb_) return NULL;
 	}
 	rn.Rnotification_set_fallback(cb_ ? (RNotificationFallback)rn_t_RNotificationFallback : (RNotificationFallback)n0_, cb_ ? (void*)cb_ : a1);
-	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 105, NULL, cb_);
+	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 123, NULL, cb_);
 	return result_;
 }
 
@@ -24855,7 +31646,404 @@ static napi_value rn_w_Rnotification_set_clicked_callback(napi_env env, napi_cal
 		if (!cb_) return NULL;
 	}
 	rn.Rnotification_set_clicked_callback(cb_ ? (RNotificationClickedCallback)rn_t_RNotificationClickedCallback : (RNotificationClickedCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 106, NULL, cb_);
+	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 124, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rnotification_show_desc(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rnotification_show_desc((const RNotificationDesc*)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rnotification_close(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	rn.Rnotification_close(a0.p);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rnotification_set_callback(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a1;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[1], &a1)) return NULL;
+	k0_ = rn_callback_arg(env, argv[0], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && 1) {
+		cb_ = rn_cb_new(env, &argv[0], 1, a1);
+		if (!cb_) return NULL;
+	}
+	rn.Rnotification_set_callback(cb_ ? (RNotificationCallback)rn_t_RNotificationCallback : (RNotificationCallback)n0_, cb_ ? (void*)cb_ : a1);
+	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 125, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rnotification_set_bring_to_front(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	rn.Rnotification_set_bring_to_front((int)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rnotification_set_fallback_toast(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rnotification_set_fallback_toast((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rnotification_supports(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rnotification_supports((RNotificationFeature)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rpermission_get_status(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rpermission_get_status((RPermission)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rpermission_request(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Ris_initialized()) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rpermission_request((RPermission)a0, k0_ == RN_CALLBACK_FUNCTION ? (RPermissionCallback)rn_t_RPermissionCallback : (RPermissionCallback)n0_, cb_ ? (void*)cb_ : a2);
+	if (cb_) {
+		cb_->once = 1;
+		rn_tasks_add(cb_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rpermission_open_settings(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rpermission_open_settings();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rpermission_to_string(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rpermission_to_string((RPermission)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rpermission_status_to_string(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rpermission_status_to_string((RPermissionStatus)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rfile_open_async(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Ris_initialized()) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rfile_open_async((const RFileDialogDesc*)a0, k0_ == RN_CALLBACK_FUNCTION ? (RDeviceCallback)rn_t_RDeviceCallback : (RDeviceCallback)n0_, cb_ ? (void*)cb_ : a2);
+	if (cb_) {
+		cb_->once = 1;
+		rn_tasks_add(cb_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rfile_save_async(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	void* a1;
+	size_t a1_size;
+	void* a4;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) return NULL;
+	if (!rn_get_bytes(env, argv[1], &a1, &a1_size)) return NULL;
+	if (!rn_get_ptr(env, argv[3], &a4)) return NULL;
+	k0_ = rn_callback_arg(env, argv[2], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Ris_initialized()) {
+		cb_ = rn_cb_new(env, &argv[2], 1, a4);
+		if (!cb_) return NULL;
+	}
+	rn.Rfile_save_async((const RFileDialogDesc*)a0, (const void*)a1, a1_size, k0_ == RN_CALLBACK_FUNCTION ? (RDeviceCallback)rn_t_RDeviceCallback : (RDeviceCallback)n0_, cb_ ? (void*)cb_ : a4);
+	if (cb_) {
+		cb_->once = 1;
+		rn_tasks_add(cb_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rfile_export_async(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	rn_str a1;
+	void* a3;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_get_ptr(env, argv[3], &a3)) goto done;
+	k0_ = rn_callback_arg(env, argv[2], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) goto done;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) goto done;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Ris_initialized()) {
+		cb_ = rn_cb_new(env, &argv[2], 1, a3);
+		if (!cb_) goto done;
+	}
+	rn.Rfile_export_async((const RFileDialogDesc*)a0, a1.p, k0_ == RN_CALLBACK_FUNCTION ? (RDeviceCallback)rn_t_RDeviceCallback : (RDeviceCallback)n0_, cb_ ? (void*)cb_ : a3);
+	if (cb_) {
+		cb_->once = 1;
+		rn_tasks_add(cb_);
+	}
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rfile_select_folder_async(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Ris_initialized()) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rfile_select_folder_async((const RFileDialogDesc*)a0, k0_ == RN_CALLBACK_FUNCTION ? (RDeviceCallback)rn_t_RDeviceCallback : (RDeviceCallback)n0_, cb_ ? (void*)cb_ : a2);
+	if (cb_) {
+		cb_->once = 1;
+		rn_tasks_add(cb_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rcamera_is_available(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rcamera_is_available();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rcamera_take_photo(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a1;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[1], &a1)) return NULL;
+	k0_ = rn_callback_arg(env, argv[0], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Ris_initialized()) {
+		cb_ = rn_cb_new(env, &argv[0], 1, a1);
+		if (!cb_) return NULL;
+	}
+	rn.Rcamera_take_photo(k0_ == RN_CALLBACK_FUNCTION ? (RDeviceCallback)rn_t_RDeviceCallback : (RDeviceCallback)n0_, cb_ ? (void*)cb_ : a1);
+	if (cb_) {
+		cb_->once = 1;
+		rn_tasks_add(cb_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rphoto_pick(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Ris_initialized()) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rphoto_pick((int)a0, k0_ == RN_CALLBACK_FUNCTION ? (RDeviceCallback)rn_t_RDeviceCallback : (RDeviceCallback)n0_, cb_ ? (void*)cb_ : a2);
+	if (cb_) {
+		cb_->once = 1;
+		rn_tasks_add(cb_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rhaptic_is_supported(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rhaptic_is_supported();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rhaptic_play(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rhaptic_play((RHaptic)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rshare_show(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	void* a2;
+	rn_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	k0_ = rn_callback_arg(env, argv[1], &n0_);
+	if (k0_ == RN_CALLBACK_THROWN) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && !rn_check_thread(env)) return NULL;
+	if (k0_ == RN_CALLBACK_FUNCTION && rn.Ris_initialized()) {
+		cb_ = rn_cb_new(env, &argv[1], 1, a2);
+		if (!cb_) return NULL;
+	}
+	rn.Rshare_show((const RShareDesc*)a0, k0_ == RN_CALLBACK_FUNCTION ? (RDeviceCallback)rn_t_RDeviceCallback : (RDeviceCallback)n0_, cb_ ? (void*)cb_ : a2);
+	if (cb_) {
+		cb_->once = 1;
+		rn_tasks_add(cb_);
+	}
 	return result_;
 }
 
@@ -24992,7 +32180,7 @@ static napi_value rn_w_Rviewport_set_resize_callback(napi_env env, napi_callback
 		if (!cb_) return NULL;
 	}
 	rn.Rviewport_set_resize_callback((Rid)a0, cb_ ? (RViewportResizeCallback)rn_t_RViewportResizeCallback : (RViewportResizeCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 107, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 134, NULL, cb_);
 	return result_;
 }
 
@@ -25031,7 +32219,7 @@ static napi_value rn_w_Rcustom_set_paint_callback(napi_env env, napi_callback_in
 		if (!cb_) return NULL;
 	}
 	rn.Rcustom_set_paint_callback((Rid)a0, cb_ ? (RPaintCallback)rn_t_RPaintCallback : (RPaintCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 108, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 135, NULL, cb_);
 	return result_;
 }
 
@@ -25056,7 +32244,7 @@ static napi_value rn_w_Rcustom_set_measure_callback(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Rcustom_set_measure_callback((Rid)a0, cb_ ? (RMeasureCallback)rn_t_RMeasureCallback : (RMeasureCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 109, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 136, NULL, cb_);
 	return result_;
 }
 
@@ -25798,7 +32986,7 @@ static napi_value rn_w_Rxml_set_reload_callback(napi_env env, napi_callback_info
 		if (!cb_) return NULL;
 	}
 	rn.Rxml_set_reload_callback(cb_ ? (RXmlReloadCallback)rn_t_RXmlReloadCallback : (RXmlReloadCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 110, NULL, cb_);
+	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 137, NULL, cb_);
 	return result_;
 }
 
@@ -25933,7 +33121,7 @@ static napi_value rn_w_Rxml_register_tag(napi_env env, napi_callback_info info) 
 		rn_cb_release(cb_);
 		cb_ = NULL;
 	}
-	if (a0.p && a0.p[0]) rn_bind(rn_name_key(a0.p), RN_OWNER_PLAIN, 111, a0.p, cb_);
+	if (a0.p && a0.p[0]) rn_bind(rn_name_key(a0.p), RN_OWNER_PLAIN, 138, a0.p, cb_);
 	napi_create_int32(env, (int32_t)value_, &result_);
 done:
 	free(a0.heap);
@@ -25950,7 +33138,7 @@ static napi_value rn_w_Rxml_unregister_tag(napi_env env, napi_callback_info info
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
 	if (!rn_str_get(env, argv[0], &a0)) goto done;
 	rn.Rxml_unregister_tag(a0.p);
-	if (a0.p && a0.p[0]) rn_bind(rn_name_key(a0.p), RN_OWNER_PLAIN, 111, a0.p, NULL);
+	if (a0.p && a0.p[0]) rn_bind(rn_name_key(a0.p), RN_OWNER_PLAIN, 138, a0.p, NULL);
 done:
 	free(a0.heap);
 	return result_;
@@ -26795,7 +33983,7 @@ static napi_value rn_w_Rscript_set_log_callback(napi_env env, napi_callback_info
 		if (!cb_) return NULL;
 	}
 	rn.Rscript_set_log_callback(cb_ ? (RScriptLogCallback)rn_t_RScriptLogCallback : (RScriptLogCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 112, NULL, cb_);
+	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 139, NULL, cb_);
 	return result_;
 }
 
@@ -26818,7 +34006,7 @@ static napi_value rn_w_Rscript_set_diagnostic_callback(napi_env env, napi_callba
 		if (!cb_) return NULL;
 	}
 	rn.Rscript_set_diagnostic_callback(cb_ ? (RScriptDiagnosticCallback)rn_t_RScriptDiagnosticCallback : (RScriptDiagnosticCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 113, NULL, cb_);
+	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 140, NULL, cb_);
 	return result_;
 }
 
@@ -26981,7 +34169,7 @@ static napi_value rn_w_Rlocale_set_changed_callback(napi_env env, napi_callback_
 		if (!cb_) return NULL;
 	}
 	rn.Rlocale_set_changed_callback(cb_ ? (RLocaleChangedCallback)rn_t_RLocaleChangedCallback : (RLocaleChangedCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 114, NULL, cb_);
+	rn_bind(RN_KEY_APPLICATION, RN_OWNER_PLAIN, 141, NULL, cb_);
 	return result_;
 }
 
@@ -27086,6 +34274,275 @@ static napi_value rn_w_Rlocale_format_number(napi_env env, napi_callback_info in
 	if (!rn_get_double(env, argv[0], &a0)) return NULL;
 	if (!rn_get_int(env, argv[1], &a1)) return NULL;
 	result_ = rn_make_text(env, rn.Rlocale_format_number((double)a0, (int)a1));
+	return result_;
+}
+
+static napi_value rn_w_Rlocale_set_clock(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	rn.Rlocale_set_clock((RClock)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rlocale_get_clock(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	{
+		int value_ = (int)rn.Rlocale_get_clock();
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rlocale_uses_12_hour_clock(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rlocale_uses_12_hour_clock();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rlocale_get_day_period(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rlocale_get_day_period((int)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rlocale_format_time(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	int a1;
+	int a2;
+	int a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	result_ = rn_make_text(env, rn.Rlocale_format_time((int)a0, (int)a1, (int)a2, (int)a3));
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_get_system(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	result_ = rn_make_text(env, rn.Rtimezone_get_system());
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_set_directory(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	rn.Rtimezone_set_directory(a0.p);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_is_valid(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	int value_ = rn.Rtimezone_is_valid(a0.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_to_local(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	double a1;
+	int a2 = 0;
+	int a3 = 0;
+	int a4 = 0;
+	int a5 = 0;
+	int a6 = 0;
+	int a7 = 0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_get_double(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rtimezone_to_local(a0.p, (double)a1, &a2, &a3, &a4, &a5, &a6, &a7);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a2, &o0_);
+		napi_value o1_;
+		napi_create_int32(env, (int32_t)a3, &o1_);
+		napi_value o2_;
+		napi_create_int32(env, (int32_t)a4, &o2_);
+		napi_value o3_;
+		napi_create_int32(env, (int32_t)a5, &o3_);
+		napi_value o4_;
+		napi_create_int32(env, (int32_t)a6, &o4_);
+		napi_value o5_;
+		napi_create_int32(env, (int32_t)a7, &o5_);
+		{
+			const napi_value values_[7] = {result_, o0_, o1_, o2_, o3_, o4_, o5_};
+			result_ = rn_tuple(env, 7, values_);
+		}
+	}
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_from_local(napi_env env, napi_callback_info info) {
+	size_t argc = 7;
+	napi_value argv[7];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	int a1;
+	int a2;
+	int a3;
+	int a4;
+	int a5;
+	int a6;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_get_int(env, argv[1], &a1)) goto done;
+	if (!rn_get_int(env, argv[2], &a2)) goto done;
+	if (!rn_get_int(env, argv[3], &a3)) goto done;
+	if (!rn_get_int(env, argv[4], &a4)) goto done;
+	if (!rn_get_int(env, argv[5], &a5)) goto done;
+	if (!rn_get_int(env, argv[6], &a6)) goto done;
+	double value_ = rn.Rtimezone_from_local(a0.p, (int)a1, (int)a2, (int)a3, (int)a4, (int)a5, (int)a6);
+	napi_create_double(env, value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_count_local(napi_env env, napi_callback_info info) {
+	size_t argc = 7;
+	napi_value argv[7];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	int a1;
+	int a2;
+	int a3;
+	int a4;
+	int a5;
+	int a6;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_get_int(env, argv[1], &a1)) goto done;
+	if (!rn_get_int(env, argv[2], &a2)) goto done;
+	if (!rn_get_int(env, argv[3], &a3)) goto done;
+	if (!rn_get_int(env, argv[4], &a4)) goto done;
+	if (!rn_get_int(env, argv[5], &a5)) goto done;
+	if (!rn_get_int(env, argv[6], &a6)) goto done;
+	int value_ = rn.Rtimezone_count_local(a0.p, (int)a1, (int)a2, (int)a3, (int)a4, (int)a5, (int)a6);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_get_offset(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	double a1;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_get_double(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rtimezone_get_offset(a0.p, (double)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_is_daylight_saving(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	double a1;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_get_double(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rtimezone_is_daylight_saving(a0.p, (double)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_get_abbreviation(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	double a1;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_get_double(env, argv[1], &a1)) goto done;
+	result_ = rn_make_text(env, rn.Rtimezone_get_abbreviation(a0.p, (double)a1));
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtimezone_get_label(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	double a1;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_get_double(env, argv[1], &a1)) goto done;
+	result_ = rn_make_text(env, rn.Rtimezone_get_label(a0.p, (double)a1));
+done:
+	free(a0.heap);
 	return result_;
 }
 
@@ -27340,7 +34797,7 @@ static napi_value rn_w_Rwidget_set_accessible_action(napi_env env, napi_callback
 		if (!cb_) return NULL;
 	}
 	rn.Rwidget_set_accessible_action((Rid)a0, cb_ ? (RAccessiblePressCallback)rn_t_RAccessiblePressCallback : (RAccessiblePressCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rn_bind(a0, RN_OWNER_WIDGET, 115, NULL, cb_);
+	rn_bind(a0, RN_OWNER_WIDGET, 142, NULL, cb_);
 	return result_;
 }
 
@@ -27602,6 +35059,38 @@ static napi_value rn_w_Rhost_inject_close(napi_env env, napi_callback_info info)
 	return result_;
 }
 
+static napi_value rn_w_Rhost_permission_answer(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rhost_permission_answer((RPermission)a0, (RPermissionStatus)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rhost_service_complete(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	void* a2;
+	int a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_ptr(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	rn.Rhost_service_complete((Ruint)a0, (RDeviceResult)a1, (const RPickedFile*)a2, a3);
+	return result_;
+}
+
 static napi_value rn_w_Rtest_set_deterministic(napi_env env, napi_callback_info info) {
 	size_t argc = 1;
 	napi_value argv[1];
@@ -27620,6 +35109,24 @@ static napi_value rn_w_Rtest_is_deterministic(napi_env env, napi_callback_info i
 	(void)info;
 	int value_ = rn.Rtest_is_deterministic();
 	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtest_set_fake_media(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	double a0;
+	int a1;
+	int a2;
+	double a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_double(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_double(env, argv[3], &a3)) return NULL;
+	rn.Rtest_set_fake_media((double)a0, (int)a1, (int)a2, (double)a3);
 	return result_;
 }
 
@@ -27984,6 +35491,82 @@ static napi_value rn_w_Rtest_compare_pixels(napi_env env, napi_callback_info inf
 	return result_;
 }
 
+static napi_value rn_w_Rtest_dump_tree(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rtest_dump_tree((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rtest_save_tree(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rtest_save_tree((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtest_save_png(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rtest_save_png((Rid)a0, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtest_run_script(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	int value_ = rn.Rtest_run_script(a0.p, a1.p);
+	napi_create_int32(env, (int32_t)value_, &result_);
+done:
+	free(a0.heap);
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtest_get_script_error(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	result_ = rn_make_text(env, rn.Rtest_get_script_error());
+	return result_;
+}
+
 
 /* ---- what raven.js needs from the addon */
 
@@ -28043,13 +35626,23 @@ fail:
 	return NULL;
 }
 
+/** An offset added to an address in C: none when it is not given. */
+static int rn_get_offset(napi_env env, size_t argc, size_t index, const napi_value* argv, uint64_t* out) {
+	napi_valuetype type;
+	*out = 0;
+	if (argc <= index || napi_typeof(env, argv[index], &type) != napi_ok || type == napi_undefined) return 1;
+	return rn_get_uint64(env, argv[index], out);
+}
+
+/** An address as a bigint, plus an offset: that of memory of JavaScript, or one given as a number. */
 static napi_value rn_w__ptr(napi_env env, napi_callback_info info) {
-	size_t argc = 1;
-	napi_value argv[1];
+	size_t argc = 2;
+	napi_value argv[2];
 	void* address;
+	uint64_t offset;
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
-	if (!rn_get_ptr(env, argv[0], &address)) return NULL;
-	return rn_make_ptr(env, address);
+	if (!rn_get_ptr(env, argv[0], &address) || !rn_get_offset(env, argc, 1, argv, &offset)) return NULL;
+	return rn_make_ptr(env, (const void*)((uintptr_t)address + (uintptr_t)offset));
 }
 
 static napi_value rn_w__text(napi_env env, napi_callback_info info) {
@@ -28065,13 +35658,15 @@ static int rn_copied_views;
 
 /** An ArrayBuffer over the memory of the library; a copy of it where the runtime forbids that (Electron). */
 static napi_value rn_w__view(napi_env env, napi_callback_info info) {
-	size_t argc = 2;
-	napi_value argv[2], result;
+	size_t argc = 3;
+	napi_value argv[3], result;
 	void* address;
 	double size;
+	uint64_t offset;
 	void* copy;
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
-	if (!rn_get_ptr(env, argv[0], &address) || !rn_get_double(env, argv[1], &size)) return NULL;
+	if (!rn_get_ptr(env, argv[0], &address) || !rn_get_double(env, argv[1], &size) || !rn_get_offset(env, argc, 2, argv, &offset)) return NULL;
+	address = (void*)((uintptr_t)address + (uintptr_t)offset);
 	if (!rn_copied_views && napi_create_external_arraybuffer(env, address, (size_t)size, NULL, NULL, &result) == napi_ok) return result;
 	rn_copied_views = 1;
 	if (napi_create_arraybuffer(env, (size_t)size, &copy, &result) != napi_ok) return NULL;
@@ -28182,6 +35777,13 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rclipboard_set_text", NULL, rn_w_Rclipboard_set_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rclipboard_set_html", NULL, rn_w_Rclipboard_set_html, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rclipboard_get_text", NULL, rn_w_Rclipboard_get_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rclipboard_has_text", NULL, rn_w_Rclipboard_has_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rclipboard_set_data", NULL, rn_w_Rclipboard_set_data, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rclipboard_has_data", NULL, rn_w_Rclipboard_has_data, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rclipboard_get_data", NULL, rn_w_Rclipboard_get_data, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rclipboard_set_image", NULL, rn_w_Rclipboard_set_image, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rclipboard_has_image", NULL, rn_w_Rclipboard_has_image, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rclipboard_get_image", NULL, rn_w_Rclipboard_get_image, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rerror_get_last", NULL, rn_w_Rerror_get_last, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rerror_to_string", NULL, rn_w_Rerror_to_string, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rseverity_to_string", NULL, rn_w_Rseverity_to_string, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28191,6 +35793,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rwindow_create", NULL, rn_w_Rwindow_create, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_destroy", NULL, rn_w_Rwindow_destroy, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_is_valid", NULL, rn_w_Rwindow_is_valid, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_get_count", NULL, rn_w_Rwindow_get_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_get_at", NULL, rn_w_Rwindow_get_at, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_set_content", NULL, rn_w_Rwindow_set_content, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_get_content", NULL, rn_w_Rwindow_get_content, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_set_title", NULL, rn_w_Rwindow_set_title, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28263,6 +35867,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rwindow_inject_composition", NULL, rn_w_Rwindow_inject_composition, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_inject_drag", NULL, rn_w_Rwindow_inject_drag, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_inject_drop", NULL, rn_w_Rwindow_inject_drop, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_inject_drag_end", NULL, rn_w_Rwindow_inject_drag_end, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_inject_back", NULL, rn_w_Rwindow_inject_back, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_is_key_down", NULL, rn_w_Rwindow_is_key_down, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_is_mouse_button_down", NULL, rn_w_Rwindow_is_mouse_button_down, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28286,8 +35891,27 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rdrag_get_type", NULL, rn_w_Rdrag_get_type, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdrag_get_data", NULL, rn_w_Rdrag_get_data, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdrag_cancel", NULL, rn_w_Rdrag_cancel, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdrag_begin_external", NULL, rn_w_Rdrag_begin_external, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdrag_set_image", NULL, rn_w_Rdrag_set_image, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdrag_external_supported", NULL, rn_w_Rdrag_external_supported, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdrag_external_is_active", NULL, rn_w_Rdrag_external_is_active, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_register_shortcut", NULL, rn_w_Rwindow_register_shortcut, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_unregister_shortcut", NULL, rn_w_Rwindow_unregister_shortcut, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rapp_set_id", NULL, rn_w_Rapp_set_id, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rapp_get_id", NULL, rn_w_Rapp_get_id, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_set_remember", NULL, rn_w_Rwindow_set_remember, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_get_remember", NULL, rn_w_Rwindow_get_remember, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_save_state", NULL, rn_w_Rwindow_save_state, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_restore_state", NULL, rn_w_Rwindow_restore_state, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwidget_set_remember", NULL, rn_w_Rwidget_set_remember, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwidget_get_remember", NULL, rn_w_Rwidget_get_remember, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_set_string", NULL, rn_w_Rstate_set_string, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_get_string", NULL, rn_w_Rstate_get_string, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_clear", NULL, rn_w_Rstate_clear, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_save", NULL, rn_w_Rstate_save, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_set_path", NULL, rn_w_Rstate_set_path, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_get_path", NULL, rn_w_Rstate_get_path, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_set_save_delay", NULL, rn_w_Rstate_set_save_delay, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtouch_get_settings", NULL, rn_w_Rtouch_get_settings, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtouch_set_settings", NULL, rn_w_Rtouch_set_settings, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtouch_get_default_settings", NULL, rn_w_Rtouch_get_default_settings, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28353,12 +35977,16 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtexture_create", NULL, rn_w_Rtexture_create, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtexture_create_async", NULL, rn_w_Rtexture_create_async, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtexture_create_from_svg", NULL, rn_w_Rtexture_create_from_svg, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtexture_uses_current_color", NULL, rn_w_Rtexture_uses_current_color, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtexture_get_density", NULL, rn_w_Rtexture_get_density, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtexture_create_from_file", NULL, rn_w_Rtexture_create_from_file, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtexture_create_from_file_async", NULL, rn_w_Rtexture_create_from_file_async, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtexture_create_from_url_async", NULL, rn_w_Rtexture_create_from_url_async, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtexture_create_from_pixels", NULL, rn_w_Rtexture_create_from_pixels, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtexture_update", NULL, rn_w_Rtexture_update, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_decode", NULL, rn_w_Rimage_decode, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_decode_info", NULL, rn_w_Rimage_decode_info, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_decode_frame", NULL, rn_w_Rimage_decode_frame, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rpixels_free", NULL, rn_w_Rpixels_free, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_encode_png", NULL, rn_w_Rimage_encode_png, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_save_png", NULL, rn_w_Rimage_save_png, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28368,6 +35996,9 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtexture_is_valid", NULL, rn_w_Rtexture_is_valid, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtexture_get_size", NULL, rn_w_Rtexture_get_size, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtexture_set_filter", NULL, rn_w_Rtexture_set_filter, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Ricon_get", NULL, rn_w_Ricon_get, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Ricon_get_count", NULL, rn_w_Ricon_get_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Ricon_get_name", NULL, rn_w_Ricon_get_name, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_create", NULL, rn_w_Rwidget_create, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_destroy", NULL, rn_w_Rwidget_destroy, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_is_valid", NULL, rn_w_Rwidget_is_valid, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28514,6 +36145,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rlabel_set_color", NULL, rn_w_Rlabel_set_color, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_markdown", NULL, rn_w_Rlabel_set_markdown, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_markdown", NULL, rn_w_Rlabel_get_markdown, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlabel_set_mermaid", NULL, rn_w_Rlabel_set_mermaid, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlabel_get_mermaid", NULL, rn_w_Rlabel_get_mermaid, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_link_callback", NULL, rn_w_Rlabel_set_link_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_plain_text", NULL, rn_w_Rlabel_get_plain_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_selectable", NULL, rn_w_Rlabel_set_selectable, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28547,6 +36180,19 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rimage_set_stretch", NULL, rn_w_Rimage_set_stretch, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_set_region", NULL, rn_w_Rimage_set_region, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_set_corner_radius", NULL, rn_w_Rimage_set_corner_radius, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_is_animated", NULL, rn_w_Rimage_is_animated, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_get_frame_count", NULL, rn_w_Rimage_get_frame_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_get_duration", NULL, rn_w_Rimage_get_duration, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_get_frame_delay", NULL, rn_w_Rimage_get_frame_delay, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_play", NULL, rn_w_Rimage_play, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_pause", NULL, rn_w_Rimage_pause, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_stop", NULL, rn_w_Rimage_stop, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_is_playing", NULL, rn_w_Rimage_is_playing, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_set_frame", NULL, rn_w_Rimage_set_frame, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_get_frame", NULL, rn_w_Rimage_get_frame, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_set_loop_count", NULL, rn_w_Rimage_set_loop_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_get_loop_count", NULL, rn_w_Rimage_get_loop_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_set_finished_callback", NULL, rn_w_Rimage_set_finished_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_set_text", NULL, rn_w_Rtext_input_set_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_get_text", NULL, rn_w_Rtext_input_get_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_set_placeholder", NULL, rn_w_Rtext_input_set_placeholder, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28562,6 +36208,20 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_input_get_return_key", NULL, rn_w_Rtext_input_get_return_key, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_set_changed_callback", NULL, rn_w_Rtext_input_set_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_set_committed_callback", NULL, rn_w_Rtext_input_set_committed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_input_set_spell_check", NULL, rn_w_Rtext_input_set_spell_check, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_input_get_spell_check", NULL, rn_w_Rtext_input_get_spell_check, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_input_set_spell_language", NULL, rn_w_Rtext_input_set_spell_language, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_is_supported", NULL, rn_w_Rspell_is_supported, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_get_language_count", NULL, rn_w_Rspell_get_language_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_get_language_at", NULL, rn_w_Rspell_get_language_at, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_set_language", NULL, rn_w_Rspell_set_language, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_get_language", NULL, rn_w_Rspell_get_language, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_check", NULL, rn_w_Rspell_check, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_get_misspelling", NULL, rn_w_Rspell_get_misspelling, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_suggest", NULL, rn_w_Rspell_suggest, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_get_suggestion", NULL, rn_w_Rspell_get_suggestion, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_learn", NULL, rn_w_Rspell_learn, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rspell_ignore", NULL, rn_w_Rspell_ignore, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rspin_box_set_range", NULL, rn_w_Rspin_box_set_range, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rspin_box_set_value", NULL, rn_w_Rspin_box_set_value, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rspin_box_get_value", NULL, rn_w_Rspin_box_get_value, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28578,6 +36238,15 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rcombo_box_set_selected", NULL, rn_w_Rcombo_box_set_selected, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rcombo_box_get_selected", NULL, rn_w_Rcombo_box_get_selected, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rcombo_box_set_changed_callback", NULL, rn_w_Rcombo_box_set_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_set_editable", NULL, rn_w_Rcombo_box_set_editable, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_is_editable", NULL, rn_w_Rcombo_box_is_editable, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_set_searchable", NULL, rn_w_Rcombo_box_set_searchable, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_is_searchable", NULL, rn_w_Rcombo_box_is_searchable, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_get_text", NULL, rn_w_Rcombo_box_get_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_set_text", NULL, rn_w_Rcombo_box_set_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_set_text_changed_callback", NULL, rn_w_Rcombo_box_set_text_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_set_open", NULL, rn_w_Rcombo_box_set_open, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_is_open", NULL, rn_w_Rcombo_box_is_open, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rseparator_set_orientation", NULL, rn_w_Rseparator_set_orientation, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlist_view_add_item", NULL, rn_w_Rlist_view_add_item, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlist_view_set_item_text", NULL, rn_w_Rlist_view_set_item_text, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28669,6 +36338,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtile_view_set_drop_highlight", NULL, rn_w_Rtile_view_set_drop_highlight, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtile_view_set_drag_type", NULL, rn_w_Rtile_view_set_drag_type, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtile_view_set_drag_data_callback", NULL, rn_w_Rtile_view_set_drag_data_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtile_view_set_drag_out_callback", NULL, rn_w_Rtile_view_set_drag_out_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtile_view_set_selection_changed_callback", NULL, rn_w_Rtile_view_set_selection_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtile_view_set_activated_callback", NULL, rn_w_Rtile_view_set_activated_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtile_view_set_context_callback", NULL, rn_w_Rtile_view_set_context_callback, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28692,13 +36362,20 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtable_set_cell_color_callback", NULL, rn_w_Rtable_set_cell_color_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_set_cell_text_color", NULL, rn_w_Rtable_set_cell_text_color, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_set_multi_select", NULL, rn_w_Rtable_set_multi_select, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_set_selection_mode", NULL, rn_w_Rtable_set_selection_mode, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_get_selection_mode", NULL, rn_w_Rtable_get_selection_mode, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_set_row_selected", NULL, rn_w_Rtable_set_row_selected, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_is_row_selected", NULL, rn_w_Rtable_is_row_selected, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_select_range", NULL, rn_w_Rtable_select_range, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_select_all", NULL, rn_w_Rtable_select_all, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_clear_selection", NULL, rn_w_Rtable_clear_selection, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_get_selection_count", NULL, rn_w_Rtable_get_selection_count, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_get_selection", NULL, rn_w_Rtable_get_selection, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_get_selection_range_count", NULL, rn_w_Rtable_get_selection_range_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_get_selection_range", NULL, rn_w_Rtable_get_selection_range, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_set_selected", NULL, rn_w_Rtable_set_selected, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_get_selected", NULL, rn_w_Rtable_get_selected, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_get_current_row", NULL, rn_w_Rtable_get_current_row, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_scroll_to_row", NULL, rn_w_Rtable_scroll_to_row, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_sort", NULL, rn_w_Rtable_sort, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_get_sort_column", NULL, rn_w_Rtable_get_sort_column, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28709,6 +36386,49 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtable_set_selection_changed_callback", NULL, rn_w_Rtable_set_selection_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_set_activated_callback", NULL, rn_w_Rtable_set_activated_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtable_set_sort_callback", NULL, rn_w_Rtable_set_sort_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_set_column_editable", NULL, rn_w_Rtable_set_column_editable, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_is_column_editable", NULL, rn_w_Rtable_is_column_editable, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_set_cell_edited_callback", NULL, rn_w_Rtable_set_cell_edited_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_edit_cell", NULL, rn_w_Rtable_edit_cell, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_is_editing", NULL, rn_w_Rtable_is_editing, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_end_edit", NULL, rn_w_Rtable_end_edit, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_set_frozen_columns", NULL, rn_w_Rtable_set_frozen_columns, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_get_frozen_columns", NULL, rn_w_Rtable_get_frozen_columns, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_set_column_kind", NULL, rn_w_Rtable_set_column_kind, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_get_column_kind", NULL, rn_w_Rtable_get_column_kind, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_is_cell_checked", NULL, rn_w_Rtable_is_cell_checked, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtable_set_cell_checked", NULL, rn_w_Rtable_set_cell_checked, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_add_node", NULL, rn_w_Rtree_table_add_node, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_insert_node", NULL, rn_w_Rtree_table_insert_node, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_remove_node", NULL, rn_w_Rtree_table_remove_node, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_move_node", NULL, rn_w_Rtree_table_move_node, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_is_node_valid", NULL, rn_w_Rtree_table_is_node_valid, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_node_count", NULL, rn_w_Rtree_table_get_node_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_parent", NULL, rn_w_Rtree_table_get_parent, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_child_count", NULL, rn_w_Rtree_table_get_child_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_child", NULL, rn_w_Rtree_table_get_child, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_depth", NULL, rn_w_Rtree_table_get_depth, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_set_node_cell", NULL, rn_w_Rtree_table_set_node_cell, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_node_cell", NULL, rn_w_Rtree_table_get_node_cell, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_set_node_icon", NULL, rn_w_Rtree_table_set_node_icon, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_node_icon", NULL, rn_w_Rtree_table_get_node_icon, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_set_node_has_children", NULL, rn_w_Rtree_table_set_node_has_children, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_set_expanded", NULL, rn_w_Rtree_table_set_expanded, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_is_expanded", NULL, rn_w_Rtree_table_is_expanded, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_expand_all", NULL, rn_w_Rtree_table_expand_all, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_collapse_all", NULL, rn_w_Rtree_table_collapse_all, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_row_node", NULL, rn_w_Rtree_table_get_row_node, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_node_row", NULL, rn_w_Rtree_table_get_node_row, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_reveal_node", NULL, rn_w_Rtree_table_reveal_node, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_select_node", NULL, rn_w_Rtree_table_select_node, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_selected_node", NULL, rn_w_Rtree_table_get_selected_node, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_set_expanded_callback", NULL, rn_w_Rtree_table_set_expanded_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_set_virtual", NULL, rn_w_Rtree_table_set_virtual, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_set_icon_callback", NULL, rn_w_Rtree_table_set_icon_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_refresh", NULL, rn_w_Rtree_table_refresh, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_set_guide_lines", NULL, rn_w_Rtree_table_set_guide_lines, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_get_guide_lines", NULL, rn_w_Rtree_table_get_guide_lines, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_table_set_type_search", NULL, rn_w_Rtree_table_set_type_search, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdate_picker_set_date", NULL, rn_w_Rdate_picker_set_date, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdate_picker_get_date", NULL, rn_w_Rdate_picker_get_date, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdate_picker_set_range", NULL, rn_w_Rdate_picker_set_range, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28718,11 +36438,39 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rdate_picker_set_open", NULL, rn_w_Rdate_picker_set_open, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdate_picker_is_open", NULL, rn_w_Rdate_picker_is_open, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdate_picker_set_changed_callback", NULL, rn_w_Rdate_picker_set_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_set_time_zone", NULL, rn_w_Rdate_picker_set_time_zone, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_get_time_zone", NULL, rn_w_Rdate_picker_get_time_zone, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_set_instant", NULL, rn_w_Rdate_picker_set_instant, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_get_instant", NULL, rn_w_Rdate_picker_get_instant, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_set_selection_mode", NULL, rn_w_Rdate_picker_set_selection_mode, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_get_selection_mode", NULL, rn_w_Rdate_picker_get_selection_mode, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_set_selection", NULL, rn_w_Rdate_picker_set_selection, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_get_selection", NULL, rn_w_Rdate_picker_get_selection, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_clear_selection", NULL, rn_w_Rdate_picker_clear_selection, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_get_selection_instants", NULL, rn_w_Rdate_picker_get_selection_instants, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_set_selection_callback", NULL, rn_w_Rdate_picker_set_selection_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_set_month_count", NULL, rn_w_Rdate_picker_set_month_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_get_month_count", NULL, rn_w_Rdate_picker_get_month_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_set_selection_limits", NULL, rn_w_Rdate_picker_set_selection_limits, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_set_placeholder", NULL, rn_w_Rdate_picker_set_placeholder, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_add_preset", NULL, rn_w_Rdate_picker_add_preset, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_clear_presets", NULL, rn_w_Rdate_picker_clear_presets, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdate_picker_get_preset_count", NULL, rn_w_Rdate_picker_get_preset_count, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtime_picker_set_time", NULL, rn_w_Rtime_picker_set_time, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtime_picker_get_time", NULL, rn_w_Rtime_picker_get_time, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtime_picker_set_seconds_visible", NULL, rn_w_Rtime_picker_set_seconds_visible, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtime_picker_set_minute_step", NULL, rn_w_Rtime_picker_set_minute_step, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtime_picker_set_changed_callback", NULL, rn_w_Rtime_picker_set_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_set_clock", NULL, rn_w_Rtime_picker_set_clock, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_get_clock", NULL, rn_w_Rtime_picker_get_clock, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_get_text", NULL, rn_w_Rtime_picker_get_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_set_time_zone", NULL, rn_w_Rtime_picker_set_time_zone, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_get_time_zone", NULL, rn_w_Rtime_picker_get_time_zone, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_set_time_zone_visible", NULL, rn_w_Rtime_picker_set_time_zone_visible, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_set_date", NULL, rn_w_Rtime_picker_set_date, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_get_date", NULL, rn_w_Rtime_picker_get_date, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_set_instant", NULL, rn_w_Rtime_picker_set_instant, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtime_picker_get_instant", NULL, rn_w_Rtime_picker_get_instant, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtoast_show", NULL, rn_w_Rtoast_show, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtoast_show_kind", NULL, rn_w_Rtoast_show_kind, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtoast_hide", NULL, rn_w_Rtoast_hide, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28927,6 +36675,71 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rmap_view_set_view_changed_callback", NULL, rn_w_Rmap_view_set_view_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rmap_view_set_attribution", NULL, rn_w_Rmap_view_set_attribution, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rmap_view_get_attribution", NULL, rn_w_Rmap_view_get_attribution, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_is_supported", NULL, rn_w_Rsystem_web_view_is_supported, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_create", NULL, rn_w_Rsystem_web_view_create, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_load_url", NULL, rn_w_Rsystem_web_view_load_url, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_load_file", NULL, rn_w_Rsystem_web_view_load_file, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_load_html", NULL, rn_w_Rsystem_web_view_load_html, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_reload", NULL, rn_w_Rsystem_web_view_reload, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_stop", NULL, rn_w_Rsystem_web_view_stop, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_go_back", NULL, rn_w_Rsystem_web_view_go_back, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_go_forward", NULL, rn_w_Rsystem_web_view_go_forward, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_can_go_back", NULL, rn_w_Rsystem_web_view_can_go_back, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_can_go_forward", NULL, rn_w_Rsystem_web_view_can_go_forward, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_get_url", NULL, rn_w_Rsystem_web_view_get_url, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_get_title", NULL, rn_w_Rsystem_web_view_get_title, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_is_loading", NULL, rn_w_Rsystem_web_view_is_loading, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_get_error", NULL, rn_w_Rsystem_web_view_get_error, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_run_javascript", NULL, rn_w_Rsystem_web_view_run_javascript, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_set_message_callback", NULL, rn_w_Rsystem_web_view_set_message_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_set_event_callback", NULL, rn_w_Rsystem_web_view_set_event_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsystem_web_view_get_native_handle", NULL, rn_w_Rsystem_web_view_get_native_handle, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_is_supported", NULL, rn_w_Rmedia_is_supported, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_get_backend_name", NULL, rn_w_Rmedia_get_backend_name, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_create", NULL, rn_w_Rmedia_player_create, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_destroy", NULL, rn_w_Rmedia_player_destroy, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_is_valid", NULL, rn_w_Rmedia_player_is_valid, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_load_file", NULL, rn_w_Rmedia_player_load_file, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_load_url", NULL, rn_w_Rmedia_player_load_url, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_close", NULL, rn_w_Rmedia_player_close, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_source", NULL, rn_w_Rmedia_player_get_source, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_play", NULL, rn_w_Rmedia_player_play, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_pause", NULL, rn_w_Rmedia_player_pause, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_stop", NULL, rn_w_Rmedia_player_stop, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_seek", NULL, rn_w_Rmedia_player_seek, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_state", NULL, rn_w_Rmedia_player_get_state, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_position", NULL, rn_w_Rmedia_player_get_position, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_duration", NULL, rn_w_Rmedia_player_get_duration, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_video_size", NULL, rn_w_Rmedia_player_get_video_size, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_has_audio", NULL, rn_w_Rmedia_player_has_audio, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_error", NULL, rn_w_Rmedia_player_get_error, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_set_volume", NULL, rn_w_Rmedia_player_set_volume, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_volume", NULL, rn_w_Rmedia_player_get_volume, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_set_muted", NULL, rn_w_Rmedia_player_set_muted, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_is_muted", NULL, rn_w_Rmedia_player_is_muted, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_set_loop", NULL, rn_w_Rmedia_player_set_loop, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_loop", NULL, rn_w_Rmedia_player_get_loop, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_set_rate", NULL, rn_w_Rmedia_player_set_rate, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_rate", NULL, rn_w_Rmedia_player_get_rate, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_texture", NULL, rn_w_Rmedia_player_get_texture, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_get_frame_count", NULL, rn_w_Rmedia_player_get_frame_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmedia_player_set_event_callback", NULL, rn_w_Rmedia_player_set_event_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsound_play", NULL, rn_w_Rsound_play, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rsound_stop_all", NULL, rn_w_Rsound_stop_all, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_create", NULL, rn_w_Rvideo_view_create, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_get_player", NULL, rn_w_Rvideo_view_get_player, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_load_file", NULL, rn_w_Rvideo_view_load_file, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_load_url", NULL, rn_w_Rvideo_view_load_url, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_set_autoplay", NULL, rn_w_Rvideo_view_set_autoplay, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_get_autoplay", NULL, rn_w_Rvideo_view_get_autoplay, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_set_stretch", NULL, rn_w_Rvideo_view_set_stretch, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_get_stretch", NULL, rn_w_Rvideo_view_get_stretch, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_set_controls", NULL, rn_w_Rvideo_view_set_controls, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_get_controls", NULL, rn_w_Rvideo_view_get_controls, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_are_controls_visible", NULL, rn_w_Rvideo_view_are_controls_visible, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_set_fullscreen_callback", NULL, rn_w_Rvideo_view_set_fullscreen_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_set_fullscreen", NULL, rn_w_Rvideo_view_set_fullscreen, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rvideo_view_is_fullscreen", NULL, rn_w_Rvideo_view_is_fullscreen, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rpdf_document_create", NULL, rn_w_Rpdf_document_create, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rpdf_document_delete", NULL, rn_w_Rpdf_document_delete, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rpdf_document_set_title", NULL, rn_w_Rpdf_document_set_title, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28968,6 +36781,23 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_editor_get_selection", NULL, rn_w_Rtext_editor_get_selection, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_selected_text", NULL, rn_w_Rtext_editor_get_selected_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_scroll_to_line", NULL, rn_w_Rtext_editor_scroll_to_line, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_add_cursor", NULL, rn_w_Rtext_editor_add_cursor, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_add_selection", NULL, rn_w_Rtext_editor_add_selection, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_cursor_count", NULL, rn_w_Rtext_editor_get_cursor_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_cursor_at", NULL, rn_w_Rtext_editor_get_cursor_at, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_main_cursor", NULL, rn_w_Rtext_editor_get_main_cursor, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_clear_cursors", NULL, rn_w_Rtext_editor_clear_cursors, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_add_next_occurrence", NULL, rn_w_Rtext_editor_add_next_occurrence, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_select_all_occurrences", NULL, rn_w_Rtext_editor_select_all_occurrences, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_fold", NULL, rn_w_Rtext_editor_fold, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_unfold", NULL, rn_w_Rtext_editor_unfold, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_fold_all", NULL, rn_w_Rtext_editor_fold_all, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_unfold_all", NULL, rn_w_Rtext_editor_unfold_all, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_is_folded", NULL, rn_w_Rtext_editor_is_folded, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_is_line_hidden", NULL, rn_w_Rtext_editor_is_line_hidden, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_fold_end", NULL, rn_w_Rtext_editor_get_fold_end, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_set_folding", NULL, rn_w_Rtext_editor_set_folding, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_folding", NULL, rn_w_Rtext_editor_get_folding, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_undo", NULL, rn_w_Rtext_editor_undo, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_redo", NULL, rn_w_Rtext_editor_redo, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_can_undo", NULL, rn_w_Rtext_editor_can_undo, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -28993,6 +36823,9 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_editor_get_language", NULL, rn_w_Rtext_editor_get_language, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_set_markdown", NULL, rn_w_Rtext_editor_set_markdown, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_markdown", NULL, rn_w_Rtext_editor_get_markdown, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_set_spell_check", NULL, rn_w_Rtext_editor_set_spell_check, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_spell_check", NULL, rn_w_Rtext_editor_get_spell_check, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_set_spell_language", NULL, rn_w_Rtext_editor_set_spell_language, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_token", NULL, rn_w_Rtext_editor_get_token, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_set_completion", NULL, rn_w_Rtext_editor_set_completion, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_show_completions", NULL, rn_w_Rtext_editor_show_completions, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -29006,10 +36839,71 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_editor_clear_markers", NULL, rn_w_Rtext_editor_clear_markers, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_marker_count", NULL, rn_w_Rtext_editor_get_marker_count, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_set_hover_callback", NULL, rn_w_Rtext_editor_set_hover_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_set_search", NULL, rn_w_Rtext_editor_set_search, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_search", NULL, rn_w_Rtext_editor_get_search, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_search_flags", NULL, rn_w_Rtext_editor_get_search_flags, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_find_next", NULL, rn_w_Rtext_editor_find_next, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_find_previous", NULL, rn_w_Rtext_editor_find_previous, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_match_count", NULL, rn_w_Rtext_editor_get_match_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_match_index", NULL, rn_w_Rtext_editor_get_match_index, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_match", NULL, rn_w_Rtext_editor_get_match, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_select_match", NULL, rn_w_Rtext_editor_select_match, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_replace", NULL, rn_w_Rtext_editor_replace, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_replace_all", NULL, rn_w_Rtext_editor_replace_all, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_show_find", NULL, rn_w_Rtext_editor_show_find, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_hide_find", NULL, rn_w_Rtext_editor_hide_find, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_is_find_shown", NULL, rn_w_Rtext_editor_is_find_shown, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_set_find_bar", NULL, rn_w_Rtext_editor_set_find_bar, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtheme_set_token_color", NULL, rn_w_Rtheme_set_token_color, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtheme_get_token_color", NULL, rn_w_Rtheme_get_token_color, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtheme_clear_token_colors", NULL, rn_w_Rtheme_clear_token_colors, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_set_changed_callback", NULL, rn_w_Rtext_editor_set_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_create", NULL, rn_w_Rrich_text_editor_create, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_markdown", NULL, rn_w_Rrich_text_editor_set_markdown, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_markdown", NULL, rn_w_Rrich_text_editor_get_markdown, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_html", NULL, rn_w_Rrich_text_editor_set_html, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_html", NULL, rn_w_Rrich_text_editor_get_html, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_text", NULL, rn_w_Rrich_text_editor_set_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_text", NULL, rn_w_Rrich_text_editor_get_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_insert_text", NULL, rn_w_Rrich_text_editor_insert_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_insert_html", NULL, rn_w_Rrich_text_editor_insert_html, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_insert_markdown", NULL, rn_w_Rrich_text_editor_insert_markdown, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_paragraph_count", NULL, rn_w_Rrich_text_editor_get_paragraph_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_paragraph_text", NULL, rn_w_Rrich_text_editor_get_paragraph_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_paragraph_block", NULL, rn_w_Rrich_text_editor_get_paragraph_block, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_paragraph_indent", NULL, rn_w_Rrich_text_editor_get_paragraph_indent, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_style_at", NULL, rn_w_Rrich_text_editor_get_style_at, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_selection", NULL, rn_w_Rrich_text_editor_set_selection, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_selection", NULL, rn_w_Rrich_text_editor_get_selection, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_select_all", NULL, rn_w_Rrich_text_editor_select_all, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_selected_text", NULL, rn_w_Rrich_text_editor_get_selected_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_style", NULL, rn_w_Rrich_text_editor_set_style, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_toggle_style", NULL, rn_w_Rrich_text_editor_toggle_style, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_style", NULL, rn_w_Rrich_text_editor_get_style, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_block", NULL, rn_w_Rrich_text_editor_set_block, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_block", NULL, rn_w_Rrich_text_editor_get_block, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_indent", NULL, rn_w_Rrich_text_editor_indent, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_link", NULL, rn_w_Rrich_text_editor_set_link, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_link", NULL, rn_w_Rrich_text_editor_get_link, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_edit_link", NULL, rn_w_Rrich_text_editor_edit_link, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_undo", NULL, rn_w_Rrich_text_editor_undo, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_redo", NULL, rn_w_Rrich_text_editor_redo, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_can_undo", NULL, rn_w_Rrich_text_editor_can_undo, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_can_redo", NULL, rn_w_Rrich_text_editor_can_redo, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_clear_history", NULL, rn_w_Rrich_text_editor_clear_history, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_read_only", NULL, rn_w_Rrich_text_editor_set_read_only, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_is_read_only", NULL, rn_w_Rrich_text_editor_is_read_only, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_placeholder", NULL, rn_w_Rrich_text_editor_set_placeholder, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_toolbar", NULL, rn_w_Rrich_text_editor_set_toolbar, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_get_toolbar", NULL, rn_w_Rrich_text_editor_get_toolbar, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_markdown_shortcuts", NULL, rn_w_Rrich_text_editor_set_markdown_shortcuts, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_spell_check", NULL, rn_w_Rrich_text_editor_set_spell_check, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_spell_language", NULL, rn_w_Rrich_text_editor_set_spell_language, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_font", NULL, rn_w_Rrich_text_editor_set_font, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_scroll_to_caret", NULL, rn_w_Rrich_text_editor_scroll_to_caret, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_changed_callback", NULL, rn_w_Rrich_text_editor_set_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_selection_callback", NULL, rn_w_Rrich_text_editor_set_selection_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rrich_text_editor_set_link_callback", NULL, rn_w_Rrich_text_editor_set_link_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rheader_bar_create", NULL, rn_w_Rheader_bar_create, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rheader_bar_set_title", NULL, rn_w_Rheader_bar_set_title, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rheader_bar_set_buttons", NULL, rn_w_Rheader_bar_set_buttons, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -29269,6 +37163,61 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rblock_editor_select", NULL, rn_w_Rblock_editor_select, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rblock_editor_get_view", NULL, rn_w_Rblock_editor_get_view, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rblock_editor_set_view", NULL, rn_w_Rblock_editor_set_view, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_unified", NULL, rn_w_Rdiff_unified, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_count_changes", NULL, rn_w_Rdiff_count_changes, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_create", NULL, rn_w_Rdiff_view_create, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_texts", NULL, rn_w_Rdiff_view_set_texts, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_names", NULL, rn_w_Rdiff_view_set_names, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_load_files", NULL, rn_w_Rdiff_view_load_files, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_patch", NULL, rn_w_Rdiff_view_set_patch, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_mode", NULL, rn_w_Rdiff_view_set_mode, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_mode", NULL, rn_w_Rdiff_view_get_mode, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_context", NULL, rn_w_Rdiff_view_set_context, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_context", NULL, rn_w_Rdiff_view_get_context, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_flags", NULL, rn_w_Rdiff_view_set_flags, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_flags", NULL, rn_w_Rdiff_view_get_flags, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_word_diff", NULL, rn_w_Rdiff_view_set_word_diff, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_line_numbers", NULL, rn_w_Rdiff_view_set_line_numbers, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_language", NULL, rn_w_Rdiff_view_set_language, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_change_count", NULL, rn_w_Rdiff_view_get_change_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_change", NULL, rn_w_Rdiff_view_get_change, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_go_to_change", NULL, rn_w_Rdiff_view_go_to_change, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_current_change", NULL, rn_w_Rdiff_view_get_current_change, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_next_change", NULL, rn_w_Rdiff_view_next_change, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_prev_change", NULL, rn_w_Rdiff_view_prev_change, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_row_count", NULL, rn_w_Rdiff_view_get_row_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_row", NULL, rn_w_Rdiff_view_get_row, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_row_text", NULL, rn_w_Rdiff_view_get_row_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_expand", NULL, rn_w_Rdiff_view_expand, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_first_visible_row", NULL, rn_w_Rdiff_view_get_first_visible_row, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_scroll_to_row", NULL, rn_w_Rdiff_view_scroll_to_row, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_add_annotation", NULL, rn_w_Rdiff_view_add_annotation, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_clear_annotations", NULL, rn_w_Rdiff_view_clear_annotations, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_selected_text", NULL, rn_w_Rdiff_view_get_selected_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_line_clicked_callback", NULL, rn_w_Rdiff_view_set_line_clicked_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_create", NULL, rn_w_Rmermaid_view_create, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_set_source", NULL, rn_w_Rmermaid_view_set_source, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_source", NULL, rn_w_Rmermaid_view_get_source, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_load_file", NULL, rn_w_Rmermaid_view_load_file, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_kind", NULL, rn_w_Rmermaid_view_get_kind, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_error_line", NULL, rn_w_Rmermaid_view_get_error_line, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_error", NULL, rn_w_Rmermaid_view_get_error, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_summary", NULL, rn_w_Rmermaid_view_get_summary, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_node_count", NULL, rn_w_Rmermaid_view_get_node_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_node", NULL, rn_w_Rmermaid_view_get_node, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_edge_count", NULL, rn_w_Rmermaid_view_get_edge_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_edge", NULL, rn_w_Rmermaid_view_get_edge, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_diagram_size", NULL, rn_w_Rmermaid_view_get_diagram_size, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_set_fit", NULL, rn_w_Rmermaid_view_set_fit, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_fit", NULL, rn_w_Rmermaid_view_get_fit, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_set_zoom", NULL, rn_w_Rmermaid_view_set_zoom, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_zoom", NULL, rn_w_Rmermaid_view_get_zoom, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_get_scale", NULL, rn_w_Rmermaid_view_get_scale, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_save_png", NULL, rn_w_Rmermaid_view_save_png, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_save_svg", NULL, rn_w_Rmermaid_view_save_svg, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_view_to_svg", NULL, rn_w_Rmermaid_view_to_svg, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_check", NULL, rn_w_Rmermaid_check, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rmermaid_check_message", NULL, rn_w_Rmermaid_check_message, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdialog_open", NULL, rn_w_Rdialog_open, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdialog_close", NULL, rn_w_Rdialog_close, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdialog_run", NULL, rn_w_Rdialog_run, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -29309,6 +37258,27 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rnotification_is_supported", NULL, rn_w_Rnotification_is_supported, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rnotification_set_fallback", NULL, rn_w_Rnotification_set_fallback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rnotification_set_clicked_callback", NULL, rn_w_Rnotification_set_clicked_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rnotification_show_desc", NULL, rn_w_Rnotification_show_desc, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rnotification_close", NULL, rn_w_Rnotification_close, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rnotification_set_callback", NULL, rn_w_Rnotification_set_callback, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rnotification_set_bring_to_front", NULL, rn_w_Rnotification_set_bring_to_front, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rnotification_set_fallback_toast", NULL, rn_w_Rnotification_set_fallback_toast, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rnotification_supports", NULL, rn_w_Rnotification_supports, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rpermission_get_status", NULL, rn_w_Rpermission_get_status, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rpermission_request", NULL, rn_w_Rpermission_request, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rpermission_open_settings", NULL, rn_w_Rpermission_open_settings, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rpermission_to_string", NULL, rn_w_Rpermission_to_string, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rpermission_status_to_string", NULL, rn_w_Rpermission_status_to_string, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rfile_open_async", NULL, rn_w_Rfile_open_async, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rfile_save_async", NULL, rn_w_Rfile_save_async, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rfile_export_async", NULL, rn_w_Rfile_export_async, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rfile_select_folder_async", NULL, rn_w_Rfile_select_folder_async, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcamera_is_available", NULL, rn_w_Rcamera_is_available, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcamera_take_photo", NULL, rn_w_Rcamera_take_photo, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rphoto_pick", NULL, rn_w_Rphoto_pick, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rhaptic_is_supported", NULL, rn_w_Rhaptic_is_supported, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rhaptic_play", NULL, rn_w_Rhaptic_play, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rshare_show", NULL, rn_w_Rshare_show, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rviewport_set_texture", NULL, rn_w_Rviewport_set_texture, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rviewport_set_stretch", NULL, rn_w_Rviewport_set_stretch, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rviewport_set_flip_y", NULL, rn_w_Rviewport_set_flip_y, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -29443,6 +37413,21 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtr_plural", NULL, rn_w_Rtr_plural, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_text_key", NULL, rn_w_Rwidget_set_text_key, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlocale_format_number", NULL, rn_w_Rlocale_format_number, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlocale_set_clock", NULL, rn_w_Rlocale_set_clock, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlocale_get_clock", NULL, rn_w_Rlocale_get_clock, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlocale_uses_12_hour_clock", NULL, rn_w_Rlocale_uses_12_hour_clock, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlocale_get_day_period", NULL, rn_w_Rlocale_get_day_period, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlocale_format_time", NULL, rn_w_Rlocale_format_time, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_get_system", NULL, rn_w_Rtimezone_get_system, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_set_directory", NULL, rn_w_Rtimezone_set_directory, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_is_valid", NULL, rn_w_Rtimezone_is_valid, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_to_local", NULL, rn_w_Rtimezone_to_local, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_from_local", NULL, rn_w_Rtimezone_from_local, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_count_local", NULL, rn_w_Rtimezone_count_local, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_get_offset", NULL, rn_w_Rtimezone_get_offset, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_is_daylight_saving", NULL, rn_w_Rtimezone_is_daylight_saving, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_get_abbreviation", NULL, rn_w_Rtimezone_get_abbreviation, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtimezone_get_label", NULL, rn_w_Rtimezone_get_label, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Raccessibility_set_text_scale", NULL, rn_w_Raccessibility_set_text_scale, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Raccessibility_get_text_scale", NULL, rn_w_Raccessibility_get_text_scale, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Raccessibility_set_high_contrast", NULL, rn_w_Raccessibility_set_high_contrast, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -29480,8 +37465,11 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rhost_inject_composition", NULL, rn_w_Rhost_inject_composition, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rhost_inject_focus", NULL, rn_w_Rhost_inject_focus, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rhost_inject_close", NULL, rn_w_Rhost_inject_close, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rhost_permission_answer", NULL, rn_w_Rhost_permission_answer, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rhost_service_complete", NULL, rn_w_Rhost_service_complete, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtest_set_deterministic", NULL, rn_w_Rtest_set_deterministic, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtest_is_deterministic", NULL, rn_w_Rtest_is_deterministic, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtest_set_fake_media", NULL, rn_w_Rtest_set_fake_media, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtest_get_platform_tag", NULL, rn_w_Rtest_get_platform_tag, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtest_find", NULL, rn_w_Rtest_find, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtest_click", NULL, rn_w_Rtest_click, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -29505,6 +37493,11 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtest_is_checked", NULL, rn_w_Rtest_is_checked, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtest_expect_golden", NULL, rn_w_Rtest_expect_golden, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtest_compare_pixels", NULL, rn_w_Rtest_compare_pixels, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtest_dump_tree", NULL, rn_w_Rtest_dump_tree, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtest_save_tree", NULL, rn_w_Rtest_save_tree, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtest_save_png", NULL, rn_w_Rtest_save_png, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtest_run_script", NULL, rn_w_Rtest_run_script, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtest_get_script_error", NULL, rn_w_Rtest_get_script_error, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"_open", NULL, rn_w__open, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"_ptr", NULL, rn_w__ptr, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"_text", NULL, rn_w__text, NULL, NULL, NULL, napi_enumerable, NULL},

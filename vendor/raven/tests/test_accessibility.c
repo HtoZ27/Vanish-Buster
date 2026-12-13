@@ -105,6 +105,95 @@ static void test_carousel(void) {
 	Rwindow_destroy(window);
 }
 
+/* A diff view is a list of its rows, each read with what happened to its line; a fold opens when pressed. */
+static void test_diff_view(void) {
+	rvn_a11y_node_t node;
+	Rid window = Rwindow_create("Diff", 500, 300, 0);
+	Rid view = Rdiff_view_create();
+	rvn_a11y_id_t row;
+	int i, rows;
+	char left[256] = "", right[256] = "";
+	for (i = 1; i <= 12; i++) {
+		char line[16];
+		snprintf(line, sizeof(line), "line %d\n", i);
+		strcat(left, line);
+		strcat(right, i == 10 ? "line ten\n" : line);
+	}
+	Rdiff_view_set_texts(view, left, right);
+	Rdiff_view_set_context(view, 1);
+	Rwindow_set_content(window, view);
+	Rdraw_frame();
+	CHECK(rvn_a11y_describe(view, &node));
+	CHECK(node.role == R_ROLE_LIST);
+	CHECK_STR(node.value, "1 change");
+	/* a fold of 8 lines, line 9, removed 10, added 10, line 11, line 12 */
+	rows = Rdiff_view_get_row_count(view);
+	CHECK(rows == 6);
+	CHECK(rvn_a11y_child_count(view) == rows);
+	CHECK(rvn_a11y_describe(rvn_a11y_child(view, 2), &node));
+	CHECK(node.role == R_ROLE_LIST_ITEM);
+	CHECK_STR(node.name, "removed line 10: line 10");
+	CHECK(rvn_a11y_describe(rvn_a11y_child(view, 3), &node));
+	CHECK_STR(node.name, "added line 10: line ten");
+	CHECK(rvn_a11y_describe(rvn_a11y_child(view, 1), &node));
+	CHECK_STR(node.name, "line 9: line 9");
+	row = rvn_a11y_child(view, 0);
+	CHECK(rvn_a11y_describe(row, &node));
+	CHECK_STR(node.name, "8 unchanged lines, folded");
+	CHECK(node.states & RVN_A11Y_EXPANDABLE);
+	CHECK(rvn_a11y_act(row, RVN_A11Y_PRESS));
+	CHECK(Rdiff_view_get_row_count(view) == 13);
+	/* side by side: one row for the pair */
+	Rdiff_view_set_mode(view, R_DIFF_VIEW_SPLIT);
+	Rdiff_view_go_to_change(view, 0);
+	CHECK(rvn_a11y_describe(view, &node));
+	CHECK_STR(node.value, "change 1 of 1");
+	CHECK(rvn_a11y_describe(rvn_a11y_child(view, 9), &node));
+	CHECK_STR(node.name, "removed line 10: line 10; added line 10: line ten");
+	Rwindow_destroy(window);
+}
+
+/* A video view is a group named "Video", its state and time as the value; pressed, it plays or pauses. Its controls are buttons and sliders. */
+static void test_video_view(void) {
+	rvn_a11y_node_t node;
+	Rid window = Rwindow_create("Video", 480, 320, 0);
+	Rid view = Rvideo_view_create();
+	int i, buttons = 0, sliders = 0;
+	Rtest_set_fake_media(20.0, 160, 120, 30.0);
+	Rvideo_view_set_controls(view, R_TRUE);
+	Rwindow_set_content(window, view);
+	Rvideo_view_load_file(view, "clip.mp4");
+	Rdraw_frame();
+	Rdraw_frame();
+	CHECK(rvn_a11y_describe(view, &node));
+	CHECK(node.role == R_ROLE_GROUP);
+	CHECK_STR(node.name, "Video");
+	CHECK_STR(node.value, "paused, 0:00 of 0:20");
+	CHECK(node.states & RVN_A11Y_INVOKABLE);
+	CHECK(rvn_a11y_act(view, RVN_A11Y_PRESS));
+	CHECK(Rmedia_player_get_state(view) == R_MEDIA_PLAYING);
+	Rmedia_player_seek(view, 65.0 / 10.0);
+	CHECK(rvn_a11y_describe(view, &node));
+	CHECK_STR(node.value, "playing, 0:06 of 0:20");
+	CHECK(rvn_a11y_act(view, RVN_A11Y_PRESS));
+	CHECK(Rmedia_player_get_state(view) == R_MEDIA_PAUSED);
+	/* the controls: play, sound and full screen (collapsed) buttons; the position and the volume */
+	for (i = 0; i < 64; i++) {
+		rvn_a11y_id_t child = rvn_a11y_child(Rtest_find(view, "controls"), i);
+		if (!child || !rvn_a11y_describe(child, &node)) break;
+		if (node.role == R_ROLE_BUTTON) buttons++;
+		if (node.role == R_ROLE_SLIDER) sliders++;
+	}
+	CHECK(buttons >= 2);
+	CHECK(sliders == 2);
+	CHECK(rvn_a11y_describe(Rtest_find(view, "play"), &node));
+	CHECK_STR(node.name, "Play");
+	CHECK(rvn_a11y_describe(Rtest_find(view, "seek"), &node));
+	CHECK_STR(node.name, "Position");
+	Rwindow_destroy(window);
+	Rtest_set_fake_media(0.0, 0, 0, 0.0);
+}
+
 /* What VoiceOver and TalkBack are told (core/accessibility_touch.c), and the double tap / swipe they act with. */
 static void test_touch(void) {
 	rvn_a11y_node_t node;
@@ -320,14 +409,107 @@ static void test_touch_roles(void) {
 	CHECK(!(touch.flags & RVN_A11Y_TOUCH_ELEMENT));
 }
 
+/* The open calendar of a window (the popup on top), 0 when there is none. */
+static rvn_a11y_id_t find_calendar(Rid window, int days) {
+	int i, count = rvn_a11y_child_count(window);
+	rvn_a11y_node_t node;
+	for (i = 0; i < count; i++) {
+		rvn_a11y_id_t child = rvn_a11y_child(window, i);
+		if (rvn_a11y_describe(child, &node) && node.role == R_ROLE_LIST && rvn_a11y_child_count(child) == days) return child;
+	}
+	return 0;
+}
+
+/*
+ * A DatePicker choosing a range: the field says the range ("from ... to
+ * ..."), its calendar lists the days, those of the range selected; while the
+ * second end is pointed at, the days up to it are the range to come.
+ */
+static void test_date_range(void) {
+	static const char xml[] = "<VBox><DatePicker Name=\"r\" SelectionMode=\"Range\" Selection=\"2026-03-12/2026-03-18\" "
+		"FirstDayOfWeek=\"Monday\" Min=\"2026-03-03\"/></VBox>";
+	rvn_a11y_node_t node;
+	Rid window = Rwindow_create("Range", 700, 420, 0);
+	Rid root = Rwidget_create_from_xml(xml, strlen(xml));
+	Rid picker = Rwidget_find(root, "r");
+	rvn_a11y_id_t calendar, day;
+	int i;
+	Rwindow_set_content(window, root);
+	Rdraw_frame();
+	CHECK(rvn_a11y_describe(picker, &node));
+	CHECK(node.role == R_ROLE_COMBO_BOX);
+	CHECK_STR(node.name, "Date range");
+	CHECK_STR(node.value, "from 12 March 2026 to 18 March 2026");
+	Rwidget_set_accessible_name(picker, "Stay");
+	CHECK(rvn_a11y_describe(picker, &node));
+	CHECK_STR(node.name, "Stay");
+
+	/* the calendar: March and April, 61 days */
+	Rdate_picker_set_open(picker, R_TRUE);
+	Rdraw_frame();
+	CHECK(Rdate_picker_is_open(picker));
+	calendar = find_calendar(window, 61);
+	CHECK(calendar != 0);
+	if (!calendar) {
+		Rwindow_destroy(window);
+		return;
+	}
+	CHECK(rvn_a11y_describe(calendar, &node));
+	CHECK_STR(node.value, "from 12 March 2026 to 18 March 2026");
+	CHECK(rvn_a11y_describe(rvn_a11y_child(calendar, 11), &node));
+	CHECK_STR(node.name, "Thursday 12 March 2026");
+	CHECK(node.role == R_ROLE_LIST_ITEM);
+	CHECK((node.states & (RVN_A11Y_SELECTED | RVN_A11Y_FOCUSED | RVN_A11Y_SELECTABLE)) == (RVN_A11Y_SELECTED | RVN_A11Y_FOCUSED | RVN_A11Y_SELECTABLE));
+	for (i = 10; i <= 18; i++) {
+		CHECK(rvn_a11y_describe(rvn_a11y_child(calendar, i), &node));
+		CHECK(((node.states & RVN_A11Y_SELECTED) != 0) == (i >= 11 && i <= 17));
+	}
+	/* before Min: cannot be chosen */
+	CHECK(rvn_a11y_describe(rvn_a11y_child(calendar, 1), &node));
+	CHECK((node.states & RVN_A11Y_DISABLED) && !(node.states & RVN_A11Y_INVOKABLE));
+	CHECK(rvn_a11y_describe(rvn_a11y_child(calendar, 40), &node));
+	CHECK_STR(node.name, "Friday 10 April 2026");
+
+	/* the first end by a screen reader, then the pointer over the 25th: the range to come */
+	CHECK(rvn_a11y_act(rvn_a11y_child(calendar, 19), RVN_A11Y_PRESS));
+	CHECK(Rdate_picker_is_open(picker));
+	CHECK(rvn_a11y_describe(rvn_a11y_child(calendar, 24), &node));
+	Rwindow_inject_mouse_move(window, node.x + node.width * 0.5f, node.y + node.height * 0.5f);
+	Rdraw_frame();
+	day = rvn_a11y_hit(window, node.x + node.width * 0.5f, node.y + node.height * 0.5f);
+	CHECK(day == rvn_a11y_child(calendar, 24));
+	CHECK(rvn_a11y_describe(calendar, &node));
+	CHECK_STR(node.value, "from 20 March 2026 to 25 March 2026");
+	for (i = 11; i <= 26; i++) {
+		CHECK(rvn_a11y_describe(rvn_a11y_child(calendar, i), &node));
+		CHECK(((node.states & RVN_A11Y_SELECTED) != 0) == (i >= 19 && i <= 24));
+	}
+	/* the range is unchanged until the second end */
+	CHECK(rvn_a11y_describe(picker, &node));
+	CHECK_STR(node.value, "from 12 March 2026 to 18 March 2026");
+	/* a day before Min cannot end it either */
+	rvn_a11y_act(rvn_a11y_child(calendar, 1), RVN_A11Y_PRESS);
+	CHECK(Rdate_picker_is_open(picker));
+	CHECK(rvn_a11y_describe(calendar, &node));
+	CHECK_STR(node.value, "from 20 March 2026 to 25 March 2026");
+	CHECK(rvn_a11y_act(day, RVN_A11Y_PRESS));
+	CHECK(!Rdate_picker_is_open(picker));
+	CHECK(rvn_a11y_describe(picker, &node));
+	CHECK_STR(node.value, "from 20 March 2026 to 25 March 2026");
+	Rwindow_destroy(window);
+}
+
 int main(void) {
 	if (!test_init(0)) return 1;
 	RUN(test_custom_actions);
 	RUN(test_default_checked);
 	RUN(test_carousel);
+	RUN(test_diff_view);
+	RUN(test_video_view);
 	RUN(test_touch);
 	RUN(test_touch_roles);
 	RUN(test_switcher);
+	RUN(test_date_range);
 	Rshutdown();
 	return test_report("test_accessibility");
 }

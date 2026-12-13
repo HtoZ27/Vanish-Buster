@@ -45,6 +45,10 @@ attribute can be set at run time with `Rwidget_set_attribute(widget, "Text", "He
   current folder and the folders of `PATH` (see
   [Where files are looked for](#where-files-are-looked-for)). A file is
   loaded once and shared by every widget that names it.
+- An image can be one of the icons shipped with Raven: `raven:` and its name
+  (`Source="raven:search"`, `Icon="raven:save"`; `Ricon_get_name` lists
+  them). Icons, and SVGs painted only in `currentColor`, are drawn in the
+  color of the text of the widget that shows them.
 
 ## Value types
 
@@ -77,6 +81,7 @@ number of `<Shortcut>` and `<Widget>` declarations.
 | `CustomHeader` | boolean: no title bar from the system; a `HeaderBar` in the content replaces it (see below). The window keeps its shadow, its resizing edges and its snapping |
 | `Transparent` | boolean: the window can be seen through. Where nothing is drawn, what is behind the window on the screen shows. Needs a window system that composes windows (Windows 10 and 11; X11 with a compositor) |
 | `Backdrop` | what the system does to what shows through a `Transparent` window: `Transparent` (nothing), `Blur`, `Acrylic`, `Mica` (Windows 11), `None`. Giving it implies `Transparent` |
+| `Remember` | a key (`main`): the window comes back at the next launch as the user left it (`Rwindow_set_remember`): its size, place, monitor and maximized state, and the state of its named widgets (see `Remember` on widgets below and [Remembering windows and layout](../README.md#remembering-windows-and-layout)). The window is created hidden, put back, then shown (unless `Hidden`). Several windows take different keys; `false` remembers nothing |
 | `Theme` | the theme of this window only (`Rwindow_set_theme`): a name (a look: `RavenDark`, `WindowsLight`, `MacOSDark`, `GnomeLight`, `NativeDark`..., the old `Dark`, `Light`, `GlassDark`, `GlassLight`; or one given by `Rtheme_load`) or a theme file, named from the document. Its content, island, menus, dialogs and background wear it; the other windows keep the theme of the application (`Rtheme_use`), which it no longer changes. `Default` or nothing: the theme of the application. See [THEMES.md](THEMES.md) |
 
 `<Shortcut Keys="Ctrl+S" Action="file.save"/>` fires an action when the keys
@@ -126,12 +131,14 @@ these attributes change how, for the window (`Rwindow_set_touch_settings`):
 | `Action`, `OnClicked`, `OnChanged`, `OnCommitted`, `OnActivated` | name of the action fired by the main event of the widget (see below) |
 | `Color.<Role>` | overrides a theme color for this widget, e.g. `Color.Accent="#E5484D"` |
 | `Metric.<Name>` | overrides a theme metric for this widget, e.g. `Metric.CornerRadius="0"` |
+| `Remember` | in a window with `Remember="key"`: `Default` (a named `Splitter`, `DockArea`, `TabView`, `Switcher`, `Table`, `TreeView` or `Expander` comes back as it was left), `Always` or `true` (a named `ScrollBox` keeps its offset too), `Never` or `false` (neither the widget nor what it contains is remembered). Widgets are found again by the path of their names from the window (`Rwidget_set_remember`) |
 
 Color roles: `Window Panel Border Text TextDisabled TextPlaceholder Accent
 AccentHovered AccentPressed AccentText Control ControlHovered ControlPressed
 ControlBorder Input Focus Selection RowHovered Track Handle HandleHovered
 Separator Header HeaderHovered TabActive Popup PopupBorder Shadow Tooltip
-TooltipText Switch`. `Color.Text` is inherited by the children.
+TooltipText Switch Success Warning Danger Link Code SearchMatch SearchCurrent`.
+`Color.Text` is inherited by the children.
 
 Metrics: `FontSize CornerRadius BorderWidth ControlHeight PaddingX PaddingY
 Spacing ScrollbarSize RowHeight Indent SplitterSize CheckSize SliderHandleSize
@@ -153,7 +160,7 @@ for readability. The action fires on the main event of the widget:
 | Button, MenuItem | clicked |
 | Checkbox, Slider, SpinBox, ComboBox, TabView, Expander | the value changes |
 | TextInput | Enter is pressed |
-| ListView, TreeView | a row is activated (double click or Enter) |
+| ListView, TreeView, Table, TreeTable | a row is activated (double click or Enter) |
 
 ```c
 static void on_save(Rid sender, const char* action, void* user_data) { ... }
@@ -263,6 +270,7 @@ panel uses the attributes that make sense for it.
 | `Slot.Size` | `width,height` (when the anchors do not stretch) | Canvas |
 | `Slot.Alignment` | `x,y` pivot of the child, 0..1 (`0.5,0.5` centers it on its position) | Canvas |
 | `Slot.Title` | text of the tab | TabView, DockArea |
+| `Slot.Icon` | icon before the title of the tab: an image, or an icon of Raven (`raven:folder`) | TabView with `Documents="true"`, DockArea |
 | `Slot.Dock` | `Left`, `Right`, `Top`, `Bottom`: the side the panel takes; `Tab`: a tab beside the panel named by `Slot.DockTo` | DockArea |
 | `Slot.DockTo` | name of the panel it is placed against; without it, the whole area | DockArea |
 | `Slot.DockSize` | share of the place it is cut from, 0..1 (0: a half, or a quarter of the whole area) | DockArea |
@@ -296,24 +304,33 @@ panel uses the attributes that make sense for it.
 
 | Tag (aliases) | Attributes |
 |---|---|
-| `Label` (`Text`, `TextBlock`) | `Text`, `TextSize` (or `FontSize`), `Font` (path of a .ttf), `TextAlign` (`Left Center Right`), `Wrap`, `Color`, `Markdown` (`true`: the text is Markdown, see below), `Selectable` (`true`: the mouse selects the text and Ctrl+C copies it, as on a web page) |
+| `Label` (`Text`, `TextBlock`) | `Text`, `TextSize` (or `FontSize`), `Font` (path of a .ttf), `TextAlign` (`Left Center Right`), `Wrap`, `Color`, `Markdown` (`true`: the text is Markdown, see below), `Selectable` (`true`: the mouse selects the text and Ctrl+C copies it, as on a web page), `Mermaid` (`false`: the ```` ```mermaid ```` blocks of the Markdown are shown as code, not drawn as diagrams) |
 | `Button` | `Text`, `Style` (`Default`, `Primary`, `Flat`) |
 | `Checkbox` (`CheckBox`) | `Text`, `Checked`, `Style` (`Check`, `Radio`, `Switch`). Radio boxes of the same parent are exclusive |
 | `Slider` | `Min`, `Max`, `Value`, `Step`, `Orientation` |
 | `ProgressBar` | `Value` (0..1) |
 | `SpinBox` | `Min`, `Max`, `Value`, `Step`, `Decimals`, `Buttons` (step buttons in the looks of Raven too) |
-| `TextInput` (`TextBox`, `EditableText`) | `Text`, `Placeholder`, `Password`, `ReadOnly`, `MaxLength` |
-| `ComboBox` | `Selected` (index), items as children `<Item Text="..."/>` or `Items="A|B|C"` |
+| `TextInput` (`TextBox`, `EditableText`) | `Text`, `Placeholder`, `Password`, `ReadOnly`, `MaxLength`, `SpellCheck` (`true`: misspelled words underlined, corrections on a right click; off by default), `SpellLanguage` (`en_US`, `fr`...; none: the language of the application) |
+| `ComboBox` | `Selected` (index), items as children `<Item Text="..."/>` or `Items="A|B|C"`, `Editable` (any text can be typed; `Text`), `Searchable` (typing filters the list) |
+| `DatePicker` | `Date` (`YYYY-MM-DD` or `Today`), `Min`, `Max`, `FirstDayOfWeek` (`Sunday Monday Saturday` or 0 to 6), `Format` (`D MMMM YYYY`...), `TimeZone` (of `Rdate_picker_get_instant`), `SelectionMode` (`Single`; `Range`: a first and a last day), `Selection` (the range, `2026-03-12/2026-03-18`), `Months` (shown side by side, 1 to 3; default 2 for a range), `MinDays`, `MaxDays` (length of a range chosen, both ends counted), `Placeholder` (while there is no range), `Presets` (`Today Yesterday Last7Days Last30Days ThisMonth LastMonth`, separated by `\|`), `OnChanged` (a date, or a whole range) |
+| `TimePicker` | `Time` (`HH:MM` or `HH:MM:SS`, on 24 hours), `ShowSeconds`, `MinuteStep`, `Clock` (`Auto`: as the locale does; `12`: 1 to 12 with AM and PM; `24`), `TimeZone` (`America/New_York`, `Europe/Paris`; empty: the zone of the system), `ShowTimeZone` (writes the zone after the time: `EST`, `CET`, `UTC+3`), `Date` (the day of the time, for its zone; `Today` by default), `OnChanged` |
 | `ListView` | `Selected`, items as children `<Item>` or `Items="A|B|C"` (large lists: `Rlist_view_set_virtual_items`) |
-| `TreeView` | nested `<Item Text="..." Expanded="true">` children |
-| `Image` | `Source` (path of an image), `Tint`, `Stretch` (`Fill Fit Cover None`), `Region` (`u0,v0,u1,v1`), `CornerRadius` |
+| `Table` | `Columns="A|B"` or `<Column Header Width Fill Sortable Align Editable Kind/>` children (`Kind="Check"`: a check box the user toggles, from "1"/"0"; `Kind="Progress"`: a bar from 0..1 or "45%"), `<Row>a|b</Row>` children, `Selected`, `SelectionMode` (`Single`, `Multiple`, `None`), `MultiSelect`, `SortColumn`, `SortDescending`, `ShowHeader`, `GridLines`, `Striped`, `FrozenColumns` (the first columns stay while the others scroll) |
+| `TreeView` | nested `<Item Text="..." Expanded="true" Icon="raven:folder">` children |
+| `TreeTable` (`TreeGrid`) | a `Table` whose rows nest: the `Table` attributes and `<Column>` children, then nested `<Row Cells="a|b" Icon="raven:folder" Expanded="true" HasChildren="true">` children (`<Item>` is the same, `<Cell>` children for texts holding a '\|'), `GuideLines`, `TypeSearch` (default true); sorting sorts the children of each node, the hierarchy stays |
+| `Image` | `Source` (path of an image, or an icon of Raven: `raven:search`; an animated GIF or APNG plays), `Tint`, `Stretch` (`Fill Fit Cover None`), `Region` (`u0,v0,u1,v1`), `CornerRadius`, `Animate` (`false`: an animation stays on its first frame until `Rimage_play`), `Loop` (times it plays, `0` for forever; default: what the file says). Its action fires when an animation stops after its last play |
 | `Separator` | `Orientation` (`Horizontal` line by default) |
 | `MenuBar` | `<Menu>` children; `Native` (`false`: drawn in the window on macOS too, instead of the menu bar of the system) |
 | `Menu` | `Text`; children `<MenuItem>`, `<Separator/>` and nested `<Menu>` |
-| `MenuItem` | `Text`, `Shortcut`, `Checkable`, `Checked` |
+| `MenuItem` | `Text`, `Shortcut`, `Checkable`, `Checked`, `Icon` (an image, or an icon of Raven: `raven:save`) |
 | `Viewport` | `Source` (image shown until the application sets a texture), `Stretch`, `FlipY`, `Realtime` |
+| `SystemWebView` | `Url` (the address shown), `Source` (an .html file, found next to the document), `Html` (a page given as text) and `BaseUrl` (where its relative addresses are looked for), `OnChanged` (the view shows another address). The page is shown by the web engine of the system (WKWebView on macOS and iOS, WebView2 on Windows) in a view kept over the widget; where there is none, a message takes its place |
+| `VideoView` (`Video`, `VideoPlayer`) | `Source` (a video or sound file, found next to the document), `Url` (an address the system streams), `AutoPlay`, `Loop`, `Muted`, `Volume` (0 to 1), `Rate` (1 normal), `Controls` (play / pause, the time, a bar to go anywhere, the sound, over the picture), `Stretch` (as `Image`, `Fit` by default), `OnChanged` (it starts or stops playing, ends or fails). Played by the media framework of the system (AVFoundation, Media Foundation, GStreamer); where there is none, a message takes the place of the picture |
 | `Custom` | drawn by the application: `Rcustom_set_paint_callback` |
-| `TextEditor` (`TextArea`) | `Text` (or the text inside the element), `Language` (`C`, `C++`, `C#`, `Java`, `JavaScript`, `TypeScript`, `Python`, `Rust`, `Zig`, `GLSL`, `JSON`, `CSS`, `XML`, `HTML`, one declared with `Rlanguage_register`, or `None`), `LineNumbers`, `Wrap`, `ReadOnly`, `Placeholder`, `TabSize`, `TabSpaces`, `Completion` (`false`: proposes words only on Ctrl+Space), `AutoPairs` (`false`: does not close brackets and quotes), `TextSize`, `Font`, `Markdown` (`true`: the same as `Language="Markdown"`: the text stays as typed, styled in place) |
+| `TextEditor` (`TextArea`) | `Text` (or the text inside the element), `Language` (`C`, `C++`, `C#`, `Java`, `JavaScript`, `TypeScript`, `Python`, `Rust`, `Zig`, `GLSL`, `JSON`, `CSS`, `XML`, `HTML`, one declared with `Rlanguage_register`, or `None`), `LineNumbers`, `Wrap`, `ReadOnly`, `Placeholder`, `TabSize`, `TabSpaces`, `Completion` (`false`: proposes words only on Ctrl+Space), `AutoPairs` (`false`: does not close brackets and quotes), `TextSize`, `Font`, `Markdown` (`true`: the same as `Language="Markdown"`: the text stays as typed, styled in place), `SpellCheck`, `SpellLanguage` (as on `TextInput`; only the lines shown are checked), `FindBar` (`false`: no find bar, and Ctrl+F, Ctrl+H, F3 go to the shortcuts of the window), `Search` (the text searched for: its matches are highlighted), `Folding` (`false`: no folding, and Ctrl+Shift+[ / ] go to the shortcuts of the window) |
+| `MermaidView` (`Mermaid`) | `Text` (the diagram in the language of Mermaid, or the text inside the element, best in a `<![CDATA[ ]]>` section), `Source` (a .mmd file), `Fit` (`Width`: scaled down to the width, the default; `None`: its own size; `Contain`: scaled to fill), `Zoom` |
+| `RichTextEditor` (`RichText`, `RichTextBox`) | `Text` (or the text inside the element) and `Markdown`: the document in Markdown; `Html`, `PlainText`, `Placeholder`, `ReadOnly`, `Toolbar` (`false` hides the toolbar), `MarkdownShortcuts` (`false`: "# ", "- ", `**bold**`... stay as typed), `SpellCheck`, `SpellLanguage`, `TextSize`, `Font`, `OnChanged` |
+| `DiffView` (`DiffViewer`) | `LeftSource`, `RightSource` (files compared), `Left`, `Right` (texts, or `<Left>` / `<Right>` elements), `LeftName`, `RightName`, `Patch` (a unified diff, or a `<Patch>` element), `PatchSource`, `Mode` (`Unified`, `Split`), `Context` (lines around each change, `All` or -1 for every line), `IgnoreWhitespace` (`None`, `Trailing`, `All`), `IgnoreCase`, `WordDiff`, `LineNumbers`, `Language` (as `TextEditor`; guessed from the names by default), `OnClicked` (a line or its number was clicked) |
 | `FileBrowser` | `Directory`, `Mode` (`Open`, `Save`, `Folder`), `Filter` (`*.png;*.jpg`), `FileName`, `DefaultExtension`, `ShowHidden`, `Multiple`, `Controls` (`false` hides the name, the filter and the buttons), `Places` (`false` hides the list of places) |
 
 A `MenuItem` shortcut works without any `<Shortcut>` element: the window
@@ -465,7 +482,8 @@ Rxml_register_tag("Gauge", make_gauge, gauge_attribute, NULL);      /* then: <Ga
 ```
 
 `<WebView>` of the optional library `raven_web` is such a tag: see
-[WEB.md](WEB.md).
+[WEB.md](WEB.md). (`<SystemWebView>`, the web engine of the system, is a tag
+of Raven itself.)
 
 ## Declaring tags
 

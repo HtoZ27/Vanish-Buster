@@ -61,6 +61,9 @@ type
     ##                       give BLUR
     ##   no compositor       nothing: the window stays opaque
   RWindowSystem* = cint
+  RRemember* = cint
+    ## Whether the state of a widget is remembered with the window it is in
+    ## (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
   RTextInputType* = cint
     ## What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
   RReturnKey* = cint
@@ -75,6 +78,8 @@ type
   REventType* = cint
   RDropPhase* = cint
     ## Moments of a drag coming from another application (files from the file manager, text...).
+  RDragOperation* = cint
+    ## What the application that takes a drag does with it (Rdrag_begin_external): a bitmask of what is allowed, or the one done.
   RTouchMode* = cint
     ## What a finger does on a widget (Rwidget_set_touch_mode).
   RTouchPhase* = cint
@@ -162,13 +167,31 @@ type
     ## Where the legend of a Plot is.
   RChartKind* = cint
     ## What a Chart draws.
+  RSystemWebViewEvent* = cint
+    ## What happens in a SystemWebView (Rsystem_web_view_set_event_callback).
+  RMediaState* = cint
+    ## Where a media player is (Rmedia_player_get_state).
+  RMediaEvent* = cint
+    ## What a media player tells (Rmedia_player_set_event_callback).
+  RTableSelectionMode* = cint
+    ## How the rows of a Table are selected (Rtable_set_selection_mode).
+  RTableColumnKind* = cint
+    ## What the cells of a column show (Rtable_set_column_kind).
+  RDateSelectionMode* = cint
+    ## What a DatePicker chooses (SelectionMode="Single\|Range" in XML).
   RSyntax* = cint
     ## Shorthands of Rtext_editor_set_language for two languages.
   RLanguageFlags* = cint
   RToken* = cint
     ## What a part of the text is, for the language of the editor (Rtext_editor_get_token).
+  RSearchFlags* = cint
+    ## Options of a search (Rtext_editor_set_search), a bitmask.
   RMarkerKind* = cint
     ## What a marker says about the text it underlines.
+  RRichTextStyle* = cint
+    ## Looks of text: a bitmask.
+  RRichTextBlock* = cint
+    ## Kinds of paragraphs.
   RHeaderButtons* = cint
     ## Buttons of a header bar.
   RTaskbarProgress* = cint
@@ -181,12 +204,31 @@ type
     ## What an item of a timeline is.
   RBlockShape* = cint
   RBlockPlace* = cint
+  RDiffViewMode* = cint
+  RDiffSide* = cint
+  RDiffRowKind* = cint
+  RDiffFlags* = cint
+    ## How lines are compared (Rdiff_view_set_flags, Rdiff_unified).
+  RMermaidKind* = cint
+  RMermaidFit* = cint
   RNotificationUrgency* = cint
     ## How much a notification of the system asks for attention (Rnotification_show).
+  RNotificationEvent* = cint
+    ## What happened to a notification (Rnotification_set_callback).
+  RNotificationFeature* = cint
+    ## What the notifications of the system can do here (Rnotification_supports).
   RFileDialogFlags* = cint
   RFileBrowserMode* = cint
   RMessageButtons* = cint
   RMessageResult* = cint
+  RPermission* = cint
+    ## What the application may be allowed to use (Rpermission_request).
+  RPermissionStatus* = cint
+    ## What the user answered, or would be asked (Rpermission_get_status).
+  RDeviceResult* = cint
+    ## How a request of a picker, the camera or a share sheet ended.
+  RHaptic* = cint
+    ## A short vibration that answers a touch (Rhaptic_play).
   RMotion* = cint
     ## How a spring moves. Animations in Raven are springs, as on iOS: a value is
     ## pulled toward its target and may run past it before settling, which is what
@@ -197,8 +239,12 @@ type
     ## Flags of Rshader_create.
   RXmlValueType* = cint
     ## The kind of value an attribute takes.
+  RClock* = cint
+    ## How the hours of a time are shown.
   RColorFilter* = cint
   RAccessibleRole* = cint
+  RHostService* = cint
+    ## What a request of a service of the device asks the application for (RHostServiceRequest).
   RGoldenStatus* = cint
   RFrameCallback* = proc (delta_seconds: cdouble, user_data: pointer) {.cdecl.}
     ## Registers a function called once per frame, before the layout.
@@ -250,6 +296,10 @@ type
     ## handle). Return R_TRUE to accept: while the pointer is over the target this
     ## shows the "can drop here" cursor and highlights the target; for
     ## R_DROP_DROPPED it tells the source that the data was taken.
+  RDragFinishedCallback* = proc (source: Rid, operation: RDragOperation, user_data: pointer) {.cdecl.}
+    ## The end of a drag out of the window (Rdrag_begin_external):
+    ## `operation` is what the target did, R_DRAG_OPERATION_NONE when nothing
+    ## took it. Called once per drag, whatever ended it.
   RBackCallback* = proc (window: Rid, user_data: pointer): cint {.cdecl.}
     ## Called on Back when no popup or dialog of Raven is open. Return
     ## R_TRUE when the application went back, R_FALSE when it had nowhere to
@@ -295,9 +345,13 @@ type
   RButtonClickedCallback* = proc (button: Rid, user_data: pointer) {.cdecl.}
   RCheckboxChangedCallback* = proc (checkbox: Rid, checked: cint, user_data: pointer) {.cdecl.}
   RSliderChangedCallback* = proc (slider: Rid, value: cfloat, user_data: pointer) {.cdecl.}
+  RImageFinishedCallback* = proc (image: Rid, user_data: pointer) {.cdecl.}
+    ## Called when the animation stops after its last play (at the next frame), before the action of the image.
   RTextChangedCallback* = proc (text_input: Rid, text: cstring, user_data: pointer) {.cdecl.}
   RSpinBoxChangedCallback* = proc (spin_box: Rid, value: cdouble, user_data: pointer) {.cdecl.}
   RComboBoxChangedCallback* = proc (combo_box: Rid, index: cint, user_data: pointer) {.cdecl.}
+  RComboBoxTextCallback* = proc (combo_box: Rid, text: cstring, user_data: pointer) {.cdecl.}
+    ## Called each time the user changes the text of an editable or searchable combo box.
   RListItemTextCallback* = proc (list_view: Rid, index: cint, user_data: pointer): cstring {.cdecl.}
     ## Virtual mode, for large or computed data: the list stores nothing and
     ## asks for the text of the rows it draws. The returned string must stay
@@ -340,8 +394,33 @@ type
   RTableEventCallback* = proc (table: Rid, row: cint, user_data: pointer) {.cdecl.}
   RTableSortCallback* = proc (table: Rid, column: cint, descending: cint, user_data: pointer) {.cdecl.}
     ## Called when the user clicks a header; `column` -1: not sorted.
+  RTableCellEditedCallback* = proc (table: Rid, row: cint, column: cint, text: cstring, user_data: pointer): cint {.cdecl.}
+    ## Called when the user keeps the text typed in a cell (Enter, Tab,
+    ## a click elsewhere). Return R_TRUE to accept it: a stored table then
+    ## keeps the text in the cell, unless the callback set the cell itself
+    ## (Rtable_set_cell, to keep "12.50" for "12.5"). A virtual table stores
+    ## nothing: the application keeps the text in its data. Return R_FALSE to
+    ## refuse it: after Enter or Tab the field stays open on the text, so the
+    ## user can correct it; after a click elsewhere the edit is dropped.
+    ## Without a callback, a stored table keeps every text.
+  RTreeTableExpandCallback* = proc (tree_table: Rid, node: cint, expanded: cint, user_data: pointer) {.cdecl.}
+    ## Called when a node opens (before its children are asked: they can be added or loaded then) or closes.
+  RTreeTableChildCountCallback* = proc (tree_table: Rid, node: cint, user_data: pointer): cint {.cdecl.}
+    ## Virtual tree: how many children `node` has (0: the top-level nodes).
+  RTreeTableChildCallback* = proc (tree_table: Rid, parent: cint, index: cint, user_data: pointer): cint {.cdecl.}
+    ## Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it.
+  RTreeTableHasChildrenCallback* = proc (tree_table: Rid, node: cint, user_data: pointer): cint {.cdecl.}
+    ## Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron.
+  RTreeTableNodeTextCallback* = proc (tree_table: Rid, node: cint, column: cint, user_data: pointer): cstring {.cdecl.}
+    ## Virtual tree: the text of a cell of `node`. NULL is "".
+  RTreeTableNodeIconCallback* = proc (tree_table: Rid, node: cint, user_data: pointer): Rid {.cdecl.}
+    ## Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID.
   RDateChangedCallback* = proc (date_picker: Rid, year: cint, month: cint, day: cint, user_data: pointer) {.cdecl.}
     ## Called when the user chooses a date. This also fires the action of the widget.
+  RDateSelectionCallback* = proc (date_picker: Rid, start_year: cint, start_month: cint, start_day: cint, end_year: cint, end_month: cint, end_day: cint, user_data: pointer) {.cdecl.}
+    ## Called once per range the user chooses (in the calendar or with a
+    ## preset), not on the first click. The changed callback is called then too,
+    ## with the first day, and the action of the widget is fired.
   RTimeChangedCallback* = proc (time_picker: Rid, hour: cint, minute: cint, second: cint, user_data: pointer) {.cdecl.}
     ## Called when the user changes the time. This also fires the action of the widget.
   RToastCallback* = proc (toast: Rid, user_data: pointer) {.cdecl.}
@@ -376,6 +455,15 @@ type
     ## Called when the user moves or zooms the map (during a drag, at the
     ## end of an animated zoom), with its new center and zoom. This also fires
     ## the action of the widget.
+  RSystemWebViewResultCallback* = proc (view: Rid, result_value: cstring, error: cstring, user_data: pointer) {.cdecl.}
+    ## Receives the result of a script: `result` is its value written
+    ## as JSON ("42", "\"text\"", "{\"a\":1}", "null"), or NULL when the
+    ## script failed, `error` then telling why.
+  RSystemWebViewMessageCallback* = proc (view: Rid, message: cstring, user_data: pointer) {.cdecl.}
+    ## Receives what the page sends with `window.raven.postMessage(value)`.
+  RSystemWebViewEventCallback* = proc (view: Rid, event: RSystemWebViewEvent, user_data: pointer) {.cdecl.}
+  RMediaEventCallback* = proc (player: Rid, event: RMediaEvent, user_data: pointer) {.cdecl.}
+  RVideoViewFullscreenCallback* = proc (view: Rid, fullscreen: cint, user_data: pointer) {.cdecl.}
   RTextEditorZoomCallback* = proc (editor: Rid, zoom: cfloat, user_data: pointer) {.cdecl.}
     ## Called when the user zoomed (to zoom other editors the same, or to keep it for the next time).
   RCompletionCallback* = proc (editor: Rid, prefix: cstring, user_data: pointer) {.cdecl.}
@@ -393,6 +481,13 @@ type
     ## Called after each change made by the user (typing, pasting,
     ## undoing...) or by Rtext_editor_insert_text. The action of the widget
     ## (OnChanged in XML) fires at the same time.
+  RRichTextChangedCallback* = proc (editor: Rid, user_data: pointer) {.cdecl.}
+    ## Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too.
+  RRichTextLinkCallback* = proc (editor: Rid, url: cstring, user_data: pointer) {.cdecl.}
+    ## Called when a link is followed: Ctrl+click (Cmd+click), or a
+    ## click when the editor is read-only. Without a callback, a link
+    ## written action:name fires the action "name" and http, https and mailto
+    ## links open in the browser (Ropen_url).
   RTrayClickedCallback* = proc (tray: Rid, button: RMouseButton, user_data: pointer) {.cdecl.}
     ## Called when the tray icon is clicked (Rtray_set_clicked_callback).
   RDockCloseCallback* = proc (area: Rid, panel: Rid, user_data: pointer): cint {.cdecl.}
@@ -437,6 +532,11 @@ type
     ## A block changed (0: several, or one was deleted), or a script was clicked (its top block).
   RBlockEditorContextCallback* = proc (editor: Rid, `block`: cint, x: cfloat, y: cfloat, user_data: pointer) {.cdecl.}
     ## Right click: on a block (0 on the canvas), at x, y in the widget.
+  RDiffViewLineCallback* = proc (diff_view: Rid, side: RDiffSide, line: cint, in_gutter: cint, user_data: pointer) {.cdecl.}
+    ## A line, or its number in the gutter, was clicked. `side` is the side
+    ## of the line clicked (in unified mode: the left side for a removed line
+    ## and for the left column of numbers, else the right side), `line` its
+    ## number on that side, from 1.
   RDialogClosedCallback* = proc (content: Rid, result_value: cint, user_data: pointer) {.cdecl.}
     ## Called when a dialog closes. `result` is the value given to Rdialog_close, 0 when dismissed.
   RFileBrowserCallback* = proc (browser: Rid, path: cstring, user_data: pointer) {.cdecl.}
@@ -446,6 +546,17 @@ type
     ## widget (OnActivated in XML) fires at the same time.
   RNotificationFallback* = proc (title: cstring, body: cstring, urgency: RNotificationUrgency, user_data: pointer) {.cdecl.}
   RNotificationClickedCallback* = proc (user_data: pointer) {.cdecl.}
+  RNotificationCallback* = proc (tag: cstring, event: RNotificationEvent, action: cstring, user_data: pointer) {.cdecl.}
+    ## Called on the UI thread when the user clicks a notification or
+    ## one of its buttons, or dismisses it. `tag` names the notification,
+    ## `action` is the id of the button for R_NOTIFICATION_ACTION_INVOKED, else NULL.
+    ## NULL: none.
+  RPermissionCallback* = proc (permission: RPermission, status: RPermissionStatus, user_data: pointer) {.cdecl.}
+    ## The answer to Rpermission_request.
+  RDeviceCallback* = proc (result_value: RDeviceResult, files: ptr RPickedFile, count: cint, user_data: pointer) {.cdecl.}
+    ## The end of a request of a picker, the camera, a save or a share
+    ## sheet. `files` (count of them) are what it gave: none unless `result` is
+    ## R_DEVICE_DONE. Called on the UI thread, once.
   RViewportDrawCallback* = proc (info: ptr RViewportDrawInfo, user_data: pointer) {.cdecl.}
     ## Called on the render thread each time the window is rendered.
     ## State you bind (pipeline, descriptor sets, viewport, scissor) does not
@@ -531,6 +642,33 @@ type
       ## Glass: times the frame was copied and blurred to be seen through (0 without glass).
     paint_job_count*: uint32
     frame_index*: uint64
+  RDataItem* {.bycopy.} = object
+    ## One format of something given to the other applications: put on
+    ## the clipboard (Rclipboard_set_data) or dragged out of a window
+    ## (Rdrag_begin_external). The program that receives it takes the format
+    ## it prefers.
+    ##
+    ## `mime` names the format. Raven gives these their native names on each
+    ## system (and converts them), so that every program understands them:
+    ##
+    ##   text/plain      UTF-8 text
+    ##   text/html       HTML (UTF-8)
+    ##   image/png       a PNG file (Rimage_encode_png); on Windows it is also
+    ##                   given as a bitmap (CF_DIBV5), on macOS also as TIFF
+    ##   text/uri-list   files, as file:// URLs, one per line: the file
+    ##                   manager copies or moves them, the other programs
+    ##                   open them
+    ##   text/rtf, image/jpeg, image/tiff, image/gif, application/pdf,
+    ##   application/json, text/csv, image/svg+xml
+    ##
+    ## Any other name is a format of the application ("application/x-myapp-node"):
+    ## passed as it is, and read back by the programs that know it (other
+    ## instances of the application).
+    mime*: cstring
+      ## The format: a MIME type.
+    data*: pointer
+      ## The bytes (copied by the function they are given to). Text is not followed by a '\0'.
+    size*: csize_t
   RInsets* {.bycopy.} = object
     ## Distances from the edges of a window, in logical units.
     top*: cfloat
@@ -767,7 +905,7 @@ type
     badge*: cstring
       ## Small text at the top right of the tile, or NULL.
     icon*: Rid
-      ## Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default).
+      ## Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default; an SVG in currentColor is also tinted with the color of the name).
     uv*: array[4, cfloat]
     tint*: array[4, cfloat]
     icon_radius*: cfloat
@@ -827,6 +965,35 @@ type
       ## The command line given to the application when it is chosen: it is started again with these arguments.
     description*: cstring
       ## The tooltip; NULL: none.
+  RNotificationAction* {.bycopy.} = object
+    ## A button of a notification.
+    id*: cstring
+      ## Given back to the callback ("reply", "snooze"); not empty, and not "default".
+    label*: cstring
+      ## Shown to the user ("Reply").
+  RNotificationDesc* {.bycopy.} = object
+    ## A notification for Rnotification_show_desc. `size` must be
+    ## sizeof(RNotificationDesc): the fields that later versions of Raven add
+    ## come after the others, and a smaller size tells Raven they were not
+    ## given. The other fields may be left to zero.
+    size*: uint32
+      ## sizeof(RNotificationDesc).
+    tag*: cstring
+      ## Names the notification: shown again with the same tag, it replaces the
+      ## one still shown instead of adding another; Rnotification_close takes it
+      ## away; the callback is given it. NULL or "": a tag of its own
+      ## ("raven.1", "raven.2"...).
+    title*: cstring
+    body*: cstring
+    urgency*: RNotificationUrgency
+      ## 0: R_NOTIFICATION_NORMAL.
+    icon*: cstring
+      ## An image file shown beside the text (PNG, JPEG, SVG...: what Raven reads), or NULL.
+    actions*: ptr RNotificationAction
+      ## Up to 3 buttons, or NULL.
+    action_count*: cint
+    window*: Rid
+      ## The window brought back when the notification is clicked. R_INVALID_ID: the main window (the first one opened).
   RFileFilter* {.bycopy.} = object
     ## A kind of file in a file dialog.
     name*: cstring
@@ -849,6 +1016,35 @@ type
       ## Save dialogs: added to a name typed without extension ("xml").
     flags*: uint32
       ## Bitmask of RFileDialogFlags.
+  RPickedFile* {.bycopy.} = object
+    ## A file given by a service of the device. Valid during the callback only: copy what you keep.
+    path*: cstring
+      ## A path Raven and the C library can read (Rfile_read, textures, fonts,
+      ## fopen). On iOS and Android a copy in the cache of the application.
+      ## NULL for Rfile_save_async on iOS and Android: the file went where the
+      ## user chose, which the application cannot write to again.
+    name*: cstring
+      ## The name the user saw ("IMG_0042.JPG"), to show.
+    mime_type*: cstring
+      ## The MIME type when the system tells ("image/jpeg"), or NULL.
+    size*: uint64
+      ## Bytes.
+    width*: cint
+      ## Pixels of a photo (Rcamera_take_photo, Rphoto_pick) when known, else 0.
+    height*: cint
+      ## Pixels of a photo (Rcamera_take_photo, Rphoto_pick) when known, else 0.
+  RShareDesc* {.bycopy.} = object
+    ## What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them.
+    text*: cstring
+      ## Text, or a link ("https://..."). May be NULL.
+    path*: cstring
+      ## A file to send (a path Raven can read), or NULL.
+    mime_type*: cstring
+      ## Its MIME type ("image/png"); NULL: guessed from its extension.
+    title*: cstring
+      ## The title of the sheet, where the system shows one (Android's chooser). May be NULL.
+    anchor*: Rid
+      ## The widget the sheet points at on a tablet (the button that shares). 0 or R_INVALID_ID: the middle of the window.
   RViewportDrawInfo* {.bycopy.} = object
     ## Passed to the draw callback of a viewport. Sizes are in pixels.
     backend*: RBackend
@@ -936,6 +1132,35 @@ type
     reduce_motion*: cint
     screen_reader*: cint
       ## R_TRUE when a screen reader is running.
+  RHostServiceRequest* {.bycopy.} = object
+    ## A request of a service of the device, valid during the call only. Fields that do not concern the service are zero.
+    id*: uint32
+      ## Given back to Rhost_service_complete.
+    service*: RHostService
+    window*: Rid
+      ## The window it is for (R_INVALID_ID: none).
+    anchor_x*: cfloat
+      ## What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    anchor_y*: cfloat
+      ## What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    anchor_width*: cfloat
+      ## What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    anchor_height*: cfloat
+      ## What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    title*: cstring
+    filters*: ptr RFileFilter
+    filter_count*: cint
+    flags*: uint32
+      ## Bitmask of RFileDialogFlags.
+    file_name*: cstring
+    default_extension*: cstring
+    data*: pointer
+    size*: csize_t
+    path*: cstring
+    max_count*: cint
+    text*: cstring
+    mime_type*: cstring
+    share_title*: cstring
   RHostPlatformDesc* {.bycopy.} = object
     set_cursor*: pointer
       ## The pointer over `window` should look like `cursor`. May be NULL.
@@ -946,6 +1171,22 @@ type
     wake*: pointer
       ## Raven has work to do (a timer, a posted task, a redraw): produce a frame soon. Thread-safe. May be NULL.
     user_data*: pointer
+    permission_status*: pointer
+      ## An RPermissionStatus, without asking. NULL: as on desktops (notifications granted, the rest unsupported).
+    permission_request*: pointer
+      ## Ask the user (the status is not asked or denied); answer with Rhost_permission_answer.
+    service_request*: pointer
+      ## A picker, the camera, a save or a share sheet; answer with Rhost_service_complete. NULL: the file dialogs of Raven, nothing else.
+    has_camera*: cint
+      ## R_TRUE: there is a camera (Rcamera_is_available) for R_HOST_SERVICE_TAKE_PHOTO.
+    open_url*: pointer
+      ## Ropen_url. Returns R_FALSE when it could not. NULL: as on desktops (`open`, `xdg-open`...).
+    haptic*: pointer
+      ## Rhaptic_play: an RHaptic. Returns R_TRUE when played.
+    download*: pointer
+      ## Downloads an http(s) URL (images from a URL): returns its content in a
+      ## buffer from Rmemory_alloc and its size, or NULL. Called on worker
+      ## threads, several at a time, and may block. NULL: as on desktops.
   RGoldenOptions* {.bycopy.} = object
     ## How Rtest_expect_golden compares. NULL options: a tolerance of 2 per channel and no different pixel.
     channel_tolerance*: cint
@@ -975,7 +1216,7 @@ type
 const
   RAVEN_VERSION_MAJOR*: cint = 0
   RAVEN_VERSION_MINOR*: cint = 3
-  RAVEN_VERSION_PATCH*: cint = 0
+  RAVEN_VERSION_PATCH*: cint = 1
   RAVEN_API_VERSION* = "0.3"
   R_FALSE*: cint = 0
   R_TRUE*: cint = 1
@@ -1088,6 +1329,14 @@ const
   R_WINDOW_SYSTEM_EMSCRIPTEN*: RWindowSystem = 0x0095
   R_WINDOW_SYSTEM_ANDROID*: RWindowSystem = 0x0096
   R_WINDOW_SYSTEM_UIKIT*: RWindowSystem = 0x0097
+
+  # RRemember
+  R_REMEMBER_DEFAULT*: RRemember = 0x0D10
+    ## Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+  R_REMEMBER_ALWAYS*: RRemember = 0x0D11
+    ## Remembered when it has a name, a ScrollBox (its scroll offset) too.
+  R_REMEMBER_NEVER*: RRemember = 0x0D12
+    ## Neither the widget nor what it contains is remembered.
 
   # RTextInputType
   R_TEXT_INPUT_TYPE_TEXT*: RTextInputType = 0x0B60
@@ -1275,6 +1524,16 @@ const
   R_DROP_DROPPED*: RDropPhase = 0x00E3
     ## The user dropped: `paths` and `text` hold what was dropped.
 
+  # RDragOperation
+  R_DRAG_OPERATION_NONE*: RDragOperation = 0
+    ## Nothing was taken: dropped where nothing accepted it, or cancelled.
+  R_DRAG_OPERATION_COPY*: RDragOperation = 1
+    ## The target made a copy: the source keeps its data.
+  R_DRAG_OPERATION_MOVE*: RDragOperation = 2
+    ## The target took the data: the source removes it (a file the file manager moved...).
+  R_DRAG_OPERATION_LINK*: RDragOperation = 4
+    ## The target made a link, an alias or a shortcut to it.
+
   # RTouchMode
   R_TOUCH_MODE_AUTO*: RTouchMode = 0x0480
     ## The finger scrolls what scrolls under it, and is a mouse elsewhere (default).
@@ -1460,6 +1719,18 @@ const
     ## Links of formatted text.
   R_COLOR_CODE*: RColorRole = 0x0123
     ## Background of code in formatted text.
+  R_COLOR_SEARCH_MATCH*: RColorRole = 0x0124
+    ## The matches of a search in a text editor (usually see-through).
+  R_COLOR_SEARCH_CURRENT*: RColorRole = 0x0125
+    ## The selected match of a search in a text editor.
+  R_COLOR_SPELLING*: RColorRole = 0x0126
+    ## Wavy underline of the misspelled words of a TextInput or a TextEditor (spell checking).
+  R_COLOR_DIFF_ADDED*: RColorRole = 0x0127
+    ## Diff view: the background of an added line and of a removed line (see-through: the background shows).
+  R_COLOR_DIFF_REMOVED*: RColorRole = 0x0128
+  R_COLOR_DIFF_ADDED_WORD*: RColorRole = 0x0129
+    ## Diff view: the words that changed inside an added line and inside a removed line, over the color of the line.
+  R_COLOR_DIFF_REMOVED_WORD*: RColorRole = 0x012A
 
   # RMetric
   R_METRIC_FONT_SIZE*: RMetric = 0x0140
@@ -1606,6 +1877,18 @@ const
     ## A map of slippy-map tiles given by the application (or read from files): panned, zoomed, with markers.
   R_WIDGET_CAROUSEL*: RWidgetType = 0x0236
     ## Pages shown one at a time and swiped (a page view), with dots and arrows.
+  R_WIDGET_SYSTEM_WEB_VIEW*: RWidgetType = 0x0237
+    ## A web page shown by the engine of the system (WKWebView, WebView2) in a view kept over the widget.
+  R_WIDGET_DIFF_VIEW*: RWidgetType = 0x0238
+    ## The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
+  R_WIDGET_MERMAID_VIEW*: RWidgetType = 0x0239
+    ## A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
+  R_WIDGET_TREE_TABLE*: RWidgetType = 0x023A
+    ## A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+  R_WIDGET_RICH_TEXT_EDITOR*: RWidgetType = 0x023B
+    ## Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
+  R_WIDGET_VIDEO_VIEW*: RWidgetType = 0x023C
+    ## The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
 
   # RHAlign
   R_HALIGN_FILL*: RHAlign = 0x0240
@@ -1834,6 +2117,67 @@ const
   R_CHART_SPARKLINE*: RChartKind = 0x0594
     ## A small line of values without axes, to sit in a tile or a cell of a table.
 
+  # RSystemWebViewEvent
+  R_SYSTEM_WEB_VIEW_NAVIGATED*: RSystemWebViewEvent = 0x0B90
+    ## The view shows another address (Rsystem_web_view_get_url).
+  R_SYSTEM_WEB_VIEW_TITLE*: RSystemWebViewEvent = 0x0B91
+    ## The title of the page changed (Rsystem_web_view_get_title).
+  R_SYSTEM_WEB_VIEW_LOADING*: RSystemWebViewEvent = 0x0B92
+    ## A page starts loading.
+  R_SYSTEM_WEB_VIEW_LOADED*: RSystemWebViewEvent = 0x0B93
+    ## The page and what it refers to are loaded.
+  R_SYSTEM_WEB_VIEW_FAILED*: RSystemWebViewEvent = 0x0B94
+    ## The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
+
+  # RMediaState
+  R_MEDIA_EMPTY*: RMediaState = 0x0CD0
+    ## Nothing is loaded.
+  R_MEDIA_LOADING*: RMediaState = 0x0CD1
+    ## A file or an address is being opened: its duration and its size are not known yet.
+  R_MEDIA_PAUSED*: RMediaState = 0x0CD2
+    ## Loaded and still: paused, stopped, or loaded without being played.
+  R_MEDIA_PLAYING*: RMediaState = 0x0CD3
+  R_MEDIA_ENDED*: RMediaState = 0x0CD4
+    ## It played to its end (without Loop); Rmedia_player_play starts it again.
+  R_MEDIA_ERROR*: RMediaState = 0x0CD5
+    ## It cannot be played (Rmedia_player_get_error).
+
+  # RMediaEvent
+  R_MEDIA_EVENT_STATE*: RMediaEvent = 0x0CD8
+    ## The state changed (Rmedia_player_get_state).
+  R_MEDIA_EVENT_LOADED*: RMediaEvent = 0x0CD9
+    ## It is opened: its duration, the size of its picture and its tracks are known.
+  R_MEDIA_EVENT_TIME*: RMediaEvent = 0x0CDA
+    ## The position moved: about four times a second while it plays, and after a seek.
+  R_MEDIA_EVENT_ENDED*: RMediaEvent = 0x0CDB
+    ## It played to its end. With Loop it starts again instead, and this is not sent.
+  R_MEDIA_EVENT_ERROR*: RMediaEvent = 0x0CDC
+    ## It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
+
+  # RTableSelectionMode
+  R_TABLE_SELECTION_SINGLE*: RTableSelectionMode = 0x0BC0
+    ## One row at a time (the default).
+  R_TABLE_SELECTION_MULTIPLE*: RTableSelectionMode = 0x0BC1
+    ## Any number of rows: Ctrl/Cmd+click, Shift+click, Shift+arrows, Space, Ctrl/Cmd+A.
+  R_TABLE_SELECTION_NONE*: RTableSelectionMode = 0x0BC2
+    ## The user selects nothing (the rows are only shown; cells may still be edited and checked).
+
+  # RTableColumnKind
+  R_TABLE_COLUMN_TEXT*: RTableColumnKind = 0x0BD0
+    ## Their text (the default).
+  R_TABLE_COLUMN_CHECK*: RTableColumnKind = 0x0BD1
+    ## A check box, checked when the text is "1", "true" or "yes". The user
+    ## toggles it with a click or Space unless the column is made not
+    ## editable; the cell edited callback is then called with "1" or "0".
+  R_TABLE_COLUMN_PROGRESS*: RTableColumnKind = 0x0BD2
+    ## A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing.
+
+  # RDateSelectionMode
+  R_DATE_SELECTION_SINGLE*: RDateSelectionMode = 0x0D00
+    ## One date (the default): Rdate_picker_get_date.
+  R_DATE_SELECTION_RANGE*: RDateSelectionMode = 0x0D01
+    ## A first and a last day: Rdate_picker_get_selection.
+
   # RSyntax
   R_SYNTAX_NONE*: RSyntax = 0x0340
   R_SYNTAX_XML*: RSyntax = 0x0341
@@ -1883,10 +2227,41 @@ const
   R_TOKEN_EMPHASIS*: RToken = 0x03AD
   R_TOKEN_LINK*: RToken = 0x03AE
 
+  # RSearchFlags
+  R_SEARCH_MATCH_CASE*: RSearchFlags = 1
+    ## Upper and lower case differ. Without it the case is ignored, for the
+    ## letters of ASCII, Latin-1, the Latin letters of Unicode, Greek,
+    ## Cyrillic and Armenian.
+  R_SEARCH_WHOLE_WORD*: RSearchFlags = 2
+    ## A match is a whole word: "for" does not find the start of "format".
+
   # RMarkerKind
   R_MARKER_ERROR*: RMarkerKind = 0x0350
   R_MARKER_WARNING*: RMarkerKind = 0x0351
   R_MARKER_INFO*: RMarkerKind = 0x0352
+
+  # RRichTextStyle
+  R_RICH_TEXT_BOLD*: RRichTextStyle = 1
+  R_RICH_TEXT_ITALIC*: RRichTextStyle = 2
+  R_RICH_TEXT_UNDERLINE*: RRichTextStyle = 4
+  R_RICH_TEXT_STRIKETHROUGH*: RRichTextStyle = 8
+  R_RICH_TEXT_CODE*: RRichTextStyle = 0x0010
+    ## Inline code: a monospace font on a tile.
+  R_RICH_TEXT_LINK*: RRichTextStyle = 0x0020
+    ## Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it).
+
+  # RRichTextBlock
+  R_RICH_TEXT_PARAGRAPH*: RRichTextBlock = 0x0CC0
+  R_RICH_TEXT_HEADING_1*: RRichTextBlock = 0x0CC1
+  R_RICH_TEXT_HEADING_2*: RRichTextBlock = 0x0CC2
+  R_RICH_TEXT_HEADING_3*: RRichTextBlock = 0x0CC3
+  R_RICH_TEXT_BULLET_LIST*: RRichTextBlock = 0x0CC4
+    ## An item of a bulleted list.
+  R_RICH_TEXT_NUMBERED_LIST*: RRichTextBlock = 0x0CC5
+    ## An item of a numbered list: numbered 1, 2, 3... in its list and its level.
+  R_RICH_TEXT_QUOTE*: RRichTextBlock = 0x0CC6
+  R_RICH_TEXT_CODE_BLOCK*: RRichTextBlock = 0x0CC7
+    ## A line of a block of code: monospace, kept as typed, no looks.
 
   # RHeaderButtons
   R_HEADER_NO_BUTTONS*: RHeaderButtons = 0
@@ -1954,12 +2329,88 @@ const
   R_BLOCK_BODY*: RBlockPlace = 0x0711
   R_BLOCK_INPUT*: RBlockPlace = 0x0712
 
+  # RDiffViewMode
+  R_DIFF_VIEW_UNIFIED*: RDiffViewMode = 0x0C50
+    ## One column: the removed lines, then the added lines, between the lines kept.
+  R_DIFF_VIEW_SPLIT*: RDiffViewMode = 0x0C51
+    ## Two columns: the left text and the right text side by side, aligned.
+
+  # RDiffSide
+  R_DIFF_LEFT*: RDiffSide = 0x0C54
+    ## The text before (the old one, "a/", the lines removed).
+  R_DIFF_RIGHT*: RDiffSide = 0x0C55
+    ## The text after (the new one, "b/", the lines added).
+
+  # RDiffRowKind
+  R_DIFF_ROW_SAME*: RDiffRowKind = 0x0C58
+    ## A line that is on both sides.
+  R_DIFF_ROW_REMOVED*: RDiffRowKind = 0x0C59
+    ## A line of the left text only.
+  R_DIFF_ROW_ADDED*: RDiffRowKind = 0x0C5A
+    ## A line of the right text only.
+  R_DIFF_ROW_CHANGED*: RDiffRowKind = 0x0C5B
+    ## Split mode: a removed line facing the added line that replaces it.
+  R_DIFF_ROW_FOLD*: RDiffRowKind = 0x0C5C
+    ## Unchanged lines folded away ("12 unchanged lines"); Rdiff_view_expand shows them.
+  R_DIFF_ROW_HUNK*: RDiffRowKind = 0x0C5D
+    ## A patch: the header of a hunk ("@@ -12,7 +12,8 @@ main").
+  R_DIFF_ROW_FILE*: RDiffRowKind = 0x0C5E
+    ## A patch: the names of a file.
+  R_DIFF_ROW_NOTE*: RDiffRowKind = 0x0C5F
+    ## A note attached to the line above it (Rdiff_view_add_annotation).
+
+  # RDiffFlags
+  R_DIFF_IGNORE_TRAILING_SPACE*: RDiffFlags = 1
+    ## Spaces and tabs at the end of a line (and a carriage return) do not count.
+  R_DIFF_IGNORE_SPACE*: RDiffFlags = 2
+    ## No space or tab counts, wherever it is.
+  R_DIFF_IGNORE_CASE*: RDiffFlags = 4
+    ## Upper and lower case letters are the same (A to Z).
+
+  # RMermaidKind
+  R_MERMAID_NONE*: RMermaidKind = 0x0CF0
+    ## No diagram: the text is empty, or could not be read (Rmermaid_view_get_error).
+  R_MERMAID_FLOWCHART*: RMermaidKind = 0x0CF1
+  R_MERMAID_SEQUENCE*: RMermaidKind = 0x0CF2
+  R_MERMAID_STATE*: RMermaidKind = 0x0CF3
+  R_MERMAID_PIE*: RMermaidKind = 0x0CF4
+
+  # RMermaidFit
+  R_MERMAID_FIT_WIDTH*: RMermaidFit = 0x0CF8
+    ## Scaled down to the width of the widget, never up (the default).
+  R_MERMAID_FIT_NONE*: RMermaidFit = 0x0CF9
+    ## Its own size (times the zoom); put it in a ScrollBox to scroll.
+  R_MERMAID_FIT_CONTAIN*: RMermaidFit = 0x0CFA
+    ## Scaled up or down to fill the widget, its proportions kept.
+
   # RNotificationUrgency
   R_NOTIFICATION_LOW*: RNotificationUrgency = 0x04F0
     ## No sound; may only go to the list of notifications.
   R_NOTIFICATION_NORMAL*: RNotificationUrgency = 0x04F1
   R_NOTIFICATION_CRITICAL*: RNotificationUrgency = 0x04F2
     ## Stays until the user dismisses it, where the system allows it.
+
+  # RNotificationEvent
+  R_NOTIFICATION_ACTIVATED*: RNotificationEvent = 0x0C20
+    ## The user clicked the notification itself (not one of its buttons).
+  R_NOTIFICATION_ACTION_INVOKED*: RNotificationEvent = 0x0C21
+    ## The user clicked one of its buttons: `action` is the id of that button.
+  R_NOTIFICATION_DISMISSED*: RNotificationEvent = 0x0C22
+    ## It went away without being clicked: closed by the user, or its time ran out (where the system tells).
+
+  # RNotificationFeature
+  R_NOTIFICATION_FEATURE_ACTIONS*: RNotificationFeature = 1
+    ## Buttons (RNotificationDesc::actions).
+  R_NOTIFICATION_FEATURE_REPLACE*: RNotificationFeature = 2
+    ## A notification shown again with the same tag replaces the first one.
+  R_NOTIFICATION_FEATURE_CLOSE*: RNotificationFeature = 4
+    ## Rnotification_close takes a notification away.
+  R_NOTIFICATION_FEATURE_ICON*: RNotificationFeature = 8
+    ## An image beside the text (RNotificationDesc::icon).
+  R_NOTIFICATION_FEATURE_ACTIVATED*: RNotificationFeature = 0x0010
+    ## A click on the notification is reported (R_NOTIFICATION_ACTIVATED).
+  R_NOTIFICATION_FEATURE_DISMISSED*: RNotificationFeature = 0x0020
+    ## Its dismissal is reported (R_NOTIFICATION_DISMISSED).
 
   # RFileDialogFlags
   R_FILE_DIALOG_MULTIPLE*: RFileDialogFlags = 1
@@ -1988,6 +2439,61 @@ const
   R_MESSAGE_RESULT_OK*: RMessageResult = 1
   R_MESSAGE_RESULT_YES*: RMessageResult = 2
   R_MESSAGE_RESULT_NO*: RMessageResult = 3
+
+  # RPermission
+  R_PERMISSION_CAMERA*: RPermission = 0x0C00
+  R_PERMISSION_NOTIFICATIONS*: RPermission = 0x0C01
+    ## Notifications of the system (Rnotification_show).
+  R_PERMISSION_PHOTOS*: RPermission = 0x0C02
+    ## Reading the whole photo library. Rphoto_pick needs none: the system's picker gives only what the user chose.
+  R_PERMISSION_MICROPHONE*: RPermission = 0x0C03
+  R_PERMISSION_LOCATION*: RPermission = 0x0C04
+    ## The location of the device while the application is in use.
+
+  # RPermissionStatus
+  R_PERMISSION_UNSUPPORTED*: RPermissionStatus = 0x0C10
+    ## There is nothing to ask for here: the platform has no such permission,
+    ## or Raven cannot ask for it on this platform. Whether the service itself
+    ## exists is told by its own function (Rcamera_is_available,
+    ## Rnotification_is_supported).
+  R_PERMISSION_NOT_ASKED*: RPermissionStatus = 0x0C11
+    ## Not asked yet: Rpermission_request shows the question of the system.
+  R_PERMISSION_GRANTED*: RPermissionStatus = 0x0C12
+    ## Allowed (also where the system asks nothing: notifications on Windows and Linux).
+  R_PERMISSION_LIMITED*: RPermissionStatus = 0x0C13
+    ## Allowed in part: some photos only (iOS, Android 14), quiet notifications (iOS provisional), the approximate location only.
+  R_PERMISSION_DENIED*: RPermissionStatus = 0x0C14
+    ## Refused, and the system may ask again (Android, after a first refusal).
+  R_PERMISSION_BLOCKED*: RPermissionStatus = 0x0C15
+    ## Refused for good, or not the user's to give (parental controls, a
+    ## profile of the company): the system shows no question any more, only
+    ## its Settings can change it (Rpermission_open_settings).
+
+  # RDeviceResult
+  R_DEVICE_DONE*: RDeviceResult = 0x0C20
+    ## Done: the files were chosen, the photo taken, the file saved, the sheet shown.
+  R_DEVICE_CANCELLED*: RDeviceResult = 0x0C21
+    ## The user closed the screen of the system without choosing.
+  R_DEVICE_DENIED*: RDeviceResult = 0x0C22
+    ## A permission it needs was refused (Rcamera_take_photo: the camera).
+  R_DEVICE_UNSUPPORTED*: RDeviceResult = 0x0C23
+    ## The platform does not have this service.
+  R_DEVICE_BUSY*: RDeviceResult = 0x0C24
+    ## Another screen of the system is still open: one at a time.
+  R_DEVICE_FAILED*: RDeviceResult = 0x0C25
+    ## The system reported an error (also reported as an R_ERROR_PLATFORM warning).
+
+  # RHaptic
+  R_HAPTIC_LIGHT*: RHaptic = 0x0C30
+    ## Impacts: something touched, snapped, landed.
+  R_HAPTIC_MEDIUM*: RHaptic = 0x0C31
+  R_HAPTIC_HEAVY*: RHaptic = 0x0C32
+  R_HAPTIC_SELECTION*: RHaptic = 0x0C33
+    ## The selection moved (a picker wheel, a switch, a segmented control).
+  R_HAPTIC_SUCCESS*: RHaptic = 0x0C34
+    ## The outcome of an action.
+  R_HAPTIC_WARNING*: RHaptic = 0x0C35
+  R_HAPTIC_ERROR*: RHaptic = 0x0C36
 
   # RMotion
   R_MOTION_SNAPPY*: RMotion = 0x0320
@@ -2040,6 +2546,14 @@ const
     ## Several numbers separated by commas: "8,4", "0,0,1,1".
   R_XML_LIST*: RXmlValueType = 0x03C8
     ## Texts separated by '\|': "One\|Two\|Three".
+
+  # RClock
+  R_CLOCK_AUTO*: RClock = 0x0C30
+    ## As the locale does (Rlocale_uses_12_hour_clock).
+  R_CLOCK_12_HOUR*: RClock = 0x0C31
+    ## 1 to 12, with AM and PM.
+  R_CLOCK_24_HOUR*: RClock = 0x0C32
+    ## 0 to 23.
 
   # RColorFilter
   R_COLOR_FILTER_NONE*: RColorFilter = 0x0740
@@ -2095,6 +2609,20 @@ const
   R_ROLE_SEPARATOR*: RAccessibleRole = 0x0781
   R_ROLE_SCROLL_BAR*: RAccessibleRole = 0x0782
   R_ROLE_PANE*: RAccessibleRole = 0x0783
+
+  # RHostService
+  R_HOST_SERVICE_OPEN_FILES*: RHostService = 0x0C40
+    ## Files to read (Rfile_open_async): `filters`, `flags` (R_FILE_DIALOG_MULTIPLE).
+  R_HOST_SERVICE_SAVE_FILE*: RHostService = 0x0C41
+    ## Save `data` / `size`, or the file `path` when data is NULL, as `file_name` (Rfile_save_async, Rfile_export_async).
+  R_HOST_SERVICE_SELECT_FOLDER*: RHostService = 0x0C42
+    ## A folder (Rfile_select_folder_async).
+  R_HOST_SERVICE_TAKE_PHOTO*: RHostService = 0x0C43
+    ## A photo from the camera (Rcamera_take_photo); camera permission already asked.
+  R_HOST_SERVICE_PICK_PHOTOS*: RHostService = 0x0C44
+    ## Up to `max_count` photos (0: no limit) from the library (Rphoto_pick).
+  R_HOST_SERVICE_SHARE*: RHostService = 0x0C45
+    ## The share sheet: `text` and / or the file `path` (`mime_type`), pointing at `anchor_*` (Rshare_show).
 
   # RGoldenStatus
   R_GOLDEN_MATCH*: RGoldenStatus = 0x0BA0
@@ -2285,7 +2813,9 @@ proc Raction_is_builtin*(name: cstring): cint {.rapi.}
 proc Ropen_url*(url: cstring): cint {.rapi.}
   ## Opens an address with the program the user has for it: a web
   ## page in the browser, a mailto: in the mail program, a file in its
-  ## application. Returns at once.
+  ## application. Returns at once. On iOS and Android the system opens it
+  ## (a web page, a tel:, a mailto:; not a file: share it with Rshare_show),
+  ## and Raven must be initialized and this be called on the UI thread.
   ## Returns: R_FALSE when the OS could not be asked (nothing tells whether
   ## a program then really opened it).
 proc Rclipboard_set_text*(text: cstring) {.rapi.}
@@ -2293,10 +2823,44 @@ proc Rclipboard_set_html*(text: cstring, html: cstring) {.rapi.}
   ## Copies one content in two formats: `html` for the programs that
   ## paste formatting (word processors, chat, mail) and `text` for the
   ## others (editors, terminals). Each program takes the format it prefers.
-  ## Where the window system has no clipboard formats (Win32 and macOS for
-  ## now), or `html` is NULL, it is Rclipboard_set_text(text).
+  ## Where the window system has no clipboard formats, or `html` is NULL,
+  ## it is Rclipboard_set_text(text).
 proc Rclipboard_get_text*(): cstring {.rapi.}
   ## Returns: The clipboard text, or "" when empty. Valid until the next call.
+  ## On iOS a read that does not follow a paste of the user (the Paste of a
+  ## menu, a button, Command-V) shows the system's question "Allow Paste?",
+  ## and on Android 12+ the system says that the application pasted: read it
+  ## when the user pastes, not to look at it. Android lets only the
+  ## application in front read it.
+proc Rclipboard_has_text*(): cint {.rapi.}
+  ## Returns: R_TRUE when the clipboard holds text, without reading it (no
+  ## question of the system on iOS): to enable a Paste button.
+proc Rclipboard_set_data*(items: ptr RDataItem, count: cint): cint {.rapi.}
+  ## Replaces what the clipboard holds with one content in several
+  ## formats (RDataItem): each program pastes the one it prefers.
+  ## Returns: R_TRUE when every format was put on the clipboard; R_FALSE when
+  ## some could not be (a window system that only takes text: X11 and
+  ## Wayland for now, where the text/plain item, if any, still is).
+proc Rclipboard_has_data*(mime: cstring): cint {.rapi.}
+  ## Returns: R_TRUE when the clipboard holds this format (Rclipboard_set_data), or one Raven converts to it.
+proc Rclipboard_get_data*(mime: cstring, size: ptr csize_t): cstring {.rapi.}
+  ## What the clipboard holds in one format, converted from the
+  ## native one when needed (a bitmap given as image/png...).
+  ## Returns: The bytes, followed by a '\0' that `size` does not count, to
+  ## release with Rmemory_free; NULL when the clipboard does not hold it.
+proc Rclipboard_set_image*(rgba: ptr uint8, width: cint, height: cint, stride: cint): cint {.rapi.}
+  ## Copies a picture: RGBA8 pixels, straight alpha, rows `stride`
+  ## bytes apart (0: width * 4). It goes on the clipboard as image/png
+  ## (and as the bitmaps of the system), so that image editors, documents
+  ## and mail paste it.
+  ## Returns: R_FALSE when it could not be put there.
+proc Rclipboard_has_image*(): cint {.rapi.}
+  ## Returns: R_TRUE when the clipboard holds a picture Rclipboard_get_image can read.
+proc Rclipboard_get_image*(width: ptr cint, height: ptr cint): ptr uint8 {.rapi.}
+  ## The picture on the clipboard (copied from any program: PNG,
+  ## TIFF, a bitmap...), as tightly packed RGBA8 pixels, straight alpha.
+  ## Returns: The pixels, to release with Rpixels_free; NULL when there is
+  ## none (or no decoder: RAVEN_WITH_STB_IMAGE off).
 proc Rerror_get_last*(detail: ptr cstring, severity: ptr RSeverity): RError {.rapi.}
   ## Retrieves and clears the last recorded error.
   ## detail   Optional output: human-readable description.
@@ -2314,6 +2878,23 @@ proc Rwindow_create*(title: cstring, width: cint, height: cint, flags: uint32): 
 proc Rwindow_destroy*(window: Rid) {.rapi.}
   ## Closes a window and deletes its content widgets.
 proc Rwindow_is_valid*(window: Rid): cint {.rapi.}
+proc Rwindow_get_count*(): cint {.rapi.}
+  ## Number of windows of the application: every window made with
+  ## Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+  ## the splash screen, owned windows (Rwindow_set_owner), the floating
+  ## windows of dock areas and a window Raven opened to show a dialog
+  ## included. The window of an inspector (Rwindow_get_inspector) and the
+  ## one that shows an island in the camera housing are not counted: they
+  ## belong to their window. A window is no longer counted from the moment
+  ## it starts to be destroyed (Rwindow_destroy, closed, or with its
+  ## owner). Menus, lists and popups are inside their window
+  ## (Rwindow_get_popup_count).
+proc Rwindow_get_at*(index: cint): Rid {.rapi.}
+  ## Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+  ## order they were created; R_INVALID_ID out of range. Destroying a window
+  ## moves the ones after it down, and takes the windows it owns with it:
+  ## to destroy several, read the handles first, then destroy the ones that
+  ## are still valid (Rwindow_is_valid).
 proc Rwindow_set_content*(window: Rid, widget: Rid) {.rapi.}
   ## Sets the root widget of the window. The window takes ownership of
   ## the widget; the previous content is deleted.
@@ -2521,6 +3102,11 @@ proc Rwindow_inject_drag*(window: Rid, x: cfloat, y: cfloat, inside: cint): cint
   ## Returns: R_TRUE when a drop at this position would be accepted.
 proc Rwindow_inject_drop*(window: Rid, x: cfloat, y: cfloat, paths: cstringArray, path_count: cint, text: cstring): cint {.rapi.}
   ## Drops files and / or text at a position. Returns R_TRUE when a target took them.
+proc Rwindow_inject_drag_end*(window: Rid, operation: RDragOperation): cint {.rapi.}
+  ## The end of the drag out of the window that the window system
+  ## holds (Rdrag_begin_external), as it reports it: `operation` is what the
+  ## target did (an RDragOperation). Returns R_FALSE when no such drag is in
+  ## progress.
 proc Rwindow_inject_back*(window: Rid): cint {.rapi.}
   ## Back, as the system sends it (Rwindow_set_back_callback). Returns R_TRUE when something took it.
 proc Rwindow_is_key_down*(window: Rid, key: RKey): cint {.rapi.}
@@ -2582,8 +3168,101 @@ proc Rdrag_get_data*(window: Rid): cstring {.rapi.}
   ## Data of the drag in progress, or NULL.
 proc Rdrag_cancel*(window: Rid) {.rapi.}
   ## Ends the drag in progress without dropping (the target receives R_DROP_LEAVE).
+proc Rdrag_begin_external*(source: Rid, items: ptr RDataItem, count: cint, operations: uint32, callback: RDragFinishedCallback, user_data: pointer): cint {.rapi.}
+  ## Lets the user drag data out of the window, to another
+  ## application: a picture into a document, files into the file manager,
+  ## text into an editor. `items` is one content in several formats
+  ## (RDataItem, copied): the target takes the one it prefers.
+  ## `operations` is a bitmask of RDragOperation the target may do (0:
+  ## R_DRAG_OPERATION_COPY).
+  ##
+  ## Call it as Rdrag_begin, while the mouse button is held (from a mouse
+  ## move once the pointer has moved a few units). The window system then
+  ## takes the drag at the next move of the pointer: it shows the picture
+  ## that follows the pointer (Rdrag_set_image) and the cursor that tells
+  ## what a drop there does; the button released, `callback` (may be NULL)
+  ## is told what the target did.
+  ##
+  ## Called while a drag inside the application (Rdrag_begin) is in progress
+  ## in the window of `source`, it gives that drag the data for outside:
+  ## the drag stays inside the window, to its drop targets, and becomes a
+  ## drag of the window system only when the pointer leaves the window.
+  ## Brought back over a window of the application, it still comes to the
+  ## drop targets with the type and data given to Rdrag_begin.
+  ##
+  ## Implemented on macOS and Windows; elsewhere it returns R_FALSE
+  ## (Rdrag_external_supported).
+  ## Returns: R_FALSE when the widget is not in a window or the window
+  ## system cannot drag out of its windows.
+proc Rdrag_set_image*(rgba: ptr uint8, width: cint, height: cint) {.rapi.}
+  ## The picture that follows the pointer during the drag given by
+  ## Rdrag_begin_external (RGBA8 pixels, straight alpha, tightly packed,
+  ## copied), held by the pointer at its center. Call it right after
+  ## Rdrag_begin_external. Without it the system chooses: the picture
+  ## dragged, the icons of the files, or a generic one.
+proc Rdrag_external_supported*(): cint {.rapi.}
+  ## R_TRUE when the window system lets Raven drag data out of its windows (Rdrag_begin_external).
+proc Rdrag_external_is_active*(): cint {.rapi.}
+  ## R_TRUE from Rdrag_begin_external until its callback was called.
 proc Rwindow_register_shortcut*(window: Rid, key: RKey, modifiers: uint32, action: cstring) {.rapi.}
 proc Rwindow_unregister_shortcut*(window: Rid, key: RKey, modifiers: uint32) {.rapi.}
+proc Rapp_set_id*(id: cstring) {.rapi.}
+  ## The name of the application, as a reverse domain name
+  ## ("com.example.notes"): the folder of its remembered state. May be
+  ## called before Rinit. Without it, RInitDesc::app_name is used, else
+  ## "raven". Characters other than letters, digits, '.', '-' and '_'
+  ## become '_'.
+proc Rapp_get_id*(): cstring {.rapi.}
+  ## Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+proc Rwindow_set_remember*(window: Rid, key: cstring) {.rapi.}
+  ## Remembers the window under `key` (several windows take
+  ## different keys): what was saved under that key is put back now, the
+  ## size and place at once and the state of the widgets at the next
+  ## layout, then the window is saved as it changes. NULL stops remembering
+  ## it (what was saved stays). To see no jump from the default size,
+  ## create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+  ## (XML does that for Remember="key").
+proc Rwindow_get_remember*(window: Rid): cstring {.rapi.}
+  ## Returns: The key given to Rwindow_set_remember, or NULL.
+proc Rwindow_save_state*(window: Rid): cint {.rapi.}
+  ## Saves the window and its widgets now and writes the file.
+  ## Returns: R_FALSE when the window is not remembered or the file cannot be written.
+proc Rwindow_restore_state*(window: Rid): cint {.rapi.}
+  ## Puts back what was saved for the window now (its widgets
+  ## included): after the application has built content that was not there
+  ## at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+proc Rwidget_set_remember*(widget: Rid, mode: RRemember) {.rapi.}
+  ## Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+proc Rwidget_get_remember*(widget: Rid): RRemember {.rapi.}
+proc Rstate_set_string*(key: cstring, value: cstring) {.rapi.}
+  ## Keeps a value of the application in the same file (the last
+  ## file opened, a choice of the user): it is there at the next launch.
+  ## NULL removes it. Written with the rest (Rstate_save to write now).
+proc Rstate_get_string*(key: cstring, fallback: cstring): cstring {.rapi.}
+  ## Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+proc Rstate_clear*() {.rapi.}
+  ## Forgets everything remembered (windows, widgets and values); the
+  ## file is emptied at the next save. A window still remembered is saved
+  ## again when it changes or closes: Rwindow_set_remember(window, NULL)
+  ## first for a next launch that starts from the defaults.
+proc Rstate_save*(): cint {.rapi.}
+  ## Writes what changed now. Returns: R_FALSE when the file cannot be written.
+proc Rstate_set_path*(path: cstring) {.rapi.}
+  ## The file of the remembered state. NULL (the default): state.ini
+  ## in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+  ## variable is set, else in
+  ##   Windows   %APPDATA%
+  ##   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+  ##   Linux     $XDG_STATE_HOME, else ~/.local/state
+  ##   Android   the internal storage of the application
+  ##   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+  ## A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+  ## file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+  ## memory only, and Rstate_get_path gives "".
+proc Rstate_get_path*(): cstring {.rapi.}
+  ## Returns: The file of the remembered state (it may not exist yet).
+proc Rstate_set_save_delay*(seconds: cdouble) {.rapi.}
+  ## Seconds a change has to settle before it is written. Default: 1.
 proc Rtouch_get_settings*(settings: ptr RTouchSettings) {.rapi.}
   ## The settings every window follows, unless it has its own.
 proc Rtouch_set_settings*(settings: ptr RTouchSettings) {.rapi.}
@@ -2765,7 +3444,8 @@ proc Rfont_measure_text*(font: Rid, size: cfloat, text: cstring, width: ptr cflo
   ## size Font size; 0 uses R_METRIC_FONT_SIZE.
 proc Rtexture_create*(data: cstring, data_size: csize_t): Rid {.rapi.}
   ## Creates a texture from the content of an image file (PNG, JPEG,
-  ## BMP, TGA, GIF, PSD, SVG). Decoding happens on the calling thread.
+  ## BMP, TGA, GIF, PSD, SVG). Decoding happens on the calling thread. An
+  ## animated GIF or APNG keeps its frames: an Image showing it plays them.
   ## Returns: R_INVALID_ID on failure.
 proc Rtexture_create_async*(data: cstring, data_size: csize_t): Rid {.rapi.}
   ## Same as Rtexture_create, decoded on a worker thread. The handle
@@ -2786,11 +3466,33 @@ proc Rtexture_create_from_svg*(svg: cstring, svg_size: csize_t, scale: cfloat): 
   ## does not. Rtexture_create, Rtexture_create_from_file and the asynchronous
   ## ones read SVG files this way. Paths, fills, strokes and gradients are
   ## drawn; text, filters and masks are not.
+  ##
+  ## currentColor: an SVG painted only in currentColor (fill="currentColor",
+  ## stroke="currentColor") is drawn in white, keeping its shape and its
+  ## opacity, and the widgets that show it (Image, the icons of menu items,
+  ## tabs, tree items, dock panels, tiles, nodes) tint it with the color of
+  ## their text at draw time: it follows the theme, hover, pressed and
+  ## disabled without being drawn again. Rdraw_image draws it in its tint
+  ## color. In an SVG that also uses other colors, currentColor is black.
+  ## See Rtexture_uses_current_color.
+proc Rtexture_uses_current_color*(texture: Rid): cint {.rapi.}
+  ## R_TRUE when the texture is an SVG painted only in currentColor:
+  ## white where it is painted, tinted with the color of the text by the
+  ## widgets that show it (see Rtexture_create_from_svg).
 proc Rtexture_get_density*(texture: Rid): cfloat {.rapi.}
   ## Pixels of the texture per logical unit: the scale of an SVG, 1 otherwise.
 proc Rtexture_create_from_file*(path: cstring): Rid {.rapi.}
 proc Rtexture_create_from_file_async*(path: cstring): Rid {.rapi.}
   ## Reads and decodes the file on a worker thread.
+proc Rtexture_create_from_url_async*(url: cstring): Rid {.rapi.}
+  ## Downloads an http:// or https:// image and decodes it on a worker
+  ## thread, as an Image whose Source is a URL does. The handle is usable at
+  ## once: widgets showing it draw nothing until it is ready (Rtexture_is_ready;
+  ## a texture that could not be downloaded is ready with a size of 0, and the
+  ## failure is reported as a warning). Desktops download with WinHTTP or
+  ## `curl`; iOS and Android through their platform. Android needs the INTERNET
+  ## permission in the manifest; iOS refuses http:// unless Info.plist allows
+  ## it (App Transport Security). Up to 32 MiB.
 proc Rtexture_create_from_pixels*(rgba: ptr uint8, width: cint, height: cint): Rid {.rapi.}
   ## Creates a texture from tightly packed RGBA8 pixels (straight alpha). Its filter is R_FILTER_LINEAR.
 proc Rtexture_update*(texture: Rid, rgba: ptr uint8, width: cint, height: cint) {.rapi.}
@@ -2803,6 +3505,18 @@ proc Rimage_decode*(data: pointer, data_size: csize_t, width: ptr cint, height: 
   ## so that the decoding can be done away from the UI thread.
   ## Returns: The pixels, to release with Rpixels_free; NULL when the data
   ## is not an image Raven can read.
+proc Rimage_decode_info*(data: pointer, data_size: csize_t, width: ptr cint, height: ptr cint, frame_count: ptr cint, loop_count: ptr cint): cint {.rapi.}
+  ## Reads what an image file in memory holds without keeping its
+  ## pixels: its size, its frames (1 for a still image, more for an animated
+  ## GIF or APNG) and how many times it plays (0: forever). Thread-safe.
+  ## Each pointer may be NULL.
+  ## Returns: R_FALSE when the data is not an image Raven can read.
+proc Rimage_decode_frame*(data: pointer, data_size: csize_t, frame: cint, width: ptr cint, height: ptr cint, delay: ptr cdouble): ptr uint8 {.rapi.}
+  ## Decodes one frame of an animated GIF or APNG into tightly packed
+  ## RGBA8 pixels, composed as it is shown (the frames before it drawn and
+  ## disposed of). Frame 0 of a still image is the image. Thread-safe.
+  ## delay Receives the seconds the frame is shown (0 for a still image); may be NULL.
+  ## Returns: The pixels, to release with Rpixels_free; NULL when the frame does not exist.
 proc Rpixels_free*(pixels: ptr uint8) {.rapi.}
   ## Releases pixels returned by Raven (Rimage_decode, Rwindow_capture). Thread-safe.
 proc Rimage_encode_png*(rgba: ptr uint8, width: cint, height: cint, size: ptr csize_t): ptr uint8 {.rapi.}
@@ -2826,6 +3540,21 @@ proc Rtexture_set_filter*(texture: Rid, filter: RFilterType) {.rapi.}
   ## How the texture is smoothed when it is scaled. The textures made
   ## from image files start with R_FILTER_MIPMAP, the others with
   ## R_FILTER_LINEAR.
+proc Ricon_get*(name: cstring): Rid {.rapi.}
+  ## An icon shipped with Raven, by its name: "search", "settings",
+  ## "close"... (Ricon_get_name lists them; "raven:search" works too, as in
+  ## XML: Source="raven:search"). The icons are the ones of Lucide (ISC
+  ## License), 24 x 24 logical units, drawn with lines in currentColor: the
+  ## widgets that show them tint them with the color of their text, so they
+  ## follow the theme and the states (Rtexture_create_from_svg). Drawn at
+  ## the density they are shown with, sharp on every screen.
+  ## Returns: A texture owned by Raven, made on first use and then shared
+  ## (do not destroy it; if it was, the next call makes it again);
+  ## R_INVALID_ID, with an error, when there is no icon of that name.
+proc Ricon_get_count*(): cint {.rapi.}
+  ## Returns: The number of icons shipped with Raven.
+proc Ricon_get_name*(index: cint): cstring {.rapi.}
+  ## Returns: The name of an icon, from 0 to Ricon_get_count() - 1, in alphabetical order; NULL out of range.
 proc Rwidget_create*(`type`: RWidgetType): Rid {.rapi.}
   ## Creates a widget. It is not shown until it is added to a parent
   ## that belongs to a window (Rwidget_add_child, Rwindow_set_content).
@@ -3104,7 +3833,7 @@ proc Rtab_view_find_tab*(tab_view: Rid, content: Rid): cint {.rapi.}
   ## Index of the tab of a page, -1 if none.
 proc Rtab_view_set_tab_title*(tab_view: Rid, content: Rid, title: cstring) {.rapi.}
 proc Rtab_view_set_tab_icon*(tab_view: Rid, content: Rid, texture: Rid, u0: cfloat, v0: cfloat, u1: cfloat, v1: cfloat, tint: cint) {.rapi.}
-  ## Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color.
+  ## Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color (always, for an SVG in currentColor). XML: Slot.Icon.
 proc Rtab_view_set_tab_closable*(tab_view: Rid, content: Rid, closable: cint) {.rapi.}
   ## R_FALSE: no close button (documents ; the level tab). Tabs can be closed by default.
 proc Rtab_view_show_tab*(tab_view: Rid, content: Rid) {.rapi.}
@@ -3154,6 +3883,11 @@ proc Rlabel_set_markdown*(label: Rid, enabled: cint) {.rapi.}
   ## was given none. The colors come from the theme: R_COLOR_LINK,
   ## R_COLOR_CODE, R_COLOR_SEPARATOR, R_COLOR_ACCENT.
 proc Rlabel_get_markdown*(label: Rid): cint {.rapi.}
+proc Rlabel_set_mermaid*(label: Rid, enabled: cint) {.rapi.}
+  ## Markdown: draws the blocks of code whose language is "mermaid"
+  ## as diagrams (on by default; see MERMAID VIEW in raven_tools.h). Off,
+  ## they are shown as code. A diagram wider than the label is scaled down.
+proc Rlabel_get_mermaid*(label: Rid): cint {.rapi.}
 proc Rlabel_set_link_callback*(label: Rid, callback: RLabelLinkCallback, user_data: pointer) {.rapi.}
 proc Rlabel_get_plain_text*(label: Rid): cstring {.rapi.}
   ## The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
@@ -3201,12 +3935,42 @@ proc Rprogress_bar_set_value*(progress_bar: Rid, value: cfloat) {.rapi.}
 proc Rprogress_bar_get_value*(progress_bar: Rid): cfloat {.rapi.}
 proc Rimage_set_texture*(image: Rid, texture: Rid) {.rapi.}
 proc Rimage_set_tint_color*(image: Rid, r: cfloat, g: cfloat, b: cfloat, a: cfloat) {.rapi.}
+  ## Color the image is multiplied by (white by default). An SVG in
+  ## currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
+  ## the text around it until a tint is given; then in the tint. XML: Tint.
 proc Rimage_set_tint_text*(image: Rid, enabled: cint) {.rapi.}
   ## R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.
 proc Rimage_set_stretch*(image: Rid, stretch: RStretch) {.rapi.}
 proc Rimage_set_region*(image: Rid, min_u: cfloat, min_v: cfloat, max_u: cfloat, max_v: cfloat) {.rapi.}
   ## Part of the texture to show, in UV coordinates. Default: 0, 0, 1, 1.
 proc Rimage_set_corner_radius*(image: Rid, radius: cfloat) {.rapi.}
+proc Rimage_is_animated*(image: Rid): cint {.rapi.}
+  ## R_TRUE when the texture of the image is an animated GIF or APNG (two frames or more).
+proc Rimage_get_frame_count*(image: Rid): cint {.rapi.}
+  ## Returns: The frames of its animation; 1 for a still image, 0 without a texture.
+proc Rimage_get_duration*(image: Rid): cdouble {.rapi.}
+  ## Returns: The seconds one play of its animation lasts (0 for a still image).
+proc Rimage_get_frame_delay*(image: Rid, frame: cint): cdouble {.rapi.}
+  ## Returns: The seconds a frame of its animation is shown (0 for a frame that does not exist).
+proc Rimage_play*(image: Rid) {.rapi.}
+  ## Plays the animation from the frame it is on (from the first
+  ## again when it had finished). An Image plays as soon as it is given an
+  ## animated texture, unless XML says Animate="false".
+proc Rimage_pause*(image: Rid) {.rapi.}
+  ## Stops the animation on the frame it is on.
+proc Rimage_stop*(image: Rid) {.rapi.}
+  ## Stops the animation and shows its first frame.
+proc Rimage_is_playing*(image: Rid): cint {.rapi.}
+proc Rimage_set_frame*(image: Rid, frame: cint) {.rapi.}
+  ## Shows a frame (from 0), playing on from it if it plays.
+proc Rimage_get_frame*(image: Rid): cint {.rapi.}
+proc Rimage_set_loop_count*(image: Rid, count: cint) {.rapi.}
+  ## How many times the animation plays before it stops on its last
+  ## frame: 0 forever, -1 what the file says (the default). XML: Loop
+  ## (a number; also Forever, Once).
+proc Rimage_get_loop_count*(image: Rid): cint {.rapi.}
+  ## Returns: The plays of the animation (0: forever), the file's unless it was set.
+proc Rimage_set_finished_callback*(image: Rid, callback: RImageFinishedCallback, user_data: pointer) {.rapi.}
 proc Rtext_input_set_text*(text_input: Rid, text: cstring) {.rapi.}
 proc Rtext_input_get_text*(text_input: Rid): cstring {.rapi.}
 proc Rtext_input_set_placeholder*(text_input: Rid, text: cstring) {.rapi.}
@@ -3228,6 +3992,38 @@ proc Rtext_input_set_changed_callback*(text_input: Rid, callback: RTextChangedCa
   ## Called on every edit.
 proc Rtext_input_set_committed_callback*(text_input: Rid, callback: RTextChangedCallback, user_data: pointer) {.rapi.}
   ## Called when Enter is pressed. This also fires the action of the widget.
+proc Rtext_input_set_spell_check*(text_input: Rid, enabled: cint) {.rapi.}
+  ## Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+  ## a right click on one offers corrections (see SPELL CHECKING). Off by
+  ## default. A password is never checked.
+proc Rtext_input_get_spell_check*(text_input: Rid): cint {.rapi.}
+proc Rtext_input_set_spell_language*(text_input: Rid, language: cstring) {.rapi.}
+  ## Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language).
+proc Rspell_is_supported*(): cint {.rapi.}
+  ## R_TRUE when the system has a spell checker that Raven can use.
+proc Rspell_get_language_count*(): cint {.rapi.}
+  ## The languages the checker has dictionaries for.
+proc Rspell_get_language_at*(index: cint): cstring {.rapi.}
+proc Rspell_set_language*(language: cstring): cint {.rapi.}
+  ## The language used when a widget or a call gives none. NULL
+  ## follows the locale again.
+  ## Returns: R_FALSE when the checker has no dictionary for it (the default
+  ## of the system is then used).
+proc Rspell_get_language*(): cstring {.rapi.}
+  ## The code of the language used by default, as the checker names it; "" when there is no checker.
+proc Rspell_check*(text: cstring, language: cstring): cint {.rapi.}
+  ## Checks a text. `language` NULL: the default.
+  ## Returns: The number of misspelled words, read with Rspell_get_misspelling.
+proc Rspell_get_misspelling*(index: cint, start: ptr cint, `end`: ptr cint): cint {.rapi.}
+  ## A misspelled word found by the last Rspell_check: bytes [start, end) of its text.
+proc Rspell_suggest*(word: cstring, language: cstring): cint {.rapi.}
+  ## Returns: The number of corrections for a word (best first), read with Rspell_get_suggestion.
+proc Rspell_get_suggestion*(index: cint): cstring {.rapi.}
+  ## A correction found by the last Rspell_suggest; valid until the next call.
+proc Rspell_learn*(word: cstring, language: cstring) {.rapi.}
+  ## Adds a word to the dictionary of the user, which the system keeps (with Hunspell alone: for the session).
+proc Rspell_ignore*(word: cstring) {.rapi.}
+  ## The word is no longer a misspelling, in every language, until the application quits.
 proc Rspin_box_set_range*(spin_box: Rid, minimum: cdouble, maximum: cdouble) {.rapi.}
 proc Rspin_box_set_value*(spin_box: Rid, value: cdouble) {.rapi.}
 proc Rspin_box_get_value*(spin_box: Rid): cdouble {.rapi.}
@@ -3253,6 +4049,28 @@ proc Rcombo_box_set_selected*(combo_box: Rid, index: cint) {.rapi.}
   ## Selects an item. -1 selects nothing.
 proc Rcombo_box_get_selected*(combo_box: Rid): cint {.rapi.}
 proc Rcombo_box_set_changed_callback*(combo_box: Rid, callback: RComboBoxChangedCallback, user_data: pointer) {.rapi.}
+proc Rcombo_box_set_editable*(combo_box: Rid, editable: cint) {.rapi.}
+  ## R_TRUE: the combo box is a text field with its list: the user
+  ## may type a text that is not one of the items (Editable="true"). The text
+  ## is Rcombo_box_get_text; choosing an item puts its text there. A typed
+  ## text equal to an item selects it, any other selects nothing (-1).
+proc Rcombo_box_is_editable*(combo_box: Rid): cint {.rapi.}
+proc Rcombo_box_set_searchable*(combo_box: Rid, searchable: cint) {.rapi.}
+  ## R_TRUE: typing in the combo box filters its list (Searchable="true"):
+  ## the items that contain what was typed, without regard to case or
+  ## accents ("zoe" finds "Zoë", "sao" finds "São Paulo"), or a row saying that nothing
+  ## matches. Up and Down move in the list, Enter chooses, Escape closes it.
+  ## A searchable combo box that is not editable comes back to the item
+  ## chosen when nothing is.
+proc Rcombo_box_is_searchable*(combo_box: Rid): cint {.rapi.}
+proc Rcombo_box_get_text*(combo_box: Rid): cstring {.rapi.}
+  ## The text shown: what was typed in an editable combo box, else the text of the selected item ("" for none).
+proc Rcombo_box_set_text*(combo_box: Rid, text: cstring) {.rapi.}
+  ## Editable combo box: sets the text of the field (the item equal to it is selected); otherwise selects the item with this text.
+proc Rcombo_box_set_text_changed_callback*(combo_box: Rid, callback: RComboBoxTextCallback, user_data: pointer) {.rapi.}
+proc Rcombo_box_set_open*(combo_box: Rid, open: cint) {.rapi.}
+  ## Opens (R_TRUE) or closes the list.
+proc Rcombo_box_is_open*(combo_box: Rid): cint {.rapi.}
 proc Rseparator_set_orientation*(separator: Rid, orientation: ROrientation) {.rapi.}
   ## R_HORIZONTAL draws a horizontal line (default).
 proc Rlist_view_add_item*(list_view: Rid, text: cstring): cint {.rapi.}
@@ -3300,6 +4118,7 @@ proc Rtree_view_set_activated_callback*(tree_view: Rid, callback: RTreeEventCall
   ## Called on double click or Enter. This also fires the action of the widget.
 proc Rtree_item_set_icon*(item: Rid, texture: Rid, u0: cfloat, v0: cfloat, u1: cfloat, v1: cfloat) {.rapi.}
   ## Icon drawn before the text of the item (a region u0,v0,u1,v1 of the texture). R_INVALID_ID removes it.
+  ## An SVG in currentColor (Ricon_get) takes the color of the text. XML: Icon on an Item.
 proc Rtree_item_set_text_color*(item: Rid, r: cfloat, g: cfloat, b: cfloat, a: cfloat) {.rapi.}
   ## Color of the text of the item; alpha 0 goes back to the theme.
 proc Rtree_view_set_multi_select*(tree_view: Rid, enabled: cint) {.rapi.}
@@ -3358,6 +4177,7 @@ proc Rmenu_item_set_icon*(item: Rid, texture: Rid, u0: cfloat, v0: cfloat, u1: c
   ## Icon drawn before the text of a menu item (after the check mark column).
   ## texture R_INVALID_ID removes it. u0, v0, u1, v1 : region of the texture.
   ## tint    R_TRUE: the texture is a mask drawn in the text color (monochrome icons).
+  ##                An SVG in currentColor (Ricon_get) always is. XML: Icon.
 proc Rmenu_item_is_checked*(item: Rid): cint {.rapi.}
 proc Rmenu_item_set_clicked_callback*(item: Rid, callback: RMenuItemClickedCallback, user_data: pointer) {.rapi.}
 proc Rmenu_open*(menu: Rid, window: Rid, x: cfloat, y: cfloat) {.rapi.}
@@ -3405,6 +4225,14 @@ proc Rtile_view_set_drag_type*(tile_view: Rid, `type`: cstring) {.rapi.}
   ## Tiles can be dragged: the selected tiles are given to Rdrag_begin
   ## with this type and, as data, their indices separated by spaces.
 proc Rtile_view_set_drag_data_callback*(tile_view: Rid, callback: RTileDragDataCallback, user_data: pointer) {.rapi.}
+proc Rtile_view_set_drag_out_callback*(tile_view: Rid, callback: RTileEventCallback, user_data: pointer) {.rapi.}
+  ## Tiles can be dragged out of the window, to other applications:
+  ## when the user starts dragging the selected tiles (`index` is the one
+  ## under the pointer), the callback gives their data by calling
+  ## Rdrag_begin_external (the pictures, the files they stand for...), and
+  ## Rdrag_set_image. With a drag type too (Rtile_view_set_drag_type), the
+  ## drag first goes to the drop targets of the window and only leaves it
+  ## with the pointer. NULL: the tiles stay in the application (default).
 proc Rtile_view_set_selection_changed_callback*(tile_view: Rid, callback: RTileEventCallback, user_data: pointer) {.rapi.}
 proc Rtile_view_set_activated_callback*(tile_view: Rid, callback: RTileEventCallback, user_data: pointer) {.rapi.}
 proc Rtile_view_set_context_callback*(tile_view: Rid, callback: RTileContextCallback, user_data: pointer) {.rapi.}
@@ -3442,16 +4270,39 @@ proc Rtable_set_cell_text_color*(table: Rid, row: cint, column: cint, r: cfloat,
   ## Stored rows: a fixed text color; column -1 colors the row; cells override it.
   ## Alpha 0 restores the inherited/theme color. A color from the cell color callback wins over it.
 proc Rtable_set_multi_select*(table: Rid, enabled: cint) {.rapi.}
-  ## Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default.
+  ## Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default. Same as Rtable_set_selection_mode(MULTIPLE or SINGLE).
+proc Rtable_set_selection_mode*(table: Rid, mode: RTableSelectionMode) {.rapi.}
+  ## Single (default), multiple or no selection (SelectionMode="Multiple" in XML).
+  ## Going to single keeps the selected row, going to none clears the selection.
+proc Rtable_get_selection_mode*(table: Rid): RTableSelectionMode {.rapi.}
 proc Rtable_set_row_selected*(table: Rid, row: cint, selected: cint) {.rapi.}
 proc Rtable_is_row_selected*(table: Rid, row: cint): cint {.rapi.}
+proc Rtable_select_range*(table: Rid, first: cint, last: cint, selected: cint) {.rapi.}
+  ## Selects (`selected` R_TRUE) or deselects the rows first..last, both
+  ## included, keeping the others: multiple selection only (in single
+  ## selection, selecting a range selects `last`).
+proc Rtable_select_all*(table: Rid) {.rapi.}
+  ## Multiple selection: selects every row (Ctrl/Cmd+A). Nothing in the other modes.
 proc Rtable_clear_selection*(table: Rid) {.rapi.}
 proc Rtable_get_selection_count*(table: Rid): cint {.rapi.}
 proc Rtable_get_selection*(table: Rid, index: cint): cint {.rapi.}
   ## Selected row at index, top to bottom; -1 outside the selection.
+proc Rtable_get_selection_range_count*(table: Rid): cint {.rapi.}
+  ## The selection as runs of consecutive rows, top to bottom: the
+  ## fast way to go through a large selection (select all of a million rows
+  ## is one range).
+proc Rtable_get_selection_range*(table: Rid, index: cint, first: ptr cint, last: ptr cint): cint {.rapi.}
+  ## The rows first..last (both included) of a range of the selection. Returns: R_FALSE outside the ranges.
 proc Rtable_set_selected*(table: Rid, row: cint) {.rapi.}
   ## Replaces the selection with one row. -1 selects nothing, including in multi-select mode.
 proc Rtable_get_selected*(table: Rid): cint {.rapi.}
+  ## The selected row (-1: none). In multiple selection, the one
+  ## selected last, or else the first one; the selection changed callback
+  ## receives it.
+proc Rtable_get_current_row*(table: Rid): cint {.rapi.}
+  ## The row the keyboard is on: the selected row in single
+  ## selection; in multiple selection the row last clicked or reached with
+  ## the arrows, which Space toggles (it may be unselected). -1: none.
 proc Rtable_scroll_to_row*(table: Rid, row: cint) {.rapi.}
 proc Rtable_sort*(table: Rid, column: cint, descending: cint) {.rapi.}
   ## Sorts by a column (stored rows are moved); -1 shows no sorted column.
@@ -3465,6 +4316,104 @@ proc Rtable_set_selection_changed_callback*(table: Rid, callback: RTableEventCal
 proc Rtable_set_activated_callback*(table: Rid, callback: RTableEventCallback, user_data: pointer) {.rapi.}
   ## Called on double click or Enter. This also fires the action of the widget.
 proc Rtable_set_sort_callback*(table: Rid, callback: RTableSortCallback, user_data: pointer) {.rapi.}
+proc Rtable_set_column_editable*(table: Rid, column: cint, editable: cint) {.rapi.}
+  ## R_TRUE: the cells of the column are edited in place by the user (default R_FALSE).
+proc Rtable_is_column_editable*(table: Rid, column: cint): cint {.rapi.}
+proc Rtable_set_cell_edited_callback*(table: Rid, callback: RTableCellEditedCallback, user_data: pointer) {.rapi.}
+proc Rtable_edit_cell*(table: Rid, row: cint, column: cint): cint {.rapi.}
+  ## Opens the editor on a cell, its text selected, as F2 does (the
+  ## row is selected and scrolled into view). Any column can be edited this
+  ## way, editable or not. Returns: R_TRUE when the editor is open.
+proc Rtable_is_editing*(table: Rid): cint {.rapi.}
+proc Rtable_end_edit*(table: Rid, commit: cint): cint {.rapi.}
+  ## Closes the editor: `commit` R_TRUE keeps the text (through the
+  ## cell edited callback), R_FALSE forgets it. Returns: R_FALSE when the text
+  ## was refused (the editor then stays open), R_TRUE otherwise.
+proc Rtable_set_frozen_columns*(table: Rid, count: cint) {.rapi.}
+  ## The first `count` columns stay in place when the table scrolls
+  ## sideways; a thin shadow marks where the others pass under them. 0 (the
+  ## default): every column scrolls.
+proc Rtable_get_frozen_columns*(table: Rid): cint {.rapi.}
+proc Rtable_set_column_kind*(table: Rid, column: cint, kind: RTableColumnKind) {.rapi.}
+  ## Text (default), check box or progress bar: how the cells of the
+  ## column are drawn from their texts. A check column is made editable (the
+  ## user toggles it; Rtable_set_column_editable(R_FALSE) after this shows it
+  ## only) and centered. For anything else, a cell color callback and the
+  ## texts are what the table offers: it draws no other widget in its cells.
+proc Rtable_get_column_kind*(table: Rid, column: cint): RTableColumnKind {.rapi.}
+proc Rtable_is_cell_checked*(table: Rid, row: cint, column: cint): cint {.rapi.}
+  ## A cell of a check column: R_TRUE when its text is "1", "true" or "yes". Any cell can be asked.
+proc Rtable_set_cell_checked*(table: Rid, row: cint, column: cint, checked: cint) {.rapi.}
+  ## Stored rows: writes "1" or "0" in the cell (no callback is called).
+proc Rtree_table_add_node*(tree_table: Rid, parent: cint, cells: cstring): cint {.rapi.}
+  ## Adds a node at the end of the children of `parent` (0: the top
+  ## level), with its cells separated by '\|' as in Rtable_add_row (NULL:
+  ## empty). Returns: The number naming the node (> 0), or 0 on error.
+proc Rtree_table_insert_node*(tree_table: Rid, parent: cint, index: cint, cells: cstring): cint {.rapi.}
+  ## Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last).
+proc Rtree_table_remove_node*(tree_table: Rid, node: cint) {.rapi.}
+  ## Removes a node and every node under it.
+proc Rtree_table_move_node*(tree_table: Rid, node: cint, parent: cint, index: cint): cint {.rapi.}
+  ## Moves a node, with its subtree, among the children of `parent` at
+  ## `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+proc Rtree_table_is_node_valid*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown.
+proc Rtree_table_get_node_count*(tree_table: Rid): cint {.rapi.}
+  ## Stored nodes, shown or not (the root not counted).
+proc Rtree_table_get_parent*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown.
+proc Rtree_table_get_child_count*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## Children of a node (0: the top-level nodes). Virtual: asks the application.
+proc Rtree_table_get_child*(tree_table: Rid, node: cint, index: cint): cint {.rapi.}
+  ## The child of a node at `index`, or 0. Virtual: asks the application.
+proc Rtree_table_get_depth*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+proc Rtree_table_set_node_cell*(tree_table: Rid, node: cint, column: cint, text: cstring) {.rapi.}
+  ## The text of a cell of a stored node, shown or not.
+proc Rtree_table_get_node_cell*(tree_table: Rid, node: cint, column: cint): cstring {.rapi.}
+  ## The text of a cell of a node (virtual: asks the application). "" for none.
+proc Rtree_table_set_node_icon*(tree_table: Rid, node: cint, texture: Rid) {.rapi.}
+  ## An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none.
+proc Rtree_table_get_node_icon*(tree_table: Rid, node: cint): Rid {.rapi.}
+proc Rtree_table_set_node_has_children*(tree_table: Rid, node: cint, has_children: cint) {.rapi.}
+  ## A stored node shows a chevron before it has children
+  ## (HasChildren="true"): opening it calls the expanded callback, where the
+  ## application adds them (now, or later when they are loaded).
+proc Rtree_table_set_expanded*(tree_table: Rid, node: cint, expanded: cint) {.rapi.}
+  ## Opens or closes a node (a node inside a closed one keeps the state it is given).
+proc Rtree_table_is_expanded*(tree_table: Rid, node: cint): cint {.rapi.}
+proc Rtree_table_expand_all*(tree_table: Rid, node: cint) {.rapi.}
+  ## Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it.
+proc Rtree_table_collapse_all*(tree_table: Rid, node: cint) {.rapi.}
+  ## Closes a node and every node under it (0: the whole tree).
+proc Rtree_table_get_row_node*(tree_table: Rid, row: cint): cint {.rapi.}
+  ## The node shown at a row, 0 for none.
+proc Rtree_table_get_node_row*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+proc Rtree_table_reveal_node*(tree_table: Rid, node: cint) {.rapi.}
+  ## Opens the parents of a stored node and scrolls to it.
+proc Rtree_table_select_node*(tree_table: Rid, node: cint) {.rapi.}
+  ## Reveals a node and makes it the selection (0: none); the selection callback is not called.
+proc Rtree_table_get_selected_node*(tree_table: Rid): cint {.rapi.}
+  ## The node of the selected row (the last one clicked in multiple selection), 0 for none.
+proc Rtree_table_set_expanded_callback*(tree_table: Rid, callback: RTreeTableExpandCallback, user_data: pointer) {.rapi.}
+  ## Called when the user or the application opens or closes a node (lazy loading).
+proc Rtree_table_set_virtual*(tree_table: Rid, child_count: RTreeTableChildCountCallback, child: RTreeTableChildCallback, has_children: RTreeTableHasChildrenCallback, cell_text: RTreeTableNodeTextCallback, user_data: pointer) {.rapi.}
+  ## Makes the tree virtual: the stored nodes are removed and the
+  ## application gives the tree with the callbacks, asked for the rows
+  ## drawn only. `has_children` may be NULL (the count is asked then).
+  ## `child_count` NULL makes the tree stored again, empty.
+proc Rtree_table_set_icon_callback*(tree_table: Rid, callback: RTreeTableNodeIconCallback, user_data: pointer) {.rapi.}
+  ## Virtual tree: the icons of the nodes.
+proc Rtree_table_refresh*(tree_table: Rid, node: cint) {.rapi.}
+  ## Virtual tree: the children of `node` changed (0: anything, after a
+  ## sort for instance). Their counts are asked again; the nodes that were
+  ## open stay open, found again by their numbers.
+proc Rtree_table_set_guide_lines*(tree_table: Rid, visible: cint) {.rapi.}
+  ## Vertical lines that join the children of a node (GuideLines="true").
+proc Rtree_table_get_guide_lines*(tree_table: Rid): cint {.rapi.}
+proc Rtree_table_set_type_search*(tree_table: Rid, enabled: cint) {.rapi.}
+  ## Typing the first letters of a name goes to it (TypeSearch, on by default).
 proc Rdate_picker_set_date*(date_picker: Rid, year: cint, month: cint, day: cint) {.rapi.}
   ## Sets the date (today when the picker is created). An invalid date is refused.
 proc Rdate_picker_get_date*(date_picker: Rid, year: ptr cint, month: ptr cint, day: ptr cint) {.rapi.}
@@ -3482,12 +4431,77 @@ proc Rdate_picker_set_open*(date_picker: Rid, open: cint) {.rapi.}
   ## Opens or closes the calendar.
 proc Rdate_picker_is_open*(date_picker: Rid): cint {.rapi.}
 proc Rdate_picker_set_changed_callback*(date_picker: Rid, callback: RDateChangedCallback, user_data: pointer) {.rapi.}
+proc Rdate_picker_set_time_zone*(date_picker: Rid, zone: cstring) {.rapi.}
+  ## The time zone of the date, for the instants below; NULL or "" (default): the zone of the system. TimeZone="..." in XML.
+proc Rdate_picker_get_time_zone*(date_picker: Rid): cstring {.rapi.}
+proc Rdate_picker_set_instant*(date_picker: Rid, utc: cdouble) {.rapi.}
+  ## Shows the date an instant (seconds since 1970, UTC) has in the zone of the picker.
+proc Rdate_picker_get_instant*(date_picker: Rid): cdouble {.rapi.}
+  ## The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to).
+proc Rdate_picker_set_selection_mode*(date_picker: Rid, mode: RDateSelectionMode) {.rapi.}
+  ## One date (default) or a range of two. In the range mode the field
+  ## shows "first – last" in the Format of the picker (the placeholder while
+  ## there is no range) and the calendar shows two months unless
+  ## Rdate_picker_set_month_count says another number.
+proc Rdate_picker_get_selection_mode*(date_picker: Rid): RDateSelectionMode {.rapi.}
+proc Rdate_picker_set_selection*(date_picker: Rid, start_year: cint, start_month: cint, start_day: cint, end_year: cint, end_month: cint, end_day: cint) {.rapi.}
+  ## Sets the range (no callback is called): the ends are swapped if the
+  ## first is the later, and kept inside the bounds of Rdate_picker_set_range.
+  ## The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+proc Rdate_picker_get_selection*(date_picker: Rid, start_year: ptr cint, start_month: ptr cint, start_day: ptr cint, end_year: ptr cint, end_month: ptr cint, end_day: ptr cint): cint {.rapi.}
+  ## The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL.
+proc Rdate_picker_clear_selection*(date_picker: Rid) {.rapi.}
+  ## No range any more: the field shows its placeholder.
+proc Rdate_picker_get_selection_instants*(date_picker: Rid, start_utc: ptr cdouble, end_utc: ptr cdouble): cint {.rapi.}
+  ## The range as instants of the time zone of the picker: the first
+  ## instant of the first day, and the first instant of the day after the
+  ## last one (an end excluded, so that the range holds its last day whole).
+  ## R_FALSE (and zeros) when there is no range.
+proc Rdate_picker_set_selection_callback*(date_picker: Rid, callback: RDateSelectionCallback, user_data: pointer) {.rapi.}
+proc Rdate_picker_set_month_count*(date_picker: Rid, months: cint) {.rapi.}
+  ## The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML.
+proc Rdate_picker_get_month_count*(date_picker: Rid): cint {.rapi.}
+  ## The months the calendar shows (the default resolved).
+proc Rdate_picker_set_selection_limits*(date_picker: Rid, min_days: cint, max_days: cint) {.rapi.}
+  ## The fewest and the most days a range chosen by the user can have,
+  ## both ends counted (2 days = 1 night); 0: no limit. The days that would
+  ## break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+proc Rdate_picker_set_placeholder*(date_picker: Rid, text: cstring) {.rapi.}
+  ## Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder).
+proc Rdate_picker_add_preset*(date_picker: Rid, label: cstring, start_year: cint, start_month: cint, start_day: cint, end_year: cint, end_month: cint, end_day: cint) {.rapi.}
+  ## Adds a preset to the column at the left of the calendar: a click
+  ## chooses its range at once. Presets="Today\|Yesterday\|Last7Days\|Last30Days\|ThisMonth\|LastMonth"
+  ## in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+proc Rdate_picker_clear_presets*(date_picker: Rid) {.rapi.}
+proc Rdate_picker_get_preset_count*(date_picker: Rid): cint {.rapi.}
 proc Rtime_picker_set_time*(time_picker: Rid, hour: cint, minute: cint, second: cint) {.rapi.}
 proc Rtime_picker_get_time*(time_picker: Rid, hour: ptr cint, minute: ptr cint, second: ptr cint) {.rapi.}
 proc Rtime_picker_set_seconds_visible*(time_picker: Rid, visible: cint) {.rapi.}
 proc Rtime_picker_set_minute_step*(time_picker: Rid, step: cint) {.rapi.}
   ## Step of the minutes for the arrows and the wheel (default 1).
 proc Rtime_picker_set_changed_callback*(time_picker: Rid, callback: RTimeChangedCallback, user_data: pointer) {.rapi.}
+proc Rtime_picker_set_clock*(time_picker: Rid, clock: RClock) {.rapi.}
+  ## 12 or 24 hours for this picker; R_CLOCK_AUTO (default): the clock of the locale. Clock="Auto\|12\|24" in XML.
+proc Rtime_picker_get_clock*(time_picker: Rid): RClock {.rapi.}
+proc Rtime_picker_get_text*(time_picker: Rid): cstring {.rapi.}
+  ## The time as the field shows it: "3:05 PM", "15:05", with the zone when it is shown (valid until the next call).
+proc Rtime_picker_set_time_zone*(time_picker: Rid, zone: cstring) {.rapi.}
+  ## The time zone of the time ("America/New_York", see
+  ## Rtimezone_is_valid); NULL or "" (default): the zone of the system. An
+  ## unknown zone is refused. TimeZone="..." in XML.
+proc Rtime_picker_get_time_zone*(time_picker: Rid): cstring {.rapi.}
+  ## The zone set, "" for none.
+proc Rtime_picker_set_time_zone_visible*(time_picker: Rid, visible: cint) {.rapi.}
+  ## Writes the zone after the time ("EST", "CET", "UTC+3"). ShowTimeZone="true" in XML.
+proc Rtime_picker_set_date*(time_picker: Rid, year: cint, month: cint, day: cint) {.rapi.}
+  ## The day of the time, for its zone (month 1 to 12); year 0: today (default). Date="YYYY-MM-DD" in XML.
+proc Rtime_picker_get_date*(time_picker: Rid, year: ptr cint, month: ptr cint, day: ptr cint) {.rapi.}
+proc Rtime_picker_set_instant*(time_picker: Rid, utc: cdouble) {.rapi.}
+  ## Shows an instant (seconds since 1970, UTC) in the zone of the picker: its day and its time.
+proc Rtime_picker_get_instant*(time_picker: Rid): cdouble {.rapi.}
+  ## The instant the day and the time are in the zone. A time the
+  ## clocks skipped is moved forward, a time they repeated is the first
+  ## (see Rtimezone_from_local).
 proc Rtoast_show*(toast: Rid, text: cstring, seconds: cdouble) {.rapi.}
   ## Shows a message for `seconds` (0 or less: until Rtoast_hide), with the kind and button set now.
 proc Rtoast_show_kind*(toast: Rid, text: cstring, kind: RToastKind, seconds: cdouble) {.rapi.}
@@ -3843,6 +4857,150 @@ proc Rmap_view_set_attribution*(map: Rid, text: cstring) {.rapi.}
   ## A line written in the bottom right corner: the credit most tile
   ## licences ask for, such as "(c) OpenStreetMap contributors". NULL or "": none.
 proc Rmap_view_get_attribution*(map: Rid): cstring {.rapi.}
+proc Rsystem_web_view_is_supported*(): cint {.rapi.}
+  ## Returns: R_TRUE when web views show pages here (the system has an engine Raven can embed, and Raven runs with a window system).
+proc Rsystem_web_view_create*(): Rid {.rapi.}
+proc Rsystem_web_view_load_url*(view: Rid, url: cstring) {.rapi.}
+  ## Goes to an address ("https://...", "file:///...", "about:blank"). A file: address may read the files of its folder.
+proc Rsystem_web_view_load_file*(view: Rid, path: cstring) {.rapi.}
+  ## Shows a file of the computer (an .html file, and what it refers to in its folder).
+proc Rsystem_web_view_load_html*(view: Rid, html: cstring, base_url: cstring) {.rapi.}
+  ## Shows HTML given as text.
+  ## base_url Where the relative addresses of the text are looked
+  ## for ("file:///Users/me/app/pages/", "https://example.org/"), or NULL.
+proc Rsystem_web_view_reload*(view: Rid) {.rapi.}
+proc Rsystem_web_view_stop*(view: Rid) {.rapi.}
+proc Rsystem_web_view_go_back*(view: Rid) {.rapi.}
+proc Rsystem_web_view_go_forward*(view: Rid) {.rapi.}
+proc Rsystem_web_view_can_go_back*(view: Rid): cint {.rapi.}
+proc Rsystem_web_view_can_go_forward*(view: Rid): cint {.rapi.}
+proc Rsystem_web_view_get_url*(view: Rid): cstring {.rapi.}
+  ## Returns: The address of the page shown (the one asked for, where unsupported). Valid until it changes.
+proc Rsystem_web_view_get_title*(view: Rid): cstring {.rapi.}
+  ## Returns: The title of the page, "" when it has none. Valid until it changes.
+proc Rsystem_web_view_is_loading*(view: Rid): cint {.rapi.}
+proc Rsystem_web_view_get_error*(view: Rid): cstring {.rapi.}
+  ## Returns: Why the last page could not be shown, or "" when all is well.
+proc Rsystem_web_view_run_javascript*(view: Rid, script: cstring, callback: RSystemWebViewResultCallback, user_data: pointer) {.rapi.}
+  ## Runs JavaScript in the page; the value of its last statement is
+  ## the result. If it is a promise, the result is what the promise
+  ## resolves to. The callback (may be NULL) always comes later, never
+  ## during this call.
+proc Rsystem_web_view_set_message_callback*(view: Rid, callback: RSystemWebViewMessageCallback, user_data: pointer) {.rapi.}
+proc Rsystem_web_view_set_event_callback*(view: Rid, callback: RSystemWebViewEventCallback, user_data: pointer) {.rapi.}
+  ## Called when something happens in the page. The action of the
+  ## widget (Rwidget_set_action, OnChanged in XML) is fired as well each
+  ## time the address changes.
+proc Rsystem_web_view_get_native_handle*(view: Rid): pointer {.rapi.}
+  ## The view of the system, to go further than these functions:
+  ## a WKWebView* on macOS and iOS, an ICoreWebView2* on Windows (NULL
+  ## until WebView2 has made the view, a moment after it is created). NULL
+  ## where unsupported.
+proc Rmedia_is_supported*(): cint {.rapi.}
+  ## Returns: R_TRUE when the system can play media here (the framework is there).
+proc Rmedia_get_backend_name*(): cstring {.rapi.}
+  ## Returns: The framework that plays: "AVFoundation", "Media Foundation", "GStreamer"; "" where none.
+proc Rmedia_player_create*(): Rid {.rapi.}
+  ## A player with nothing loaded, for sound or for pictures drawn by the application.
+proc Rmedia_player_destroy*(player: Rid) {.rapi.}
+  ## Stops and deletes a player made by Rmedia_player_create (the one of a VideoView goes with it).
+proc Rmedia_player_is_valid*(player: Rid): cint {.rapi.}
+  ## Returns: R_TRUE while the player exists (a sound of Rsound_play is gone once it ended).
+proc Rmedia_player_load_file*(player: Rid, path: cstring): cint {.rapi.}
+  ## Opens a file; it is then paused at its start (R_MEDIA_LOADING,
+  ## then R_MEDIA_PAUSED). What was loaded before is stopped.
+  ## Returns: R_FALSE when it cannot even be opened (the state is then R_MEDIA_ERROR).
+proc Rmedia_player_load_url*(player: Rid, url: cstring): cint {.rapi.}
+  ## Opens an address ("https://...", "file:///..."), where the system streams it.
+proc Rmedia_player_close*(player: Rid) {.rapi.}
+  ## Stops and lets go of what is loaded (R_MEDIA_EMPTY).
+proc Rmedia_player_get_source*(player: Rid): cstring {.rapi.}
+  ## Returns: The file or address loaded, "" when none.
+proc Rmedia_player_play*(player: Rid) {.rapi.}
+  ## Plays. While it loads, it plays as soon as it can; at its end, it starts again.
+proc Rmedia_player_pause*(player: Rid) {.rapi.}
+proc Rmedia_player_stop*(player: Rid) {.rapi.}
+  ## Pauses and goes back to the start.
+proc Rmedia_player_seek*(player: Rid, seconds: cdouble) {.rapi.}
+  ## Goes to a time, in seconds from the start (playing or paused, it stays so).
+proc Rmedia_player_get_state*(player: Rid): RMediaState {.rapi.}
+proc Rmedia_player_get_position*(player: Rid): cdouble {.rapi.}
+  ## Returns: Seconds from the start.
+proc Rmedia_player_get_duration*(player: Rid): cdouble {.rapi.}
+  ## Returns: Seconds; 0 while it loads, and for a live stream.
+proc Rmedia_player_get_video_size*(player: Rid, width: ptr cint, height: ptr cint): cint {.rapi.}
+  ## Returns: R_TRUE when it has a picture; `width` and `height` (may be NULL) receive its size in pixels.
+proc Rmedia_player_has_audio*(player: Rid): cint {.rapi.}
+proc Rmedia_player_get_error*(player: Rid): cstring {.rapi.}
+  ## Returns: Why it cannot be played, "" when all is well.
+proc Rmedia_player_set_volume*(player: Rid, volume: cfloat) {.rapi.}
+  ## The loudness, 0 (silent) to 1 (as recorded, the default).
+proc Rmedia_player_get_volume*(player: Rid): cfloat {.rapi.}
+proc Rmedia_player_set_muted*(player: Rid, muted: cint) {.rapi.}
+proc Rmedia_player_is_muted*(player: Rid): cint {.rapi.}
+proc Rmedia_player_set_loop*(player: Rid, loop: cint) {.rapi.}
+  ## R_TRUE: at its end it starts again (R_MEDIA_EVENT_ENDED is not sent).
+proc Rmedia_player_get_loop*(player: Rid): cint {.rapi.}
+proc Rmedia_player_set_rate*(player: Rid, rate: cfloat) {.rapi.}
+  ## The speed: 1 normal, 0.5 half, 2 twice (0.25 to 4; the sound follows where the system can).
+proc Rmedia_player_get_rate*(player: Rid): cfloat {.rapi.}
+proc Rmedia_player_get_texture*(player: Rid): Rid {.rapi.}
+  ## The picture of now, as a texture to draw (Rdraw_image, an
+  ## Image): brought up to date by this call, so call it each time you
+  ## draw, from the UI thread. The same texture all along, while the size of
+  ## the picture stays the same. R_INVALID_ID before the first picture.
+proc Rmedia_player_get_frame_count*(player: Rid): cint {.rapi.}
+  ## Returns: The pictures taken from the stream since it was loaded (a measure of the frame rate, a test).
+proc Rmedia_player_set_event_callback*(player: Rid, callback: RMediaEventCallback, user_data: pointer) {.rapi.}
+  ## Called when the player changes; `player` is the player itself, even for the player of a VideoView.
+proc Rsound_play*(path: cstring, volume: cfloat): Rid {.rapi.}
+  ## Plays a sound once, for the interface (a click, a chime), and
+  ## forgets it: the player it makes deletes itself at the end, or on an
+  ## error. Several play at once.
+  ## volume 0 to 1.
+  ## Returns: That player, valid until the sound ends (to stop it sooner);
+  ## R_INVALID_ID when it cannot be played.
+proc Rsound_stop_all*() {.rapi.}
+  ## Stops every sound of Rsound_play.
+proc Rvideo_view_create*(): Rid {.rapi.}
+  ## VideoView: the picture of a media player, fitted in the widget as an
+  ## Image (Rvideo_view_set_stretch), with controls over it when asked:
+  ## play / pause, the time, a bar to go anywhere in it, the sound and its
+  ## loudness, and full screen when the application handles it. The
+  ## keyboard: Space or K plays and pauses, Left / Right go 5 seconds back
+  ## and forth, Home / End to the start and the end, Up / Down change the
+  ## loudness, M turns the sound off and on. A sound without picture shows
+  ## its name. Where media cannot be played (Rmedia_is_supported) it shows
+  ## why.
+  ##
+  ## The action of the widget (Rwidget_set_action, OnChanged in XML) is
+  ## fired each time its state changes.
+proc Rvideo_view_get_player*(view: Rid): Rid {.rapi.}
+  ## Returns: Its player, for every Rmedia_player_* function (they also take the VideoView itself).
+proc Rvideo_view_load_file*(view: Rid, path: cstring): cint {.rapi.}
+  ## Shortcuts for Rmedia_player_load_file / _load_url on its player; with AutoPlay, it plays.
+proc Rvideo_view_load_url*(view: Rid, url: cstring): cint {.rapi.}
+proc Rvideo_view_set_autoplay*(view: Rid, autoplay: cint) {.rapi.}
+  ## R_TRUE: what is loaded plays at once (XML AutoPlay). Default R_FALSE.
+proc Rvideo_view_get_autoplay*(view: Rid): cint {.rapi.}
+proc Rvideo_view_set_stretch*(view: Rid, stretch: RStretch) {.rapi.}
+  ## How the picture fills the widget, as an Image: R_STRETCH_FIT (the default) keeps all of it.
+proc Rvideo_view_get_stretch*(view: Rid): RStretch {.rapi.}
+proc Rvideo_view_set_controls*(view: Rid, shown: cint) {.rapi.}
+  ## R_TRUE shows the controls over the bottom of the picture (XML
+  ## Controls): always while it does not play, while the pointer moves
+  ## over it or the keyboard uses them; they hide 3 seconds after. Default R_FALSE.
+proc Rvideo_view_get_controls*(view: Rid): cint {.rapi.}
+proc Rvideo_view_are_controls_visible*(view: Rid): cint {.rapi.}
+  ## Returns: R_TRUE while the controls are shown (they hide while it plays).
+proc Rvideo_view_set_fullscreen_callback*(view: Rid, callback: RVideoViewFullscreenCallback, user_data: pointer) {.rapi.}
+  ## The controls get a full screen button, which calls this with
+  ## the state asked for: the application gives the view the room (hides
+  ## what is around it, makes its window fill the screen) and the button
+  ## shows the way back. NULL removes the button.
+proc Rvideo_view_set_fullscreen*(view: Rid, fullscreen: cint) {.rapi.}
+  ## The state the button shows (also set by its clicks).
+proc Rvideo_view_is_fullscreen*(view: Rid): cint {.rapi.}
 proc Rpdf_document_create*(): Rid {.rapi.}
 proc Rpdf_document_delete*(document: Rid) {.rapi.}
 proc Rpdf_document_set_title*(document: Rid, title: cstring) {.rapi.}
@@ -3914,7 +5072,8 @@ proc Rtext_editor_get_line*(editor: Rid, line: cint): cstring {.rapi.}
   ## Returns: One line, without its line break. Valid until the next edit. NULL when `line` is out of range.
 proc Rtext_editor_insert_text*(editor: Rid, text: cstring) {.rapi.}
   ## Types a text at the cursor, replacing the selection, as the user
-  ## would: it can be undone and the changed callback is called.
+  ## would (at every cursor when there are several): it can be undone and
+  ## the changed callback is called.
 proc Rtext_editor_set_cursor*(editor: Rid, line: cint, column: cint) {.rapi.}
 proc Rtext_editor_get_cursor*(editor: Rid, line: ptr cint, column: ptr cint) {.rapi.}
 proc Rtext_editor_select*(editor: Rid, from_line: cint, from_column: cint, to_line: cint, to_column: cint) {.rapi.}
@@ -3926,6 +5085,57 @@ proc Rtext_editor_get_selected_text*(editor: Rid): cstring {.rapi.}
   ## Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 proc Rtext_editor_scroll_to_line*(editor: Rid, line: cint) {.rapi.}
   ## Scrolls so that a line is visible.
+proc Rtext_editor_add_cursor*(editor: Rid, line: cint, column: cint) {.rapi.}
+  ## Adds a cursor (a caret) to the editor; the main cursor stays
+  ## the main one. A cursor over another one, or at the place of another
+  ## caret, becomes one with it. Rtext_editor_set_cursor,
+  ## Rtext_editor_select and Rtext_editor_set_text go back to one cursor.
+proc Rtext_editor_add_selection*(editor: Rid, from_line: cint, from_column: cint, to_line: cint, to_column: cint) {.rapi.}
+  ## Adds a cursor that selects from one position to another (its caret on the second).
+proc Rtext_editor_get_cursor_count*(editor: Rid): cint {.rapi.}
+  ## Returns: The number of cursors, the main one included (1 at least).
+proc Rtext_editor_get_cursor_at*(editor: Rid, index: cint, line: ptr cint, column: ptr cint, anchor_line: ptr cint, anchor_column: ptr cint): cint {.rapi.}
+  ## A cursor by its index, in the order of the text (0 for the
+  ## first): its caret and the anchor of its selection (the same position
+  ## when nothing is selected). Returns R_FALSE when `index` is out of range.
+proc Rtext_editor_get_main_cursor*(editor: Rid): cint {.rapi.}
+  ## Returns: The index of the main cursor, in the order of Rtext_editor_get_cursor_at.
+proc Rtext_editor_clear_cursors*(editor: Rid) {.rapi.}
+  ## Back to the main cursor alone, as Escape does.
+proc Rtext_editor_add_next_occurrence*(editor: Rid): cint {.rapi.}
+  ## What Ctrl+D does: with nothing selected, selects the word at
+  ## each caret; else adds a cursor on the next occurrence of the main
+  ## selection (with its case, a whole word when it was selected so) that no
+  ## cursor selects, going on from the start of the text. Returns R_FALSE
+  ## when there is none.
+proc Rtext_editor_select_all_occurrences*(editor: Rid): cint {.rapi.}
+  ## What Ctrl+Shift+L does: a cursor on every occurrence of the main selection (or of the word at the caret). Returns their number.
+proc Rtext_editor_fold*(editor: Rid, line: cint): cint {.rapi.}
+  ## Folds the region that starts at a line: the lines after it, up
+  ## to the one before the bracket that closes it (or to the last one more
+  ## indented), are hidden. When the line starts none, or it is folded
+  ## already, the nearest region around the line is folded. Cursors in it
+  ## go to the end of its first line. Returns R_FALSE when there is none.
+  ## Line numbers stay those of the text. Folds follow the lines when text
+  ## is added or removed elsewhere; editing a hidden line (or the line break
+  ## of the first line) unfolds its region, and so does a match of the
+  ## search or a cursor that goes into it.
+proc Rtext_editor_unfold*(editor: Rid, line: cint): cint {.rapi.}
+  ## Unfolds the region that starts at a line, or what hides it. Returns R_FALSE when nothing was folded there.
+proc Rtext_editor_fold_all*(editor: Rid) {.rapi.}
+  ## Folds every region, those inside others too.
+proc Rtext_editor_unfold_all*(editor: Rid) {.rapi.}
+proc Rtext_editor_is_folded*(editor: Rid, line: cint): cint {.rapi.}
+  ## Returns: R_TRUE when a folded region starts at this line.
+proc Rtext_editor_is_line_hidden*(editor: Rid, line: cint): cint {.rapi.}
+  ## Returns: R_TRUE when the line is hidden in a folded region.
+proc Rtext_editor_get_fold_end*(editor: Rid, line: cint): cint {.rapi.}
+  ## Returns: The last line of the region that starts at a line (folded or not), -1 when it starts none.
+proc Rtext_editor_set_folding*(editor: Rid, enabled: cint) {.rapi.}
+  ## R_FALSE unfolds everything and stops folding: no markers, and
+  ## Ctrl+Shift+[ / ] go to the shortcuts of the window. On by default.
+  ## XML: Folding="false".
+proc Rtext_editor_get_folding*(editor: Rid): cint {.rapi.}
 proc Rtext_editor_undo*(editor: Rid) {.rapi.}
 proc Rtext_editor_redo*(editor: Rid) {.rapi.}
 proc Rtext_editor_can_undo*(editor: Rid): cint {.rapi.}
@@ -3983,6 +5193,14 @@ proc Rtext_editor_set_markdown*(editor: Rid, enabled: cint) {.rapi.}
   ## their colors. A label with Rlabel_set_markdown shows the same text
   ## formatted. R_FALSE removes the language.
 proc Rtext_editor_get_markdown*(editor: Rid): cint {.rapi.}
+proc Rtext_editor_set_spell_check*(editor: Rid, enabled: cint) {.rapi.}
+  ## Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+  ## a right click on one offers corrections (see SPELL CHECKING in
+  ## raven_controls.h). Only the lines shown are checked, again when they
+  ## change. Off by default: it is meant for prose, not for code.
+proc Rtext_editor_get_spell_check*(editor: Rid): cint {.rapi.}
+proc Rtext_editor_set_spell_language*(editor: Rid, language: cstring) {.rapi.}
+  ## Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language).
 proc Rtext_editor_get_token*(editor: Rid, line: cint, column: cint): RToken {.rapi.}
   ## What the language of the editor makes of the character at a
   ## position: the colors come from it. R_TOKEN_TEXT without a language.
@@ -4018,6 +5236,58 @@ proc Rtext_editor_add_marker*(editor: Rid, line: cint, from_column: cint, to_col
 proc Rtext_editor_clear_markers*(editor: Rid) {.rapi.}
 proc Rtext_editor_get_marker_count*(editor: Rid): cint {.rapi.}
 proc Rtext_editor_set_hover_callback*(editor: Rid, callback: RTextEditorHoverCallback, user_data: pointer) {.rapi.}
+proc Rtext_editor_set_search*(editor: Rid, query: cstring, flags: uint32) {.rapi.}
+  ## Sets what is searched for, with RSearchFlags, and shows every
+  ## match of the visible text (theme colors R_COLOR_SEARCH_MATCH and
+  ## R_COLOR_SEARCH_CURRENT). A match lies on one line: a query with a line
+  ## break finds nothing. NULL or "" clears the search. The selection does
+  ## not move; Rtext_editor_find_next goes to a match.
+proc Rtext_editor_get_search*(editor: Rid): cstring {.rapi.}
+  ## Returns: The text searched for, "" when there is none.
+proc Rtext_editor_get_search_flags*(editor: Rid): uint32 {.rapi.}
+  ## Returns: The RSearchFlags of the search.
+proc Rtext_editor_find_next*(editor: Rid): cint {.rapi.}
+  ## Selects the next match after the selection (or the cursor),
+  ## going on from the start of the text after its end, and scrolls to it.
+  ## Returns R_FALSE when the text has no match.
+proc Rtext_editor_find_previous*(editor: Rid): cint {.rapi.}
+  ## The same, toward the start: the match before the selection, from the end of the text after its start.
+proc Rtext_editor_get_match_count*(editor: Rid): cint {.rapi.}
+  ## Returns: The number of matches in the whole text. Counted once per change of the text or of the search.
+proc Rtext_editor_get_match_index*(editor: Rid): cint {.rapi.}
+  ## Returns: The index of the selected match (0 for the first in the text), -1 when the selection is not a match.
+proc Rtext_editor_get_match*(editor: Rid, index: cint, line: ptr cint, from_column: ptr cint, to_column: ptr cint): cint {.rapi.}
+  ## Where a match is: its line and the columns of its first byte and
+  ## of the byte after it. Returns R_FALSE when `index` is out of range.
+proc Rtext_editor_select_match*(editor: Rid, index: cint): cint {.rapi.}
+  ## Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range.
+proc Rtext_editor_replace*(editor: Rid, replacement: cstring): cint {.rapi.}
+  ## Replaces the selected match by `replacement`, as one step of
+  ## the history, then selects the next match. When the selection is not a
+  ## match, only selects the next one (the user sees what will be replaced).
+  ## Returns R_TRUE when something was replaced. As with
+  ## Rtext_editor_insert_text, the changed callback is called.
+proc Rtext_editor_replace_all*(editor: Rid, replacement: cstring): cint {.rapi.}
+  ## Replaces every match by `replacement`, as a single step of the
+  ## history (one undo puts them all back). Returns the number of matches
+  ## replaced.
+proc Rtext_editor_show_find*(editor: Rid, replace: cint) {.rapi.}
+  ## Opens the find bar of the editor (Ctrl+F), with the row to
+  ## replace when `replace` is R_TRUE (Ctrl+H), and gives it the keyboard.
+  ## Text selected on one line becomes the text searched for.
+  ## Its texts are English unless the locale has the keys Raven.Find,
+  ## Raven.Replace, Raven.ReplaceAll, Raven.FindNoResults, Raven.FindCount
+  ## ("{0} of {1}"), Raven.FindMatchCase, Raven.FindWholeWord,
+  ## Raven.FindPrevious, Raven.FindNext, Raven.FindClose and
+  ## Raven.FindToggleReplace.
+proc Rtext_editor_hide_find*(editor: Rid) {.rapi.}
+  ## Closes the find bar; the matches are no longer shown, F3 still goes to the next one.
+proc Rtext_editor_is_find_shown*(editor: Rid): cint {.rapi.}
+proc Rtext_editor_set_find_bar*(editor: Rid, enabled: cint) {.rapi.}
+  ## R_FALSE removes the find bar and its keys (Ctrl+F, Ctrl+H, F3,
+  ## Cmd+G), which then go to the shortcuts of the window: for an
+  ## application with its own search, built on Rtext_editor_set_search. On
+  ## by default. XML: FindBar="false".
 proc Rtheme_set_token_color*(token: RToken, r: cfloat, g: cfloat, b: cfloat, a: cfloat) {.rapi.}
   ## Color of a kind of token in the theme in use, instead of the
   ## one Raven picks for dark and for light themes. Theme files set them
@@ -4026,6 +5296,88 @@ proc Rtheme_get_token_color*(token: RToken, r: ptr cfloat, g: ptr cfloat, b: ptr
 proc Rtheme_clear_token_colors*() {.rapi.}
   ## Back to the colors Raven picks.
 proc Rtext_editor_set_changed_callback*(editor: Rid, callback: RTextEditorChangedCallback, user_data: pointer) {.rapi.}
+proc Rrich_text_editor_create*(): Rid {.rapi.}
+proc Rrich_text_editor_set_markdown*(editor: Rid, markdown: cstring) {.rapi.}
+  ## Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown.
+proc Rrich_text_editor_get_markdown*(editor: Rid): cstring {.rapi.}
+  ## The document as Markdown; set_markdown gives the same document back. Valid until the next call.
+proc Rrich_text_editor_set_html*(editor: Rid, html: cstring) {.rapi.}
+  ## Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html.
+proc Rrich_text_editor_get_html*(editor: Rid): cstring {.rapi.}
+  ## The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call.
+proc Rrich_text_editor_set_text*(editor: Rid, text: cstring) {.rapi.}
+  ## Replaces the document with plain text: a paragraph per line. Clears the history.
+proc Rrich_text_editor_get_text*(editor: Rid): cstring {.rapi.}
+  ## The text without its looks, a line per paragraph. Valid until the next call.
+proc Rrich_text_editor_insert_text*(editor: Rid, text: cstring) {.rapi.}
+  ## Types plain text in place of the selection, as one step of the history (the changed callback is called).
+proc Rrich_text_editor_insert_html*(editor: Rid, html: cstring) {.rapi.}
+  ## Puts HTML in place of the selection, as pasting it would (one step of the history).
+proc Rrich_text_editor_insert_markdown*(editor: Rid, markdown: cstring) {.rapi.}
+  ## Puts Markdown in place of the selection (one step of the history).
+proc Rrich_text_editor_get_paragraph_count*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_get_paragraph_text*(editor: Rid, paragraph: cint): cstring {.rapi.}
+  ## The text of a paragraph, without its looks. Valid until the next call.
+proc Rrich_text_editor_get_paragraph_block*(editor: Rid, paragraph: cint): RRichTextBlock {.rapi.}
+proc Rrich_text_editor_get_paragraph_indent*(editor: Rid, paragraph: cint): cint {.rapi.}
+  ## How deep an item of a list is (0: not in another list).
+proc Rrich_text_editor_get_style_at*(editor: Rid, paragraph: cint, offset: cint): uint32 {.rapi.}
+  ## The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+proc Rrich_text_editor_set_selection*(editor: Rid, anchor_paragraph: cint, anchor_offset: cint, caret_paragraph: cint, caret_offset: cint) {.rapi.}
+  ## Selects from the anchor to the caret (equal: no selection, the caret there).
+proc Rrich_text_editor_get_selection*(editor: Rid, anchor_paragraph: ptr cint, anchor_offset: ptr cint, caret_paragraph: ptr cint, caret_offset: ptr cint) {.rapi.}
+proc Rrich_text_editor_select_all*(editor: Rid) {.rapi.}
+proc Rrich_text_editor_get_selected_text*(editor: Rid): cstring {.rapi.}
+  ## The selected text, without its looks. Valid until the next call.
+proc Rrich_text_editor_set_style*(editor: Rid, style: uint32, enabled: cint) {.rapi.}
+  ## Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+  ## over the selection; with no selection, for what is typed next at the
+  ## caret.
+proc Rrich_text_editor_toggle_style*(editor: Rid, style: uint32) {.rapi.}
+  ## Turns a look off where all the selection has it, else on (Ctrl+B...).
+proc Rrich_text_editor_get_style*(editor: Rid): uint32 {.rapi.}
+  ## The looks the whole selection has (with no selection: those
+  ## that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+proc Rrich_text_editor_set_block*(editor: Rid, `block`: RRichTextBlock) {.rapi.}
+  ## Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+proc Rrich_text_editor_get_block*(editor: Rid): RRichTextBlock {.rapi.}
+  ## The kind of the paragraph of the caret.
+proc Rrich_text_editor_indent*(editor: Rid, levels: cint) {.rapi.}
+  ## Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab).
+proc Rrich_text_editor_set_link*(editor: Rid, url: cstring) {.rapi.}
+  ## Makes the selection a link to `url` (NULL or "": no link any
+  ## more). With no selection: the link the caret is in; outside of any, the
+  ## address is typed as a link.
+proc Rrich_text_editor_get_link*(editor: Rid): cstring {.rapi.}
+  ## The address of the link at the caret (or at the start of the selection), NULL when there is none.
+proc Rrich_text_editor_edit_link*(editor: Rid) {.rapi.}
+  ## Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+proc Rrich_text_editor_undo*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_redo*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_can_undo*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_can_redo*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_clear_history*(editor: Rid) {.rapi.}
+proc Rrich_text_editor_set_read_only*(editor: Rid, read_only: cint) {.rapi.}
+  ## The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly.
+proc Rrich_text_editor_is_read_only*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_set_placeholder*(editor: Rid, text: cstring) {.rapi.}
+  ## Text shown while the document is empty. XML: Placeholder.
+proc Rrich_text_editor_set_toolbar*(editor: Rid, visible: cint) {.rapi.}
+  ## Shows or hides the toolbar (shown by default). XML: Toolbar.
+proc Rrich_text_editor_get_toolbar*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_set_markdown_shortcuts*(editor: Rid, enabled: cint) {.rapi.}
+  ## Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts.
+proc Rrich_text_editor_set_spell_check*(editor: Rid, enabled: cint) {.rapi.}
+  ## Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage.
+proc Rrich_text_editor_set_spell_language*(editor: Rid, language: cstring) {.rapi.}
+proc Rrich_text_editor_set_font*(editor: Rid, font: Rid, size: cfloat) {.rapi.}
+  ## The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize.
+proc Rrich_text_editor_scroll_to_caret*(editor: Rid) {.rapi.}
+  ## Scrolls so that the caret is seen.
+proc Rrich_text_editor_set_changed_callback*(editor: Rid, callback: RRichTextChangedCallback, user_data: pointer) {.rapi.}
+proc Rrich_text_editor_set_selection_callback*(editor: Rid, callback: RRichTextChangedCallback, user_data: pointer) {.rapi.}
+  ## Called when the selection or the caret moved (to update a toolbar of the application).
+proc Rrich_text_editor_set_link_callback*(editor: Rid, callback: RRichTextLinkCallback, user_data: pointer) {.rapi.}
 proc Rheader_bar_create*(title: cstring): Rid {.rapi.}
   ## title Text shown in the bar; NULL shows the title of the window.
 proc Rheader_bar_set_title*(bar: Rid, title: cstring) {.rapi.}
@@ -4601,6 +5953,138 @@ proc Rblock_editor_select*(editor: Rid, `block`: cint, add: cint) {.rapi.}
 proc Rblock_editor_get_view*(editor: Rid, x: ptr cfloat, y: ptr cfloat, zoom: ptr cfloat) {.rapi.}
   ## Pan (canvas units at the top left) and zoom.
 proc Rblock_editor_set_view*(editor: Rid, x: cfloat, y: cfloat, zoom: cfloat) {.rapi.}
+proc Rdiff_unified*(left: cstring, right: cstring, left_name: cstring, right_name: cstring, context: cint, flags: uint32, size: ptr csize_t): cstring {.rapi.}
+  ## The differences between two texts as a unified diff (the format
+  ## of `diff -u` and `git diff`), with `context` unchanged lines around each
+  ## change (3 is usual). `left_name` and `right_name` follow `---` and `+++`
+  ## (NULL: "a" and "b"). `flags`: RDiffFlags. It touches nothing else of
+  ## the library: it may be called from any thread.
+  ## Returns: The patch followed by a '\0' (an empty text when the texts are
+  ## the same), to release with Rmemory_free; NULL when a text is NULL.
+  ## `size` receives its length in bytes, and may be NULL.
+proc Rdiff_count_changes*(left: cstring, right: cstring, flags: uint32): cint {.rapi.}
+  ## The number of changes (runs of lines removed and / or added) between two texts. Any thread.
+proc Rdiff_view_create*(): Rid {.rapi.}
+proc Rdiff_view_set_texts*(diff_view: Rid, left: cstring, right: cstring) {.rapi.}
+  ## The two texts to compare (NULL: empty). Lines end with "\n" or "\r\n".
+proc Rdiff_view_set_names*(diff_view: Rid, left_name: cstring, right_name: cstring) {.rapi.}
+  ## Names shown over the two sides (file names, "Before" / "After"); NULL: none. Their extension chooses the colors of the code.
+proc Rdiff_view_load_files*(diff_view: Rid, left_path: cstring, right_path: cstring): cint {.rapi.}
+  ## Compares two files. Their paths become the names unless names
+  ## were given. Returns: R_FALSE when a file cannot be read (it is compared
+  ## as empty).
+proc Rdiff_view_set_patch*(diff_view: Rid, patch: cstring): cint {.rapi.}
+  ## Shows a patch (unified diff: the output of `git diff`, `diff -u`)
+  ## instead of two texts: each file with its name, each hunk with its header.
+  ## Returns: R_FALSE when the text holds no hunk (nothing is shown).
+proc Rdiff_view_set_mode*(diff_view: Rid, mode: RDiffViewMode) {.rapi.}
+proc Rdiff_view_get_mode*(diff_view: Rid): RDiffViewMode {.rapi.}
+proc Rdiff_view_set_context*(diff_view: Rid, lines: cint) {.rapi.}
+  ## Unchanged lines shown around each change (3 by default); the
+  ## others are folded. A negative number shows every line.
+proc Rdiff_view_get_context*(diff_view: Rid): cint {.rapi.}
+proc Rdiff_view_set_flags*(diff_view: Rid, flags: uint32) {.rapi.}
+  ## How lines are compared: RDiffFlags (0 by default). Not used by a patch.
+proc Rdiff_view_get_flags*(diff_view: Rid): uint32 {.rapi.}
+proc Rdiff_view_set_word_diff*(diff_view: Rid, enabled: cint) {.rapi.}
+  ## Marks the words that changed inside a changed line (default R_TRUE).
+proc Rdiff_view_set_line_numbers*(diff_view: Rid, visible: cint) {.rapi.}
+  ## Shows the numbers of the lines (default R_TRUE).
+proc Rdiff_view_set_language*(diff_view: Rid, language: cstring) {.rapi.}
+  ## Colors the code as the text editor does: a language name of
+  ## Rlanguage_register ("C", "Python", "JSON"...), "None" for plain text,
+  ## NULL (default) to guess it from the extension of the names.
+proc Rdiff_view_get_change_count*(diff_view: Rid): cint {.rapi.}
+  ## The number of changes: runs of lines removed and / or added.
+proc Rdiff_view_get_change*(diff_view: Rid, change: cint, left_line: ptr cint, left_count: ptr cint, right_line: ptr cint, right_count: ptr cint): cint {.rapi.}
+  ## Where a change is: its first line and its number of lines on
+  ## each side (a count of 0: nothing on that side; the line is then the one
+  ## after which the other side's lines go). Returns: R_FALSE when there is
+  ## no such change.
+proc Rdiff_view_go_to_change*(diff_view: Rid, change: cint) {.rapi.}
+  ## Scrolls to a change (from 0) and marks it as the current one.
+proc Rdiff_view_get_current_change*(diff_view: Rid): cint {.rapi.}
+  ## The current change, -1 before the first one is gone to.
+proc Rdiff_view_next_change*(diff_view: Rid): cint {.rapi.}
+  ## Goes to the next / previous change. Returns: Its index, -1 when there is none.
+proc Rdiff_view_prev_change*(diff_view: Rid): cint {.rapi.}
+proc Rdiff_view_get_row_count*(diff_view: Rid): cint {.rapi.}
+  ## The rows shown, folds, hunk headers and notes included.
+proc Rdiff_view_get_row*(diff_view: Rid, row: cint, left_line: ptr cint, right_line: ptr cint): RDiffRowKind {.rapi.}
+  ## What a row shows, and the numbers of its lines (0 for a side it
+  ## has no line of). A fold gives the first line it hides on each side.
+proc Rdiff_view_get_row_text*(diff_view: Rid, row: cint, side: RDiffSide): cstring {.rapi.}
+  ## The text of a row on one side (in unified mode the side does not
+  ## matter for a line); a fold, a hunk, a file or a note give their label.
+  ## Valid until the next call. "" when there is none.
+proc Rdiff_view_expand*(diff_view: Rid, row: cint): cint {.rapi.}
+  ## Shows the lines of a fold. Returns: R_FALSE when the row is not a fold.
+proc Rdiff_view_get_first_visible_row*(diff_view: Rid): cint {.rapi.}
+  ## The first row at the top of the view; Rdiff_view_scroll_to_row brings one there.
+proc Rdiff_view_scroll_to_row*(diff_view: Rid, row: cint) {.rapi.}
+proc Rdiff_view_add_annotation*(diff_view: Rid, side: RDiffSide, line: cint, text: cstring) {.rapi.}
+  ## Attaches a short note to a line (a review comment, an error): a
+  ## mark in the gutter and the text in a row under the line, which is never
+  ## folded away. Several notes may go to one line.
+proc Rdiff_view_clear_annotations*(diff_view: Rid) {.rapi.}
+proc Rdiff_view_get_selected_text*(diff_view: Rid): cstring {.rapi.}
+  ## The text selected by the user ("" when none), one line after another.
+proc Rdiff_view_set_line_clicked_callback*(diff_view: Rid, callback: RDiffViewLineCallback, user_data: pointer) {.rapi.}
+  ## Called when a line or its number is clicked (the action of the widget is fired too).
+proc Rmermaid_view_create*(source: cstring): Rid {.rapi.}
+proc Rmermaid_view_set_source*(view: Rid, source: cstring) {.rapi.}
+  ## The text of the diagram (NULL: none). It is read and laid out again.
+proc Rmermaid_view_get_source*(view: Rid): cstring {.rapi.}
+proc Rmermaid_view_load_file*(view: Rid, path: cstring): cint {.rapi.}
+  ## Reads the text of a file (a .mmd) as the diagram. Returns: R_FALSE when it cannot be read.
+proc Rmermaid_view_get_kind*(view: Rid): RMermaidKind {.rapi.}
+  ## The kind of diagram read; R_MERMAID_NONE for an empty text or an error.
+proc Rmermaid_view_get_error_line*(view: Rid): cint {.rapi.}
+  ## The line (from 1) of the first error of the text; 0 when it was read.
+proc Rmermaid_view_get_error*(view: Rid): cstring {.rapi.}
+  ## What the error is ("unknown statement \"foo\""); "" when none.
+proc Rmermaid_view_get_summary*(view: Rid): cstring {.rapi.}
+  ## "flowchart with 12 nodes and 11 links": the accessible name of the view.
+proc Rmermaid_view_get_node_count*(view: Rid): cint {.rapi.}
+  ## The nodes of a flowchart or a state diagram (states, the start
+  ## and end points), the participants of a sequence diagram, the slices of
+  ## a pie.
+proc Rmermaid_view_get_node*(view: Rid, index: cint, id: ptr cstring, label: ptr cstring, x: ptr cfloat, y: ptr cfloat, width: ptr cfloat, height: ptr cfloat): cint {.rapi.}
+  ## A node: its name in the text, its label, and its rectangle in the
+  ## units of the diagram (Rmermaid_view_get_scale gives the size on screen).
+  ## Any pointer may be NULL. The texts are valid until the source changes.
+  ## Returns: R_FALSE when `index` is out of range.
+proc Rmermaid_view_get_edge_count*(view: Rid): cint {.rapi.}
+  ## Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+proc Rmermaid_view_get_edge*(view: Rid, index: cint, `from`: ptr cint, to: ptr cint, label: ptr cstring): cint {.rapi.}
+  ## The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label.
+proc Rmermaid_view_get_diagram_size*(view: Rid, width: ptr cfloat, height: ptr cfloat) {.rapi.}
+  ## The size of the diagram in its own units (at the font size of the widget).
+proc Rmermaid_view_set_fit*(view: Rid, fit: RMermaidFit) {.rapi.}
+proc Rmermaid_view_get_fit*(view: Rid): RMermaidFit {.rapi.}
+proc Rmermaid_view_set_zoom*(view: Rid, zoom: cfloat) {.rapi.}
+  ## A factor applied to the size of the diagram (1 by default; 0.25 to 8).
+proc Rmermaid_view_get_zoom*(view: Rid): cfloat {.rapi.}
+proc Rmermaid_view_get_scale*(view: Rid): cfloat {.rapi.}
+  ## The scale the diagram is drawn at: the zoom, and what the fit made of it.
+proc Rmermaid_view_save_png*(view: Rid, path: cstring): cint {.rapi.}
+  ## Writes the view as shown as a PNG file (the window is captured,
+  ## Rwindow_capture). Returns: R_FALSE when the view is not in a shown
+  ## window, the backend cannot capture, or the file cannot be written.
+proc Rmermaid_view_save_svg*(view: Rid, path: cstring): cint {.rapi.}
+  ## Writes the diagram as an SVG file, in the colors of the theme.
+proc Rmermaid_view_to_svg*(view: Rid, size: ptr csize_t): cstring {.rapi.}
+  ## The diagram as an SVG document, to release with Rmemory_free.
+  ## `size` receives its length in bytes, and may be NULL.
+proc Rmermaid_check*(source: cstring, error_line: ptr cint): RMermaidKind {.rapi.}
+  ## Reads a text without drawing it: what an editor checks as the
+  ## user types. Callable from any thread.
+  ## error_line Receives the line of the first error (from 1), 0 when none; may be NULL.
+  ## Returns: The kind of diagram; R_MERMAID_NONE when the text is empty or has an error.
+proc Rmermaid_check_message*(source: cstring, size: ptr csize_t): cstring {.rapi.}
+  ## What the first error of a text is ("unknown statement \"foo\""),
+  ## to release with Rmemory_free; NULL when the text has none. `size`
+  ## receives its length in bytes, and may be NULL. Callable from any thread.
 proc Rdialog_open*(window: Rid, content: Rid, closed: RDialogClosedCallback, user_data: pointer) {.rapi.}
   ## Shows a widget as a dialog of a window. The window takes
   ## ownership of `content`: it is deleted when the dialog closes, so read
@@ -4697,15 +6181,85 @@ proc Rfile_browser_set_selection_changed_callback*(browser: Rid, callback: RFile
 proc Rnotification_show*(title: cstring, body: cstring, urgency: RNotificationUrgency): cint {.rapi.}
   ## Returns: R_TRUE when the system took the notification.
 proc Rnotification_is_supported*(): cint {.rapi.}
-  ## R_FALSE when the platform has no notifications (Rnotification_show then always uses the fallback).
+  ## R_FALSE when the system shows no notifications here (Rnotification_show then always uses
+  ## the fallback): the null platform, no notification server on Linux, an executable outside of a
+  ## bundle on macOS.
 proc Rnotification_set_fallback*(callback: RNotificationFallback, user_data: pointer) {.rapi.}
   ## Called with the notifications the system could not show; NULL: none.
 proc Rnotification_set_clicked_callback*(callback: RNotificationClickedCallback, user_data: pointer) {.rapi.}
   ## Called when the user clicks a notification of Rnotification_show
-  ## (on the UI thread; the application may then bring its window to the
-  ## front: the system lets it). It is the last one shown that was clicked:
-  ## the application remembers what it was about. NULL: none.
-  ## Windows and macOS (elsewhere it is never called).
+  ## (on the UI thread), as R_NOTIFICATION_ACTIVATED of
+  ## Rnotification_set_callback, which also tells which one. NULL: none.
+proc Rnotification_show_desc*(desc: ptr RNotificationDesc): cint {.rapi.}
+  ## Shows a notification described by `desc` (see RNotificationDesc).
+  ## Returns: R_TRUE when the system took it; R_FALSE when it went to the fallback (or nowhere).
+proc Rnotification_close*(tag: cstring) {.rapi.}
+  ## Takes away the notification of that tag, shown by the system or by the fallback toast. The callback is not called.
+proc Rnotification_set_callback*(callback: RNotificationCallback, user_data: pointer) {.rapi.}
+proc Rnotification_set_bring_to_front*(enabled: cint) {.rapi.}
+  ## R_TRUE (the default): a click on a notification (not on one of
+  ## its buttons) brings its window back before the callback is called:
+  ## shown again if it was hidden or minimized, in front, with the keyboard.
+  ## R_FALSE: the application does what it wants in the callback.
+proc Rnotification_set_fallback_toast*(toast: Rid) {.rapi.}
+  ## A Toast that shows the notifications the system could not show,
+  ## with their title, icon and buttons; a click on one, or on a button, is
+  ## reported to Rnotification_set_callback as for the system's. Put it in
+  ## an Overlay (Queue="Stack" shows several at once). It takes the place
+  ## of the fallback callback (Rnotification_set_fallback). R_INVALID_ID: none.
+proc Rnotification_supports*(feature: RNotificationFeature): cint {.rapi.}
+  ## Whether the notifications of the system have that feature here (R_FALSE where there are none).
+proc Rpermission_get_status*(permission: RPermission): RPermissionStatus {.rapi.}
+  ## What the user answered, without asking. Cheap: the platform
+  ## remembers it. On iOS the status of notifications is known shortly after
+  ## the start (R_PERMISSION_NOT_ASKED until then).
+proc Rpermission_request*(permission: RPermission, callback: RPermissionCallback, user_data: pointer) {.rapi.}
+  ## Asks the user, with the question of the system, when the status
+  ## is R_PERMISSION_NOT_ASKED or R_PERMISSION_DENIED; otherwise only answers
+  ## with the status. Several requests for the same permission share one
+  ## question. `callback` may be NULL.
+proc Rpermission_open_settings*(): cint {.rapi.}
+  ## Opens the page of the application in the Settings of the system,
+  ## where the user changes what was refused for good (R_PERMISSION_BLOCKED).
+  ## Returns: R_FALSE when the platform has no such page.
+proc Rpermission_to_string*(permission: RPermission): cstring {.rapi.}
+  ## Returns: The name of a permission or a status ("camera", "granted"...), for logs.
+proc Rpermission_status_to_string*(status: RPermissionStatus): cstring {.rapi.}
+proc Rfile_open_async*(desc: ptr RFileDialogDesc, callback: RDeviceCallback, user_data: pointer) {.rapi.}
+  ## Asks for one file to read (several with R_FILE_DIALOG_MULTIPLE). `desc` may be NULL.
+proc Rfile_save_async*(desc: ptr RFileDialogDesc, data: pointer, size: csize_t, callback: RDeviceCallback, user_data: pointer) {.rapi.}
+  ## Saves `size` bytes (copied: `data` may be freed at once) as a
+  ## file where the user chooses, proposed under `desc->file_name`. The
+  ## callback gives the file as saved: its name, and its path on desktops.
+proc Rfile_export_async*(desc: ptr RFileDialogDesc, path: cstring, callback: RDeviceCallback, user_data: pointer) {.rapi.}
+  ## Same as Rfile_save_async, for a file that already exists (a path Raven can read), copied where the user chooses.
+proc Rfile_select_folder_async*(desc: ptr RFileDialogDesc, callback: RDeviceCallback, user_data: pointer) {.rapi.}
+  ## Asks for a folder: desktops only for now (R_DEVICE_UNSUPPORTED on iOS and Android).
+proc Rcamera_is_available*(): cint {.rapi.}
+  ## Returns: R_TRUE when Rcamera_take_photo can show a camera (none on desktops, nor in the iOS Simulator).
+proc Rcamera_take_photo*(callback: RDeviceCallback, user_data: pointer) {.rapi.}
+  ## Shows the camera of the system to take one photo. It asks for
+  ## R_PERMISSION_CAMERA first when needed (R_DEVICE_DENIED when refused).
+  ## The photo is a JPEG file in the cache of the application, with its
+  ## size in pixels, upright.
+proc Rphoto_pick*(max_count: cint, callback: RDeviceCallback, user_data: pointer) {.rapi.}
+  ## Shows the photo picker of the system (desktops: a file dialog for
+  ## images). No permission is needed: the application only sees what the
+  ## user picks. Each photo is a file Raven can load (iOS: converted to JPEG
+  ## when it is HEIC).
+  ## max_count How many photos may be picked; 0: no limit.
+proc Rhaptic_is_supported*(): cint {.rapi.}
+  ## Returns: R_TRUE when the device can play haptics (a phone; never a desktop).
+proc Rhaptic_play*(haptic: RHaptic): cint {.rapi.}
+  ## A short vibration, as the controls of the system play when
+  ## touched. Nothing happens where there are none, or when the user turned
+  ## them off. Returns: R_TRUE when it was handed to the system.
+proc Rshare_show*(desc: ptr RShareDesc, callback: RDeviceCallback, user_data: pointer) {.rapi.}
+  ## Shows the share sheet of the system with a text and / or a file,
+  ## to send them to another application (mail, chat, Files...). The
+  ## callback says R_DEVICE_DONE once something was chosen (Android: once the
+  ## sheet was shown; it does not tell more), R_DEVICE_CANCELLED when it was
+  ## closed. R_DEVICE_UNSUPPORTED on desktops.
 proc Rviewport_set_texture*(viewport: Rid, texture: Rid) {.rapi.}
   ## Shows a texture. R_INVALID_ID shows nothing.
 proc Rviewport_set_stretch*(viewport: Rid, stretch: RStretch) {.rapi.}
@@ -4821,9 +6375,10 @@ proc Rxml_set_auto_load*(enabled: cint) {.rapi.}
   ## the places where paths are looked for stay the same.
 proc Rxml_get_auto_load*(): cint {.rapi.}
 proc Rxml_set_live_reload*(enabled: cint) {.rapi.}
-  ## Turns live reload on or off. It is on by default; the
-  ## environment variable RAVEN_LIVE_RELOAD=0 turns it off without
-  ## rebuilding. When off, files are never looked at again.
+  ## Turns live reload on or off. It is on by default, except in
+  ## the browser (Emscripten), where watching files would keep the page
+  ## drawing; the environment variable RAVEN_LIVE_RELOAD=0 or 1 changes the
+  ## default without rebuilding. When off, files are never looked at again.
 proc Rxml_get_live_reload*(): cint {.rapi.}
 proc Rxml_set_reload_callback*(callback: RXmlReloadCallback, user_data: pointer) {.rapi.}
 proc Rxml_check_files*(): cint {.rapi.}
@@ -5031,6 +6586,54 @@ proc Rwidget_set_text_key*(widget: Rid, attribute: cstring, key: cstring) {.rapi
   ## Same as Rwidget_set_attribute(widget, attribute, "@key").
 proc Rlocale_format_number*(value: cdouble, decimals: cint): cstring {.rapi.}
   ## A number written in the conventions of the language: decimal separator and digit grouping ("1 234,5" in French).
+proc Rlocale_set_clock*(clock: RClock) {.rapi.}
+  ## Forces the clock of every time shown (a setting of the
+  ## application): R_CLOCK_12_HOUR, R_CLOCK_24_HOUR, or R_CLOCK_AUTO (default)
+  ## to follow the locale. A TimePicker can still choose its own (Clock="24").
+proc Rlocale_get_clock*(): RClock {.rapi.}
+proc Rlocale_uses_12_hour_clock*(): cint {.rapi.}
+  ## R_TRUE when times are shown on 12 hours with AM and PM. With
+  ## Rlocale_set_clock, what it forces; else, when the application chose a
+  ## language (Rlocale_set_language), the usage of that language (from CLDR:
+  ## en-US, en-CA, en-AU, en-IN, hi, ar, ko, zh-TW, fil... use 12 hours, most
+  ## others 24); else the setting of the user on the system (Windows, macOS,
+  ## the LC_TIME of Linux), or the usage of the language of the system.
+proc Rlocale_get_day_period*(pm: cint): cstring {.rapi.}
+  ## "AM" (pm = R_FALSE) or "PM" in the language: the keys Raven.AM / Raven.PM when the tables have them. Never NULL.
+proc Rlocale_format_time*(hour: cint, minute: cint, second: cint, show_seconds: cint): cstring {.rapi.}
+  ## A time of the day (hour 0 to 23) as the locale writes it: "3:05 PM", "15:05", "오후 3:05".
+proc Rtimezone_get_system*(): cstring {.rapi.}
+  ## The zone of the system ("Europe/Paris"): the TZ variable, the
+  ## link /etc/localtime, else what the system says; "UTC" when it says
+  ## nothing. Valid until the next call.
+proc Rtimezone_set_directory*(path: cstring) {.rapi.}
+  ## The folder of the tz database (the files "Europe/Paris"...), or
+  ## the packed tzdata file of Android, to read instead of the system's: for
+  ## a database shipped with the application, or tests. It is then the only
+  ## one read. NULL: the system's (or the TZDIR variable). Forgets the zones
+  ## read so far.
+proc Rtimezone_is_valid*(zone: cstring): cint {.rapi.}
+  ## R_TRUE when the zone is known. Every function takes a name of
+  ## the tz database, "UTC", a POSIX TZ rule ("EST5EDT,M3.2.0,M11.1.0"), or
+  ## NULL / "" for the zone of the system.
+proc Rtimezone_to_local*(zone: cstring, utc: cdouble, year: ptr cint, month: ptr cint, day: ptr cint, hour: ptr cint, minute: ptr cint, second: ptr cint): cint {.rapi.}
+  ## The date and time an instant shows in a zone (month 1 to 12). R_FALSE for an unknown zone.
+proc Rtimezone_from_local*(zone: cstring, year: cint, month: cint, day: cint, hour: cint, minute: cint, second: cint): cdouble {.rapi.}
+  ## The instant a date and time of a zone is. When the clocks go
+  ## forward, the times they skip do not exist: such a time is moved forward
+  ## by the length of the gap (02:30 becomes 03:30). When they go back, the
+  ## times of the hour repeated happen twice: the first is taken (still in
+  ## summer time). Rtimezone_count_local tells these cases apart.
+proc Rtimezone_count_local*(zone: cstring, year: cint, month: cint, day: cint, hour: cint, minute: cint, second: cint): cint {.rapi.}
+  ## How many instants show this date and time in the zone: 1, 0 (skipped when the clocks went forward) or 2 (repeated when they went back).
+proc Rtimezone_get_offset*(zone: cstring, utc: cdouble): cint {.rapi.}
+  ## Seconds the zone is ahead of UTC at an instant (3600 in Paris in winter, -14400 in New York in summer).
+proc Rtimezone_is_daylight_saving*(zone: cstring, utc: cdouble): cint {.rapi.}
+  ## R_TRUE when the zone is on summer (daylight saving) time at the instant.
+proc Rtimezone_get_abbreviation*(zone: cstring, utc: cdouble): cstring {.rapi.}
+  ## The abbreviation of the zone at an instant ("CET", "EDT"; "+03" where the database has no name).
+proc Rtimezone_get_label*(zone: cstring, utc: cdouble): cstring {.rapi.}
+  ## The zone at an instant, to show: "CET, UTC+1", "EDT, UTC-4", "IST, UTC+5:30", "UTC+3" when it has no name.
 proc Raccessibility_set_text_scale*(scale: cfloat) {.rapi.}
   ## Size of every text, 1 = as designed (0.5 to 4). Controls grow with their text.
 proc Raccessibility_get_text_scale*(): cfloat {.rapi.}
@@ -5113,12 +6716,31 @@ proc Rhost_inject_focus*(window: Rid, focused: cint) {.rapi.}
   ## The window gained or lost the keyboard. Losing it closes popups and drops captures.
 proc Rhost_inject_close*(window: Rid) {.rapi.}
   ## The user asked to close the window (its close callback decides).
+proc Rhost_permission_answer*(permission: RPermission, status: RPermissionStatus) {.rapi.}
+  ## The user answered a permission_request (or the status changed
+  ## by itself). The waiting Rpermission_request callbacks get it at the
+  ## next frame. Any thread.
+proc Rhost_service_complete*(request: uint32, result_value: RDeviceResult, files: ptr RPickedFile, count: cint) {.rapi.}
+  ## The end of a service_request: the files it gave (copied; paths
+  ## Raven can read; size 0 is read from the file), at the next frame. Once
+  ## per request. Any thread.
 proc Rtest_set_deterministic*(enabled: cint) {.rapi.}
   ## R_TRUE makes what is drawn depend only on what the test does:
   ## every frame advances the animations by 1/60 s (Rset_animation_time_step),
   ## and the carets of the text fields stay lit instead of blinking. R_FALSE
   ## gives the clock back (time step 0).
 proc Rtest_is_deterministic*(): cint {.rapi.}
+proc Rtest_set_fake_media*(duration: cdouble, width: cint, height: cint, fps: cdouble) {.rapi.}
+  ## Media players (raven_controls.h, VIDEO AND SOUND) made from now
+  ## on play a fake clip instead of their file: `duration` seconds of
+  ## `width` x `height` pictures, `fps` per second, computed from the time
+  ## (the red channel of the top-left pixel is the number of the picture,
+  ## modulo 256), with a sound track. It plays on the clock of the
+  ## animations, so with Rtest_set_deterministic each frame is 1/60 s of
+  ## it. It opens at the first frame after the load; a source whose name
+  ## contains "invalid" fails then, one that ends in .wav, .mp3, .m4a, .aac,
+  ## .ogg or .flac has no picture. Rmedia_is_supported is then R_TRUE.
+  ## A duration of 0 or less gives the media of the system back.
 proc Rtest_get_platform_tag*(): cstring {.rapi.}
   ## Returns: What the goldens of this run are made with, "OS-backend":
   ## "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
@@ -5206,3 +6828,40 @@ proc Rtest_compare_pixels*(actual: ptr uint8, expected: ptr uint8, width: cint, 
   ## expected image faded, with the different pixels in red.
   ## Returns: The number of pixels farther apart than `channel_tolerance`;
   ## -1 when an image is missing.
+proc Rtest_dump_tree*(target: Rid): cstring {.rapi.}
+  ## The widgets as JSON, what a test, a script or an agent reads of
+  ## the interface. Each widget gives its "type" (its XML tag), "name" and
+  ## "path" (for Rtest_find) when it has a name, its accessibility "role",
+  ## its "text" (Rtest_get_text), "label" and "value" when they differ,
+  ## "bounds" [x, y, width, height] in logical units of its window,
+  ## "shown", "enabled", and when they apply "focused", "checked",
+  ## "selected", "expanded", "number"/"minimum"/"maximum", the rows of a
+  ## list ("items") and its "children", in the order of the layout.
+  ## target A window or a widget; R_INVALID_ID for every window of
+  ## the application: {"raven": version, "backend": tag, "windows": [...]},
+  ## each with its "title", "size", "scale", "content", "popups".
+  ## Returns: The JSON text, valid until the next call. "" on error.
+proc Rtest_save_tree*(target: Rid, path: cstring): cint {.rapi.}
+  ## Rtest_dump_tree written to a file ("-": the standard output).
+proc Rtest_save_png*(target: Rid, path: cstring): cint {.rapi.}
+  ## Captures a window, or the rectangle of a widget, into a PNG
+  ## file. The null backend draws nothing: its picture is the clear color.
+proc Rtest_run_script*(script: cstring, source_name: cstring): cint {.rapi.}
+  ## Runs a script of steps, one per line, as RAVEN_SCRIPT does (see
+  ## "Driving any application headlessly" in README.md):
+  ##
+  ##     click form/user
+  ##     type "ada"
+  ##     key Enter
+  ##     expect status text "Welcome, ada"
+  ##     snap after-login
+  ##
+  ## The frames are produced by the function (Rdraw_frame) until the script
+  ## ends. A widget is named by its name or path, by "text:Sign in" (the
+  ## first one shown that reads it), or a point of the window by "@x,y".
+  ## script The text of the script.
+  ## source_name The name its messages give it ("login.script"); may be NULL.
+  ## Returns: R_TRUE when every step was done and every check was true;
+  ## R_FALSE otherwise, with the reason in Rtest_get_script_error.
+proc Rtest_get_script_error*(): cstring {.rapi.}
+  ## Returns: Why the last Rtest_run_script failed ("login.script:4: expect: ..."), "" when it passed.

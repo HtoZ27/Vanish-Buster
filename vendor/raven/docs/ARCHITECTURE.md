@@ -390,6 +390,34 @@ spring during the last paint, layout springs, touch inertia). Golden images
 are written by `render/image_encode.c`, a PNG encoder over the deflate of
 `core/deflate.c` (shared with the PDF writer).
 
+Animated GIF and APNG files (`render/anim_decode.c`) are opened once, when
+their texture is made: only the structure of the file is read (each frame's
+rectangle, delay, disposal and blend). The texture keeps that and holds the
+first frame. An `Image` showing it plays it with its own state and a
+texture of its own, into which it composes the frame due, on the UI thread
+(the widget paints there while it shows an animation: `rvn_widget_add_ui_paint`).
+Rather than asking for every frame of the screen, it asks for the frame at
+the time the next GIF frame is due (`rvn_paint_wake_after`, the
+`wake_request` / `wake_time` of the window, which `Rwait_events` sleeps
+until); with a fixed time step (tests, films) it asks for every frame.
+
+`widget/headless.c` drives any application from outside. `Rinit_ex` asks it
+first (`rvn_headless_configure`) whether the environment drives the run
+(`RAVEN_HEADLESS`, `RAVEN_SCRIPT`...): it then picks the null window system,
+the backend and the scale, and falls back to the null backend when the GPU
+backend cannot start. The script is read whole before the run, so a typo
+stops it at once. It runs inside the frames of the application:
+`rvn_update` calls `rvn_headless_frame` at its end, which runs steps until
+one needs frames (an input is followed by a frame; a check that is not true
+yet, or a widget not shown yet, is tried again at the next frame), and
+`Rwait_events` does not sleep while a run is going on. The index of a step is
+taken before it acts, so a step that opens a dialog that waits (its own
+frames, `rvn_dialog_wait`) is followed by the next steps from inside those
+frames. The tree is built from the widgets and from the accessibility module
+(`rvn_a11y_describe`: roles, texts, states, rows), the same view of the
+interface the screen readers have. `Rtest_run_script` is the same runner,
+pumped by `Rdraw_frame` from a test.
+
 ## Windows: header, dialogs, drag and drop
 
 `widget/window.c` holds what belongs to a window rather than to a widget.
@@ -414,6 +442,19 @@ are written by `render/image_encode.c`, a PNG encoder over the deflate of
   child process (`zenity`, `kdialog`) on Linux during which input to the
   windows of Raven is blocked, and otherwise a dialog of Raven around the
   `FileBrowser` widget (`widgets/file_browser.c`, on `core/fs.c`).
+- **Remembered windows** (`widget/window_state.c`, `Rwindow_set_remember`).
+  One store per application: sorted entries by section (`app`,
+  `window <key>`, `widgets <key>`), read lazily, written as a versioned INI
+  file by `rvn_write_file_atomic` (a temporary file flushed, then renamed).
+  The geometry goes through optional entries of the platform: `monitors`
+  (work areas, scales, units of the positions), `window_get_normal_rect`
+  (the size a maximized window goes back to) and `window_get_frame` (its
+  title bar, kept on a work area by `rvn_window_state_fit`); a platform
+  without them still has its size and maximized state remembered. The
+  widgets are found by the path of their names and read through their
+  public functions. Releases of the mouse, keys, resizes and changes of
+  state arm one timer; when it fires, the remembered windows are captured
+  and the file written if something changed.
 
 ## Docking
 
@@ -621,6 +662,8 @@ for the glass themes.
 | `test_tools` | color picker, timeline, node graph (links pulled with the mouse, widgets inside zoomed nodes), background blur, windows seen through, tags made by code, destroy callback, image decoding |
 | `test_render` | real frames through Vulkan, pixels compared (shapes, clipping, textures, text, glass, materials, curves, blur, node graph); skipped without a Vulkan driver |
 | `test_web` | `raven_web`: JSON and base64 always; with a browser of the Chromium family, pages, scripts, messages, input and history (skipped without one) |
+| `test_headless` | the tree as JSON, scripts that pass and scripts that fail (`Rtest_run_script`) |
+| `headless_cli_*`, `example_headless_hello` | an ordinary application driven from outside by the environment: the tree, a script, the exit codes, the pictures (with a GPU) |
 | `designer_script` | the designer adding, moving, wrapping, undoing, and checking its XML |
 | `bindings_up_to_date`, `binding_cpp`, `binding_python`, `binding_rust`, `binding_go` | the bindings match the headers; their examples run (the last three need the shared library and their tools) |
 

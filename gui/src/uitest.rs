@@ -182,7 +182,6 @@ impl vanish_buster_core::backends::Backend for DependentBackend {
         })
     }
 }
-
 /// A package manager that removes two unused dependencies only when the
 /// cleanup is asked for.
 struct CleanupBackend;
@@ -230,7 +229,6 @@ impl vanish_buster_core::backends::Backend for CleanupBackend {
         })
     }
 }
-
 /// A package manager that takes a while to say what a removal would run.
 /// The dialog of the old kernels must not wait for that answer before its
 /// boxes answer to a click.
@@ -269,7 +267,6 @@ impl vanish_buster_core::backends::Backend for SlowBackend {
         )])
     }
 }
-
 /// The number written next to a source is the number of rows the list shows
 /// when that source is chosen.
 ///
@@ -419,16 +416,21 @@ fn the_numbers_of_the_sources_are_the_numbers_of_the_list() {
             drop(guard);
         }
 
-        // The packages the system needs cannot be ticked: their box is a
-        // cross, and clicking on it says why.
+        // The packages the system needs cannot be ticked: their box shows
+        // unticked, and asking for the tick says why.
         let guard = crate::state::state().lock().unwrap();
-        assert_eq!(guard.cells[0][0], crate::state::LOCKED, "the mark is wrong");
+        assert_eq!(
+            guard.cells[0][0],
+            crate::state::UNCHECKED,
+            "the mark is wrong"
+        );
         drop(guard);
         unsafe {
-            crate::on_cell_clicked(
+            crate::on_cell_edited(
                 widget_find(window, "table"),
                 0,
                 crate::state::model_to_visual(crate::state::SELECT_COLUMN) as i32,
+                cstr("1").as_ptr(),
                 crate::state::handle(),
             )
         };
@@ -487,14 +489,12 @@ fn the_numbers_of_the_sources_are_the_numbers_of_the_list() {
         unsafe { Rwindow_destroy(window) };
     });
 }
-
 /// The text of the search box.
 fn search_text(window: Rid) -> String {
     let search = widget_find(window, "search");
     assert_ne!(search, R_INVALID_ID, "the search box is not in the window");
     unsafe { text(Rtext_input_get_text(search)) }
 }
-
 /// Give the keyboard to the search box, as a click on it does.
 fn focus_search(window: Rid) {
     let search = widget_find(window, "search");
@@ -505,13 +505,11 @@ fn focus_search(window: Rid) {
         "the search box did not take the keyboard"
     );
 }
-
 /// Type a text in the search box.
 fn type_text(window: Rid, value: &str) {
     let value = cstr(value);
     unsafe { Rwindow_inject_text(window, value.as_ptr()) };
 }
-
 /// Press a key in the window that has the keyboard.
 fn press(window: Rid, key: RKey, modifiers: u32) {
     unsafe {
@@ -772,10 +770,11 @@ fn the_boxes_of_the_rows_can_be_ticked() {
             "the box is the first column from the left"
         );
         unsafe {
-            crate::on_cell_clicked(
+            crate::on_cell_edited(
                 widget_find(window, "table"),
                 0,
                 select_visual as i32,
+                cstr("1").as_ptr(),
                 crate::state::handle(),
             )
         };
@@ -788,10 +787,11 @@ fn the_boxes_of_the_rows_can_be_ticked() {
 
         // Clicking again unticks it.
         unsafe {
-            crate::on_cell_clicked(
+            crate::on_cell_edited(
                 widget_find(window, "table"),
                 0,
                 select_visual as i32,
+                cstr("0").as_ptr(),
                 crate::state::handle(),
             )
         };
@@ -814,10 +814,11 @@ fn a_click_outside_the_box_column_does_not_tick_anything() {
         // The column of the name is not the column of the boxes.
         let name_visual = crate::state::model_to_visual(1);
         unsafe {
-            crate::on_cell_clicked(
+            crate::on_cell_edited(
                 widget_find(window, "table"),
                 0,
                 name_visual as i32,
+                cstr("1").as_ptr(),
                 crate::state::handle(),
             )
         };

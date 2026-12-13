@@ -93,6 +93,19 @@ typedef enum RWindowSystem{
 	R_WINDOW_SYSTEM_UIKIT
 }RWindowSystem;
 
+/**
+ * Whether the state of a widget is remembered with the window it is in
+ * (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+ */
+typedef enum RRemember {
+	/** Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not. */
+	R_REMEMBER_DEFAULT = 0x0D10,
+	/** Remembered when it has a name, a ScrollBox (its scroll offset) too. */
+	R_REMEMBER_ALWAYS,
+	/** Neither the widget nor what it contains is remembered. */
+	R_REMEMBER_NEVER
+} RRemember;
+
 /** Distances from the edges of a window, in logical units. */
 typedef struct RInsets {
 	float top, right, bottom, left;
@@ -355,6 +368,25 @@ typedef struct RDropEvent {
  */
 typedef int (*RDropCallback)(Rid target, const RDropEvent* event, void* user_data);
 
+/** What the application that takes a drag does with it (Rdrag_begin_external): a bitmask of what is allowed, or the one done. */
+typedef enum RDragOperation{
+	/** Nothing was taken: dropped where nothing accepted it, or cancelled. */
+	R_DRAG_OPERATION_NONE = 0,
+	/** The target made a copy: the source keeps its data. */
+	R_DRAG_OPERATION_COPY = (1 << 0),
+	/** The target took the data: the source removes it (a file the file manager moved...). */
+	R_DRAG_OPERATION_MOVE = (1 << 1),
+	/** The target made a link, an alias or a shortcut to it. */
+	R_DRAG_OPERATION_LINK = (1 << 2)
+}RDragOperation;
+
+/**
+ * @brief The end of a drag out of the window (Rdrag_begin_external):
+ * `operation` is what the target did, R_DRAG_OPERATION_NONE when nothing
+ * took it. Called once per drag, whatever ended it.
+ */
+typedef void (*RDragFinishedCallback)(Rid source, RDragOperation operation, void* user_data);
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -374,6 +406,27 @@ extern "C" {
 	/** @brief Closes a window and deletes its content widgets. */
 	RAVEN_API void Rwindow_destroy(Rid window);
 	RAVEN_API int Rwindow_is_valid(Rid window);
+	/**
+	 * @brief Number of windows of the application: every window made with
+	 * Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+	 * the splash screen, owned windows (Rwindow_set_owner), the floating
+	 * windows of dock areas and a window Raven opened to show a dialog
+	 * included. The window of an inspector (Rwindow_get_inspector) and the
+	 * one that shows an island in the camera housing are not counted: they
+	 * belong to their window. A window is no longer counted from the moment
+	 * it starts to be destroyed (Rwindow_destroy, closed, or with its
+	 * owner). Menus, lists and popups are inside their window
+	 * (Rwindow_get_popup_count).
+	 */
+	RAVEN_API int Rwindow_get_count(void);
+	/**
+	 * @return The index-th window, from 0 to Rwindow_get_count() - 1, in the
+	 * order they were created; R_INVALID_ID out of range. Destroying a window
+	 * moves the ones after it down, and takes the windows it owns with it:
+	 * to destroy several, read the handles first, then destroy the ones that
+	 * are still valid (Rwindow_is_valid).
+	 */
+	RAVEN_API Rid Rwindow_get_at(int index);
 
 	/**
 	 * @brief Sets the root widget of the window. The window takes ownership of
@@ -681,6 +734,13 @@ extern "C" {
 	RAVEN_API int Rwindow_inject_drag(Rid window, float x, float y, int inside);
 	/** @brief Drops files and / or text at a position. Returns R_TRUE when a target took them. */
 	RAVEN_API int Rwindow_inject_drop(Rid window, float x, float y, const char* const* paths, int path_count, const char* text);
+	/**
+	 * @brief The end of the drag out of the window that the window system
+	 * holds (Rdrag_begin_external), as it reports it: `operation` is what the
+	 * target did (an RDragOperation). Returns R_FALSE when no such drag is in
+	 * progress.
+	 */
+	RAVEN_API int Rwindow_inject_drag_end(Rid window, RDragOperation operation);
 	/** @brief Back, as the system sends it (Rwindow_set_back_callback). Returns R_TRUE when something took it. */
 	RAVEN_API int Rwindow_inject_back(Rid window);
 
@@ -779,8 +839,156 @@ extern "C" {
 	/** @brief Ends the drag in progress without dropping (the target receives R_DROP_LEAVE). */
 	RAVEN_API void Rdrag_cancel(Rid window);
 
+	/* ---- dragging out of the window, to other applications ---- */
+
+	/**
+	 * @brief Lets the user drag data out of the window, to another
+	 * application: a picture into a document, files into the file manager,
+	 * text into an editor. `items` is one content in several formats
+	 * (RDataItem, copied): the target takes the one it prefers.
+	 * `operations` is a bitmask of RDragOperation the target may do (0:
+	 * R_DRAG_OPERATION_COPY).
+	 *
+	 * Call it as Rdrag_begin, while the mouse button is held (from a mouse
+	 * move once the pointer has moved a few units). The window system then
+	 * takes the drag at the next move of the pointer: it shows the picture
+	 * that follows the pointer (Rdrag_set_image) and the cursor that tells
+	 * what a drop there does; the button released, `callback` (may be NULL)
+	 * is told what the target did.
+	 *
+	 * Called while a drag inside the application (Rdrag_begin) is in progress
+	 * in the window of `source`, it gives that drag the data for outside:
+	 * the drag stays inside the window, to its drop targets, and becomes a
+	 * drag of the window system only when the pointer leaves the window.
+	 * Brought back over a window of the application, it still comes to the
+	 * drop targets with the type and data given to Rdrag_begin.
+	 *
+	 * Implemented on macOS and Windows; elsewhere it returns R_FALSE
+	 * (Rdrag_external_supported).
+	 * @return R_FALSE when the widget is not in a window or the window
+	 * system cannot drag out of its windows.
+	 */
+	RAVEN_API int Rdrag_begin_external(Rid source, const RDataItem* items, int count, Ruint operations,
+		RDragFinishedCallback callback, void* user_data);
+	/**
+	 * @brief The picture that follows the pointer during the drag given by
+	 * Rdrag_begin_external (RGBA8 pixels, straight alpha, tightly packed,
+	 * copied), held by the pointer at its center. Call it right after
+	 * Rdrag_begin_external. Without it the system chooses: the picture
+	 * dragged, the icons of the files, or a generic one.
+	 */
+	RAVEN_API void Rdrag_set_image(const uint8_t* rgba, int width, int height);
+	/** @brief R_TRUE when the window system lets Raven drag data out of its windows (Rdrag_begin_external). */
+	RAVEN_API int Rdrag_external_supported(void);
+	/** @brief R_TRUE from Rdrag_begin_external until its callback was called. */
+	RAVEN_API int Rdrag_external_is_active(void);
+
 	RAVEN_API void Rwindow_register_shortcut(Rid window, RKey key, Ruint modifiers, const char* action);
 	RAVEN_API void Rwindow_unregister_shortcut(Rid window, RKey key, Ruint modifiers);
+
+	/* ============================================================================
+	 *  REMEMBERING WINDOWS AND LAYOUT
+	 * ============================================================================
+	 *
+	 * A window given a key with Rwindow_set_remember (Remember="main" on the
+	 * <Window> in XML) comes back at the next launch as the user left it: its
+	 * size, its place and its monitor, maximized or not, and the state of the
+	 * named widgets inside it (the panes of Splitters, the arrangement of a
+	 * DockArea, the tab of a TabView, the page of a Switcher, the column
+	 * widths and the sort of a Table, the nodes open in a TreeView, Expanders;
+	 * ScrollBoxes with R_REMEMBER_ALWAYS). Widgets are found again by the path
+	 * of their names (Rwidget_set_name) from the window: unnamed ones are not
+	 * remembered.
+	 *
+	 * The state is written to one file per application (see Rstate_get_path),
+	 * after a change has settled (Rstate_set_save_delay), when the window
+	 * closes and at Rshutdown. A file that cannot be read, or that was written
+	 * by a later version of Raven, is reported and ignored, never fatal.
+	 *
+	 *   - A window that was on a monitor that is gone, or that would be off
+	 *     the screen, is put back on the work area of a monitor (made smaller
+	 *     when it does not fit there).
+	 *   - A maximized window comes back maximized, and its normal size is kept
+	 *     for when it is restored. A minimized window comes back as it was
+	 *     before it was minimized.
+	 *   - Wayland does not let applications place their windows: the size and
+	 *     the maximized state come back, not the place. Phones, tablets and
+	 *     browsers have no window geometry: only the state of the widgets.
+	 */
+
+	/**
+	 * @brief The name of the application, as a reverse domain name
+	 * ("com.example.notes"): the folder of its remembered state. May be
+	 * called before Rinit. Without it, RInitDesc::app_name is used, else
+	 * "raven". Characters other than letters, digits, '.', '-' and '_'
+	 * become '_'.
+	 */
+	RAVEN_API void Rapp_set_id(const char* id);
+	/** @return The id given to Rapp_set_id, else RInitDesc::app_name, else "raven". */
+	RAVEN_API const char* Rapp_get_id(void);
+
+	/**
+	 * @brief Remembers the window under `key` (several windows take
+	 * different keys): what was saved under that key is put back now, the
+	 * size and place at once and the state of the widgets at the next
+	 * layout, then the window is saved as it changes. NULL stops remembering
+	 * it (what was saved stays). To see no jump from the default size,
+	 * create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+	 * (XML does that for Remember="key").
+	 */
+	RAVEN_API void Rwindow_set_remember(Rid window, const char* key);
+	/** @return The key given to Rwindow_set_remember, or NULL. */
+	RAVEN_API const char* Rwindow_get_remember(Rid window);
+	/**
+	 * @brief Saves the window and its widgets now and writes the file.
+	 * @return R_FALSE when the window is not remembered or the file cannot be written.
+	 */
+	RAVEN_API int Rwindow_save_state(Rid window);
+	/**
+	 * @brief Puts back what was saved for the window now (its widgets
+	 * included): after the application has built content that was not there
+	 * at Rwindow_set_remember. @return R_FALSE when nothing was saved for it.
+	 */
+	RAVEN_API int Rwindow_restore_state(Rid window);
+	/** @brief Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT. */
+	RAVEN_API void Rwidget_set_remember(Rid widget, RRemember mode);
+	RAVEN_API RRemember Rwidget_get_remember(Rid widget);
+
+	/**
+	 * @brief Keeps a value of the application in the same file (the last
+	 * file opened, a choice of the user): it is there at the next launch.
+	 * NULL removes it. Written with the rest (Rstate_save to write now).
+	 */
+	RAVEN_API void Rstate_set_string(const char* key, const char* value);
+	/** @return The value kept under `key`, or `fallback`. Valid until that value changes. */
+	RAVEN_API const char* Rstate_get_string(const char* key, const char* fallback);
+	/**
+	 * @brief Forgets everything remembered (windows, widgets and values); the
+	 * file is emptied at the next save. A window still remembered is saved
+	 * again when it changes or closes: Rwindow_set_remember(window, NULL)
+	 * first for a next launch that starts from the defaults.
+	 */
+	RAVEN_API void Rstate_clear(void);
+	/** @brief Writes what changed now. @return R_FALSE when the file cannot be written. */
+	RAVEN_API int Rstate_save(void);
+	/**
+	 * @brief The file of the remembered state. NULL (the default): state.ini
+	 * in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+	 * variable is set, else in
+	 *   Windows   %APPDATA%
+	 *   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+	 *   Linux     $XDG_STATE_HOME, else ~/.local/state
+	 *   Android   the internal storage of the application
+	 *   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+	 * A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+	 * file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+	 * memory only, and Rstate_get_path gives "".
+	 */
+	RAVEN_API void Rstate_set_path(const char* path);
+	/** @return The file of the remembered state (it may not exist yet). */
+	RAVEN_API const char* Rstate_get_path(void);
+	/** @brief Seconds a change has to settle before it is written. Default: 1. */
+	RAVEN_API void Rstate_set_save_delay(double seconds);
 
 #ifdef __cplusplus
 } /* extern "C" */

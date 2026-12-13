@@ -219,6 +219,16 @@ const (
 	R_WINDOW_SYSTEM_UIKIT      RWindowSystem = 0x0097
 )
 
+// RRemember: Whether the state of a widget is remembered with the window it is in (Rwidget_set_remember,
+// Remember="..." in XML). See Rwindow_set_remember.
+type RRemember int32
+
+const (
+	R_REMEMBER_DEFAULT RRemember = 0x0D10
+	R_REMEMBER_ALWAYS  RRemember = 0x0D11
+	R_REMEMBER_NEVER   RRemember = 0x0D12
+)
+
 // RTextInputType: What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
 type RTextInputType int32
 
@@ -431,6 +441,17 @@ const (
 	R_DROP_DROPPED RDropPhase = 0x00E3
 )
 
+// RDragOperation: What the application that takes a drag does with it (Rdrag_begin_external): a bitmask of
+// what is allowed, or the one done.
+type RDragOperation int32
+
+const (
+	R_DRAG_OPERATION_NONE RDragOperation = 0
+	R_DRAG_OPERATION_COPY RDragOperation = 1
+	R_DRAG_OPERATION_MOVE RDragOperation = 2
+	R_DRAG_OPERATION_LINK RDragOperation = 4
+)
+
 // RTouchMode: What a finger does on a widget (Rwidget_set_touch_mode).
 type RTouchMode int32
 
@@ -551,42 +572,49 @@ const (
 type RColorRole int32
 
 const (
-	R_COLOR_WINDOW           RColorRole = 0x0100
-	R_COLOR_PANEL            RColorRole = 0x0101
-	R_COLOR_BORDER           RColorRole = 0x0102
-	R_COLOR_TEXT             RColorRole = 0x0103
-	R_COLOR_TEXT_DISABLED    RColorRole = 0x0104
-	R_COLOR_TEXT_PLACEHOLDER RColorRole = 0x0105
-	R_COLOR_ACCENT           RColorRole = 0x0106
-	R_COLOR_ACCENT_HOVERED   RColorRole = 0x0107
-	R_COLOR_ACCENT_PRESSED   RColorRole = 0x0108
-	R_COLOR_ACCENT_TEXT      RColorRole = 0x0109
-	R_COLOR_CONTROL          RColorRole = 0x010A
-	R_COLOR_CONTROL_HOVERED  RColorRole = 0x010B
-	R_COLOR_CONTROL_PRESSED  RColorRole = 0x010C
-	R_COLOR_CONTROL_BORDER   RColorRole = 0x010D
-	R_COLOR_INPUT            RColorRole = 0x010E
-	R_COLOR_FOCUS            RColorRole = 0x010F
-	R_COLOR_SELECTION        RColorRole = 0x0110
-	R_COLOR_ROW_HOVERED      RColorRole = 0x0111
-	R_COLOR_TRACK            RColorRole = 0x0112
-	R_COLOR_HANDLE           RColorRole = 0x0113
-	R_COLOR_HANDLE_HOVERED   RColorRole = 0x0114
-	R_COLOR_SEPARATOR        RColorRole = 0x0115
-	R_COLOR_HEADER           RColorRole = 0x0116
-	R_COLOR_HEADER_HOVERED   RColorRole = 0x0117
-	R_COLOR_TAB_ACTIVE       RColorRole = 0x0118
-	R_COLOR_POPUP            RColorRole = 0x0119
-	R_COLOR_POPUP_BORDER     RColorRole = 0x011A
-	R_COLOR_SHADOW           RColorRole = 0x011B
-	R_COLOR_TOOLTIP          RColorRole = 0x011C
-	R_COLOR_TOOLTIP_TEXT     RColorRole = 0x011D
-	R_COLOR_SWITCH           RColorRole = 0x011E
-	R_COLOR_SUCCESS          RColorRole = 0x011F
-	R_COLOR_WARNING          RColorRole = 0x0120
-	R_COLOR_DANGER           RColorRole = 0x0121
-	R_COLOR_LINK             RColorRole = 0x0122
-	R_COLOR_CODE             RColorRole = 0x0123
+	R_COLOR_WINDOW            RColorRole = 0x0100
+	R_COLOR_PANEL             RColorRole = 0x0101
+	R_COLOR_BORDER            RColorRole = 0x0102
+	R_COLOR_TEXT              RColorRole = 0x0103
+	R_COLOR_TEXT_DISABLED     RColorRole = 0x0104
+	R_COLOR_TEXT_PLACEHOLDER  RColorRole = 0x0105
+	R_COLOR_ACCENT            RColorRole = 0x0106
+	R_COLOR_ACCENT_HOVERED    RColorRole = 0x0107
+	R_COLOR_ACCENT_PRESSED    RColorRole = 0x0108
+	R_COLOR_ACCENT_TEXT       RColorRole = 0x0109
+	R_COLOR_CONTROL           RColorRole = 0x010A
+	R_COLOR_CONTROL_HOVERED   RColorRole = 0x010B
+	R_COLOR_CONTROL_PRESSED   RColorRole = 0x010C
+	R_COLOR_CONTROL_BORDER    RColorRole = 0x010D
+	R_COLOR_INPUT             RColorRole = 0x010E
+	R_COLOR_FOCUS             RColorRole = 0x010F
+	R_COLOR_SELECTION         RColorRole = 0x0110
+	R_COLOR_ROW_HOVERED       RColorRole = 0x0111
+	R_COLOR_TRACK             RColorRole = 0x0112
+	R_COLOR_HANDLE            RColorRole = 0x0113
+	R_COLOR_HANDLE_HOVERED    RColorRole = 0x0114
+	R_COLOR_SEPARATOR         RColorRole = 0x0115
+	R_COLOR_HEADER            RColorRole = 0x0116
+	R_COLOR_HEADER_HOVERED    RColorRole = 0x0117
+	R_COLOR_TAB_ACTIVE        RColorRole = 0x0118
+	R_COLOR_POPUP             RColorRole = 0x0119
+	R_COLOR_POPUP_BORDER      RColorRole = 0x011A
+	R_COLOR_SHADOW            RColorRole = 0x011B
+	R_COLOR_TOOLTIP           RColorRole = 0x011C
+	R_COLOR_TOOLTIP_TEXT      RColorRole = 0x011D
+	R_COLOR_SWITCH            RColorRole = 0x011E
+	R_COLOR_SUCCESS           RColorRole = 0x011F
+	R_COLOR_WARNING           RColorRole = 0x0120
+	R_COLOR_DANGER            RColorRole = 0x0121
+	R_COLOR_LINK              RColorRole = 0x0122
+	R_COLOR_CODE              RColorRole = 0x0123
+	R_COLOR_SEARCH_MATCH      RColorRole = 0x0124
+	R_COLOR_SEARCH_CURRENT    RColorRole = 0x0125
+	R_COLOR_SPELLING          RColorRole = 0x0126
+	R_COLOR_DIFF_ADDED        RColorRole = 0x0127
+	R_COLOR_DIFF_REMOVED      RColorRole = 0x0128
+	R_COLOR_DIFF_ADDED_WORD   RColorRole = 0x0129
+	R_COLOR_DIFF_REMOVED_WORD RColorRole = 0x012A
 )
 
 // RMetric: Sizes, in logical units.
@@ -636,61 +664,67 @@ const (
 type RWidgetType int32
 
 const (
-	R_WIDGET_VBOX            RWidgetType = 0x0200
-	R_WIDGET_HBOX            RWidgetType = 0x0201
-	R_WIDGET_GRID            RWidgetType = 0x0202
-	R_WIDGET_UNIFORM_GRID    RWidgetType = 0x0203
-	R_WIDGET_OVERLAY         RWidgetType = 0x0204
-	R_WIDGET_BORDER          RWidgetType = 0x0205
-	R_WIDGET_SIZE_BOX        RWidgetType = 0x0206
-	R_WIDGET_SPACER          RWidgetType = 0x0207
-	R_WIDGET_SCROLL_BOX      RWidgetType = 0x0208
-	R_WIDGET_SPLITTER        RWidgetType = 0x0209
-	R_WIDGET_WRAP_BOX        RWidgetType = 0x020A
-	R_WIDGET_CANVAS          RWidgetType = 0x020B
-	R_WIDGET_SWITCHER        RWidgetType = 0x020C
-	R_WIDGET_TAB_VIEW        RWidgetType = 0x020D
-	R_WIDGET_EXPANDER        RWidgetType = 0x020E
-	R_WIDGET_LABEL           RWidgetType = 0x020F
-	R_WIDGET_BUTTON          RWidgetType = 0x0210
-	R_WIDGET_CHECKBOX        RWidgetType = 0x0211
-	R_WIDGET_SLIDER          RWidgetType = 0x0212
-	R_WIDGET_PROGRESSBAR     RWidgetType = 0x0213
-	R_WIDGET_IMAGE           RWidgetType = 0x0214
-	R_WIDGET_TEXT_INPUT      RWidgetType = 0x0215
-	R_WIDGET_SPIN_BOX        RWidgetType = 0x0216
-	R_WIDGET_COMBO_BOX       RWidgetType = 0x0217
-	R_WIDGET_SEPARATOR       RWidgetType = 0x0218
-	R_WIDGET_LIST_VIEW       RWidgetType = 0x0219
-	R_WIDGET_TREE_VIEW       RWidgetType = 0x021A
-	R_WIDGET_MENU_BAR        RWidgetType = 0x021B
-	R_WIDGET_MENU            RWidgetType = 0x021C
-	R_WIDGET_MENU_ITEM       RWidgetType = 0x021D
-	R_WIDGET_VIEWPORT        RWidgetType = 0x021E
-	R_WIDGET_CUSTOM          RWidgetType = 0x021F
-	R_WIDGET_TEXT_EDITOR     RWidgetType = 0x0220
-	R_WIDGET_HEADER_BAR      RWidgetType = 0x0221
-	R_WIDGET_DOCK_AREA       RWidgetType = 0x0222
-	R_WIDGET_ISLAND          RWidgetType = 0x0223
-	R_WIDGET_FILE_BROWSER    RWidgetType = 0x0224
-	R_WIDGET_BACKGROUND_BLUR RWidgetType = 0x0225
-	R_WIDGET_COLOR_PICKER    RWidgetType = 0x0226
-	R_WIDGET_TIMELINE        RWidgetType = 0x0227
-	R_WIDGET_NODE_GRAPH      RWidgetType = 0x0228
-	R_WIDGET_TILE_VIEW       RWidgetType = 0x0229
-	R_WIDGET_BLOCK_EDITOR    RWidgetType = 0x022A
-	R_WIDGET_TABLE           RWidgetType = 0x022B
-	R_WIDGET_DATE_PICKER     RWidgetType = 0x022C
-	R_WIDGET_TIME_PICKER     RWidgetType = 0x022D
-	R_WIDGET_TOAST           RWidgetType = 0x022E
-	R_WIDGET_BREADCRUMB      RWidgetType = 0x022F
-	R_WIDGET_RATING          RWidgetType = 0x0230
-	R_WIDGET_PAGINATION      RWidgetType = 0x0231
-	R_WIDGET_PLOT            RWidgetType = 0x0232
-	R_WIDGET_PDF_VIEW        RWidgetType = 0x0233
-	R_WIDGET_CHART           RWidgetType = 0x0234
-	R_WIDGET_MAP_VIEW        RWidgetType = 0x0235
-	R_WIDGET_CAROUSEL        RWidgetType = 0x0236
+	R_WIDGET_VBOX             RWidgetType = 0x0200
+	R_WIDGET_HBOX             RWidgetType = 0x0201
+	R_WIDGET_GRID             RWidgetType = 0x0202
+	R_WIDGET_UNIFORM_GRID     RWidgetType = 0x0203
+	R_WIDGET_OVERLAY          RWidgetType = 0x0204
+	R_WIDGET_BORDER           RWidgetType = 0x0205
+	R_WIDGET_SIZE_BOX         RWidgetType = 0x0206
+	R_WIDGET_SPACER           RWidgetType = 0x0207
+	R_WIDGET_SCROLL_BOX       RWidgetType = 0x0208
+	R_WIDGET_SPLITTER         RWidgetType = 0x0209
+	R_WIDGET_WRAP_BOX         RWidgetType = 0x020A
+	R_WIDGET_CANVAS           RWidgetType = 0x020B
+	R_WIDGET_SWITCHER         RWidgetType = 0x020C
+	R_WIDGET_TAB_VIEW         RWidgetType = 0x020D
+	R_WIDGET_EXPANDER         RWidgetType = 0x020E
+	R_WIDGET_LABEL            RWidgetType = 0x020F
+	R_WIDGET_BUTTON           RWidgetType = 0x0210
+	R_WIDGET_CHECKBOX         RWidgetType = 0x0211
+	R_WIDGET_SLIDER           RWidgetType = 0x0212
+	R_WIDGET_PROGRESSBAR      RWidgetType = 0x0213
+	R_WIDGET_IMAGE            RWidgetType = 0x0214
+	R_WIDGET_TEXT_INPUT       RWidgetType = 0x0215
+	R_WIDGET_SPIN_BOX         RWidgetType = 0x0216
+	R_WIDGET_COMBO_BOX        RWidgetType = 0x0217
+	R_WIDGET_SEPARATOR        RWidgetType = 0x0218
+	R_WIDGET_LIST_VIEW        RWidgetType = 0x0219
+	R_WIDGET_TREE_VIEW        RWidgetType = 0x021A
+	R_WIDGET_MENU_BAR         RWidgetType = 0x021B
+	R_WIDGET_MENU             RWidgetType = 0x021C
+	R_WIDGET_MENU_ITEM        RWidgetType = 0x021D
+	R_WIDGET_VIEWPORT         RWidgetType = 0x021E
+	R_WIDGET_CUSTOM           RWidgetType = 0x021F
+	R_WIDGET_TEXT_EDITOR      RWidgetType = 0x0220
+	R_WIDGET_HEADER_BAR       RWidgetType = 0x0221
+	R_WIDGET_DOCK_AREA        RWidgetType = 0x0222
+	R_WIDGET_ISLAND           RWidgetType = 0x0223
+	R_WIDGET_FILE_BROWSER     RWidgetType = 0x0224
+	R_WIDGET_BACKGROUND_BLUR  RWidgetType = 0x0225
+	R_WIDGET_COLOR_PICKER     RWidgetType = 0x0226
+	R_WIDGET_TIMELINE         RWidgetType = 0x0227
+	R_WIDGET_NODE_GRAPH       RWidgetType = 0x0228
+	R_WIDGET_TILE_VIEW        RWidgetType = 0x0229
+	R_WIDGET_BLOCK_EDITOR     RWidgetType = 0x022A
+	R_WIDGET_TABLE            RWidgetType = 0x022B
+	R_WIDGET_DATE_PICKER      RWidgetType = 0x022C
+	R_WIDGET_TIME_PICKER      RWidgetType = 0x022D
+	R_WIDGET_TOAST            RWidgetType = 0x022E
+	R_WIDGET_BREADCRUMB       RWidgetType = 0x022F
+	R_WIDGET_RATING           RWidgetType = 0x0230
+	R_WIDGET_PAGINATION       RWidgetType = 0x0231
+	R_WIDGET_PLOT             RWidgetType = 0x0232
+	R_WIDGET_PDF_VIEW         RWidgetType = 0x0233
+	R_WIDGET_CHART            RWidgetType = 0x0234
+	R_WIDGET_MAP_VIEW         RWidgetType = 0x0235
+	R_WIDGET_CAROUSEL         RWidgetType = 0x0236
+	R_WIDGET_SYSTEM_WEB_VIEW  RWidgetType = 0x0237
+	R_WIDGET_DIFF_VIEW        RWidgetType = 0x0238
+	R_WIDGET_MERMAID_VIEW     RWidgetType = 0x0239
+	R_WIDGET_TREE_TABLE       RWidgetType = 0x023A
+	R_WIDGET_RICH_TEXT_EDITOR RWidgetType = 0x023B
+	R_WIDGET_VIDEO_VIEW       RWidgetType = 0x023C
 )
 
 type RHAlign int32
@@ -950,6 +984,66 @@ const (
 	R_CHART_SPARKLINE RChartKind = 0x0594
 )
 
+// RSystemWebViewEvent: What happens in a SystemWebView (Rsystem_web_view_set_event_callback).
+type RSystemWebViewEvent int32
+
+const (
+	R_SYSTEM_WEB_VIEW_NAVIGATED RSystemWebViewEvent = 0x0B90
+	R_SYSTEM_WEB_VIEW_TITLE     RSystemWebViewEvent = 0x0B91
+	R_SYSTEM_WEB_VIEW_LOADING   RSystemWebViewEvent = 0x0B92
+	R_SYSTEM_WEB_VIEW_LOADED    RSystemWebViewEvent = 0x0B93
+	R_SYSTEM_WEB_VIEW_FAILED    RSystemWebViewEvent = 0x0B94
+)
+
+// RMediaState: Where a media player is (Rmedia_player_get_state).
+type RMediaState int32
+
+const (
+	R_MEDIA_EMPTY   RMediaState = 0x0CD0
+	R_MEDIA_LOADING RMediaState = 0x0CD1
+	R_MEDIA_PAUSED  RMediaState = 0x0CD2
+	R_MEDIA_PLAYING RMediaState = 0x0CD3
+	R_MEDIA_ENDED   RMediaState = 0x0CD4
+	R_MEDIA_ERROR   RMediaState = 0x0CD5
+)
+
+// RMediaEvent: What a media player tells (Rmedia_player_set_event_callback).
+type RMediaEvent int32
+
+const (
+	R_MEDIA_EVENT_STATE  RMediaEvent = 0x0CD8
+	R_MEDIA_EVENT_LOADED RMediaEvent = 0x0CD9
+	R_MEDIA_EVENT_TIME   RMediaEvent = 0x0CDA
+	R_MEDIA_EVENT_ENDED  RMediaEvent = 0x0CDB
+	R_MEDIA_EVENT_ERROR  RMediaEvent = 0x0CDC
+)
+
+// RTableSelectionMode: How the rows of a Table are selected (Rtable_set_selection_mode).
+type RTableSelectionMode int32
+
+const (
+	R_TABLE_SELECTION_SINGLE   RTableSelectionMode = 0x0BC0
+	R_TABLE_SELECTION_MULTIPLE RTableSelectionMode = 0x0BC1
+	R_TABLE_SELECTION_NONE     RTableSelectionMode = 0x0BC2
+)
+
+// RTableColumnKind: What the cells of a column show (Rtable_set_column_kind).
+type RTableColumnKind int32
+
+const (
+	R_TABLE_COLUMN_TEXT     RTableColumnKind = 0x0BD0
+	R_TABLE_COLUMN_CHECK    RTableColumnKind = 0x0BD1
+	R_TABLE_COLUMN_PROGRESS RTableColumnKind = 0x0BD2
+)
+
+// RDateSelectionMode: What a DatePicker chooses (SelectionMode="Single|Range" in XML).
+type RDateSelectionMode int32
+
+const (
+	R_DATE_SELECTION_SINGLE RDateSelectionMode = 0x0D00
+	R_DATE_SELECTION_RANGE  RDateSelectionMode = 0x0D01
+)
+
 // RSyntax: Shorthands of Rtext_editor_set_language for two languages.
 type RSyntax int32
 
@@ -993,6 +1087,14 @@ const (
 	R_TOKEN_LINK        RToken = 0x03AE
 )
 
+// RSearchFlags: Options of a search (Rtext_editor_set_search), a bitmask.
+type RSearchFlags int32
+
+const (
+	R_SEARCH_MATCH_CASE RSearchFlags = 1
+	R_SEARCH_WHOLE_WORD RSearchFlags = 2
+)
+
 // RMarkerKind: What a marker says about the text it underlines.
 type RMarkerKind int32
 
@@ -1000,6 +1102,32 @@ const (
 	R_MARKER_ERROR   RMarkerKind = 0x0350
 	R_MARKER_WARNING RMarkerKind = 0x0351
 	R_MARKER_INFO    RMarkerKind = 0x0352
+)
+
+// RRichTextStyle: Looks of text: a bitmask.
+type RRichTextStyle int32
+
+const (
+	R_RICH_TEXT_BOLD          RRichTextStyle = 1
+	R_RICH_TEXT_ITALIC        RRichTextStyle = 2
+	R_RICH_TEXT_UNDERLINE     RRichTextStyle = 4
+	R_RICH_TEXT_STRIKETHROUGH RRichTextStyle = 8
+	R_RICH_TEXT_CODE          RRichTextStyle = 0x0010
+	R_RICH_TEXT_LINK          RRichTextStyle = 0x0020
+)
+
+// RRichTextBlock: Kinds of paragraphs.
+type RRichTextBlock int32
+
+const (
+	R_RICH_TEXT_PARAGRAPH     RRichTextBlock = 0x0CC0
+	R_RICH_TEXT_HEADING_1     RRichTextBlock = 0x0CC1
+	R_RICH_TEXT_HEADING_2     RRichTextBlock = 0x0CC2
+	R_RICH_TEXT_HEADING_3     RRichTextBlock = 0x0CC3
+	R_RICH_TEXT_BULLET_LIST   RRichTextBlock = 0x0CC4
+	R_RICH_TEXT_NUMBERED_LIST RRichTextBlock = 0x0CC5
+	R_RICH_TEXT_QUOTE         RRichTextBlock = 0x0CC6
+	R_RICH_TEXT_CODE_BLOCK    RRichTextBlock = 0x0CC7
 )
 
 // RHeaderButtons: Buttons of a header bar.
@@ -1081,6 +1209,60 @@ const (
 	R_BLOCK_INPUT RBlockPlace = 0x0712
 )
 
+type RDiffViewMode int32
+
+const (
+	R_DIFF_VIEW_UNIFIED RDiffViewMode = 0x0C50
+	R_DIFF_VIEW_SPLIT   RDiffViewMode = 0x0C51
+)
+
+type RDiffSide int32
+
+const (
+	R_DIFF_LEFT  RDiffSide = 0x0C54
+	R_DIFF_RIGHT RDiffSide = 0x0C55
+)
+
+type RDiffRowKind int32
+
+const (
+	R_DIFF_ROW_SAME    RDiffRowKind = 0x0C58
+	R_DIFF_ROW_REMOVED RDiffRowKind = 0x0C59
+	R_DIFF_ROW_ADDED   RDiffRowKind = 0x0C5A
+	R_DIFF_ROW_CHANGED RDiffRowKind = 0x0C5B
+	R_DIFF_ROW_FOLD    RDiffRowKind = 0x0C5C
+	R_DIFF_ROW_HUNK    RDiffRowKind = 0x0C5D
+	R_DIFF_ROW_FILE    RDiffRowKind = 0x0C5E
+	R_DIFF_ROW_NOTE    RDiffRowKind = 0x0C5F
+)
+
+// RDiffFlags: How lines are compared (Rdiff_view_set_flags, Rdiff_unified).
+type RDiffFlags int32
+
+const (
+	R_DIFF_IGNORE_TRAILING_SPACE RDiffFlags = 1
+	R_DIFF_IGNORE_SPACE          RDiffFlags = 2
+	R_DIFF_IGNORE_CASE           RDiffFlags = 4
+)
+
+type RMermaidKind int32
+
+const (
+	R_MERMAID_NONE      RMermaidKind = 0x0CF0
+	R_MERMAID_FLOWCHART RMermaidKind = 0x0CF1
+	R_MERMAID_SEQUENCE  RMermaidKind = 0x0CF2
+	R_MERMAID_STATE     RMermaidKind = 0x0CF3
+	R_MERMAID_PIE       RMermaidKind = 0x0CF4
+)
+
+type RMermaidFit int32
+
+const (
+	R_MERMAID_FIT_WIDTH   RMermaidFit = 0x0CF8
+	R_MERMAID_FIT_NONE    RMermaidFit = 0x0CF9
+	R_MERMAID_FIT_CONTAIN RMermaidFit = 0x0CFA
+)
+
 // RNotificationUrgency: How much a notification of the system asks for attention (Rnotification_show).
 type RNotificationUrgency int32
 
@@ -1088,6 +1270,27 @@ const (
 	R_NOTIFICATION_LOW      RNotificationUrgency = 0x04F0
 	R_NOTIFICATION_NORMAL   RNotificationUrgency = 0x04F1
 	R_NOTIFICATION_CRITICAL RNotificationUrgency = 0x04F2
+)
+
+// RNotificationEvent: What happened to a notification (Rnotification_set_callback).
+type RNotificationEvent int32
+
+const (
+	R_NOTIFICATION_ACTIVATED      RNotificationEvent = 0x0C20
+	R_NOTIFICATION_ACTION_INVOKED RNotificationEvent = 0x0C21
+	R_NOTIFICATION_DISMISSED      RNotificationEvent = 0x0C22
+)
+
+// RNotificationFeature: What the notifications of the system can do here (Rnotification_supports).
+type RNotificationFeature int32
+
+const (
+	R_NOTIFICATION_FEATURE_ACTIONS   RNotificationFeature = 1
+	R_NOTIFICATION_FEATURE_REPLACE   RNotificationFeature = 2
+	R_NOTIFICATION_FEATURE_CLOSE     RNotificationFeature = 4
+	R_NOTIFICATION_FEATURE_ICON      RNotificationFeature = 8
+	R_NOTIFICATION_FEATURE_ACTIVATED RNotificationFeature = 0x0010
+	R_NOTIFICATION_FEATURE_DISMISSED RNotificationFeature = 0x0020
 )
 
 type RFileDialogFlags int32
@@ -1122,6 +1325,54 @@ const (
 	R_MESSAGE_RESULT_OK     RMessageResult = 1
 	R_MESSAGE_RESULT_YES    RMessageResult = 2
 	R_MESSAGE_RESULT_NO     RMessageResult = 3
+)
+
+// RPermission: What the application may be allowed to use (Rpermission_request).
+type RPermission int32
+
+const (
+	R_PERMISSION_CAMERA        RPermission = 0x0C00
+	R_PERMISSION_NOTIFICATIONS RPermission = 0x0C01
+	R_PERMISSION_PHOTOS        RPermission = 0x0C02
+	R_PERMISSION_MICROPHONE    RPermission = 0x0C03
+	R_PERMISSION_LOCATION      RPermission = 0x0C04
+)
+
+// RPermissionStatus: What the user answered, or would be asked (Rpermission_get_status).
+type RPermissionStatus int32
+
+const (
+	R_PERMISSION_UNSUPPORTED RPermissionStatus = 0x0C10
+	R_PERMISSION_NOT_ASKED   RPermissionStatus = 0x0C11
+	R_PERMISSION_GRANTED     RPermissionStatus = 0x0C12
+	R_PERMISSION_LIMITED     RPermissionStatus = 0x0C13
+	R_PERMISSION_DENIED      RPermissionStatus = 0x0C14
+	R_PERMISSION_BLOCKED     RPermissionStatus = 0x0C15
+)
+
+// RDeviceResult: How a request of a picker, the camera or a share sheet ended.
+type RDeviceResult int32
+
+const (
+	R_DEVICE_DONE        RDeviceResult = 0x0C20
+	R_DEVICE_CANCELLED   RDeviceResult = 0x0C21
+	R_DEVICE_DENIED      RDeviceResult = 0x0C22
+	R_DEVICE_UNSUPPORTED RDeviceResult = 0x0C23
+	R_DEVICE_BUSY        RDeviceResult = 0x0C24
+	R_DEVICE_FAILED      RDeviceResult = 0x0C25
+)
+
+// RHaptic: A short vibration that answers a touch (Rhaptic_play).
+type RHaptic int32
+
+const (
+	R_HAPTIC_LIGHT     RHaptic = 0x0C30
+	R_HAPTIC_MEDIUM    RHaptic = 0x0C31
+	R_HAPTIC_HEAVY     RHaptic = 0x0C32
+	R_HAPTIC_SELECTION RHaptic = 0x0C33
+	R_HAPTIC_SUCCESS   RHaptic = 0x0C34
+	R_HAPTIC_WARNING   RHaptic = 0x0C35
+	R_HAPTIC_ERROR     RHaptic = 0x0C36
 )
 
 // RMotion: How a spring moves. Animations in Raven are springs, as on iOS: a value is pulled toward its
@@ -1171,6 +1422,15 @@ const (
 	R_XML_FILE    RXmlValueType = 0x03C6
 	R_XML_NUMBERS RXmlValueType = 0x03C7
 	R_XML_LIST    RXmlValueType = 0x03C8
+)
+
+// RClock: How the hours of a time are shown.
+type RClock int32
+
+const (
+	R_CLOCK_AUTO    RClock = 0x0C30
+	R_CLOCK_12_HOUR RClock = 0x0C31
+	R_CLOCK_24_HOUR RClock = 0x0C32
 )
 
 type RColorFilter int32
@@ -1228,6 +1488,18 @@ const (
 	R_ROLE_SEPARATOR     RAccessibleRole = 0x0781
 	R_ROLE_SCROLL_BAR    RAccessibleRole = 0x0782
 	R_ROLE_PANE          RAccessibleRole = 0x0783
+)
+
+// RHostService: What a request of a service of the device asks the application for (RHostServiceRequest).
+type RHostService int32
+
+const (
+	R_HOST_SERVICE_OPEN_FILES    RHostService = 0x0C40
+	R_HOST_SERVICE_SAVE_FILE     RHostService = 0x0C41
+	R_HOST_SERVICE_SELECT_FOLDER RHostService = 0x0C42
+	R_HOST_SERVICE_TAKE_PHOTO    RHostService = 0x0C43
+	R_HOST_SERVICE_PICK_PHOTOS   RHostService = 0x0C44
+	R_HOST_SERVICE_SHARE         RHostService = 0x0C45
 )
 
 type RGoldenStatus int32
@@ -1443,8 +1715,10 @@ func ActionIsBuiltin(name string) int {
 }
 
 // OpenUrl: Opens an address with the program the user has for it: a web page in the browser, a mailto: in the
-// mail program, a file in its application. Returns at once. Returns: R_FALSE when the OS could not be asked
-// (nothing tells whether a program then really opened it).
+// mail program, a file in its application. Returns at once. On iOS and Android the system opens it (a web
+// page, a tel:, a mailto:; not a file: share it with Rshare_show), and Raven must be initialized and this be
+// called on the UI thread. Returns: R_FALSE when the OS could not be asked (nothing tells whether a program
+// then really opened it).
 func OpenUrl(url string) int {
 	url_ := C.CString(url)
 	defer C.free(unsafe.Pointer(url_))
@@ -1459,8 +1733,8 @@ func ClipboardSetText(text string) {
 
 // ClipboardSetHtml: Copies one content in two formats: `html` for the programs that paste formatting (word
 // processors, chat, mail) and `text` for the others (editors, terminals). Each program takes the format it
-// prefers. Where the window system has no clipboard formats (Win32 and macOS for now), or `html` is NULL, it
-// is Rclipboard_set_text(text).
+// prefers. Where the window system has no clipboard formats, or `html` is NULL, it is
+// Rclipboard_set_text(text).
 func ClipboardSetHtml(text string, html string) {
 	text_ := C.CString(text)
 	defer C.free(unsafe.Pointer(text_))
@@ -1469,9 +1743,31 @@ func ClipboardSetHtml(text string, html string) {
 	C.Rclipboard_set_html(text_, html_)
 }
 
-// ClipboardGetText: Returns: The clipboard text, or "" when empty. Valid until the next call.
+// ClipboardGetText: Returns: The clipboard text, or "" when empty. Valid until the next call. On iOS a read
+// that does not follow a paste of the user (the Paste of a menu, a button, Command-V) shows the system's
+// question "Allow Paste?", and on Android 12+ the system says that the application pasted: read it when the
+// user pastes, not to look at it. Android lets only the application in front read it.
 func ClipboardGetText() string {
 	return C.GoString(C.Rclipboard_get_text())
+}
+
+// ClipboardHasText: Returns: R_TRUE when the clipboard holds text, without reading it (no question of the
+// system on iOS): to enable a Paste button.
+func ClipboardHasText() int {
+	return int(C.Rclipboard_has_text())
+}
+
+// ClipboardHasData: Returns: R_TRUE when the clipboard holds this format (Rclipboard_set_data), or one Raven
+// converts to it.
+func ClipboardHasData(mime string) int {
+	mime_ := C.CString(mime)
+	defer C.free(unsafe.Pointer(mime_))
+	return int(C.Rclipboard_has_data(mime_))
+}
+
+// ClipboardHasImage: Returns: R_TRUE when the clipboard holds a picture Rclipboard_get_image can read.
+func ClipboardHasImage() int {
+	return int(C.Rclipboard_has_image())
 }
 
 func ErrorToString(error_ RError) string {
@@ -1497,6 +1793,25 @@ func WindowDestroy(window ID) {
 
 func WindowIsValid(window ID) int {
 	return int(C.Rwindow_is_valid(C.Rid(window)))
+}
+
+// WindowGetCount: Number of windows of the application: every window made with Rwindow_create or from XML
+// that is not destroyed yet, the hidden ones, the splash screen, owned windows (Rwindow_set_owner), the
+// floating windows of dock areas and a window Raven opened to show a dialog included. The window of an
+// inspector (Rwindow_get_inspector) and the one that shows an island in the camera housing are not counted:
+// they belong to their window. A window is no longer counted from the moment it starts to be destroyed
+// (Rwindow_destroy, closed, or with its owner). Menus, lists and popups are inside their window
+// (Rwindow_get_popup_count).
+func WindowGetCount() int {
+	return int(C.Rwindow_get_count())
+}
+
+// WindowGetAt: Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the order they were
+// created; R_INVALID_ID out of range. Destroying a window moves the ones after it down, and takes the windows
+// it owns with it: to destroy several, read the handles first, then destroy the ones that are still valid
+// (Rwindow_is_valid).
+func WindowGetAt(index int) ID {
+	return ID(C.Rwindow_get_at(C.int(index)))
 }
 
 // WindowSetContent: Sets the root widget of the window. The window takes ownership of the widget; the
@@ -1851,6 +2166,13 @@ func WindowInjectDrag(window ID, x float32, y float32, inside int) int {
 	return int(C.Rwindow_inject_drag(C.Rid(window), C.float(x), C.float(y), C.int(inside)))
 }
 
+// WindowInjectDragEnd: The end of the drag out of the window that the window system holds
+// (Rdrag_begin_external), as it reports it: `operation` is what the target did (an RDragOperation). Returns
+// R_FALSE when no such drag is in progress.
+func WindowInjectDragEnd(window ID, operation RDragOperation) int {
+	return int(C.Rwindow_inject_drag_end(C.Rid(window), C.RDragOperation(operation)))
+}
+
 // WindowInjectBack: Back, as the system sends it (Rwindow_set_back_callback). Returns R_TRUE when something
 // took it.
 func WindowInjectBack(window ID) int {
@@ -1998,6 +2320,17 @@ func DragCancel(window ID) {
 	C.Rdrag_cancel(C.Rid(window))
 }
 
+// DragExternalSupported: R_TRUE when the window system lets Raven drag data out of its windows
+// (Rdrag_begin_external).
+func DragExternalSupported() int {
+	return int(C.Rdrag_external_supported())
+}
+
+// DragExternalIsActive: R_TRUE from Rdrag_begin_external until its callback was called.
+func DragExternalIsActive() int {
+	return int(C.Rdrag_external_is_active())
+}
+
 func WindowRegisterShortcut(window ID, key RKey, modifiers uint32, action string) {
 	action_ := C.CString(action)
 	defer C.free(unsafe.Pointer(action_))
@@ -2006,6 +2339,113 @@ func WindowRegisterShortcut(window ID, key RKey, modifiers uint32, action string
 
 func WindowUnregisterShortcut(window ID, key RKey, modifiers uint32) {
 	C.Rwindow_unregister_shortcut(C.Rid(window), C.RKey(key), C.Ruint(modifiers))
+}
+
+// AppSetId: The name of the application, as a reverse domain name ("com.example.notes"): the folder of its
+// remembered state. May be called before Rinit. Without it, RInitDesc::app_name is used, else "raven".
+// Characters other than letters, digits, '.', '-' and '_' become '_'.
+func AppSetId(id string) {
+	id_ := C.CString(id)
+	defer C.free(unsafe.Pointer(id_))
+	C.Rapp_set_id(id_)
+}
+
+// AppGetId: Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+func AppGetId() string {
+	return C.GoString(C.Rapp_get_id())
+}
+
+// WindowSetRemember: Remembers the window under `key` (several windows take different keys): what was saved
+// under that key is put back now, the size and place at once and the state of the widgets at the next layout,
+// then the window is saved as it changes. NULL stops remembering it (what was saved stays). To see no jump
+// from the default size, create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show (XML does that
+// for Remember="key").
+func WindowSetRemember(window ID, key string) {
+	key_ := C.CString(key)
+	defer C.free(unsafe.Pointer(key_))
+	C.Rwindow_set_remember(C.Rid(window), key_)
+}
+
+// WindowGetRemember: Returns: The key given to Rwindow_set_remember, or NULL.
+func WindowGetRemember(window ID) string {
+	return C.GoString(C.Rwindow_get_remember(C.Rid(window)))
+}
+
+// WindowSaveState: Saves the window and its widgets now and writes the file. Returns: R_FALSE when the window
+// is not remembered or the file cannot be written.
+func WindowSaveState(window ID) int {
+	return int(C.Rwindow_save_state(C.Rid(window)))
+}
+
+// WindowRestoreState: Puts back what was saved for the window now (its widgets included): after the
+// application has built content that was not there at Rwindow_set_remember. Returns: R_FALSE when nothing was
+// saved for it.
+func WindowRestoreState(window ID) int {
+	return int(C.Rwindow_restore_state(C.Rid(window)))
+}
+
+// WidgetSetRemember: Whether a widget, and what it contains, is remembered with its window. Default:
+// R_REMEMBER_DEFAULT.
+func WidgetSetRemember(widget ID, mode RRemember) {
+	C.Rwidget_set_remember(C.Rid(widget), C.RRemember(mode))
+}
+
+func WidgetGetRemember(widget ID) RRemember {
+	return RRemember(C.Rwidget_get_remember(C.Rid(widget)))
+}
+
+// StateSetString: Keeps a value of the application in the same file (the last file opened, a choice of the
+// user): it is there at the next launch. NULL removes it. Written with the rest (Rstate_save to write now).
+func StateSetString(key string, value string) {
+	key_ := C.CString(key)
+	defer C.free(unsafe.Pointer(key_))
+	value_ := C.CString(value)
+	defer C.free(unsafe.Pointer(value_))
+	C.Rstate_set_string(key_, value_)
+}
+
+// StateGetString: Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+func StateGetString(key string, fallback string) string {
+	key_ := C.CString(key)
+	defer C.free(unsafe.Pointer(key_))
+	fallback_ := C.CString(fallback)
+	defer C.free(unsafe.Pointer(fallback_))
+	return C.GoString(C.Rstate_get_string(key_, fallback_))
+}
+
+// StateClear: Forgets everything remembered (windows, widgets and values); the file is emptied at the next
+// save. A window still remembered is saved again when it changes or closes: Rwindow_set_remember(window,
+// NULL) first for a next launch that starts from the defaults.
+func StateClear() {
+	C.Rstate_clear()
+}
+
+// StateSave: Writes what changed now. Returns: R_FALSE when the file cannot be written.
+func StateSave() int {
+	return int(C.Rstate_save())
+}
+
+// StateSetPath: The file of the remembered state. NULL (the default): state.ini in a folder named after
+// Rapp_get_id in RAVEN_STATE_DIR when that variable is set, else in Windows %APPDATA% macOS
+// ~/Library/Application Support (iOS: in the sandbox of the application) Linux $XDG_STATE_HOME, else
+// ~/.local/state Android the internal storage of the application browsers /persistent when the application
+// mounted it (Rweb_mount_persistent): kept in IndexedDB A run driven by the environment (RAVEN_HEADLESS,
+// RAVEN_SCRIPT...) has no file unless RAVEN_STATE_DIR is set or a path given here: it remembers in memory
+// only, and Rstate_get_path gives "".
+func StateSetPath(path string) {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	C.Rstate_set_path(path_)
+}
+
+// StateGetPath: Returns: The file of the remembered state (it may not exist yet).
+func StateGetPath() string {
+	return C.GoString(C.Rstate_get_path())
+}
+
+// StateSetSaveDelay: Seconds a change has to settle before it is written. Default: 1.
+func StateSetSaveDelay(seconds float64) {
+	C.Rstate_set_save_delay(C.double(seconds))
 }
 
 // WidgetSetTouchMode: What a finger does on the widget and what it contains (default R_TOUCH_MODE_AUTO: as
@@ -2356,7 +2796,8 @@ func FontMeasureText(font ID, size float32, text string) (width float32, height 
 }
 
 // TextureCreate: Creates a texture from the content of an image file (PNG, JPEG, BMP, TGA, GIF, PSD, SVG).
-// Decoding happens on the calling thread. Returns: R_INVALID_ID on failure.
+// Decoding happens on the calling thread. An animated GIF or APNG keeps its frames: an Image showing it plays
+// them. Returns: R_INVALID_ID on failure.
 func TextureCreate(data []byte) ID {
 	var data_ *C.char
 	if len(data) > 0 {
@@ -2383,11 +2824,22 @@ func TextureCreateAsync(data []byte) ID {
 // and comes down when it is shown much smaller (sides of at most 4096 pixels). Its width and height in pixels
 // (Rtexture_get_size) change then; its size in logical units does not. Rtexture_create,
 // Rtexture_create_from_file and the asynchronous ones read SVG files this way. Paths, fills, strokes and
-// gradients are drawn; text, filters and masks are not.
+// gradients are drawn; text, filters and masks are not. currentColor: an SVG painted only in currentColor
+// (fill="currentColor", stroke="currentColor") is drawn in white, keeping its shape and its opacity, and the
+// widgets that show it (Image, the icons of menu items, tabs, tree items, dock panels, tiles, nodes) tint it
+// with the color of their text at draw time: it follows the theme, hover, pressed and disabled without being
+// drawn again. Rdraw_image draws it in its tint color. In an SVG that also uses other colors, currentColor is
+// black. See Rtexture_uses_current_color.
 func TextureCreateFromSvg(svg string, svg_size int, scale float32) ID {
 	svg_ := C.CString(svg)
 	defer C.free(unsafe.Pointer(svg_))
 	return ID(C.Rtexture_create_from_svg(svg_, C.size_t(svg_size), C.float(scale)))
+}
+
+// TextureUsesCurrentColor: R_TRUE when the texture is an SVG painted only in currentColor: white where it is
+// painted, tinted with the color of the text by the widgets that show it (see Rtexture_create_from_svg).
+func TextureUsesCurrentColor(texture ID) int {
+	return int(C.Rtexture_uses_current_color(C.Rid(texture)))
 }
 
 // TextureGetDensity: Pixels of the texture per logical unit: the scale of an SVG, 1 otherwise.
@@ -2406,6 +2858,38 @@ func TextureCreateFromFileAsync(path string) ID {
 	path_ := C.CString(path)
 	defer C.free(unsafe.Pointer(path_))
 	return ID(C.Rtexture_create_from_file_async(path_))
+}
+
+// TextureCreateFromUrlAsync: Downloads an http:// or https:// image and decodes it on a worker thread, as an
+// Image whose Source is a URL does. The handle is usable at once: widgets showing it draw nothing until it is
+// ready (Rtexture_is_ready; a texture that could not be downloaded is ready with a size of 0, and the failure
+// is reported as a warning). Desktops download with WinHTTP or `curl`; iOS and Android through their
+// platform. Android needs the INTERNET permission in the manifest; iOS refuses http:// unless Info.plist
+// allows it (App Transport Security). Up to 32 MiB.
+func TextureCreateFromUrlAsync(url string) ID {
+	url_ := C.CString(url)
+	defer C.free(unsafe.Pointer(url_))
+	return ID(C.Rtexture_create_from_url_async(url_))
+}
+
+// ImageDecodeInfo: Reads what an image file in memory holds without keeping its pixels: its size, its frames
+// (1 for a still image, more for an animated GIF or APNG) and how many times it plays (0: forever).
+// Thread-safe. Each pointer may be NULL. Returns: R_FALSE when the data is not an image Raven can read.
+func ImageDecodeInfo(data []byte) (result int, width int, height int, frame_count int, loop_count int) {
+	var data_ unsafe.Pointer
+	if len(data) > 0 {
+		data_ = unsafe.Pointer(&data[0])
+	}
+	var width_ C.int
+	var height_ C.int
+	var frame_count_ C.int
+	var loop_count_ C.int
+	result = int(C.Rimage_decode_info(data_, C.size_t(len(data)), &width_, &height_, &frame_count_, &loop_count_))
+	width = int(width_)
+	height = int(height_)
+	frame_count = int(frame_count_)
+	loop_count = int(loop_count_)
+	return
 }
 
 // TextureIsReady: Returns: R_TRUE once an asynchronous texture is decoded (or failed).
@@ -2439,6 +2923,30 @@ func TextureGetSize(texture ID) (width int, height int) {
 // with R_FILTER_MIPMAP, the others with R_FILTER_LINEAR.
 func TextureSetFilter(texture ID, filter RFilterType) {
 	C.Rtexture_set_filter(C.Rid(texture), C.RFilterType(filter))
+}
+
+// IconGet: An icon shipped with Raven, by its name: "search", "settings", "close"... (Ricon_get_name lists
+// them; "raven:search" works too, as in XML: Source="raven:search"). The icons are the ones of Lucide (ISC
+// License), 24 x 24 logical units, drawn with lines in currentColor: the widgets that show them tint them
+// with the color of their text, so they follow the theme and the states (Rtexture_create_from_svg). Drawn at
+// the density they are shown with, sharp on every screen. Returns: A texture owned by Raven, made on first
+// use and then shared (do not destroy it; if it was, the next call makes it again); R_INVALID_ID, with an
+// error, when there is no icon of that name.
+func IconGet(name string) ID {
+	name_ := C.CString(name)
+	defer C.free(unsafe.Pointer(name_))
+	return ID(C.Ricon_get(name_))
+}
+
+// IconGetCount: Returns: The number of icons shipped with Raven.
+func IconGetCount() int {
+	return int(C.Ricon_get_count())
+}
+
+// IconGetName: Returns: The name of an icon, from 0 to Ricon_get_count() - 1, in alphabetical order; NULL out
+// of range.
+func IconGetName(index int) string {
+	return C.GoString(C.Ricon_get_name(C.int(index)))
 }
 
 // WidgetCreate: Creates a widget. It is not shown until it is added to a parent that belongs to a window
@@ -3084,7 +3592,7 @@ func TabViewSetTabTitle(tab_view ID, content ID, title string) {
 }
 
 // TabViewSetTabIcon: Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text
-// color.
+// color (always, for an SVG in currentColor). XML: Slot.Icon.
 func TabViewSetTabIcon(tab_view ID, content ID, texture ID, u0 float32, v0 float32, u1 float32, v1 float32, tint int) {
 	C.Rtab_view_set_tab_icon(C.Rid(tab_view), C.Rid(content), C.Rid(texture), C.float(u0), C.float(v0), C.float(u1), C.float(v1), C.int(tint))
 }
@@ -3193,6 +3701,17 @@ func LabelSetMarkdown(label ID, enabled int) {
 
 func LabelGetMarkdown(label ID) int {
 	return int(C.Rlabel_get_markdown(C.Rid(label)))
+}
+
+// LabelSetMermaid: Markdown: draws the blocks of code whose language is "mermaid" as diagrams (on by default;
+// see MERMAID VIEW in raven_tools.h). Off, they are shown as code. A diagram wider than the label is scaled
+// down.
+func LabelSetMermaid(label ID, enabled int) {
+	C.Rlabel_set_mermaid(C.Rid(label), C.int(enabled))
+}
+
+func LabelGetMermaid(label ID) int {
+	return int(C.Rlabel_get_mermaid(C.Rid(label)))
 }
 
 // LabelGetPlainText: The text of a Markdown label without its marks, as a reader sees it. Valid until the
@@ -3323,6 +3842,9 @@ func ImageSetTexture(image ID, texture ID) {
 	C.Rimage_set_texture(C.Rid(image), C.Rid(texture))
 }
 
+// ImageSetTintColor: Color the image is multiplied by (white by default). An SVG in currentColor (Ricon_get,
+// Rtexture_create_from_svg) is drawn in the color of the text around it until a tint is given; then in the
+// tint. XML: Tint.
 func ImageSetTintColor(image ID, r float32, g float32, b float32, a float32) {
 	C.Rimage_set_tint_color(C.Rid(image), C.float(r), C.float(g), C.float(b), C.float(a))
 }
@@ -3344,6 +3866,67 @@ func ImageSetRegion(image ID, min_u float32, min_v float32, max_u float32, max_v
 
 func ImageSetCornerRadius(image ID, radius float32) {
 	C.Rimage_set_corner_radius(C.Rid(image), C.float(radius))
+}
+
+// ImageIsAnimated: R_TRUE when the texture of the image is an animated GIF or APNG (two frames or more).
+func ImageIsAnimated(image ID) int {
+	return int(C.Rimage_is_animated(C.Rid(image)))
+}
+
+// ImageGetFrameCount: Returns: The frames of its animation; 1 for a still image, 0 without a texture.
+func ImageGetFrameCount(image ID) int {
+	return int(C.Rimage_get_frame_count(C.Rid(image)))
+}
+
+// ImageGetDuration: Returns: The seconds one play of its animation lasts (0 for a still image).
+func ImageGetDuration(image ID) float64 {
+	return float64(C.Rimage_get_duration(C.Rid(image)))
+}
+
+// ImageGetFrameDelay: Returns: The seconds a frame of its animation is shown (0 for a frame that does not
+// exist).
+func ImageGetFrameDelay(image ID, frame int) float64 {
+	return float64(C.Rimage_get_frame_delay(C.Rid(image), C.int(frame)))
+}
+
+// ImagePlay: Plays the animation from the frame it is on (from the first again when it had finished). An
+// Image plays as soon as it is given an animated texture, unless XML says Animate="false".
+func ImagePlay(image ID) {
+	C.Rimage_play(C.Rid(image))
+}
+
+// ImagePause: Stops the animation on the frame it is on.
+func ImagePause(image ID) {
+	C.Rimage_pause(C.Rid(image))
+}
+
+// ImageStop: Stops the animation and shows its first frame.
+func ImageStop(image ID) {
+	C.Rimage_stop(C.Rid(image))
+}
+
+func ImageIsPlaying(image ID) int {
+	return int(C.Rimage_is_playing(C.Rid(image)))
+}
+
+// ImageSetFrame: Shows a frame (from 0), playing on from it if it plays.
+func ImageSetFrame(image ID, frame int) {
+	C.Rimage_set_frame(C.Rid(image), C.int(frame))
+}
+
+func ImageGetFrame(image ID) int {
+	return int(C.Rimage_get_frame(C.Rid(image)))
+}
+
+// ImageSetLoopCount: How many times the animation plays before it stops on its last frame: 0 forever, -1 what
+// the file says (the default). XML: Loop (a number; also Forever, Once).
+func ImageSetLoopCount(image ID, count int) {
+	C.Rimage_set_loop_count(C.Rid(image), C.int(count))
+}
+
+// ImageGetLoopCount: Returns: The plays of the animation (0: forever), the file's unless it was set.
+func ImageGetLoopCount(image ID) int {
+	return int(C.Rimage_get_loop_count(C.Rid(image)))
 }
 
 func TextInputSetText(text_input ID, text string) {
@@ -3406,6 +3989,103 @@ func TextInputSetReturnKey(text_input ID, key RReturnKey) {
 
 func TextInputGetReturnKey(text_input ID) RReturnKey {
 	return RReturnKey(C.Rtext_input_get_return_key(C.Rid(text_input)))
+}
+
+// TextInputSetSpellCheck: Underlines the misspelled words with a wavy line (R_COLOR_SPELLING); a right click
+// on one offers corrections (see SPELL CHECKING). Off by default. A password is never checked.
+func TextInputSetSpellCheck(text_input ID, enabled int) {
+	C.Rtext_input_set_spell_check(C.Rid(text_input), C.int(enabled))
+}
+
+func TextInputGetSpellCheck(text_input ID) int {
+	return int(C.Rtext_input_get_spell_check(C.Rid(text_input)))
+}
+
+// TextInputSetSpellLanguage: Language of the spell checking ("en_US", "fr"...). NULL: the default
+// (Rspell_set_language).
+func TextInputSetSpellLanguage(text_input ID, language string) {
+	language_ := C.CString(language)
+	defer C.free(unsafe.Pointer(language_))
+	C.Rtext_input_set_spell_language(C.Rid(text_input), language_)
+}
+
+// SpellIsSupported: R_TRUE when the system has a spell checker that Raven can use.
+func SpellIsSupported() int {
+	return int(C.Rspell_is_supported())
+}
+
+// SpellGetLanguageCount: The languages the checker has dictionaries for.
+func SpellGetLanguageCount() int {
+	return int(C.Rspell_get_language_count())
+}
+
+func SpellGetLanguageAt(index int) string {
+	return C.GoString(C.Rspell_get_language_at(C.int(index)))
+}
+
+// SpellSetLanguage: The language used when a widget or a call gives none. NULL follows the locale again.
+// Returns: R_FALSE when the checker has no dictionary for it (the default of the system is then used).
+func SpellSetLanguage(language string) int {
+	language_ := C.CString(language)
+	defer C.free(unsafe.Pointer(language_))
+	return int(C.Rspell_set_language(language_))
+}
+
+// SpellGetLanguage: The code of the language used by default, as the checker names it; "" when there is no
+// checker.
+func SpellGetLanguage() string {
+	return C.GoString(C.Rspell_get_language())
+}
+
+// SpellCheck: Checks a text. `language` NULL: the default. Returns: The number of misspelled words, read with
+// Rspell_get_misspelling.
+func SpellCheck(text string, language string) int {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	language_ := C.CString(language)
+	defer C.free(unsafe.Pointer(language_))
+	return int(C.Rspell_check(text_, language_))
+}
+
+// SpellGetMisspelling: A misspelled word found by the last Rspell_check: bytes [start, end) of its text.
+func SpellGetMisspelling(index int) (result int, start int, end int) {
+	var start_ C.int
+	var end_ C.int
+	result = int(C.Rspell_get_misspelling(C.int(index), &start_, &end_))
+	start = int(start_)
+	end = int(end_)
+	return
+}
+
+// SpellSuggest: Returns: The number of corrections for a word (best first), read with Rspell_get_suggestion.
+func SpellSuggest(word string, language string) int {
+	word_ := C.CString(word)
+	defer C.free(unsafe.Pointer(word_))
+	language_ := C.CString(language)
+	defer C.free(unsafe.Pointer(language_))
+	return int(C.Rspell_suggest(word_, language_))
+}
+
+// SpellGetSuggestion: A correction found by the last Rspell_suggest; valid until the next call.
+func SpellGetSuggestion(index int) string {
+	return C.GoString(C.Rspell_get_suggestion(C.int(index)))
+}
+
+// SpellLearn: Adds a word to the dictionary of the user, which the system keeps (with Hunspell alone: for the
+// session).
+func SpellLearn(word string, language string) {
+	word_ := C.CString(word)
+	defer C.free(unsafe.Pointer(word_))
+	language_ := C.CString(language)
+	defer C.free(unsafe.Pointer(language_))
+	C.Rspell_learn(word_, language_)
+}
+
+// SpellIgnore: The word is no longer a misspelling, in every language, until the application quits.
+func SpellIgnore(word string) {
+	word_ := C.CString(word)
+	defer C.free(unsafe.Pointer(word_))
+	C.Rspell_ignore(word_)
 }
 
 func SpinBoxSetRange(spin_box ID, minimum float64, maximum float64) {
@@ -3479,6 +4159,52 @@ func ComboBoxSetSelected(combo_box ID, index int) {
 
 func ComboBoxGetSelected(combo_box ID) int {
 	return int(C.Rcombo_box_get_selected(C.Rid(combo_box)))
+}
+
+// ComboBoxSetEditable: R_TRUE: the combo box is a text field with its list: the user may type a text that is
+// not one of the items (Editable="true"). The text is Rcombo_box_get_text; choosing an item puts its text
+// there. A typed text equal to an item selects it, any other selects nothing (-1).
+func ComboBoxSetEditable(combo_box ID, editable int) {
+	C.Rcombo_box_set_editable(C.Rid(combo_box), C.int(editable))
+}
+
+func ComboBoxIsEditable(combo_box ID) int {
+	return int(C.Rcombo_box_is_editable(C.Rid(combo_box)))
+}
+
+// ComboBoxSetSearchable: R_TRUE: typing in the combo box filters its list (Searchable="true"): the items that
+// contain what was typed, without regard to case or accents ("zoe" finds "Zoë", "sao" finds "São Paulo"), or
+// a row saying that nothing matches. Up and Down move in the list, Enter chooses, Escape closes it. A
+// searchable combo box that is not editable comes back to the item chosen when nothing is.
+func ComboBoxSetSearchable(combo_box ID, searchable int) {
+	C.Rcombo_box_set_searchable(C.Rid(combo_box), C.int(searchable))
+}
+
+func ComboBoxIsSearchable(combo_box ID) int {
+	return int(C.Rcombo_box_is_searchable(C.Rid(combo_box)))
+}
+
+// ComboBoxGetText: The text shown: what was typed in an editable combo box, else the text of the selected
+// item ("" for none).
+func ComboBoxGetText(combo_box ID) string {
+	return C.GoString(C.Rcombo_box_get_text(C.Rid(combo_box)))
+}
+
+// ComboBoxSetText: Editable combo box: sets the text of the field (the item equal to it is selected);
+// otherwise selects the item with this text.
+func ComboBoxSetText(combo_box ID, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rcombo_box_set_text(C.Rid(combo_box), text_)
+}
+
+// ComboBoxSetOpen: Opens (R_TRUE) or closes the list.
+func ComboBoxSetOpen(combo_box ID, open int) {
+	C.Rcombo_box_set_open(C.Rid(combo_box), C.int(open))
+}
+
+func ComboBoxIsOpen(combo_box ID) int {
+	return int(C.Rcombo_box_is_open(C.Rid(combo_box)))
 }
 
 // SeparatorSetOrientation: R_HORIZONTAL draws a horizontal line (default).
@@ -3599,7 +4325,7 @@ func TreeViewGetSelectedItem(tree_view ID) ID {
 }
 
 // TreeItemSetIcon: Icon drawn before the text of the item (a region u0,v0,u1,v1 of the texture). R_INVALID_ID
-// removes it.
+// removes it. An SVG in currentColor (Ricon_get) takes the color of the text. XML: Icon on an Item.
 func TreeItemSetIcon(item ID, texture ID, u0 float32, v0 float32, u1 float32, v1 float32) {
 	C.Rtree_item_set_icon(C.Rid(item), C.Rid(texture), C.float(u0), C.float(v0), C.float(u1), C.float(v1))
 }
@@ -3751,7 +4477,7 @@ func MenuItemSetChecked(item ID, checked int) {
 
 // MenuItemSetIcon: Icon drawn before the text of a menu item (after the check mark column). texture
 // R_INVALID_ID removes it. u0, v0, u1, v1 : region of the texture. tint R_TRUE: the texture is a mask drawn
-// in the text color (monochrome icons).
+// in the text color (monochrome icons). An SVG in currentColor (Ricon_get) always is. XML: Icon.
 func MenuItemSetIcon(item ID, texture ID, u0 float32, v0 float32, u1 float32, v1 float32, tint int) {
 	C.Rmenu_item_set_icon(C.Rid(item), C.Rid(texture), C.float(u0), C.float(v0), C.float(u1), C.float(v1), C.int(tint))
 }
@@ -3958,9 +4684,20 @@ func TableSetCellTextColor(table ID, row int, column int, r float32, g float32, 
 	C.Rtable_set_cell_text_color(C.Rid(table), C.int(row), C.int(column), C.float(r), C.float(g), C.float(b), C.float(a))
 }
 
-// TableSetMultiSelect: Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default.
+// TableSetMultiSelect: Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default. Same as
+// Rtable_set_selection_mode(MULTIPLE or SINGLE).
 func TableSetMultiSelect(table ID, enabled int) {
 	C.Rtable_set_multi_select(C.Rid(table), C.int(enabled))
+}
+
+// TableSetSelectionMode: Single (default), multiple or no selection (SelectionMode="Multiple" in XML). Going
+// to single keeps the selected row, going to none clears the selection.
+func TableSetSelectionMode(table ID, mode RTableSelectionMode) {
+	C.Rtable_set_selection_mode(C.Rid(table), C.RTableSelectionMode(mode))
+}
+
+func TableGetSelectionMode(table ID) RTableSelectionMode {
+	return RTableSelectionMode(C.Rtable_get_selection_mode(C.Rid(table)))
 }
 
 func TableSetRowSelected(table ID, row int, selected int) {
@@ -3969,6 +4706,17 @@ func TableSetRowSelected(table ID, row int, selected int) {
 
 func TableIsRowSelected(table ID, row int) int {
 	return int(C.Rtable_is_row_selected(C.Rid(table), C.int(row)))
+}
+
+// TableSelectRange: Selects (`selected` R_TRUE) or deselects the rows first..last, both included, keeping the
+// others: multiple selection only (in single selection, selecting a range selects `last`).
+func TableSelectRange(table ID, first int, last int, selected int) {
+	C.Rtable_select_range(C.Rid(table), C.int(first), C.int(last), C.int(selected))
+}
+
+// TableSelectAll: Multiple selection: selects every row (Ctrl/Cmd+A). Nothing in the other modes.
+func TableSelectAll(table ID) {
+	C.Rtable_select_all(C.Rid(table))
 }
 
 func TableClearSelection(table ID) {
@@ -3984,13 +4732,38 @@ func TableGetSelection(table ID, index int) int {
 	return int(C.Rtable_get_selection(C.Rid(table), C.int(index)))
 }
 
+// TableGetSelectionRangeCount: The selection as runs of consecutive rows, top to bottom: the fast way to go
+// through a large selection (select all of a million rows is one range).
+func TableGetSelectionRangeCount(table ID) int {
+	return int(C.Rtable_get_selection_range_count(C.Rid(table)))
+}
+
+// TableGetSelectionRange: The rows first..last (both included) of a range of the selection. Returns: R_FALSE
+// outside the ranges.
+func TableGetSelectionRange(table ID, index int) (result int, first int, last int) {
+	var first_ C.int
+	var last_ C.int
+	result = int(C.Rtable_get_selection_range(C.Rid(table), C.int(index), &first_, &last_))
+	first = int(first_)
+	last = int(last_)
+	return
+}
+
 // TableSetSelected: Replaces the selection with one row. -1 selects nothing, including in multi-select mode.
 func TableSetSelected(table ID, row int) {
 	C.Rtable_set_selected(C.Rid(table), C.int(row))
 }
 
+// TableGetSelected: The selected row (-1: none). In multiple selection, the one selected last, or else the
+// first one; the selection changed callback receives it.
 func TableGetSelected(table ID) int {
 	return int(C.Rtable_get_selected(C.Rid(table)))
+}
+
+// TableGetCurrentRow: The row the keyboard is on: the selected row in single selection; in multiple selection
+// the row last clicked or reached with the arrows, which Space toggles (it may be unselected). -1: none.
+func TableGetCurrentRow(table ID) int {
+	return int(C.Rtable_get_current_row(C.Rid(table)))
 }
 
 func TableScrollToRow(table ID, row int) {
@@ -4021,6 +4794,220 @@ func TableSetGridLines(table ID, visible int) {
 // TableSetStriped: Every other row a little darker.
 func TableSetStriped(table ID, striped int) {
 	C.Rtable_set_striped(C.Rid(table), C.int(striped))
+}
+
+// TableSetColumnEditable: R_TRUE: the cells of the column are edited in place by the user (default R_FALSE).
+func TableSetColumnEditable(table ID, column int, editable int) {
+	C.Rtable_set_column_editable(C.Rid(table), C.int(column), C.int(editable))
+}
+
+func TableIsColumnEditable(table ID, column int) int {
+	return int(C.Rtable_is_column_editable(C.Rid(table), C.int(column)))
+}
+
+// TableEditCell: Opens the editor on a cell, its text selected, as F2 does (the row is selected and scrolled
+// into view). Any column can be edited this way, editable or not. Returns: R_TRUE when the editor is open.
+func TableEditCell(table ID, row int, column int) int {
+	return int(C.Rtable_edit_cell(C.Rid(table), C.int(row), C.int(column)))
+}
+
+func TableIsEditing(table ID) int {
+	return int(C.Rtable_is_editing(C.Rid(table)))
+}
+
+// TableEndEdit: Closes the editor: `commit` R_TRUE keeps the text (through the cell edited callback), R_FALSE
+// forgets it. Returns: R_FALSE when the text was refused (the editor then stays open), R_TRUE otherwise.
+func TableEndEdit(table ID, commit int) int {
+	return int(C.Rtable_end_edit(C.Rid(table), C.int(commit)))
+}
+
+// TableSetFrozenColumns: The first `count` columns stay in place when the table scrolls sideways; a thin
+// shadow marks where the others pass under them. 0 (the default): every column scrolls.
+func TableSetFrozenColumns(table ID, count int) {
+	C.Rtable_set_frozen_columns(C.Rid(table), C.int(count))
+}
+
+func TableGetFrozenColumns(table ID) int {
+	return int(C.Rtable_get_frozen_columns(C.Rid(table)))
+}
+
+// TableSetColumnKind: Text (default), check box or progress bar: how the cells of the column are drawn from
+// their texts. A check column is made editable (the user toggles it; Rtable_set_column_editable(R_FALSE)
+// after this shows it only) and centered. For anything else, a cell color callback and the texts are what the
+// table offers: it draws no other widget in its cells.
+func TableSetColumnKind(table ID, column int, kind RTableColumnKind) {
+	C.Rtable_set_column_kind(C.Rid(table), C.int(column), C.RTableColumnKind(kind))
+}
+
+func TableGetColumnKind(table ID, column int) RTableColumnKind {
+	return RTableColumnKind(C.Rtable_get_column_kind(C.Rid(table), C.int(column)))
+}
+
+// TableIsCellChecked: A cell of a check column: R_TRUE when its text is "1", "true" or "yes". Any cell can be
+// asked.
+func TableIsCellChecked(table ID, row int, column int) int {
+	return int(C.Rtable_is_cell_checked(C.Rid(table), C.int(row), C.int(column)))
+}
+
+// TableSetCellChecked: Stored rows: writes "1" or "0" in the cell (no callback is called).
+func TableSetCellChecked(table ID, row int, column int, checked int) {
+	C.Rtable_set_cell_checked(C.Rid(table), C.int(row), C.int(column), C.int(checked))
+}
+
+// TreeTableAddNode: Adds a node at the end of the children of `parent` (0: the top level), with its cells
+// separated by '|' as in Rtable_add_row (NULL: empty). Returns: The number naming the node (> 0), or 0 on
+// error.
+func TreeTableAddNode(tree_table ID, parent int, cells string) int {
+	cells_ := C.CString(cells)
+	defer C.free(unsafe.Pointer(cells_))
+	return int(C.Rtree_table_add_node(C.Rid(tree_table), C.int(parent), cells_))
+}
+
+// TreeTableInsertNode: Adds a node among the children of `parent` at `index` (from 0; -1 or past the end:
+// last).
+func TreeTableInsertNode(tree_table ID, parent int, index int, cells string) int {
+	cells_ := C.CString(cells)
+	defer C.free(unsafe.Pointer(cells_))
+	return int(C.Rtree_table_insert_node(C.Rid(tree_table), C.int(parent), C.int(index), cells_))
+}
+
+// TreeTableRemoveNode: Removes a node and every node under it.
+func TreeTableRemoveNode(tree_table ID, node int) {
+	C.Rtree_table_remove_node(C.Rid(tree_table), C.int(node))
+}
+
+// TreeTableMoveNode: Moves a node, with its subtree, among the children of `parent` at `index` (-1: last). A
+// node cannot go under itself. Returns: R_TRUE when moved.
+func TreeTableMoveNode(tree_table ID, node int, parent int, index int) int {
+	return int(C.Rtree_table_move_node(C.Rid(tree_table), C.int(node), C.int(parent), C.int(index)))
+}
+
+// TreeTableIsNodeValid: R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded
+// or shown.
+func TreeTableIsNodeValid(tree_table ID, node int) int {
+	return int(C.Rtree_table_is_node_valid(C.Rid(tree_table), C.int(node)))
+}
+
+// TreeTableGetNodeCount: Stored nodes, shown or not (the root not counted).
+func TreeTableGetNodeCount(tree_table ID) int {
+	return int(C.Rtree_table_get_node_count(C.Rid(tree_table)))
+}
+
+// TreeTableGetParent: The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or
+// shown.
+func TreeTableGetParent(tree_table ID, node int) int {
+	return int(C.Rtree_table_get_parent(C.Rid(tree_table), C.int(node)))
+}
+
+// TreeTableGetChildCount: Children of a node (0: the top-level nodes). Virtual: asks the application.
+func TreeTableGetChildCount(tree_table ID, node int) int {
+	return int(C.Rtree_table_get_child_count(C.Rid(tree_table), C.int(node)))
+}
+
+// TreeTableGetChild: The child of a node at `index`, or 0. Virtual: asks the application.
+func TreeTableGetChild(tree_table ID, node int, index int) int {
+	return int(C.Rtree_table_get_child(C.Rid(tree_table), C.int(node), C.int(index)))
+}
+
+// TreeTableGetDepth: Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+func TreeTableGetDepth(tree_table ID, node int) int {
+	return int(C.Rtree_table_get_depth(C.Rid(tree_table), C.int(node)))
+}
+
+// TreeTableSetNodeCell: The text of a cell of a stored node, shown or not.
+func TreeTableSetNodeCell(tree_table ID, node int, column int, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rtree_table_set_node_cell(C.Rid(tree_table), C.int(node), C.int(column), text_)
+}
+
+// TreeTableGetNodeCell: The text of a cell of a node (virtual: asks the application). "" for none.
+func TreeTableGetNodeCell(tree_table ID, node int, column int) string {
+	return C.GoString(C.Rtree_table_get_node_cell(C.Rid(tree_table), C.int(node), C.int(column)))
+}
+
+// TreeTableSetNodeIcon: An icon before the text of the first column (Ricon_get("folder"), any texture),
+// R_INVALID_ID for none.
+func TreeTableSetNodeIcon(tree_table ID, node int, texture ID) {
+	C.Rtree_table_set_node_icon(C.Rid(tree_table), C.int(node), C.Rid(texture))
+}
+
+func TreeTableGetNodeIcon(tree_table ID, node int) ID {
+	return ID(C.Rtree_table_get_node_icon(C.Rid(tree_table), C.int(node)))
+}
+
+// TreeTableSetNodeHasChildren: A stored node shows a chevron before it has children (HasChildren="true"):
+// opening it calls the expanded callback, where the application adds them (now, or later when they are
+// loaded).
+func TreeTableSetNodeHasChildren(tree_table ID, node int, has_children int) {
+	C.Rtree_table_set_node_has_children(C.Rid(tree_table), C.int(node), C.int(has_children))
+}
+
+// TreeTableSetExpanded: Opens or closes a node (a node inside a closed one keeps the state it is given).
+func TreeTableSetExpanded(tree_table ID, node int, expanded int) {
+	C.Rtree_table_set_expanded(C.Rid(tree_table), C.int(node), C.int(expanded))
+}
+
+func TreeTableIsExpanded(tree_table ID, node int) int {
+	return int(C.Rtree_table_is_expanded(C.Rid(tree_table), C.int(node)))
+}
+
+// TreeTableExpandAll: Opens a node and every node under it (0: the whole tree). Virtual: asks for every node
+// under it.
+func TreeTableExpandAll(tree_table ID, node int) {
+	C.Rtree_table_expand_all(C.Rid(tree_table), C.int(node))
+}
+
+// TreeTableCollapseAll: Closes a node and every node under it (0: the whole tree).
+func TreeTableCollapseAll(tree_table ID, node int) {
+	C.Rtree_table_collapse_all(C.Rid(tree_table), C.int(node))
+}
+
+// TreeTableGetRowNode: The node shown at a row, 0 for none.
+func TreeTableGetRowNode(tree_table ID, row int) int {
+	return int(C.Rtree_table_get_row_node(C.Rid(tree_table), C.int(row)))
+}
+
+// TreeTableGetNodeRow: The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+func TreeTableGetNodeRow(tree_table ID, node int) int {
+	return int(C.Rtree_table_get_node_row(C.Rid(tree_table), C.int(node)))
+}
+
+// TreeTableRevealNode: Opens the parents of a stored node and scrolls to it.
+func TreeTableRevealNode(tree_table ID, node int) {
+	C.Rtree_table_reveal_node(C.Rid(tree_table), C.int(node))
+}
+
+// TreeTableSelectNode: Reveals a node and makes it the selection (0: none); the selection callback is not
+// called.
+func TreeTableSelectNode(tree_table ID, node int) {
+	C.Rtree_table_select_node(C.Rid(tree_table), C.int(node))
+}
+
+// TreeTableGetSelectedNode: The node of the selected row (the last one clicked in multiple selection), 0 for
+// none.
+func TreeTableGetSelectedNode(tree_table ID) int {
+	return int(C.Rtree_table_get_selected_node(C.Rid(tree_table)))
+}
+
+// TreeTableRefresh: Virtual tree: the children of `node` changed (0: anything, after a sort for instance).
+// Their counts are asked again; the nodes that were open stay open, found again by their numbers.
+func TreeTableRefresh(tree_table ID, node int) {
+	C.Rtree_table_refresh(C.Rid(tree_table), C.int(node))
+}
+
+// TreeTableSetGuideLines: Vertical lines that join the children of a node (GuideLines="true").
+func TreeTableSetGuideLines(tree_table ID, visible int) {
+	C.Rtree_table_set_guide_lines(C.Rid(tree_table), C.int(visible))
+}
+
+func TreeTableGetGuideLines(tree_table ID) int {
+	return int(C.Rtree_table_get_guide_lines(C.Rid(tree_table)))
+}
+
+// TreeTableSetTypeSearch: Typing the first letters of a name goes to it (TypeSearch, on by default).
+func TreeTableSetTypeSearch(tree_table ID, enabled int) {
+	C.Rtree_table_set_type_search(C.Rid(tree_table), C.int(enabled))
 }
 
 // DatePickerSetDate: Sets the date (today when the picker is created). An invalid date is refused.
@@ -4072,6 +5059,126 @@ func DatePickerIsOpen(date_picker ID) int {
 	return int(C.Rdate_picker_is_open(C.Rid(date_picker)))
 }
 
+// DatePickerSetTimeZone: The time zone of the date, for the instants below; NULL or "" (default): the zone of
+// the system. TimeZone="..." in XML.
+func DatePickerSetTimeZone(date_picker ID, zone string) {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	C.Rdate_picker_set_time_zone(C.Rid(date_picker), zone_)
+}
+
+func DatePickerGetTimeZone(date_picker ID) string {
+	return C.GoString(C.Rdate_picker_get_time_zone(C.Rid(date_picker)))
+}
+
+// DatePickerSetInstant: Shows the date an instant (seconds since 1970, UTC) has in the zone of the picker.
+func DatePickerSetInstant(date_picker ID, utc float64) {
+	C.Rdate_picker_set_instant(C.Rid(date_picker), C.double(utc))
+}
+
+// DatePickerGetInstant: The first instant of the date in the zone: its midnight (or, where the clocks skip
+// midnight, the time they go to).
+func DatePickerGetInstant(date_picker ID) float64 {
+	return float64(C.Rdate_picker_get_instant(C.Rid(date_picker)))
+}
+
+// DatePickerSetSelectionMode: One date (default) or a range of two. In the range mode the field shows "first
+// – last" in the Format of the picker (the placeholder while there is no range) and the calendar shows two
+// months unless Rdate_picker_set_month_count says another number.
+func DatePickerSetSelectionMode(date_picker ID, mode RDateSelectionMode) {
+	C.Rdate_picker_set_selection_mode(C.Rid(date_picker), C.RDateSelectionMode(mode))
+}
+
+func DatePickerGetSelectionMode(date_picker ID) RDateSelectionMode {
+	return RDateSelectionMode(C.Rdate_picker_get_selection_mode(C.Rid(date_picker)))
+}
+
+// DatePickerSetSelection: Sets the range (no callback is called): the ends are swapped if the first is the
+// later, and kept inside the bounds of Rdate_picker_set_range. The date (Rdate_picker_get_date) becomes the
+// first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+func DatePickerSetSelection(date_picker ID, start_year int, start_month int, start_day int, end_year int, end_month int, end_day int) {
+	C.Rdate_picker_set_selection(C.Rid(date_picker), C.int(start_year), C.int(start_month), C.int(start_day), C.int(end_year), C.int(end_month), C.int(end_day))
+}
+
+// DatePickerGetSelection: The range, first and last day included; R_FALSE (and zeros) when there is none. Any
+// pointer may be NULL.
+func DatePickerGetSelection(date_picker ID) (result int, start_year int, start_month int, start_day int, end_year int, end_month int, end_day int) {
+	var start_year_ C.int
+	var start_month_ C.int
+	var start_day_ C.int
+	var end_year_ C.int
+	var end_month_ C.int
+	var end_day_ C.int
+	result = int(C.Rdate_picker_get_selection(C.Rid(date_picker), &start_year_, &start_month_, &start_day_, &end_year_, &end_month_, &end_day_))
+	start_year = int(start_year_)
+	start_month = int(start_month_)
+	start_day = int(start_day_)
+	end_year = int(end_year_)
+	end_month = int(end_month_)
+	end_day = int(end_day_)
+	return
+}
+
+// DatePickerClearSelection: No range any more: the field shows its placeholder.
+func DatePickerClearSelection(date_picker ID) {
+	C.Rdate_picker_clear_selection(C.Rid(date_picker))
+}
+
+// DatePickerGetSelectionInstants: The range as instants of the time zone of the picker: the first instant of
+// the first day, and the first instant of the day after the last one (an end excluded, so that the range
+// holds its last day whole). R_FALSE (and zeros) when there is no range.
+func DatePickerGetSelectionInstants(date_picker ID) (result int, start_utc float64, end_utc float64) {
+	var start_utc_ C.double
+	var end_utc_ C.double
+	result = int(C.Rdate_picker_get_selection_instants(C.Rid(date_picker), &start_utc_, &end_utc_))
+	start_utc = float64(start_utc_)
+	end_utc = float64(end_utc_)
+	return
+}
+
+// DatePickerSetMonthCount: The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1
+// for a date. Months="2" in XML.
+func DatePickerSetMonthCount(date_picker ID, months int) {
+	C.Rdate_picker_set_month_count(C.Rid(date_picker), C.int(months))
+}
+
+// DatePickerGetMonthCount: The months the calendar shows (the default resolved).
+func DatePickerGetMonthCount(date_picker ID) int {
+	return int(C.Rdate_picker_get_month_count(C.Rid(date_picker)))
+}
+
+// DatePickerSetSelectionLimits: The fewest and the most days a range chosen by the user can have, both ends
+// counted (2 days = 1 night); 0: no limit. The days that would break them cannot be clicked as the second
+// end. MinDays, MaxDays in XML.
+func DatePickerSetSelectionLimits(date_picker ID, min_days int, max_days int) {
+	C.Rdate_picker_set_selection_limits(C.Rid(date_picker), C.int(min_days), C.int(max_days))
+}
+
+// DatePickerSetPlaceholder: Shown, dimmed, while a range picker has no range; NULL: "Start date – End date"
+// (Raven.DateRangePlaceholder).
+func DatePickerSetPlaceholder(date_picker ID, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rdate_picker_set_placeholder(C.Rid(date_picker), text_)
+}
+
+// DatePickerAddPreset: Adds a preset to the column at the left of the calendar: a click chooses its range at
+// once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth" in XML adds those computed from
+// the day they are used (their names: Raven.DatePresetToday...).
+func DatePickerAddPreset(date_picker ID, label string, start_year int, start_month int, start_day int, end_year int, end_month int, end_day int) {
+	label_ := C.CString(label)
+	defer C.free(unsafe.Pointer(label_))
+	C.Rdate_picker_add_preset(C.Rid(date_picker), label_, C.int(start_year), C.int(start_month), C.int(start_day), C.int(end_year), C.int(end_month), C.int(end_day))
+}
+
+func DatePickerClearPresets(date_picker ID) {
+	C.Rdate_picker_clear_presets(C.Rid(date_picker))
+}
+
+func DatePickerGetPresetCount(date_picker ID) int {
+	return int(C.Rdate_picker_get_preset_count(C.Rid(date_picker)))
+}
+
 func TimePickerSetTime(time_picker ID, hour int, minute int, second int) {
 	C.Rtime_picker_set_time(C.Rid(time_picker), C.int(hour), C.int(minute), C.int(second))
 }
@@ -4094,6 +5201,70 @@ func TimePickerSetSecondsVisible(time_picker ID, visible int) {
 // TimePickerSetMinuteStep: Step of the minutes for the arrows and the wheel (default 1).
 func TimePickerSetMinuteStep(time_picker ID, step int) {
 	C.Rtime_picker_set_minute_step(C.Rid(time_picker), C.int(step))
+}
+
+// TimePickerSetClock: 12 or 24 hours for this picker; R_CLOCK_AUTO (default): the clock of the locale.
+// Clock="Auto|12|24" in XML.
+func TimePickerSetClock(time_picker ID, clock RClock) {
+	C.Rtime_picker_set_clock(C.Rid(time_picker), C.RClock(clock))
+}
+
+func TimePickerGetClock(time_picker ID) RClock {
+	return RClock(C.Rtime_picker_get_clock(C.Rid(time_picker)))
+}
+
+// TimePickerGetText: The time as the field shows it: "3:05 PM", "15:05", with the zone when it is shown
+// (valid until the next call).
+func TimePickerGetText(time_picker ID) string {
+	return C.GoString(C.Rtime_picker_get_text(C.Rid(time_picker)))
+}
+
+// TimePickerSetTimeZone: The time zone of the time ("America/New_York", see Rtimezone_is_valid); NULL or ""
+// (default): the zone of the system. An unknown zone is refused. TimeZone="..." in XML.
+func TimePickerSetTimeZone(time_picker ID, zone string) {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	C.Rtime_picker_set_time_zone(C.Rid(time_picker), zone_)
+}
+
+// TimePickerGetTimeZone: The zone set, "" for none.
+func TimePickerGetTimeZone(time_picker ID) string {
+	return C.GoString(C.Rtime_picker_get_time_zone(C.Rid(time_picker)))
+}
+
+// TimePickerSetTimeZoneVisible: Writes the zone after the time ("EST", "CET", "UTC+3"). ShowTimeZone="true"
+// in XML.
+func TimePickerSetTimeZoneVisible(time_picker ID, visible int) {
+	C.Rtime_picker_set_time_zone_visible(C.Rid(time_picker), C.int(visible))
+}
+
+// TimePickerSetDate: The day of the time, for its zone (month 1 to 12); year 0: today (default).
+// Date="YYYY-MM-DD" in XML.
+func TimePickerSetDate(time_picker ID, year int, month int, day int) {
+	C.Rtime_picker_set_date(C.Rid(time_picker), C.int(year), C.int(month), C.int(day))
+}
+
+func TimePickerGetDate(time_picker ID) (year int, month int, day int) {
+	var year_ C.int
+	var month_ C.int
+	var day_ C.int
+	C.Rtime_picker_get_date(C.Rid(time_picker), &year_, &month_, &day_)
+	year = int(year_)
+	month = int(month_)
+	day = int(day_)
+	return
+}
+
+// TimePickerSetInstant: Shows an instant (seconds since 1970, UTC) in the zone of the picker: its day and its
+// time.
+func TimePickerSetInstant(time_picker ID, utc float64) {
+	C.Rtime_picker_set_instant(C.Rid(time_picker), C.double(utc))
+}
+
+// TimePickerGetInstant: The instant the day and the time are in the zone. A time the clocks skipped is moved
+// forward, a time they repeated is the first (see Rtimezone_from_local).
+func TimePickerGetInstant(time_picker ID) float64 {
+	return float64(C.Rtime_picker_get_instant(C.Rid(time_picker)))
 }
 
 // ToastShow: Shows a message for `seconds` (0 or less: until Rtoast_hide), with the kind and button set now.
@@ -5145,6 +6316,329 @@ func MapViewGetAttribution(map_ ID) string {
 	return C.GoString(C.Rmap_view_get_attribution(C.Rid(map_)))
 }
 
+// SystemWebViewIsSupported: Returns: R_TRUE when web views show pages here (the system has an engine Raven
+// can embed, and Raven runs with a window system).
+func SystemWebViewIsSupported() int {
+	return int(C.Rsystem_web_view_is_supported())
+}
+
+func SystemWebViewCreate() ID {
+	return ID(C.Rsystem_web_view_create())
+}
+
+// SystemWebViewLoadUrl: Goes to an address ("https://...", "file:///...", "about:blank"). A file: address may
+// read the files of its folder.
+func SystemWebViewLoadUrl(view ID, url string) {
+	url_ := C.CString(url)
+	defer C.free(unsafe.Pointer(url_))
+	C.Rsystem_web_view_load_url(C.Rid(view), url_)
+}
+
+// SystemWebViewLoadFile: Shows a file of the computer (an .html file, and what it refers to in its folder).
+func SystemWebViewLoadFile(view ID, path string) {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	C.Rsystem_web_view_load_file(C.Rid(view), path_)
+}
+
+// SystemWebViewLoadHtml: Shows HTML given as text. base_url Where the relative addresses of the text are
+// looked for ("file:///Users/me/app/pages/", "https://example.org/"), or NULL.
+func SystemWebViewLoadHtml(view ID, html string, base_url string) {
+	html_ := C.CString(html)
+	defer C.free(unsafe.Pointer(html_))
+	base_url_ := C.CString(base_url)
+	defer C.free(unsafe.Pointer(base_url_))
+	C.Rsystem_web_view_load_html(C.Rid(view), html_, base_url_)
+}
+
+func SystemWebViewReload(view ID) {
+	C.Rsystem_web_view_reload(C.Rid(view))
+}
+
+func SystemWebViewStop(view ID) {
+	C.Rsystem_web_view_stop(C.Rid(view))
+}
+
+func SystemWebViewGoBack(view ID) {
+	C.Rsystem_web_view_go_back(C.Rid(view))
+}
+
+func SystemWebViewGoForward(view ID) {
+	C.Rsystem_web_view_go_forward(C.Rid(view))
+}
+
+func SystemWebViewCanGoBack(view ID) int {
+	return int(C.Rsystem_web_view_can_go_back(C.Rid(view)))
+}
+
+func SystemWebViewCanGoForward(view ID) int {
+	return int(C.Rsystem_web_view_can_go_forward(C.Rid(view)))
+}
+
+// SystemWebViewGetUrl: Returns: The address of the page shown (the one asked for, where unsupported). Valid
+// until it changes.
+func SystemWebViewGetUrl(view ID) string {
+	return C.GoString(C.Rsystem_web_view_get_url(C.Rid(view)))
+}
+
+// SystemWebViewGetTitle: Returns: The title of the page, "" when it has none. Valid until it changes.
+func SystemWebViewGetTitle(view ID) string {
+	return C.GoString(C.Rsystem_web_view_get_title(C.Rid(view)))
+}
+
+func SystemWebViewIsLoading(view ID) int {
+	return int(C.Rsystem_web_view_is_loading(C.Rid(view)))
+}
+
+// SystemWebViewGetError: Returns: Why the last page could not be shown, or "" when all is well.
+func SystemWebViewGetError(view ID) string {
+	return C.GoString(C.Rsystem_web_view_get_error(C.Rid(view)))
+}
+
+// MediaIsSupported: Returns: R_TRUE when the system can play media here (the framework is there).
+func MediaIsSupported() int {
+	return int(C.Rmedia_is_supported())
+}
+
+// MediaGetBackendName: Returns: The framework that plays: "AVFoundation", "Media Foundation", "GStreamer"; ""
+// where none.
+func MediaGetBackendName() string {
+	return C.GoString(C.Rmedia_get_backend_name())
+}
+
+// MediaPlayerCreate: A player with nothing loaded, for sound or for pictures drawn by the application.
+func MediaPlayerCreate() ID {
+	return ID(C.Rmedia_player_create())
+}
+
+// MediaPlayerDestroy: Stops and deletes a player made by Rmedia_player_create (the one of a VideoView goes
+// with it).
+func MediaPlayerDestroy(player ID) {
+	C.Rmedia_player_destroy(C.Rid(player))
+}
+
+// MediaPlayerIsValid: Returns: R_TRUE while the player exists (a sound of Rsound_play is gone once it ended).
+func MediaPlayerIsValid(player ID) int {
+	return int(C.Rmedia_player_is_valid(C.Rid(player)))
+}
+
+// MediaPlayerLoadFile: Opens a file; it is then paused at its start (R_MEDIA_LOADING, then R_MEDIA_PAUSED).
+// What was loaded before is stopped. Returns: R_FALSE when it cannot even be opened (the state is then
+// R_MEDIA_ERROR).
+func MediaPlayerLoadFile(player ID, path string) int {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	return int(C.Rmedia_player_load_file(C.Rid(player), path_))
+}
+
+// MediaPlayerLoadUrl: Opens an address ("https://...", "file:///..."), where the system streams it.
+func MediaPlayerLoadUrl(player ID, url string) int {
+	url_ := C.CString(url)
+	defer C.free(unsafe.Pointer(url_))
+	return int(C.Rmedia_player_load_url(C.Rid(player), url_))
+}
+
+// MediaPlayerClose: Stops and lets go of what is loaded (R_MEDIA_EMPTY).
+func MediaPlayerClose(player ID) {
+	C.Rmedia_player_close(C.Rid(player))
+}
+
+// MediaPlayerGetSource: Returns: The file or address loaded, "" when none.
+func MediaPlayerGetSource(player ID) string {
+	return C.GoString(C.Rmedia_player_get_source(C.Rid(player)))
+}
+
+// MediaPlayerPlay: Plays. While it loads, it plays as soon as it can; at its end, it starts again.
+func MediaPlayerPlay(player ID) {
+	C.Rmedia_player_play(C.Rid(player))
+}
+
+func MediaPlayerPause(player ID) {
+	C.Rmedia_player_pause(C.Rid(player))
+}
+
+// MediaPlayerStop: Pauses and goes back to the start.
+func MediaPlayerStop(player ID) {
+	C.Rmedia_player_stop(C.Rid(player))
+}
+
+// MediaPlayerSeek: Goes to a time, in seconds from the start (playing or paused, it stays so).
+func MediaPlayerSeek(player ID, seconds float64) {
+	C.Rmedia_player_seek(C.Rid(player), C.double(seconds))
+}
+
+func MediaPlayerGetState(player ID) RMediaState {
+	return RMediaState(C.Rmedia_player_get_state(C.Rid(player)))
+}
+
+// MediaPlayerGetPosition: Returns: Seconds from the start.
+func MediaPlayerGetPosition(player ID) float64 {
+	return float64(C.Rmedia_player_get_position(C.Rid(player)))
+}
+
+// MediaPlayerGetDuration: Returns: Seconds; 0 while it loads, and for a live stream.
+func MediaPlayerGetDuration(player ID) float64 {
+	return float64(C.Rmedia_player_get_duration(C.Rid(player)))
+}
+
+// MediaPlayerGetVideoSize: Returns: R_TRUE when it has a picture; `width` and `height` (may be NULL) receive
+// its size in pixels.
+func MediaPlayerGetVideoSize(player ID) (result int, width int, height int) {
+	var width_ C.int
+	var height_ C.int
+	result = int(C.Rmedia_player_get_video_size(C.Rid(player), &width_, &height_))
+	width = int(width_)
+	height = int(height_)
+	return
+}
+
+func MediaPlayerHasAudio(player ID) int {
+	return int(C.Rmedia_player_has_audio(C.Rid(player)))
+}
+
+// MediaPlayerGetError: Returns: Why it cannot be played, "" when all is well.
+func MediaPlayerGetError(player ID) string {
+	return C.GoString(C.Rmedia_player_get_error(C.Rid(player)))
+}
+
+// MediaPlayerSetVolume: The loudness, 0 (silent) to 1 (as recorded, the default).
+func MediaPlayerSetVolume(player ID, volume float32) {
+	C.Rmedia_player_set_volume(C.Rid(player), C.float(volume))
+}
+
+func MediaPlayerGetVolume(player ID) float32 {
+	return float32(C.Rmedia_player_get_volume(C.Rid(player)))
+}
+
+func MediaPlayerSetMuted(player ID, muted int) {
+	C.Rmedia_player_set_muted(C.Rid(player), C.int(muted))
+}
+
+func MediaPlayerIsMuted(player ID) int {
+	return int(C.Rmedia_player_is_muted(C.Rid(player)))
+}
+
+// MediaPlayerSetLoop: R_TRUE: at its end it starts again (R_MEDIA_EVENT_ENDED is not sent).
+func MediaPlayerSetLoop(player ID, loop int) {
+	C.Rmedia_player_set_loop(C.Rid(player), C.int(loop))
+}
+
+func MediaPlayerGetLoop(player ID) int {
+	return int(C.Rmedia_player_get_loop(C.Rid(player)))
+}
+
+// MediaPlayerSetRate: The speed: 1 normal, 0.5 half, 2 twice (0.25 to 4; the sound follows where the system
+// can).
+func MediaPlayerSetRate(player ID, rate float32) {
+	C.Rmedia_player_set_rate(C.Rid(player), C.float(rate))
+}
+
+func MediaPlayerGetRate(player ID) float32 {
+	return float32(C.Rmedia_player_get_rate(C.Rid(player)))
+}
+
+// MediaPlayerGetTexture: The picture of now, as a texture to draw (Rdraw_image, an Image): brought up to date
+// by this call, so call it each time you draw, from the UI thread. The same texture all along, while the size
+// of the picture stays the same. R_INVALID_ID before the first picture.
+func MediaPlayerGetTexture(player ID) ID {
+	return ID(C.Rmedia_player_get_texture(C.Rid(player)))
+}
+
+// MediaPlayerGetFrameCount: Returns: The pictures taken from the stream since it was loaded (a measure of the
+// frame rate, a test).
+func MediaPlayerGetFrameCount(player ID) int {
+	return int(C.Rmedia_player_get_frame_count(C.Rid(player)))
+}
+
+// SoundPlay: Plays a sound once, for the interface (a click, a chime), and forgets it: the player it makes
+// deletes itself at the end, or on an error. Several play at once. volume 0 to 1. Returns: That player, valid
+// until the sound ends (to stop it sooner); R_INVALID_ID when it cannot be played.
+func SoundPlay(path string, volume float32) ID {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	return ID(C.Rsound_play(path_, C.float(volume)))
+}
+
+// SoundStopAll: Stops every sound of Rsound_play.
+func SoundStopAll() {
+	C.Rsound_stop_all()
+}
+
+// VideoViewCreate: VideoView: the picture of a media player, fitted in the widget as an Image
+// (Rvideo_view_set_stretch), with controls over it when asked: play / pause, the time, a bar to go anywhere
+// in it, the sound and its loudness, and full screen when the application handles it. The keyboard: Space or
+// K plays and pauses, Left / Right go 5 seconds back and forth, Home / End to the start and the end, Up /
+// Down change the loudness, M turns the sound off and on. A sound without picture shows its name. Where media
+// cannot be played (Rmedia_is_supported) it shows why. The action of the widget (Rwidget_set_action,
+// OnChanged in XML) is fired each time its state changes.
+func VideoViewCreate() ID {
+	return ID(C.Rvideo_view_create())
+}
+
+// VideoViewGetPlayer: Returns: Its player, for every Rmedia_player_* function (they also take the VideoView
+// itself).
+func VideoViewGetPlayer(view ID) ID {
+	return ID(C.Rvideo_view_get_player(C.Rid(view)))
+}
+
+// VideoViewLoadFile: Shortcuts for Rmedia_player_load_file / _load_url on its player; with AutoPlay, it
+// plays.
+func VideoViewLoadFile(view ID, path string) int {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	return int(C.Rvideo_view_load_file(C.Rid(view), path_))
+}
+
+func VideoViewLoadUrl(view ID, url string) int {
+	url_ := C.CString(url)
+	defer C.free(unsafe.Pointer(url_))
+	return int(C.Rvideo_view_load_url(C.Rid(view), url_))
+}
+
+// VideoViewSetAutoplay: R_TRUE: what is loaded plays at once (XML AutoPlay). Default R_FALSE.
+func VideoViewSetAutoplay(view ID, autoplay int) {
+	C.Rvideo_view_set_autoplay(C.Rid(view), C.int(autoplay))
+}
+
+func VideoViewGetAutoplay(view ID) int {
+	return int(C.Rvideo_view_get_autoplay(C.Rid(view)))
+}
+
+// VideoViewSetStretch: How the picture fills the widget, as an Image: R_STRETCH_FIT (the default) keeps all
+// of it.
+func VideoViewSetStretch(view ID, stretch RStretch) {
+	C.Rvideo_view_set_stretch(C.Rid(view), C.RStretch(stretch))
+}
+
+func VideoViewGetStretch(view ID) RStretch {
+	return RStretch(C.Rvideo_view_get_stretch(C.Rid(view)))
+}
+
+// VideoViewSetControls: R_TRUE shows the controls over the bottom of the picture (XML Controls): always while
+// it does not play, while the pointer moves over it or the keyboard uses them; they hide 3 seconds after.
+// Default R_FALSE.
+func VideoViewSetControls(view ID, shown int) {
+	C.Rvideo_view_set_controls(C.Rid(view), C.int(shown))
+}
+
+func VideoViewGetControls(view ID) int {
+	return int(C.Rvideo_view_get_controls(C.Rid(view)))
+}
+
+// VideoViewAreControlsVisible: Returns: R_TRUE while the controls are shown (they hide while it plays).
+func VideoViewAreControlsVisible(view ID) int {
+	return int(C.Rvideo_view_are_controls_visible(C.Rid(view)))
+}
+
+// VideoViewSetFullscreen: The state the button shows (also set by its clicks).
+func VideoViewSetFullscreen(view ID, fullscreen int) {
+	C.Rvideo_view_set_fullscreen(C.Rid(view), C.int(fullscreen))
+}
+
+func VideoViewIsFullscreen(view ID) int {
+	return int(C.Rvideo_view_is_fullscreen(C.Rid(view)))
+}
+
 func PdfDocumentCreate() ID {
 	return ID(C.Rpdf_document_create())
 }
@@ -5310,8 +6804,8 @@ func TextEditorGetLine(editor ID, line int) string {
 	return C.GoString(C.Rtext_editor_get_line(C.Rid(editor), C.int(line)))
 }
 
-// TextEditorInsertText: Types a text at the cursor, replacing the selection, as the user would: it can be
-// undone and the changed callback is called.
+// TextEditorInsertText: Types a text at the cursor, replacing the selection, as the user would (at every
+// cursor when there are several): it can be undone and the changed callback is called.
 func TextEditorInsertText(editor ID, text string) {
 	text_ := C.CString(text)
 	defer C.free(unsafe.Pointer(text_))
@@ -5364,6 +6858,114 @@ func TextEditorGetSelectedText(editor ID) string {
 // TextEditorScrollToLine: Scrolls so that a line is visible.
 func TextEditorScrollToLine(editor ID, line int) {
 	C.Rtext_editor_scroll_to_line(C.Rid(editor), C.int(line))
+}
+
+// TextEditorAddCursor: Adds a cursor (a caret) to the editor; the main cursor stays the main one. A cursor
+// over another one, or at the place of another caret, becomes one with it. Rtext_editor_set_cursor,
+// Rtext_editor_select and Rtext_editor_set_text go back to one cursor.
+func TextEditorAddCursor(editor ID, line int, column int) {
+	C.Rtext_editor_add_cursor(C.Rid(editor), C.int(line), C.int(column))
+}
+
+// TextEditorAddSelection: Adds a cursor that selects from one position to another (its caret on the second).
+func TextEditorAddSelection(editor ID, from_line int, from_column int, to_line int, to_column int) {
+	C.Rtext_editor_add_selection(C.Rid(editor), C.int(from_line), C.int(from_column), C.int(to_line), C.int(to_column))
+}
+
+// TextEditorGetCursorCount: Returns: The number of cursors, the main one included (1 at least).
+func TextEditorGetCursorCount(editor ID) int {
+	return int(C.Rtext_editor_get_cursor_count(C.Rid(editor)))
+}
+
+// TextEditorGetCursorAt: A cursor by its index, in the order of the text (0 for the first): its caret and the
+// anchor of its selection (the same position when nothing is selected). Returns R_FALSE when `index` is out
+// of range.
+func TextEditorGetCursorAt(editor ID, index int) (result int, line int, column int, anchor_line int, anchor_column int) {
+	var line_ C.int
+	var column_ C.int
+	var anchor_line_ C.int
+	var anchor_column_ C.int
+	result = int(C.Rtext_editor_get_cursor_at(C.Rid(editor), C.int(index), &line_, &column_, &anchor_line_, &anchor_column_))
+	line = int(line_)
+	column = int(column_)
+	anchor_line = int(anchor_line_)
+	anchor_column = int(anchor_column_)
+	return
+}
+
+// TextEditorGetMainCursor: Returns: The index of the main cursor, in the order of Rtext_editor_get_cursor_at.
+func TextEditorGetMainCursor(editor ID) int {
+	return int(C.Rtext_editor_get_main_cursor(C.Rid(editor)))
+}
+
+// TextEditorClearCursors: Back to the main cursor alone, as Escape does.
+func TextEditorClearCursors(editor ID) {
+	C.Rtext_editor_clear_cursors(C.Rid(editor))
+}
+
+// TextEditorAddNextOccurrence: What Ctrl+D does: with nothing selected, selects the word at each caret; else
+// adds a cursor on the next occurrence of the main selection (with its case, a whole word when it was
+// selected so) that no cursor selects, going on from the start of the text. Returns R_FALSE when there is
+// none.
+func TextEditorAddNextOccurrence(editor ID) int {
+	return int(C.Rtext_editor_add_next_occurrence(C.Rid(editor)))
+}
+
+// TextEditorSelectAllOccurrences: What Ctrl+Shift+L does: a cursor on every occurrence of the main selection
+// (or of the word at the caret). Returns their number.
+func TextEditorSelectAllOccurrences(editor ID) int {
+	return int(C.Rtext_editor_select_all_occurrences(C.Rid(editor)))
+}
+
+// TextEditorFold: Folds the region that starts at a line: the lines after it, up to the one before the
+// bracket that closes it (or to the last one more indented), are hidden. When the line starts none, or it is
+// folded already, the nearest region around the line is folded. Cursors in it go to the end of its first
+// line. Returns R_FALSE when there is none. Line numbers stay those of the text. Folds follow the lines when
+// text is added or removed elsewhere; editing a hidden line (or the line break of the first line) unfolds its
+// region, and so does a match of the search or a cursor that goes into it.
+func TextEditorFold(editor ID, line int) int {
+	return int(C.Rtext_editor_fold(C.Rid(editor), C.int(line)))
+}
+
+// TextEditorUnfold: Unfolds the region that starts at a line, or what hides it. Returns R_FALSE when nothing
+// was folded there.
+func TextEditorUnfold(editor ID, line int) int {
+	return int(C.Rtext_editor_unfold(C.Rid(editor), C.int(line)))
+}
+
+// TextEditorFoldAll: Folds every region, those inside others too.
+func TextEditorFoldAll(editor ID) {
+	C.Rtext_editor_fold_all(C.Rid(editor))
+}
+
+func TextEditorUnfoldAll(editor ID) {
+	C.Rtext_editor_unfold_all(C.Rid(editor))
+}
+
+// TextEditorIsFolded: Returns: R_TRUE when a folded region starts at this line.
+func TextEditorIsFolded(editor ID, line int) int {
+	return int(C.Rtext_editor_is_folded(C.Rid(editor), C.int(line)))
+}
+
+// TextEditorIsLineHidden: Returns: R_TRUE when the line is hidden in a folded region.
+func TextEditorIsLineHidden(editor ID, line int) int {
+	return int(C.Rtext_editor_is_line_hidden(C.Rid(editor), C.int(line)))
+}
+
+// TextEditorGetFoldEnd: Returns: The last line of the region that starts at a line (folded or not), -1 when
+// it starts none.
+func TextEditorGetFoldEnd(editor ID, line int) int {
+	return int(C.Rtext_editor_get_fold_end(C.Rid(editor), C.int(line)))
+}
+
+// TextEditorSetFolding: R_FALSE unfolds everything and stops folding: no markers, and Ctrl+Shift+[ / ] go to
+// the shortcuts of the window. On by default. XML: Folding="false".
+func TextEditorSetFolding(editor ID, enabled int) {
+	C.Rtext_editor_set_folding(C.Rid(editor), C.int(enabled))
+}
+
+func TextEditorGetFolding(editor ID) int {
+	return int(C.Rtext_editor_get_folding(C.Rid(editor)))
 }
 
 func TextEditorUndo(editor ID) {
@@ -5484,6 +7086,25 @@ func TextEditorGetMarkdown(editor ID) int {
 	return int(C.Rtext_editor_get_markdown(C.Rid(editor)))
 }
 
+// TextEditorSetSpellCheck: Underlines the misspelled words with a wavy line (R_COLOR_SPELLING); a right click
+// on one offers corrections (see SPELL CHECKING in raven_controls.h). Only the lines shown are checked, again
+// when they change. Off by default: it is meant for prose, not for code.
+func TextEditorSetSpellCheck(editor ID, enabled int) {
+	C.Rtext_editor_set_spell_check(C.Rid(editor), C.int(enabled))
+}
+
+func TextEditorGetSpellCheck(editor ID) int {
+	return int(C.Rtext_editor_get_spell_check(C.Rid(editor)))
+}
+
+// TextEditorSetSpellLanguage: Language of the spell checking ("en_US", "fr"...). NULL: the default
+// (Rspell_set_language).
+func TextEditorSetSpellLanguage(editor ID, language string) {
+	language_ := C.CString(language)
+	defer C.free(unsafe.Pointer(language_))
+	C.Rtext_editor_set_spell_language(C.Rid(editor), language_)
+}
+
 // TextEditorGetToken: What the language of the editor makes of the character at a position: the colors come
 // from it. R_TOKEN_TEXT without a language.
 func TextEditorGetToken(editor ID, line int, column int) RToken {
@@ -5558,6 +7179,112 @@ func TextEditorGetMarkerCount(editor ID) int {
 	return int(C.Rtext_editor_get_marker_count(C.Rid(editor)))
 }
 
+// TextEditorSetSearch: Sets what is searched for, with RSearchFlags, and shows every match of the visible
+// text (theme colors R_COLOR_SEARCH_MATCH and R_COLOR_SEARCH_CURRENT). A match lies on one line: a query with
+// a line break finds nothing. NULL or "" clears the search. The selection does not move;
+// Rtext_editor_find_next goes to a match.
+func TextEditorSetSearch(editor ID, query string, flags uint32) {
+	query_ := C.CString(query)
+	defer C.free(unsafe.Pointer(query_))
+	C.Rtext_editor_set_search(C.Rid(editor), query_, C.Ruint(flags))
+}
+
+// TextEditorGetSearch: Returns: The text searched for, "" when there is none.
+func TextEditorGetSearch(editor ID) string {
+	return C.GoString(C.Rtext_editor_get_search(C.Rid(editor)))
+}
+
+// TextEditorGetSearchFlags: Returns: The RSearchFlags of the search.
+func TextEditorGetSearchFlags(editor ID) uint32 {
+	return uint32(C.Rtext_editor_get_search_flags(C.Rid(editor)))
+}
+
+// TextEditorFindNext: Selects the next match after the selection (or the cursor), going on from the start of
+// the text after its end, and scrolls to it. Returns R_FALSE when the text has no match.
+func TextEditorFindNext(editor ID) int {
+	return int(C.Rtext_editor_find_next(C.Rid(editor)))
+}
+
+// TextEditorFindPrevious: The same, toward the start: the match before the selection, from the end of the
+// text after its start.
+func TextEditorFindPrevious(editor ID) int {
+	return int(C.Rtext_editor_find_previous(C.Rid(editor)))
+}
+
+// TextEditorGetMatchCount: Returns: The number of matches in the whole text. Counted once per change of the
+// text or of the search.
+func TextEditorGetMatchCount(editor ID) int {
+	return int(C.Rtext_editor_get_match_count(C.Rid(editor)))
+}
+
+// TextEditorGetMatchIndex: Returns: The index of the selected match (0 for the first in the text), -1 when
+// the selection is not a match.
+func TextEditorGetMatchIndex(editor ID) int {
+	return int(C.Rtext_editor_get_match_index(C.Rid(editor)))
+}
+
+// TextEditorGetMatch: Where a match is: its line and the columns of its first byte and of the byte after it.
+// Returns R_FALSE when `index` is out of range.
+func TextEditorGetMatch(editor ID, index int) (result int, line int, from_column int, to_column int) {
+	var line_ C.int
+	var from_column_ C.int
+	var to_column_ C.int
+	result = int(C.Rtext_editor_get_match(C.Rid(editor), C.int(index), &line_, &from_column_, &to_column_))
+	line = int(line_)
+	from_column = int(from_column_)
+	to_column = int(to_column_)
+	return
+}
+
+// TextEditorSelectMatch: Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out
+// of range.
+func TextEditorSelectMatch(editor ID, index int) int {
+	return int(C.Rtext_editor_select_match(C.Rid(editor), C.int(index)))
+}
+
+// TextEditorReplace: Replaces the selected match by `replacement`, as one step of the history, then selects
+// the next match. When the selection is not a match, only selects the next one (the user sees what will be
+// replaced). Returns R_TRUE when something was replaced. As with Rtext_editor_insert_text, the changed
+// callback is called.
+func TextEditorReplace(editor ID, replacement string) int {
+	replacement_ := C.CString(replacement)
+	defer C.free(unsafe.Pointer(replacement_))
+	return int(C.Rtext_editor_replace(C.Rid(editor), replacement_))
+}
+
+// TextEditorReplaceAll: Replaces every match by `replacement`, as a single step of the history (one undo puts
+// them all back). Returns the number of matches replaced.
+func TextEditorReplaceAll(editor ID, replacement string) int {
+	replacement_ := C.CString(replacement)
+	defer C.free(unsafe.Pointer(replacement_))
+	return int(C.Rtext_editor_replace_all(C.Rid(editor), replacement_))
+}
+
+// TextEditorShowFind: Opens the find bar of the editor (Ctrl+F), with the row to replace when `replace` is
+// R_TRUE (Ctrl+H), and gives it the keyboard. Text selected on one line becomes the text searched for. Its
+// texts are English unless the locale has the keys Raven.Find, Raven.Replace, Raven.ReplaceAll,
+// Raven.FindNoResults, Raven.FindCount ("{0} of {1}"), Raven.FindMatchCase, Raven.FindWholeWord,
+// Raven.FindPrevious, Raven.FindNext, Raven.FindClose and Raven.FindToggleReplace.
+func TextEditorShowFind(editor ID, replace int) {
+	C.Rtext_editor_show_find(C.Rid(editor), C.int(replace))
+}
+
+// TextEditorHideFind: Closes the find bar; the matches are no longer shown, F3 still goes to the next one.
+func TextEditorHideFind(editor ID) {
+	C.Rtext_editor_hide_find(C.Rid(editor))
+}
+
+func TextEditorIsFindShown(editor ID) int {
+	return int(C.Rtext_editor_is_find_shown(C.Rid(editor)))
+}
+
+// TextEditorSetFindBar: R_FALSE removes the find bar and its keys (Ctrl+F, Ctrl+H, F3, Cmd+G), which then go
+// to the shortcuts of the window: for an application with its own search, built on Rtext_editor_set_search.
+// On by default. XML: FindBar="false".
+func TextEditorSetFindBar(editor ID, enabled int) {
+	C.Rtext_editor_set_find_bar(C.Rid(editor), C.int(enabled))
+}
+
 // ThemeSetTokenColor: Color of a kind of token in the theme in use, instead of the one Raven picks for dark
 // and for light themes. Theme files set them with <Syntax Keyword="#FF7AB2" String="..."/>.
 func ThemeSetTokenColor(token RToken, r float32, g float32, b float32, a float32) {
@@ -5580,6 +7307,250 @@ func ThemeGetTokenColor(token RToken) (r float32, g float32, b float32, a float3
 // ThemeClearTokenColors: Back to the colors Raven picks.
 func ThemeClearTokenColors() {
 	C.Rtheme_clear_token_colors()
+}
+
+func RichTextEditorCreate() ID {
+	return ID(C.Rrich_text_editor_create())
+}
+
+// RichTextEditorSetMarkdown: Replaces the document with Markdown (CommonMark: titles, lists, quotes, code,
+// emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown.
+func RichTextEditorSetMarkdown(editor ID, markdown string) {
+	markdown_ := C.CString(markdown)
+	defer C.free(unsafe.Pointer(markdown_))
+	C.Rrich_text_editor_set_markdown(C.Rid(editor), markdown_)
+}
+
+// RichTextEditorGetMarkdown: The document as Markdown; set_markdown gives the same document back. Valid until
+// the next call.
+func RichTextEditorGetMarkdown(editor ID) string {
+	return C.GoString(C.Rrich_text_editor_get_markdown(C.Rid(editor)))
+}
+
+// RichTextEditorSetHtml: Replaces the document with HTML, keeping what it can hold. Clears the history. XML:
+// Html.
+func RichTextEditorSetHtml(editor ID, html string) {
+	html_ := C.CString(html)
+	defer C.free(unsafe.Pointer(html_))
+	C.Rrich_text_editor_set_html(C.Rid(editor), html_)
+}
+
+// RichTextEditorGetHtml: The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong,
+// em, u, s, code, a). Valid until the next call.
+func RichTextEditorGetHtml(editor ID) string {
+	return C.GoString(C.Rrich_text_editor_get_html(C.Rid(editor)))
+}
+
+// RichTextEditorSetText: Replaces the document with plain text: a paragraph per line. Clears the history.
+func RichTextEditorSetText(editor ID, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rrich_text_editor_set_text(C.Rid(editor), text_)
+}
+
+// RichTextEditorGetText: The text without its looks, a line per paragraph. Valid until the next call.
+func RichTextEditorGetText(editor ID) string {
+	return C.GoString(C.Rrich_text_editor_get_text(C.Rid(editor)))
+}
+
+// RichTextEditorInsertText: Types plain text in place of the selection, as one step of the history (the
+// changed callback is called).
+func RichTextEditorInsertText(editor ID, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rrich_text_editor_insert_text(C.Rid(editor), text_)
+}
+
+// RichTextEditorInsertHtml: Puts HTML in place of the selection, as pasting it would (one step of the
+// history).
+func RichTextEditorInsertHtml(editor ID, html string) {
+	html_ := C.CString(html)
+	defer C.free(unsafe.Pointer(html_))
+	C.Rrich_text_editor_insert_html(C.Rid(editor), html_)
+}
+
+// RichTextEditorInsertMarkdown: Puts Markdown in place of the selection (one step of the history).
+func RichTextEditorInsertMarkdown(editor ID, markdown string) {
+	markdown_ := C.CString(markdown)
+	defer C.free(unsafe.Pointer(markdown_))
+	C.Rrich_text_editor_insert_markdown(C.Rid(editor), markdown_)
+}
+
+func RichTextEditorGetParagraphCount(editor ID) int {
+	return int(C.Rrich_text_editor_get_paragraph_count(C.Rid(editor)))
+}
+
+// RichTextEditorGetParagraphText: The text of a paragraph, without its looks. Valid until the next call.
+func RichTextEditorGetParagraphText(editor ID, paragraph int) string {
+	return C.GoString(C.Rrich_text_editor_get_paragraph_text(C.Rid(editor), C.int(paragraph)))
+}
+
+func RichTextEditorGetParagraphBlock(editor ID, paragraph int) RRichTextBlock {
+	return RRichTextBlock(C.Rrich_text_editor_get_paragraph_block(C.Rid(editor), C.int(paragraph)))
+}
+
+// RichTextEditorGetParagraphIndent: How deep an item of a list is (0: not in another list).
+func RichTextEditorGetParagraphIndent(editor ID, paragraph int) int {
+	return int(C.Rrich_text_editor_get_paragraph_indent(C.Rid(editor), C.int(paragraph)))
+}
+
+// RichTextEditorGetStyleAt: The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+func RichTextEditorGetStyleAt(editor ID, paragraph int, offset int) uint32 {
+	return uint32(C.Rrich_text_editor_get_style_at(C.Rid(editor), C.int(paragraph), C.int(offset)))
+}
+
+// RichTextEditorSetSelection: Selects from the anchor to the caret (equal: no selection, the caret there).
+func RichTextEditorSetSelection(editor ID, anchor_paragraph int, anchor_offset int, caret_paragraph int, caret_offset int) {
+	C.Rrich_text_editor_set_selection(C.Rid(editor), C.int(anchor_paragraph), C.int(anchor_offset), C.int(caret_paragraph), C.int(caret_offset))
+}
+
+func RichTextEditorGetSelection(editor ID) (anchor_paragraph int, anchor_offset int, caret_paragraph int, caret_offset int) {
+	var anchor_paragraph_ C.int
+	var anchor_offset_ C.int
+	var caret_paragraph_ C.int
+	var caret_offset_ C.int
+	C.Rrich_text_editor_get_selection(C.Rid(editor), &anchor_paragraph_, &anchor_offset_, &caret_paragraph_, &caret_offset_)
+	anchor_paragraph = int(anchor_paragraph_)
+	anchor_offset = int(anchor_offset_)
+	caret_paragraph = int(caret_paragraph_)
+	caret_offset = int(caret_offset_)
+	return
+}
+
+func RichTextEditorSelectAll(editor ID) {
+	C.Rrich_text_editor_select_all(C.Rid(editor))
+}
+
+// RichTextEditorGetSelectedText: The selected text, without its looks. Valid until the next call.
+func RichTextEditorGetSelectedText(editor ID) string {
+	return C.GoString(C.Rrich_text_editor_get_selected_text(C.Rid(editor)))
+}
+
+// RichTextEditorSetStyle: Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off over the selection;
+// with no selection, for what is typed next at the caret.
+func RichTextEditorSetStyle(editor ID, style uint32, enabled int) {
+	C.Rrich_text_editor_set_style(C.Rid(editor), C.Ruint(style), C.int(enabled))
+}
+
+// RichTextEditorToggleStyle: Turns a look off where all the selection has it, else on (Ctrl+B...).
+func RichTextEditorToggleStyle(editor ID, style uint32) {
+	C.Rrich_text_editor_toggle_style(C.Rid(editor), C.Ruint(style))
+}
+
+// RichTextEditorGetStyle: The looks the whole selection has (with no selection: those that what is typed will
+// have), R_RICH_TEXT_LINK when some of it is a link.
+func RichTextEditorGetStyle(editor ID) uint32 {
+	return uint32(C.Rrich_text_editor_get_style(C.Rid(editor)))
+}
+
+// RichTextEditorSetBlock: Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+func RichTextEditorSetBlock(editor ID, block RRichTextBlock) {
+	C.Rrich_text_editor_set_block(C.Rid(editor), C.RRichTextBlock(block))
+}
+
+// RichTextEditorGetBlock: The kind of the paragraph of the caret.
+func RichTextEditorGetBlock(editor ID) RRichTextBlock {
+	return RRichTextBlock(C.Rrich_text_editor_get_block(C.Rid(editor)))
+}
+
+// RichTextEditorIndent: Indents (`levels` > 0) or outdents the items of lists of the selection (Tab,
+// Shift+Tab).
+func RichTextEditorIndent(editor ID, levels int) {
+	C.Rrich_text_editor_indent(C.Rid(editor), C.int(levels))
+}
+
+// RichTextEditorSetLink: Makes the selection a link to `url` (NULL or "": no link any more). With no
+// selection: the link the caret is in; outside of any, the address is typed as a link.
+func RichTextEditorSetLink(editor ID, url string) {
+	url_ := C.CString(url)
+	defer C.free(unsafe.Pointer(url_))
+	C.Rrich_text_editor_set_link(C.Rid(editor), url_)
+}
+
+// RichTextEditorGetLink: The address of the link at the caret (or at the start of the selection), NULL when
+// there is none.
+func RichTextEditorGetLink(editor ID) string {
+	return C.GoString(C.Rrich_text_editor_get_link(C.Rid(editor)))
+}
+
+// RichTextEditorEditLink: Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+func RichTextEditorEditLink(editor ID) {
+	C.Rrich_text_editor_edit_link(C.Rid(editor))
+}
+
+func RichTextEditorUndo(editor ID) int {
+	return int(C.Rrich_text_editor_undo(C.Rid(editor)))
+}
+
+func RichTextEditorRedo(editor ID) int {
+	return int(C.Rrich_text_editor_redo(C.Rid(editor)))
+}
+
+func RichTextEditorCanUndo(editor ID) int {
+	return int(C.Rrich_text_editor_can_undo(C.Rid(editor)))
+}
+
+func RichTextEditorCanRedo(editor ID) int {
+	return int(C.Rrich_text_editor_can_redo(C.Rid(editor)))
+}
+
+func RichTextEditorClearHistory(editor ID) {
+	C.Rrich_text_editor_clear_history(C.Rid(editor))
+}
+
+// RichTextEditorSetReadOnly: The text can be selected and copied, not changed; links follow on a plain click.
+// XML: ReadOnly.
+func RichTextEditorSetReadOnly(editor ID, read_only int) {
+	C.Rrich_text_editor_set_read_only(C.Rid(editor), C.int(read_only))
+}
+
+func RichTextEditorIsReadOnly(editor ID) int {
+	return int(C.Rrich_text_editor_is_read_only(C.Rid(editor)))
+}
+
+// RichTextEditorSetPlaceholder: Text shown while the document is empty. XML: Placeholder.
+func RichTextEditorSetPlaceholder(editor ID, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rrich_text_editor_set_placeholder(C.Rid(editor), text_)
+}
+
+// RichTextEditorSetToolbar: Shows or hides the toolbar (shown by default). XML: Toolbar.
+func RichTextEditorSetToolbar(editor ID, visible int) {
+	C.Rrich_text_editor_set_toolbar(C.Rid(editor), C.int(visible))
+}
+
+func RichTextEditorGetToolbar(editor ID) int {
+	return int(C.Rrich_text_editor_get_toolbar(C.Rid(editor)))
+}
+
+// RichTextEditorSetMarkdownShortcuts: Formats what is typed as Markdown ("# ", "- ", **bold**...), on by
+// default. XML: MarkdownShortcuts.
+func RichTextEditorSetMarkdownShortcuts(editor ID, enabled int) {
+	C.Rrich_text_editor_set_markdown_shortcuts(C.Rid(editor), C.int(enabled))
+}
+
+// RichTextEditorSetSpellCheck: Underlines the misspelled words (off by default; widgets/spelling.c, as
+// TextEditor). XML: SpellCheck, SpellLanguage.
+func RichTextEditorSetSpellCheck(editor ID, enabled int) {
+	C.Rrich_text_editor_set_spell_check(C.Rid(editor), C.int(enabled))
+}
+
+func RichTextEditorSetSpellLanguage(editor ID, language string) {
+	language_ := C.CString(language)
+	defer C.free(unsafe.Pointer(language_))
+	C.Rrich_text_editor_set_spell_language(C.Rid(editor), language_)
+}
+
+// RichTextEditorSetFont: The font of the text (titles are made from it, code is in the monospace font) and
+// its size (0: the theme's). XML: Font, TextSize.
+func RichTextEditorSetFont(editor ID, font ID, size float32) {
+	C.Rrich_text_editor_set_font(C.Rid(editor), C.Rid(font), C.float(size))
+}
+
+// RichTextEditorScrollToCaret: Scrolls so that the caret is seen.
+func RichTextEditorScrollToCaret(editor ID) {
+	C.Rrich_text_editor_scroll_to_caret(C.Rid(editor))
 }
 
 // HeaderBarCreate: title Text shown in the bar; NULL shows the title of the window.
@@ -6959,6 +8930,313 @@ func BlockEditorSetView(editor ID, x float32, y float32, zoom float32) {
 	C.Rblock_editor_set_view(C.Rid(editor), C.float(x), C.float(y), C.float(zoom))
 }
 
+// DiffCountChanges: The number of changes (runs of lines removed and / or added) between two texts. Any
+// thread.
+func DiffCountChanges(left string, right string, flags uint32) int {
+	left_ := C.CString(left)
+	defer C.free(unsafe.Pointer(left_))
+	right_ := C.CString(right)
+	defer C.free(unsafe.Pointer(right_))
+	return int(C.Rdiff_count_changes(left_, right_, C.Ruint(flags)))
+}
+
+func DiffViewCreate() ID {
+	return ID(C.Rdiff_view_create())
+}
+
+// DiffViewSetTexts: The two texts to compare (NULL: empty). Lines end with "\n" or "\r\n".
+func DiffViewSetTexts(diff_view ID, left string, right string) {
+	left_ := C.CString(left)
+	defer C.free(unsafe.Pointer(left_))
+	right_ := C.CString(right)
+	defer C.free(unsafe.Pointer(right_))
+	C.Rdiff_view_set_texts(C.Rid(diff_view), left_, right_)
+}
+
+// DiffViewSetNames: Names shown over the two sides (file names, "Before" / "After"); NULL: none. Their
+// extension chooses the colors of the code.
+func DiffViewSetNames(diff_view ID, left_name string, right_name string) {
+	left_name_ := C.CString(left_name)
+	defer C.free(unsafe.Pointer(left_name_))
+	right_name_ := C.CString(right_name)
+	defer C.free(unsafe.Pointer(right_name_))
+	C.Rdiff_view_set_names(C.Rid(diff_view), left_name_, right_name_)
+}
+
+// DiffViewLoadFiles: Compares two files. Their paths become the names unless names were given. Returns:
+// R_FALSE when a file cannot be read (it is compared as empty).
+func DiffViewLoadFiles(diff_view ID, left_path string, right_path string) int {
+	left_path_ := C.CString(left_path)
+	defer C.free(unsafe.Pointer(left_path_))
+	right_path_ := C.CString(right_path)
+	defer C.free(unsafe.Pointer(right_path_))
+	return int(C.Rdiff_view_load_files(C.Rid(diff_view), left_path_, right_path_))
+}
+
+// DiffViewSetPatch: Shows a patch (unified diff: the output of `git diff`, `diff -u`) instead of two texts:
+// each file with its name, each hunk with its header. Returns: R_FALSE when the text holds no hunk (nothing
+// is shown).
+func DiffViewSetPatch(diff_view ID, patch string) int {
+	patch_ := C.CString(patch)
+	defer C.free(unsafe.Pointer(patch_))
+	return int(C.Rdiff_view_set_patch(C.Rid(diff_view), patch_))
+}
+
+func DiffViewSetMode(diff_view ID, mode RDiffViewMode) {
+	C.Rdiff_view_set_mode(C.Rid(diff_view), C.RDiffViewMode(mode))
+}
+
+func DiffViewGetMode(diff_view ID) RDiffViewMode {
+	return RDiffViewMode(C.Rdiff_view_get_mode(C.Rid(diff_view)))
+}
+
+// DiffViewSetContext: Unchanged lines shown around each change (3 by default); the others are folded. A
+// negative number shows every line.
+func DiffViewSetContext(diff_view ID, lines int) {
+	C.Rdiff_view_set_context(C.Rid(diff_view), C.int(lines))
+}
+
+func DiffViewGetContext(diff_view ID) int {
+	return int(C.Rdiff_view_get_context(C.Rid(diff_view)))
+}
+
+// DiffViewSetFlags: How lines are compared: RDiffFlags (0 by default). Not used by a patch.
+func DiffViewSetFlags(diff_view ID, flags uint32) {
+	C.Rdiff_view_set_flags(C.Rid(diff_view), C.Ruint(flags))
+}
+
+func DiffViewGetFlags(diff_view ID) uint32 {
+	return uint32(C.Rdiff_view_get_flags(C.Rid(diff_view)))
+}
+
+// DiffViewSetWordDiff: Marks the words that changed inside a changed line (default R_TRUE).
+func DiffViewSetWordDiff(diff_view ID, enabled int) {
+	C.Rdiff_view_set_word_diff(C.Rid(diff_view), C.int(enabled))
+}
+
+// DiffViewSetLineNumbers: Shows the numbers of the lines (default R_TRUE).
+func DiffViewSetLineNumbers(diff_view ID, visible int) {
+	C.Rdiff_view_set_line_numbers(C.Rid(diff_view), C.int(visible))
+}
+
+// DiffViewSetLanguage: Colors the code as the text editor does: a language name of Rlanguage_register ("C",
+// "Python", "JSON"...), "None" for plain text, NULL (default) to guess it from the extension of the names.
+func DiffViewSetLanguage(diff_view ID, language string) {
+	language_ := C.CString(language)
+	defer C.free(unsafe.Pointer(language_))
+	C.Rdiff_view_set_language(C.Rid(diff_view), language_)
+}
+
+// DiffViewGetChangeCount: The number of changes: runs of lines removed and / or added.
+func DiffViewGetChangeCount(diff_view ID) int {
+	return int(C.Rdiff_view_get_change_count(C.Rid(diff_view)))
+}
+
+// DiffViewGetChange: Where a change is: its first line and its number of lines on each side (a count of 0:
+// nothing on that side; the line is then the one after which the other side's lines go). Returns: R_FALSE
+// when there is no such change.
+func DiffViewGetChange(diff_view ID, change int) (result int, left_line int, left_count int, right_line int, right_count int) {
+	var left_line_ C.int
+	var left_count_ C.int
+	var right_line_ C.int
+	var right_count_ C.int
+	result = int(C.Rdiff_view_get_change(C.Rid(diff_view), C.int(change), &left_line_, &left_count_, &right_line_, &right_count_))
+	left_line = int(left_line_)
+	left_count = int(left_count_)
+	right_line = int(right_line_)
+	right_count = int(right_count_)
+	return
+}
+
+// DiffViewGoToChange: Scrolls to a change (from 0) and marks it as the current one.
+func DiffViewGoToChange(diff_view ID, change int) {
+	C.Rdiff_view_go_to_change(C.Rid(diff_view), C.int(change))
+}
+
+// DiffViewGetCurrentChange: The current change, -1 before the first one is gone to.
+func DiffViewGetCurrentChange(diff_view ID) int {
+	return int(C.Rdiff_view_get_current_change(C.Rid(diff_view)))
+}
+
+// DiffViewNextChange: Goes to the next / previous change. Returns: Its index, -1 when there is none.
+func DiffViewNextChange(diff_view ID) int {
+	return int(C.Rdiff_view_next_change(C.Rid(diff_view)))
+}
+
+func DiffViewPrevChange(diff_view ID) int {
+	return int(C.Rdiff_view_prev_change(C.Rid(diff_view)))
+}
+
+// DiffViewGetRowCount: The rows shown, folds, hunk headers and notes included.
+func DiffViewGetRowCount(diff_view ID) int {
+	return int(C.Rdiff_view_get_row_count(C.Rid(diff_view)))
+}
+
+// DiffViewGetRow: What a row shows, and the numbers of its lines (0 for a side it has no line of). A fold
+// gives the first line it hides on each side.
+func DiffViewGetRow(diff_view ID, row int) (result RDiffRowKind, left_line int, right_line int) {
+	var left_line_ C.int
+	var right_line_ C.int
+	result = RDiffRowKind(C.Rdiff_view_get_row(C.Rid(diff_view), C.int(row), &left_line_, &right_line_))
+	left_line = int(left_line_)
+	right_line = int(right_line_)
+	return
+}
+
+// DiffViewGetRowText: The text of a row on one side (in unified mode the side does not matter for a line); a
+// fold, a hunk, a file or a note give their label. Valid until the next call. "" when there is none.
+func DiffViewGetRowText(diff_view ID, row int, side RDiffSide) string {
+	return C.GoString(C.Rdiff_view_get_row_text(C.Rid(diff_view), C.int(row), C.RDiffSide(side)))
+}
+
+// DiffViewExpand: Shows the lines of a fold. Returns: R_FALSE when the row is not a fold.
+func DiffViewExpand(diff_view ID, row int) int {
+	return int(C.Rdiff_view_expand(C.Rid(diff_view), C.int(row)))
+}
+
+// DiffViewGetFirstVisibleRow: The first row at the top of the view; Rdiff_view_scroll_to_row brings one
+// there.
+func DiffViewGetFirstVisibleRow(diff_view ID) int {
+	return int(C.Rdiff_view_get_first_visible_row(C.Rid(diff_view)))
+}
+
+func DiffViewScrollToRow(diff_view ID, row int) {
+	C.Rdiff_view_scroll_to_row(C.Rid(diff_view), C.int(row))
+}
+
+// DiffViewAddAnnotation: Attaches a short note to a line (a review comment, an error): a mark in the gutter
+// and the text in a row under the line, which is never folded away. Several notes may go to one line.
+func DiffViewAddAnnotation(diff_view ID, side RDiffSide, line int, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rdiff_view_add_annotation(C.Rid(diff_view), C.RDiffSide(side), C.int(line), text_)
+}
+
+func DiffViewClearAnnotations(diff_view ID) {
+	C.Rdiff_view_clear_annotations(C.Rid(diff_view))
+}
+
+// DiffViewGetSelectedText: The text selected by the user ("" when none), one line after another.
+func DiffViewGetSelectedText(diff_view ID) string {
+	return C.GoString(C.Rdiff_view_get_selected_text(C.Rid(diff_view)))
+}
+
+func MermaidViewCreate(source string) ID {
+	source_ := C.CString(source)
+	defer C.free(unsafe.Pointer(source_))
+	return ID(C.Rmermaid_view_create(source_))
+}
+
+// MermaidViewSetSource: The text of the diagram (NULL: none). It is read and laid out again.
+func MermaidViewSetSource(view ID, source string) {
+	source_ := C.CString(source)
+	defer C.free(unsafe.Pointer(source_))
+	C.Rmermaid_view_set_source(C.Rid(view), source_)
+}
+
+func MermaidViewGetSource(view ID) string {
+	return C.GoString(C.Rmermaid_view_get_source(C.Rid(view)))
+}
+
+// MermaidViewLoadFile: Reads the text of a file (a .mmd) as the diagram. Returns: R_FALSE when it cannot be
+// read.
+func MermaidViewLoadFile(view ID, path string) int {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	return int(C.Rmermaid_view_load_file(C.Rid(view), path_))
+}
+
+// MermaidViewGetKind: The kind of diagram read; R_MERMAID_NONE for an empty text or an error.
+func MermaidViewGetKind(view ID) RMermaidKind {
+	return RMermaidKind(C.Rmermaid_view_get_kind(C.Rid(view)))
+}
+
+// MermaidViewGetErrorLine: The line (from 1) of the first error of the text; 0 when it was read.
+func MermaidViewGetErrorLine(view ID) int {
+	return int(C.Rmermaid_view_get_error_line(C.Rid(view)))
+}
+
+// MermaidViewGetError: What the error is ("unknown statement \"foo\""); "" when none.
+func MermaidViewGetError(view ID) string {
+	return C.GoString(C.Rmermaid_view_get_error(C.Rid(view)))
+}
+
+// MermaidViewGetSummary: "flowchart with 12 nodes and 11 links": the accessible name of the view.
+func MermaidViewGetSummary(view ID) string {
+	return C.GoString(C.Rmermaid_view_get_summary(C.Rid(view)))
+}
+
+// MermaidViewGetNodeCount: The nodes of a flowchart or a state diagram (states, the start and end points),
+// the participants of a sequence diagram, the slices of a pie.
+func MermaidViewGetNodeCount(view ID) int {
+	return int(C.Rmermaid_view_get_node_count(C.Rid(view)))
+}
+
+// MermaidViewGetEdgeCount: Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+func MermaidViewGetEdgeCount(view ID) int {
+	return int(C.Rmermaid_view_get_edge_count(C.Rid(view)))
+}
+
+// MermaidViewGetDiagramSize: The size of the diagram in its own units (at the font size of the widget).
+func MermaidViewGetDiagramSize(view ID) (width float32, height float32) {
+	var width_ C.float
+	var height_ C.float
+	C.Rmermaid_view_get_diagram_size(C.Rid(view), &width_, &height_)
+	width = float32(width_)
+	height = float32(height_)
+	return
+}
+
+func MermaidViewSetFit(view ID, fit RMermaidFit) {
+	C.Rmermaid_view_set_fit(C.Rid(view), C.RMermaidFit(fit))
+}
+
+func MermaidViewGetFit(view ID) RMermaidFit {
+	return RMermaidFit(C.Rmermaid_view_get_fit(C.Rid(view)))
+}
+
+// MermaidViewSetZoom: A factor applied to the size of the diagram (1 by default; 0.25 to 8).
+func MermaidViewSetZoom(view ID, zoom float32) {
+	C.Rmermaid_view_set_zoom(C.Rid(view), C.float(zoom))
+}
+
+func MermaidViewGetZoom(view ID) float32 {
+	return float32(C.Rmermaid_view_get_zoom(C.Rid(view)))
+}
+
+// MermaidViewGetScale: The scale the diagram is drawn at: the zoom, and what the fit made of it.
+func MermaidViewGetScale(view ID) float32 {
+	return float32(C.Rmermaid_view_get_scale(C.Rid(view)))
+}
+
+// MermaidViewSavePng: Writes the view as shown as a PNG file (the window is captured, Rwindow_capture).
+// Returns: R_FALSE when the view is not in a shown window, the backend cannot capture, or the file cannot be
+// written.
+func MermaidViewSavePng(view ID, path string) int {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	return int(C.Rmermaid_view_save_png(C.Rid(view), path_))
+}
+
+// MermaidViewSaveSvg: Writes the diagram as an SVG file, in the colors of the theme.
+func MermaidViewSaveSvg(view ID, path string) int {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	return int(C.Rmermaid_view_save_svg(C.Rid(view), path_))
+}
+
+// MermaidCheck: Reads a text without drawing it: what an editor checks as the user types. Callable from any
+// thread. error_line Receives the line of the first error (from 1), 0 when none; may be NULL. Returns: The
+// kind of diagram; R_MERMAID_NONE when the text is empty or has an error.
+func MermaidCheck(source string) (result RMermaidKind, error_line int) {
+	source_ := C.CString(source)
+	defer C.free(unsafe.Pointer(source_))
+	var error_line_ C.int
+	result = RMermaidKind(C.Rmermaid_check(source_, &error_line_))
+	error_line = int(error_line_)
+	return
+}
+
 // DialogClose: Closes the dialog that contains a widget (the content itself or anything inside it: the button
 // that was clicked). result Passed to the closed callback and returned by Rdialog_run.
 func DialogClose(widget ID, result int) {
@@ -7129,10 +9407,79 @@ func NotificationShow(title string, body string, urgency RNotificationUrgency) i
 	return int(C.Rnotification_show(title_, body_, C.RNotificationUrgency(urgency)))
 }
 
-// NotificationIsSupported: R_FALSE when the platform has no notifications (Rnotification_show then always
-// uses the fallback).
+// NotificationIsSupported: R_FALSE when the system shows no notifications here (Rnotification_show then
+// always uses the fallback): the null platform, no notification server on Linux, an executable outside of a
+// bundle on macOS.
 func NotificationIsSupported() int {
 	return int(C.Rnotification_is_supported())
+}
+
+// NotificationClose: Takes away the notification of that tag, shown by the system or by the fallback toast.
+// The callback is not called.
+func NotificationClose(tag string) {
+	tag_ := C.CString(tag)
+	defer C.free(unsafe.Pointer(tag_))
+	C.Rnotification_close(tag_)
+}
+
+// NotificationSetBringToFront: R_TRUE (the default): a click on a notification (not on one of its buttons)
+// brings its window back before the callback is called: shown again if it was hidden or minimized, in front,
+// with the keyboard. R_FALSE: the application does what it wants in the callback.
+func NotificationSetBringToFront(enabled int) {
+	C.Rnotification_set_bring_to_front(C.int(enabled))
+}
+
+// NotificationSetFallbackToast: A Toast that shows the notifications the system could not show, with their
+// title, icon and buttons; a click on one, or on a button, is reported to Rnotification_set_callback as for
+// the system's. Put it in an Overlay (Queue="Stack" shows several at once). It takes the place of the
+// fallback callback (Rnotification_set_fallback). R_INVALID_ID: none.
+func NotificationSetFallbackToast(toast ID) {
+	C.Rnotification_set_fallback_toast(C.Rid(toast))
+}
+
+// NotificationSupports: Whether the notifications of the system have that feature here (R_FALSE where there
+// are none).
+func NotificationSupports(feature RNotificationFeature) int {
+	return int(C.Rnotification_supports(C.RNotificationFeature(feature)))
+}
+
+// PermissionGetStatus: What the user answered, without asking. Cheap: the platform remembers it. On iOS the
+// status of notifications is known shortly after the start (R_PERMISSION_NOT_ASKED until then).
+func PermissionGetStatus(permission RPermission) RPermissionStatus {
+	return RPermissionStatus(C.Rpermission_get_status(C.RPermission(permission)))
+}
+
+// PermissionOpenSettings: Opens the page of the application in the Settings of the system, where the user
+// changes what was refused for good (R_PERMISSION_BLOCKED). Returns: R_FALSE when the platform has no such
+// page.
+func PermissionOpenSettings() int {
+	return int(C.Rpermission_open_settings())
+}
+
+// PermissionToString: Returns: The name of a permission or a status ("camera", "granted"...), for logs.
+func PermissionToString(permission RPermission) string {
+	return C.GoString(C.Rpermission_to_string(C.RPermission(permission)))
+}
+
+func PermissionStatusToString(status RPermissionStatus) string {
+	return C.GoString(C.Rpermission_status_to_string(C.RPermissionStatus(status)))
+}
+
+// CameraIsAvailable: Returns: R_TRUE when Rcamera_take_photo can show a camera (none on desktops, nor in the
+// iOS Simulator).
+func CameraIsAvailable() int {
+	return int(C.Rcamera_is_available())
+}
+
+// HapticIsSupported: Returns: R_TRUE when the device can play haptics (a phone; never a desktop).
+func HapticIsSupported() int {
+	return int(C.Rhaptic_is_supported())
+}
+
+// HapticPlay: A short vibration, as the controls of the system play when touched. Nothing happens where there
+// are none, or when the user turned them off. Returns: R_TRUE when it was handed to the system.
+func HapticPlay(haptic RHaptic) int {
+	return int(C.Rhaptic_play(C.RHaptic(haptic)))
 }
 
 // ViewportSetTexture: Shows a texture. R_INVALID_ID shows nothing.
@@ -7271,8 +9618,9 @@ func XmlGetAutoLoad() int {
 	return int(C.Rxml_get_auto_load())
 }
 
-// XmlSetLiveReload: Turns live reload on or off. It is on by default; the environment variable
-// RAVEN_LIVE_RELOAD=0 turns it off without rebuilding. When off, files are never looked at again.
+// XmlSetLiveReload: Turns live reload on or off. It is on by default, except in the browser (Emscripten),
+// where watching files would keep the page drawing; the environment variable RAVEN_LIVE_RELOAD=0 or 1 changes
+// the default without rebuilding. When off, files are never looked at again.
 func XmlSetLiveReload(enabled int) {
 	C.Rxml_set_live_reload(C.int(enabled))
 }
@@ -7777,6 +10125,129 @@ func LocaleFormatNumber(value float64, decimals int) string {
 	return C.GoString(C.Rlocale_format_number(C.double(value), C.int(decimals)))
 }
 
+// LocaleSetClock: Forces the clock of every time shown (a setting of the application): R_CLOCK_12_HOUR,
+// R_CLOCK_24_HOUR, or R_CLOCK_AUTO (default) to follow the locale. A TimePicker can still choose its own
+// (Clock="24").
+func LocaleSetClock(clock RClock) {
+	C.Rlocale_set_clock(C.RClock(clock))
+}
+
+func LocaleGetClock() RClock {
+	return RClock(C.Rlocale_get_clock())
+}
+
+// LocaleUses12HourClock: R_TRUE when times are shown on 12 hours with AM and PM. With Rlocale_set_clock, what
+// it forces; else, when the application chose a language (Rlocale_set_language), the usage of that language
+// (from CLDR: en-US, en-CA, en-AU, en-IN, hi, ar, ko, zh-TW, fil... use 12 hours, most others 24); else the
+// setting of the user on the system (Windows, macOS, the LC_TIME of Linux), or the usage of the language of
+// the system.
+func LocaleUses12HourClock() int {
+	return int(C.Rlocale_uses_12_hour_clock())
+}
+
+// LocaleGetDayPeriod: "AM" (pm = R_FALSE) or "PM" in the language: the keys Raven.AM / Raven.PM when the
+// tables have them. Never NULL.
+func LocaleGetDayPeriod(pm int) string {
+	return C.GoString(C.Rlocale_get_day_period(C.int(pm)))
+}
+
+// LocaleFormatTime: A time of the day (hour 0 to 23) as the locale writes it: "3:05 PM", "15:05", "오후 3:05".
+func LocaleFormatTime(hour int, minute int, second int, show_seconds int) string {
+	return C.GoString(C.Rlocale_format_time(C.int(hour), C.int(minute), C.int(second), C.int(show_seconds)))
+}
+
+// TimezoneGetSystem: The zone of the system ("Europe/Paris"): the TZ variable, the link /etc/localtime, else
+// what the system says; "UTC" when it says nothing. Valid until the next call.
+func TimezoneGetSystem() string {
+	return C.GoString(C.Rtimezone_get_system())
+}
+
+// TimezoneSetDirectory: The folder of the tz database (the files "Europe/Paris"...), or the packed tzdata
+// file of Android, to read instead of the system's: for a database shipped with the application, or tests. It
+// is then the only one read. NULL: the system's (or the TZDIR variable). Forgets the zones read so far.
+func TimezoneSetDirectory(path string) {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	C.Rtimezone_set_directory(path_)
+}
+
+// TimezoneIsValid: R_TRUE when the zone is known. Every function takes a name of the tz database, "UTC", a
+// POSIX TZ rule ("EST5EDT,M3.2.0,M11.1.0"), or NULL / "" for the zone of the system.
+func TimezoneIsValid(zone string) int {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	return int(C.Rtimezone_is_valid(zone_))
+}
+
+// TimezoneToLocal: The date and time an instant shows in a zone (month 1 to 12). R_FALSE for an unknown zone.
+func TimezoneToLocal(zone string, utc float64) (result int, year int, month int, day int, hour int, minute int, second int) {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	var year_ C.int
+	var month_ C.int
+	var day_ C.int
+	var hour_ C.int
+	var minute_ C.int
+	var second_ C.int
+	result = int(C.Rtimezone_to_local(zone_, C.double(utc), &year_, &month_, &day_, &hour_, &minute_, &second_))
+	year = int(year_)
+	month = int(month_)
+	day = int(day_)
+	hour = int(hour_)
+	minute = int(minute_)
+	second = int(second_)
+	return
+}
+
+// TimezoneFromLocal: The instant a date and time of a zone is. When the clocks go forward, the times they
+// skip do not exist: such a time is moved forward by the length of the gap (02:30 becomes 03:30). When they
+// go back, the times of the hour repeated happen twice: the first is taken (still in summer time).
+// Rtimezone_count_local tells these cases apart.
+func TimezoneFromLocal(zone string, year int, month int, day int, hour int, minute int, second int) float64 {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	return float64(C.Rtimezone_from_local(zone_, C.int(year), C.int(month), C.int(day), C.int(hour), C.int(minute), C.int(second)))
+}
+
+// TimezoneCountLocal: How many instants show this date and time in the zone: 1, 0 (skipped when the clocks
+// went forward) or 2 (repeated when they went back).
+func TimezoneCountLocal(zone string, year int, month int, day int, hour int, minute int, second int) int {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	return int(C.Rtimezone_count_local(zone_, C.int(year), C.int(month), C.int(day), C.int(hour), C.int(minute), C.int(second)))
+}
+
+// TimezoneGetOffset: Seconds the zone is ahead of UTC at an instant (3600 in Paris in winter, -14400 in New
+// York in summer).
+func TimezoneGetOffset(zone string, utc float64) int {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	return int(C.Rtimezone_get_offset(zone_, C.double(utc)))
+}
+
+// TimezoneIsDaylightSaving: R_TRUE when the zone is on summer (daylight saving) time at the instant.
+func TimezoneIsDaylightSaving(zone string, utc float64) int {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	return int(C.Rtimezone_is_daylight_saving(zone_, C.double(utc)))
+}
+
+// TimezoneGetAbbreviation: The abbreviation of the zone at an instant ("CET", "EDT"; "+03" where the database
+// has no name).
+func TimezoneGetAbbreviation(zone string, utc float64) string {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	return C.GoString(C.Rtimezone_get_abbreviation(zone_, C.double(utc)))
+}
+
+// TimezoneGetLabel: The zone at an instant, to show: "CET, UTC+1", "EDT, UTC-4", "IST, UTC+5:30", "UTC+3"
+// when it has no name.
+func TimezoneGetLabel(zone string, utc float64) string {
+	zone_ := C.CString(zone)
+	defer C.free(unsafe.Pointer(zone_))
+	return C.GoString(C.Rtimezone_get_label(zone_, C.double(utc)))
+}
+
 // AccessibilitySetTextScale: Size of every text, 1 = as designed (0.5 to 4). Controls grow with their text.
 func AccessibilitySetTextScale(scale float32) {
 	C.Raccessibility_set_text_scale(C.float(scale))
@@ -7952,6 +10423,12 @@ func HostInjectClose(window ID) {
 	C.Rhost_inject_close(C.Rid(window))
 }
 
+// HostPermissionAnswer: The user answered a permission_request (or the status changed by itself). The waiting
+// Rpermission_request callbacks get it at the next frame. Any thread.
+func HostPermissionAnswer(permission RPermission, status RPermissionStatus) {
+	C.Rhost_permission_answer(C.RPermission(permission), C.RPermissionStatus(status))
+}
+
 // TestSetDeterministic: R_TRUE makes what is drawn depend only on what the test does: every frame advances
 // the animations by 1/60 s (Rset_animation_time_step), and the carets of the text fields stay lit instead of
 // blinking. R_FALSE gives the clock back (time step 0).
@@ -7961,6 +10438,17 @@ func TestSetDeterministic(enabled int) {
 
 func TestIsDeterministic() int {
 	return int(C.Rtest_is_deterministic())
+}
+
+// TestSetFakeMedia: Media players (raven_controls.h, VIDEO AND SOUND) made from now on play a fake clip
+// instead of their file: `duration` seconds of `width` x `height` pictures, `fps` per second, computed from
+// the time (the red channel of the top-left pixel is the number of the picture, modulo 256), with a sound
+// track. It plays on the clock of the animations, so with Rtest_set_deterministic each frame is 1/60 s of it.
+// It opens at the first frame after the load; a source whose name contains "invalid" fails then, one that
+// ends in .wav, .mp3, .m4a, .aac, .ogg or .flac has no picture. Rmedia_is_supported is then R_TRUE. A
+// duration of 0 or less gives the media of the system back.
+func TestSetFakeMedia(duration float64, width int, height int, fps float64) {
+	C.Rtest_set_fake_media(C.double(duration), C.int(width), C.int(height), C.double(fps))
 }
 
 // TestGetPlatformTag: Returns: What the goldens of this run are made with, "OS-backend": "macos-metal",
@@ -8089,42 +10577,99 @@ func TestIsChecked(widget ID) int {
 	return int(C.Rtest_is_checked(C.Rid(widget)))
 }
 
+// TestDumpTree: The widgets as JSON, what a test, a script or an agent reads of the interface. Each widget
+// gives its "type" (its XML tag), "name" and "path" (for Rtest_find) when it has a name, its accessibility
+// "role", its "text" (Rtest_get_text), "label" and "value" when they differ, "bounds" [x, y, width, height]
+// in logical units of its window, "shown", "enabled", and when they apply "focused", "checked", "selected",
+// "expanded", "number"/"minimum"/"maximum", the rows of a list ("items") and its "children", in the order of
+// the layout. target A window or a widget; R_INVALID_ID for every window of the application: {"raven":
+// version, "backend": tag, "windows": [...]}, each with its "title", "size", "scale", "content", "popups".
+// Returns: The JSON text, valid until the next call. "" on error.
+func TestDumpTree(target ID) string {
+	return C.GoString(C.Rtest_dump_tree(C.Rid(target)))
+}
+
+// TestSaveTree: Rtest_dump_tree written to a file ("-": the standard output).
+func TestSaveTree(target ID, path string) int {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	return int(C.Rtest_save_tree(C.Rid(target), path_))
+}
+
+// TestSavePng: Captures a window, or the rectangle of a widget, into a PNG file. The null backend draws
+// nothing: its picture is the clear color.
+func TestSavePng(target ID, path string) int {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	return int(C.Rtest_save_png(C.Rid(target), path_))
+}
+
+// TestRunScript: Runs a script of steps, one per line, as RAVEN_SCRIPT does (see "Driving any application
+// headlessly" in README.md): click form/user type "ada" key Enter expect status text "Welcome, ada" snap
+// after-login The frames are produced by the function (Rdraw_frame) until the script ends. A widget is named
+// by its name or path, by "text:Sign in" (the first one shown that reads it), or a point of the window by
+// "@x,y". script The text of the script. source_name The name its messages give it ("login.script"); may be
+// NULL. Returns: R_TRUE when every step was done and every check was true; R_FALSE otherwise, with the reason
+// in Rtest_get_script_error.
+func TestRunScript(script string, source_name string) int {
+	script_ := C.CString(script)
+	defer C.free(unsafe.Pointer(script_))
+	source_name_ := C.CString(source_name)
+	defer C.free(unsafe.Pointer(source_name_))
+	return int(C.Rtest_run_script(script_, source_name_))
+}
+
+// TestGetScriptError: Returns: Why the last Rtest_run_script failed ("login.script:4: expect: ..."), "" when
+// it passed.
+func TestGetScriptError() string {
+	return C.GoString(C.Rtest_get_script_error())
+}
+
 // Left to cgo (a pointer to a structure, a void* or a C callback among the parameters):
 // Rinit_ex, Rset_allocator, Rallocator_get_system, Rmemory_alloc, Rmemory_realloc, Rmemory_free
 // Rmemory_get_stats, Rset_frame_callback, Rset_app_event_callback, Rtask_post, Rtask_run_async
 // Rparallel_for, Rtimer_create, Raction_bind, Raction_set_default_handler, Raction_bind_with_parameters
 // Raction_get_sender, Raction_get_name, Raction_get_argument_count, Raction_get_number, Raction_get_string
 // Raction_get_bool, Raction_return_number, Raction_return_string, Raction_return_bool, Raction_fail
-// Rerror_get_last, Rerror_set_callback, Rset_device_reset_callback, Rwindow_get_frame_stats
-// Rwindow_get_safe_area, Rwindow_get_keyboard_area, Rwindow_set_keyboard_callback, Rwindow_set_back_callback
-// Rwindow_set_icon, Rwindow_set_close_callback, Rwindow_set_resize_callback, Rwindow_set_drop_callback
+// Rclipboard_set_data, Rclipboard_get_data, Rclipboard_set_image, Rclipboard_get_image, Rerror_get_last
+// Rerror_set_callback, Rset_device_reset_callback, Rwindow_get_frame_stats, Rwindow_get_safe_area
+// Rwindow_get_keyboard_area, Rwindow_set_keyboard_callback, Rwindow_set_back_callback, Rwindow_set_icon
+// Rwindow_set_close_callback, Rwindow_set_resize_callback, Rwindow_set_drop_callback
 // Rwindow_set_user_handle, Rwindow_get_user_handle, Rwindow_get_native_handle, Rwindow_capture
-// Rwindow_inject_drop, Rwindow_get_text_input_info, Rwindow_set_event_hook, Rtouch_get_settings
-// Rtouch_set_settings, Rtouch_get_default_settings, Rwindow_set_touch_settings, Rwindow_get_touch_settings
-// Rwidget_set_touch_callback, Rwidget_set_pen_callback, Rwidget_set_gesture_callback
-// Rtexture_create_from_pixels, Rtexture_update, Rimage_decode, Rpixels_free, Rimage_encode_png
-// Rimage_save_png, Rwidget_set_user_handle, Rwidget_get_user_handle, Rwidget_set_destroy_callback
-// Rwidget_set_event_callback, Rwidget_set_drop_callback, Rtab_view_set_changed_callback
-// Rtab_view_set_close_callback, Rexpander_set_changed_callback, Rlabel_set_link_callback
-// Rbutton_set_clicked_callback, Rcheckbox_set_changed_callback, Rslider_set_changed_callback
+// Rwindow_inject_drop, Rwindow_get_text_input_info, Rwindow_set_event_hook, Rdrag_begin_external
+// Rdrag_set_image, Rtouch_get_settings, Rtouch_set_settings, Rtouch_get_default_settings
+// Rwindow_set_touch_settings, Rwindow_get_touch_settings, Rwidget_set_touch_callback
+// Rwidget_set_pen_callback, Rwidget_set_gesture_callback, Rtexture_create_from_pixels, Rtexture_update
+// Rimage_decode, Rimage_decode_frame, Rpixels_free, Rimage_encode_png, Rimage_save_png
+// Rwidget_set_user_handle, Rwidget_get_user_handle, Rwidget_set_destroy_callback, Rwidget_set_event_callback
+// Rwidget_set_drop_callback, Rtab_view_set_changed_callback, Rtab_view_set_close_callback
+// Rexpander_set_changed_callback, Rlabel_set_link_callback, Rbutton_set_clicked_callback
+// Rcheckbox_set_changed_callback, Rslider_set_changed_callback, Rimage_set_finished_callback
 // Rtext_input_set_changed_callback, Rtext_input_set_committed_callback, Rspin_box_set_changed_callback
-// Rcombo_box_set_changed_callback, Rlist_view_set_virtual_items, Rlist_view_set_item_color_callback
-// Rlist_view_set_selection_changed_callback, Rlist_view_set_activated_callback, Rtree_item_set_user_handle
-// Rtree_item_get_user_handle, Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
+// Rcombo_box_set_changed_callback, Rcombo_box_set_text_changed_callback, Rlist_view_set_virtual_items
+// Rlist_view_set_item_color_callback, Rlist_view_set_selection_changed_callback
+// Rlist_view_set_activated_callback, Rtree_item_set_user_handle, Rtree_item_get_user_handle
+// Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
 // Rtree_view_set_context_callback, Rmenu_item_set_clicked_callback, Rtile_view_set_items
 // Rtile_view_set_sections, Rtile_view_set_section_toggled_callback, Rtile_view_set_drag_data_callback
-// Rtile_view_set_selection_changed_callback, Rtile_view_set_activated_callback
-// Rtile_view_set_context_callback, Rtable_set_virtual_rows, Rtable_set_cell_color_callback
-// Rtable_set_selection_changed_callback, Rtable_set_activated_callback, Rtable_set_sort_callback
-// Rdate_picker_set_changed_callback, Rtime_picker_set_changed_callback, Rtoast_set_action_callback
+// Rtile_view_set_drag_out_callback, Rtile_view_set_selection_changed_callback
+// Rtile_view_set_activated_callback, Rtile_view_set_context_callback, Rtable_set_virtual_rows
+// Rtable_set_cell_color_callback, Rtable_set_selection_changed_callback, Rtable_set_activated_callback
+// Rtable_set_sort_callback, Rtable_set_cell_edited_callback, Rtree_table_set_expanded_callback
+// Rtree_table_set_virtual, Rtree_table_set_icon_callback, Rdate_picker_set_changed_callback
+// Rdate_picker_set_selection_callback, Rtime_picker_set_changed_callback, Rtoast_set_action_callback
 // Rbreadcrumb_set_clicked_callback, Rrating_set_changed_callback, Rpagination_set_changed_callback
 // Rplot_set_view_changed_callback, Rplot_set_drag_line_callback, Rplot_set_series_toggled_callback
 // Rchart_set_slice_clicked_callback, Rchart_set_cell_clicked_callback, Rpdf_view_set_page_changed_callback
 // Rcarousel_set_page_changed_callback, Rpdf_view_print, Rmap_view_set_tile_callback
 // Rmap_view_set_tile_cancel_callback, Rmap_view_set_tile, Rmap_view_set_marker_clicked_callback
-// Rmap_view_set_view_changed_callback, Rpdf_document_draw_image, Rpdf_document_save_memory, Rpdf_print
-// Rpdf_print_file, Rpdf_document_print, Rtext_editor_set_zoom_callback, Rlanguage_register, Rlanguage_get
-// Rtext_editor_set_completion_callback, Rtext_editor_set_hover_callback, Rtext_editor_set_changed_callback
+// Rmap_view_set_view_changed_callback, Rsystem_web_view_run_javascript
+// Rsystem_web_view_set_message_callback, Rsystem_web_view_set_event_callback
+// Rsystem_web_view_get_native_handle, Rmedia_player_set_event_callback, Rvideo_view_set_fullscreen_callback
+// Rpdf_document_draw_image, Rpdf_document_save_memory, Rpdf_print, Rpdf_print_file, Rpdf_document_print
+// Rtext_editor_set_zoom_callback, Rlanguage_register, Rlanguage_get, Rtext_editor_set_completion_callback
+// Rtext_editor_set_hover_callback, Rtext_editor_set_changed_callback, Rrich_text_editor_set_changed_callback
+// Rrich_text_editor_set_selection_callback, Rrich_text_editor_set_link_callback
 // Rdock_area_set_close_callback, Rdock_area_set_float_window, Rdock_area_set_changed_callback
 // Risland_set_changed_callback, Rtaskbar_set_jump_list, Rtray_set_icon, Rtray_set_clicked_callback
 // Rcolor_picker_set_changed_callback, Rtimeline_set_time_callback, Rtimeline_set_changed_callback
@@ -8135,10 +10680,14 @@ func TestIsChecked(widget ID) int {
 // Rnode_graph_set_context_callback, Rnode_graph_set_canvas_activated_callback
 // Rnode_graph_set_wire_dropped_callback, Rnode_graph_set_pin_clicked_callback
 // Rblock_editor_set_changed_callback, Rblock_editor_set_clicked_callback, Rblock_editor_set_context_callback
-// Rdialog_open, Rpopup_open, Rfile_dialog_open, Rfile_dialog_save, Rfile_dialog_select_folder, Rfile_read
-// Rfile_browser_set_filters, Rfile_browser_set_accepted_callback, Rfile_browser_set_cancelled_callback
+// Rdiff_unified, Rdiff_view_set_line_clicked_callback, Rmermaid_view_get_node, Rmermaid_view_get_edge
+// Rmermaid_view_to_svg, Rmermaid_check_message, Rdialog_open, Rpopup_open, Rfile_dialog_open
+// Rfile_dialog_save, Rfile_dialog_select_folder, Rfile_read, Rfile_browser_set_filters
+// Rfile_browser_set_accepted_callback, Rfile_browser_set_cancelled_callback
 // Rfile_browser_set_selection_changed_callback, Rnotification_set_fallback
-// Rnotification_set_clicked_callback, Rviewport_set_draw_callback, Rviewport_get_native_handle
+// Rnotification_set_clicked_callback, Rnotification_show_desc, Rnotification_set_callback
+// Rpermission_request, Rfile_open_async, Rfile_save_async, Rfile_export_async, Rfile_select_folder_async
+// Rcamera_take_photo, Rphoto_pick, Rshare_show, Rviewport_set_draw_callback, Rviewport_get_native_handle
 // Rviewport_set_resize_callback, Rcustom_set_paint_callback, Rcustom_set_measure_callback, Rdraw_rect
 // Rdraw_shadow, Rdraw_rect_outline, Rdraw_circle, Rdraw_line, Rdraw_curve, Rdraw_triangle, Rdraw_image
 // Rdraw_text, Rdraw_glass, Rdraw_spring, Rspring_kick, Rspring_set, Rdraw_push_clip_rect
@@ -8146,5 +10695,5 @@ func TestIsChecked(widget ID) int {
 // Rborder_set_effect, Rxml_set_reload_callback, Rxml_register_tag, Rxml_document_parse
 // Rxml_get_attribute_info, Rscript_set_log_callback, Rscript_set_diagnostic_callback
 // Rlocale_set_changed_callback, Rtr_format, Raccessibility_get_system_settings
-// Rwidget_set_accessible_action, Rhost_platform_register, Rhost_window_set_insets, Rtest_expect_golden
-// Rtest_compare_pixels
+// Rwidget_set_accessible_action, Rhost_platform_register, Rhost_window_set_insets, Rhost_service_complete
+// Rtest_expect_golden, Rtest_compare_pixels

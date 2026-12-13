@@ -11,6 +11,8 @@
  *     Windows still moves, snaps and resizes them, from the answers to
  *     WM_NCHITTEST,
  *   - files dropped from the Explorer (WM_DROPFILES),
+ *   - clipboard formats and drags out of the windows (win32_transfer.c),
+ *   - the web view of the system, Microsoft Edge WebView2 (win32_web_view.c),
  *   - precision touchpads through Direct Manipulation (win32_manipulation.c):
  *     scrolling by pixels, its inertia and the pinch,
  *   - an event object so that other threads can wake the event loop.
@@ -41,6 +43,8 @@
 #include "win32_uia.h"
 #include "win32_manipulation.h"
 #include "win32_taskbar.h"
+#include "win32_transfer.h"
+#include "win32_web_view.h"
 
 #ifndef WM_DPICHANGED
 #define WM_DPICHANGED 0x02E0
@@ -1373,11 +1377,21 @@ static void rvn_win32_copy_wide(WCHAR* out, size_t capacity, const char* text) {
 #endif
 
 static WNDPROC g_rvn_notify_static_proc;
+/* The tag of the balloon shown (one at a time: a new one takes its place), or NULL. */
+static char* g_rvn_notify_tag;
+
+void rvn_win32_balloon_clicked(void) {
+	/* (the core may hear of it after the balloon was replaced: the tag of the one clicked is kept) */
+	char* tag = g_rvn_notify_tag;
+	g_rvn_notify_tag = NULL;
+	if (tag) rvn_notification_event(tag, R_NOTIFICATION_ACTIVATED, NULL);
+	rvn_free(tag);
+}
 
 static LRESULT CALLBACK rvn_win32_notify_proc(HWND handle, UINT message, WPARAM wparam, LPARAM lparam) {
 	if (message == RVN_WM_NOTIFY_ICON) {
 		/* the event is lparam (or its low word, with NOTIFYICON_VERSION_4) */
-		if (LOWORD(lparam) == NIN_BALLOONUSERCLICK) rvn_notification_clicked();
+		if (LOWORD(lparam) == NIN_BALLOONUSERCLICK) rvn_win32_balloon_clicked();
 		return 0;
 	}
 	return CallWindowProcW(g_rvn_notify_static_proc, handle, message, wparam, lparam);
@@ -1385,22 +1399,22 @@ static LRESULT CALLBACK rvn_win32_notify_proc(HWND handle, UINT message, WPARAM 
 
 static void rvn_win32_notify_shutdown(void);
 
-static int rvn_win32_notify(const char* app, const char* title, const char* body, int urgency) {
+/* Shows the balloon (empty texts: takes it away) on the tray icon of the application, else on an icon of its own. */
+static int rvn_win32_balloon(const char* title, const char* body, DWORD info_flags, const char* app) {
 	NOTIFYICONDATAW data;
-	/* low: no sound; critical: the error sign */
-	DWORD info_flags = urgency <= 0 ? (NIIF_NONE | NIIF_NOSOUND) : urgency >= 2 ? NIIF_ERROR : NIIF_INFO;
 	{
 		/* the application has a tray icon: the notification is shown on it
 		 * (one icon in the notification area, not two) */
 		WCHAR info_title[64], info_text[256];
-		rvn_win32_copy_wide(info_title, RVN_COUNT_OF(info_title), *title ? title : app);
-		rvn_win32_copy_wide(info_text, RVN_COUNT_OF(info_text), *body ? body : " ");
+		rvn_win32_copy_wide(info_title, RVN_COUNT_OF(info_title), title);
+		rvn_win32_copy_wide(info_text, RVN_COUNT_OF(info_text), body);
 		if (rvn_win32_tray_balloon(info_title, info_text, info_flags)) {
 			/* (an icon of its own made before the tray icon came: gone) */
 			if (g_win32.notify_icon) rvn_win32_notify_shutdown();
 			return R_TRUE;
 		}
 	}
+	if (!*body && !g_win32.notify_icon) return R_TRUE;
 	if (!g_win32.notify_window) {
 		/* a message-only window: never shown, it only owns the icon and hears its clicks */
 		g_win32.notify_window = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, g_win32.instance, NULL);
@@ -1420,10 +1434,33 @@ static int rvn_win32_notify(const char* app, const char* title, const char* body
 		g_win32.notify_icon = R_TRUE;
 	}
 	data.uFlags = NIF_INFO;
-	rvn_win32_copy_wide(data.szInfoTitle, RVN_COUNT_OF(data.szInfoTitle), *title ? title : app);
-	rvn_win32_copy_wide(data.szInfo, RVN_COUNT_OF(data.szInfo), *body ? body : " ");
+	rvn_win32_copy_wide(data.szInfoTitle, RVN_COUNT_OF(data.szInfoTitle), title);
+	rvn_win32_copy_wide(data.szInfo, RVN_COUNT_OF(data.szInfo), body);
 	data.dwInfoFlags = info_flags;
 	return Shell_NotifyIconW(NIM_MODIFY, &data) ? R_TRUE : R_FALSE;
+}
+
+/* (no buttons and no image of its own: a balloon has neither; the newest one replaces the one shown) */
+static int rvn_win32_notify(const rvn_notification_t* notification) {
+	int urgency = notification->urgency;
+	/* low: no sound; critical: the error sign */
+	DWORD info_flags = urgency <= 0 ? (NIIF_NONE | NIIF_NOSOUND) : urgency >= 2 ? NIIF_ERROR : NIIF_INFO;
+	if (!rvn_win32_balloon(notification->title[0] ? notification->title : notification->app,
+		notification->body[0] ? notification->body : " ", info_flags, notification->app)) return R_FALSE;
+	rvn_str_set(&g_rvn_notify_tag, notification->tag);
+	return R_TRUE;
+}
+
+static void rvn_win32_notify_close(const char* tag) {
+	if (!g_rvn_notify_tag || strcmp(g_rvn_notify_tag, tag) != 0) return;
+	/* an empty text takes the balloon away */
+	rvn_win32_balloon("", "", NIIF_NONE, "");
+	rvn_free(g_rvn_notify_tag);
+	g_rvn_notify_tag = NULL;
+}
+
+static unsigned rvn_win32_notify_features(void) {
+	return R_NOTIFICATION_FEATURE_REPLACE | R_NOTIFICATION_FEATURE_CLOSE | R_NOTIFICATION_FEATURE_ACTIVATED;
 }
 
 static void rvn_win32_notify_shutdown(void) {
@@ -1438,14 +1475,18 @@ static void rvn_win32_notify_shutdown(void) {
 	if (g_win32.notify_window) DestroyWindow(g_win32.notify_window);
 	g_win32.notify_window = NULL;
 	g_win32.notify_icon = R_FALSE;
+	rvn_free(g_rvn_notify_tag);
+	g_rvn_notify_tag = NULL;
 }
 
 static void rvn_win32_shutdown(void) {
 	rvn_win32_notify_shutdown();
+	rvn_wv2_shutdown();
 	rvn_uia_shutdown();
 	rvn_win32_manipulation_shutdown();
 	rvn_win32_taskbar_shutdown();
 	rvn_win32_tray_shutdown();
+	rvn_win32_transfer_shutdown();
 	if (g_win32.wake_event) CloseHandle(g_win32.wake_event);
 	UnregisterClassW(RVN_WIN32_CHILD_CLASS, g_win32.instance);
 	UnregisterClassW(RVN_WIN32_CLASS, g_win32.instance);
@@ -1816,6 +1857,96 @@ static void rvn_win32_window_center(rvn_pwindow_t* window) {
 	}
 }
 
+/* ---- the monitors, for windows put back where they were (widget/window_state.c) ---- */
+
+typedef HRESULT (WINAPI *rvn_win32_get_dpi_for_monitor_fn)(HMONITOR, int, UINT*, UINT*);
+
+typedef struct rvn_win32_monitor_walk_t {
+	rvn_pmonitor_t* monitors;
+	int max;
+	int count;
+	rvn_win32_get_dpi_for_monitor_fn get_dpi;
+} rvn_win32_monitor_walk_t;
+
+static BOOL CALLBACK rvn_win32_monitor_found(HMONITOR handle, HDC dc, LPRECT rect, LPARAM data) {
+	rvn_win32_monitor_walk_t* walk = (rvn_win32_monitor_walk_t*)data;
+	MONITORINFO info;
+	rvn_pmonitor_t monitor;
+	UINT dpi_x = 0, dpi_y = 0;
+	int index;
+	(void)dc;
+	(void)rect;
+	info.cbSize = sizeof(info);
+	if (!GetMonitorInfoW(handle, &info)) return TRUE;
+	/* MDT_EFFECTIVE_DPI */
+	if (!walk->get_dpi || walk->get_dpi(handle, 0, &dpi_x, &dpi_y) != S_OK || dpi_x == 0) dpi_x = rvn_win32_dpi(NULL);
+	monitor.x = info.rcMonitor.left;
+	monitor.y = info.rcMonitor.top;
+	monitor.width = info.rcMonitor.right - info.rcMonitor.left;
+	monitor.height = info.rcMonitor.bottom - info.rcMonitor.top;
+	monitor.work_x = info.rcWork.left;
+	monitor.work_y = info.rcWork.top;
+	monitor.work_width = info.rcWork.right - info.rcWork.left;
+	monitor.work_height = info.rcWork.bottom - info.rcWork.top;
+	monitor.scale = monitor.unit = (float)dpi_x / (float)USER_DEFAULT_SCREEN_DPI;
+	if (walk->count >= walk->max) {
+		walk->count++;
+		return TRUE;
+	}
+	/* the primary one first */
+	index = (info.dwFlags & MONITORINFOF_PRIMARY) ? 0 : walk->count;
+	if (index < walk->count) memmove(&walk->monitors[index + 1], &walk->monitors[index], sizeof(rvn_pmonitor_t) * (size_t)(walk->count - index));
+	walk->monitors[index] = monitor;
+	walk->count++;
+	return TRUE;
+}
+
+static int rvn_win32_monitors(rvn_pmonitor_t* monitors, int max) {
+	rvn_win32_monitor_walk_t walk;
+	HMODULE shcore = LoadLibraryW(L"shcore.dll");
+	walk.monitors = monitors;
+	walk.max = max;
+	walk.count = 0;
+	walk.get_dpi = shcore ? RVN_WIN32_FUNCTION(rvn_win32_get_dpi_for_monitor_fn, GetProcAddress(shcore, "GetDpiForMonitor")) : NULL;
+	EnumDisplayMonitors(NULL, NULL, rvn_win32_monitor_found, (LPARAM)&walk);
+	if (shcore) FreeLibrary(shcore);
+	return walk.count;
+}
+
+/* The title bar must stay on the work area (the borders of Windows 10 and 11 are mostly invisible: left out). */
+static void rvn_win32_window_get_frame(rvn_pwindow_t* window, int frame[4]) {
+	RECT rect;
+	rect.left = rect.top = rect.right = rect.bottom = 0;
+	rvn_win32_adjust(window->handle, &rect);
+	frame[0] = rvn_maxi((int)(rect.left - rect.top), 0);
+	frame[1] = frame[2] = frame[3] = 0;
+}
+
+/* Where the window goes when it is restored (GetWindowPlacement), as a client area in screen coordinates. */
+static int rvn_win32_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* y, int* width, int* height) {
+	WINDOWPLACEMENT placement;
+	MONITORINFO info;
+	RECT normal, frame;
+	if (window->pip) return R_FALSE;
+	placement.length = sizeof(placement);
+	if (!GetWindowPlacement(window->handle, &placement)) return R_FALSE;
+	normal = placement.rcNormalPosition;
+	/* (workspace coordinates: counted from the work area of the monitor, except for tool windows) */
+	if (!((DWORD)GetWindowLongW(window->handle, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) {
+		info.cbSize = sizeof(info);
+		if (GetMonitorInfoW(MonitorFromRect(&normal, MONITOR_DEFAULTTONEAREST), &info)) {
+			OffsetRect(&normal, info.rcWork.left - info.rcMonitor.left, info.rcWork.top - info.rcMonitor.top);
+		}
+	}
+	frame.left = frame.top = frame.right = frame.bottom = 0;
+	rvn_win32_adjust(window->handle, &frame);
+	*x = (int)(normal.left - frame.left);
+	*y = (int)(normal.top - frame.top);
+	*width = (int)((normal.right - normal.left) - (frame.right - frame.left));
+	*height = (int)((normal.bottom - normal.top) - (frame.bottom - frame.top));
+	return *width > 0 && *height > 0;
+}
+
 static void rvn_win32_window_destroy(rvn_pwindow_t* window) {
 	rvn_pwindow_t** link;
 	for (link = &g_win32.windows; *link; link = &(*link)->next) {
@@ -1884,7 +2015,23 @@ static void rvn_win32_window_show(rvn_pwindow_t* window, int visible) {
 	if (visible) window->shown_once = R_TRUE;
 }
 
+/* Rwindow_focus (and a click on a notification, after which Windows lets the application come to the
+ * front): out of the taskbar if minimized, in front, with the keyboard. */
+static void rvn_win32_window_focus(rvn_pwindow_t* window) {
+	if (IsIconic(window->handle)) ShowWindow(window->handle, SW_RESTORE);
+	else if (!IsWindowVisible(window->handle)) ShowWindow(window->handle, SW_SHOW);
+	window->shown_once = R_TRUE;
+	BringWindowToTop(window->handle);
+	SetForegroundWindow(window->handle);
+}
+
 static void rvn_win32_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t state) {
+	if (!window->shown_once && state != RVN_PWINDOW_MINIMIZED && !IsWindowVisible(window->handle)) {
+		/* not shown yet: kept for its first show (rvn_win32_window_show), which ShowWindow would do now */
+		if (state == RVN_PWINDOW_MAXIMIZED) window->flags |= R_WINDOW_MAXIMIZED;
+		else window->flags &= ~(uint32_t)R_WINDOW_MAXIMIZED;
+		return;
+	}
 	switch (state) {
 		case RVN_PWINDOW_MINIMIZED: ShowWindow(window->handle, SW_MINIMIZE); break;
 		case RVN_PWINDOW_MAXIMIZED: ShowWindow(window->handle, SW_MAXIMIZE); break;
@@ -2070,6 +2217,28 @@ static char* rvn_win32_clipboard_get(void) {
 	return text;
 }
 
+/*
+ * A drag out of the window: DoDragDrop runs it and returns at its end. It
+ * takes the release of the button itself: the window lets the mouse go.
+ * The end reaches the core in its turn with the other events.
+ */
+static int rvn_win32_drag_begin(rvn_pwindow_t* window, const RDataItem* items, int count, uint32_t operations,
+	const uint8_t* rgba, int width, int height) {
+	rvn_pevent_t event;
+	int operation = R_DRAG_OPERATION_NONE;
+	if (!window || !window->handle) return R_FALSE;
+	if (window->buttons_down) {
+		window->buttons_down = 0;
+		ReleaseCapture();
+	}
+	if (!rvn_win32_drag(window->handle, items, count, operations, rgba, width, height, &operation)) return R_FALSE;
+	memset(&event, 0, sizeof(event));
+	event.type = RVN_PEVENT_DRAG_END;
+	event.operation = operation;
+	rvn_win32_emit_app(&event);
+	return R_TRUE;
+}
+
 /* ---------------------------------------------------------------------------
  *  Events
  * ------------------------------------------------------------------------- */
@@ -2156,6 +2325,11 @@ static void rvn_win32_a11y_announce(rvn_pwindow_t* window, const char* text, int
 	rvn_uia_announce(window->handle, window->user, text, assertive);
 }
 
+/* The web view of the system (win32_web_view.c) goes into the client area of the window. */
+static void rvn_win32_web_view_set_parent(rvn_pweb_view_t* view, rvn_pwindow_t* parent) {
+	rvn_wv2_set_parent_window(view, parent ? (void*)parent->handle : NULL);
+}
+
 const rvn_platform_t* rvn_platform_win32(void) {
 	static const rvn_platform_t platform = {
 		.name = "Win32",
@@ -2173,6 +2347,7 @@ const rvn_platform_t* rvn_platform_win32(void) {
 		.window_get_position = rvn_win32_window_get_position,
 		.window_get_scale = rvn_win32_window_get_scale,
 		.window_show = rvn_win32_window_show,
+		.window_focus = rvn_win32_window_focus,
 		.window_set_state = rvn_win32_window_set_state,
 		.window_get_state = rvn_win32_window_get_state,
 		.window_begin_move = rvn_win32_window_begin_move,
@@ -2193,6 +2368,9 @@ const rvn_platform_t* rvn_platform_win32(void) {
 		.tray_set_tooltip = rvn_win32_tray_set_tooltip,
 		.tray_set_menu = rvn_win32_tray_set_menu,
 		.window_center = rvn_win32_window_center,
+		.monitors = rvn_win32_monitors,
+		.window_get_normal_rect = rvn_win32_window_get_normal_rect,
+		.window_get_frame = rvn_win32_window_get_frame,
 		.window_set_icon = rvn_win32_window_set_icon,
 		.window_set_cursor = rvn_win32_window_set_cursor,
 		.window_get_native = rvn_win32_window_get_native,
@@ -2202,12 +2380,24 @@ const rvn_platform_t* rvn_platform_win32(void) {
 		.wake = rvn_win32_wake,
 		.clipboard_set = rvn_win32_clipboard_set,
 		.clipboard_get = rvn_win32_clipboard_get,
+		.clipboard_set_data = rvn_win32_clipboard_set_data,
+		.clipboard_has_data = rvn_win32_clipboard_has_data,
+		.clipboard_get_data = rvn_win32_clipboard_get_data,
+		.drag_begin = rvn_win32_drag_begin,
 		.wait_service = rvn_win32_wait_service,
 		.a11y_event = rvn_win32_a11y_event,
 		.a11y_announce = rvn_win32_a11y_announce,
 		.a11y_active = rvn_uia_active,
 		.a11y_settings = rvn_uia_settings,
-		.notify = rvn_win32_notify
+		.notify = rvn_win32_notify,
+		.notify_close = rvn_win32_notify_close,
+		.notify_features = rvn_win32_notify_features,
+		.web_view_supported = rvn_wv2_supported, .web_view_create = rvn_wv2_create,
+		.web_view_destroy = rvn_wv2_destroy, .web_view_set_parent = rvn_win32_web_view_set_parent,
+		.web_view_set_rect = rvn_wv2_set_rect, .web_view_load_url = rvn_wv2_load_url,
+		.web_view_load_html = rvn_wv2_load_html, .web_view_command = rvn_wv2_command,
+		.web_view_can = rvn_wv2_can, .web_view_run_javascript = rvn_wv2_run_javascript,
+		.web_view_focus = rvn_wv2_focus, .web_view_native = rvn_wv2_native
 	};
 	return &platform;
 }

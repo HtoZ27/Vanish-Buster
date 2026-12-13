@@ -69,6 +69,12 @@ extern const rvn_widget_class_t rvn_class_pdf_view;
 extern const rvn_widget_class_t rvn_class_chart;
 extern const rvn_widget_class_t rvn_class_map_view;
 extern const rvn_widget_class_t rvn_class_carousel;
+extern const rvn_widget_class_t rvn_class_system_web_view;
+extern const rvn_widget_class_t rvn_class_diff_view;
+extern const rvn_widget_class_t rvn_class_mermaid_view;
+extern const rvn_widget_class_t rvn_class_tree_table;
+extern const rvn_widget_class_t rvn_class_rich_text_editor;
+extern const rvn_widget_class_t rvn_class_video_view;
 
 /** Internal class types, outside of the public enum. */
 #define RVN_WIDGET_INTERNAL_COMBO_LIST ((RWidgetType)((int)R_WIDGET_LAST_ + 1))
@@ -80,9 +86,30 @@ int  rvn_date_days_in_month(int year, int month);
 int  rvn_date_valid(int year, int month, int day);
 int  rvn_date_weekday(int year, int month, int day);
 void rvn_date_today(int* year, int* month, int* day);
+/** "YYYY-MM-DD"; R_FALSE when it is not a valid date. */
+int  rvn_date_parse(const char* text, int* year, int* month, int* day);
 /** The name of a month or of a day: the locale's (keys Raven.Month1.., Raven.Day0..) or English. */
 const char* rvn_date_month_name(int month);
 const char* rvn_date_day_name(int weekday);
+
+/* ---- widgets/date_picker.c: a date picker and its calendar as a screen reader sees them ---- */
+#define RVN_CALENDAR_ITEM_SELECTED 1u
+#define RVN_CALENDAR_ITEM_DISABLED 2u
+#define RVN_CALENDAR_ITEM_FOCUSED  4u
+#define RVN_CALENDAR_ITEM_PRESET   8u
+/** The value of the field: the date as shown, or the range spoken ("from 12 March 2026 to 18 March 2026"). */
+void rvn_date_picker_describe(const rvn_widget_t* picker, char* out, size_t size);
+int  rvn_date_picker_is_range_picker(const rvn_widget_t* picker);
+/** The items of an open calendar: its presets, then the days of the months shown. */
+int  rvn_calendar_item_count(const rvn_widget_t* calendar);
+/** The name ("Thursday 12 March 2026"), the rectangle in the calendar and RVN_CALENDAR_ITEM_* of an item; R_FALSE past the last one. */
+int  rvn_calendar_item_info(const rvn_widget_t* calendar, int item, char* name, size_t size, rvn_rect_t* rect, uint32_t* flags);
+/** The item at a point of the calendar, -1: none. */
+int  rvn_calendar_item_at(const rvn_widget_t* calendar, float x, float y);
+/** Chooses an item as a click does. */
+void rvn_calendar_item_press(rvn_widget_t* calendar, int item);
+/** The range the calendar shows (the one being chosen, else the one chosen), spoken; "" for none. */
+void rvn_calendar_describe(const rvn_widget_t* calendar, char* out, size_t size);
 
 /** Panels sharing Rpanel_set_spacing start with this layout. */
 typedef struct rvn_spaced_panel_t {
@@ -283,6 +310,41 @@ void rvn_islands_shutdown(void);
 int  rvn_map_view_marker_info(const rvn_widget_t* widget, int index, const char** label, rvn_rect_t* rect);
 /** What a click on the marker at `index` does (its callback). */
 void rvn_map_view_press_marker(rvn_widget_t* widget, int index);
+/* ---- widgets/text_input.c: a TextInput held by another widget (the editor of a cell, the field of a combo box) ---- */
+/** Selects from `start` to `end` (bytes; the caret at `end`). */
+void rvn_text_input_set_selection(rvn_widget_t* input, int start, int end);
+/** Room kept free at the right of the text (the arrow of a combo box). */
+void rvn_text_input_set_inset(rvn_widget_t* input, float right);
+/* ---- widgets/combo_box.c: the list of a combo box as a screen reader sees it ---- */
+/** The combo box a list belongs to. */
+rvn_widget_t* rvn_combo_list_owner(const rvn_widget_t* list);
+/** The list of a combo box when it is open, else NULL. */
+rvn_widget_t* rvn_combo_box_open_list(const rvn_widget_t* combo);
+/** Rows shown (those that match what was typed); a row saying that nothing matches is not counted. */
+int  rvn_combo_list_row_count(const rvn_widget_t* list);
+/** The text of a row and the rectangle it has in the list; R_FALSE past the last row. */
+int  rvn_combo_list_row_info(const rvn_widget_t* list, int row, const char** text, rvn_rect_t* rect);
+/** The highlighted row (-1: none); the row of the selected item. */
+int  rvn_combo_list_hot(const rvn_widget_t* list);
+int  rvn_combo_list_selected_row(const rvn_widget_t* list);
+/** Chooses a row, as a click does (the list closes). */
+void rvn_combo_list_choose(rvn_widget_t* list, int row);
+
+/* ---- widgets/diff_view.c: the rows of a diff view, for screen readers ---- */
+int rvn_diff_view_row_at(rvn_widget_t* widget, float x, float y);
+rvn_rect_t rvn_diff_view_row_rect(rvn_widget_t* widget, int row);
+/** "added line 12: return 0;", "removed line 7: ...; added line 7: ...", "40 unchanged lines, folded". */
+void rvn_diff_view_describe_row(rvn_widget_t* widget, int row, rvn_text_t* out);
+int rvn_diff_view_row_is_fold(rvn_widget_t* widget, int row);
+
+/* ---- widgets/mermaid_view.c: Mermaid diagrams, for the view and the Markdown ---- */
+struct rvn_mm_t;
+/** Lays a diagram out in a font and a size; `bold` receives the bold of the font (for the painting). */
+void rvn_mermaid_layout(struct rvn_mm_t* mm, Rid font, float size, Rid* bold);
+/** The colors of the slots of a scene (RVN_MM_C_COUNT_ of them), from the theme of a widget or the theme of the diagram. */
+void rvn_mermaid_colors(const rvn_widget_t* widget, const struct rvn_mm_t* mm, rvn_color_t* colors);
+/** Paints a laid out diagram with its top left corner at (x, y), at a scale. */
+void rvn_mermaid_paint(const struct rvn_mm_t* mm, RPainter* painter, float x, float y, float scale, const rvn_color_t* colors, Rid font, Rid bold);
 /** Closes PDFium when a PdfView opened it (widgets/pdf_view.c). */
 void rvn_pdf_shutdown(void);
 /** Releases what the file dialogs remember (widgets/dialogs.c). */
@@ -313,6 +375,16 @@ int rvn_cocoa_print_pdf(const char* data, size_t size, const char* title, const 
 /** A Markdown text, parsed, and laid out for a width. */
 typedef struct rvn_md_t rvn_md_t;
 
+/* The looks of a span of text. */
+#define RVN_MD_BOLD      (1u << 0)
+#define RVN_MD_ITALIC    (1u << 1)
+#define RVN_MD_CODE      (1u << 2)
+#define RVN_MD_STRIKE    (1u << 3)
+/** The line ends after this span. */
+#define RVN_MD_BREAK     (1u << 4)
+/** <u>...</u> */
+#define RVN_MD_UNDERLINE (1u << 5)
+
 rvn_md_t* rvn_md_parse(const char* source);
 void rvn_md_free(rvn_md_t* md);
 /**
@@ -329,6 +401,12 @@ const char* rvn_md_link(const rvn_md_t* md, int link);
 int rvn_md_link_count(const rvn_md_t* md);
 /** The text without its marks, appended to `out`. */
 void rvn_md_plain_text(const rvn_md_t* md, rvn_text_t* out);
+/** Draws the ```mermaid blocks as diagrams (on after parsing) or as code. */
+void rvn_md_set_mermaid(rvn_md_t* md, int enabled);
+/** How many diagrams the last layout placed. */
+int rvn_md_diagram_count(const rvn_md_t* md);
+/** How many diagrams a Markdown label shows (tests). */
+int rvn_label_diagram_count(rvn_widget_t* widget);
 /*
  * Selection of a selectable label, as offsets into the text shown
  * (rvn_md_text): the offset at a point of the laid out text (the nearest
@@ -342,6 +420,34 @@ int rvn_md_offset_at(const rvn_md_t* md, float x, float y);
 void rvn_md_paint_selection(const rvn_md_t* md, RPainter* painter, float x, float y, int from, int to, rvn_color_t color);
 void rvn_md_selected_text(const rvn_md_t* md, int from, int to, rvn_text_t* out);
 void rvn_md_paragraph_at(const rvn_md_t* md, int offset, int* from, int* to);
+
+/* The blocks of a parsed text, as they were read (the rich text editor imports them). */
+enum { RVN_MD_INFO_PARAGRAPH, RVN_MD_INFO_HEADING, RVN_MD_INFO_CODE, RVN_MD_INFO_RULE, RVN_MD_INFO_TABLE, RVN_MD_INFO_IMAGE };
+typedef struct rvn_md_block_info_t {
+	int type;
+	/** Title: 1 to 6. */
+	int level;
+	/** How many quotes and lists it is in. */
+	int quote;
+	int list;
+	/** It starts a list item: 0 no, 1 a bullet (or a task), 2 a number. */
+	int marker;
+	int number;
+	/** Code: its lines, '\n' between them. */
+	const char* code;
+	int code_length;
+	/** The spans of a paragraph, a title, the alternative text of an image; a table: its columns and rows. */
+	int span_count;
+	int columns, rows;
+} rvn_md_block_info_t;
+int rvn_md_block_count(const rvn_md_t* md);
+int rvn_md_block_info(const rvn_md_t* md, int block, rvn_md_block_info_t* info);
+/**
+ * A span of a block (`cell`: of a cell of a table, row after row; else
+ * ignored): its text (not ended by a '\0'), its flags (RVN_MD_...), its
+ * link or NULL. `span` -1 only counts. Returns the number of spans, -1 out of range.
+ */
+int rvn_md_block_span(const rvn_md_t* md, int block, int cell, int span, const char** text, int* length, uint32_t* flags, const char** link);
 
 /* ---------------------------------------------------------------------------
  *  Syntax colors (widgets/syntax.c), used by the text editor
@@ -464,6 +570,54 @@ int   rvn_scrollbar_event(rvn_scrollbar_t* bar, rvn_widget_t* widget, const REve
 	rvn_rect_t track, int vertical, int* changed);
 
 /* ---------------------------------------------------------------------------
+ *  Spell checking of TextInput and TextEditor (widgets/spelling.c)
+ * ------------------------------------------------------------------------- */
+
+/** The misspelled words of a line of text, for the text and the results they were found for. */
+typedef struct rvn_spell_line_t {
+	uint32_t hash;
+	uint32_t generation;
+	int checked;
+	int count;
+	/** count pairs of byte offsets [start, end). */
+	int* ranges;
+} rvn_spell_line_t;
+
+/** The spell checking of a widget. */
+typedef struct rvn_spelling_t {
+	int enabled;
+	/** Language asked for (NULL: the default of Rspell_set_language, else the locale). */
+	char* language;
+	/** No corrections offered (the text cannot be changed). */
+	int read_only;
+	/** The menu of corrections (created on first use) and the word it is about. */
+	rvn_widget_t* menu;
+	rvn_widget_t* owner;
+	char* word;
+	int line, from, to;
+	/** Replaces the word at (line, from, to) by `text`, if `word` is still there. */
+	void (*replace)(rvn_widget_t* widget, int line, int from, int to, const char* word, const char* text);
+} rvn_spelling_t;
+
+/** R_TRUE when the widget checks its spelling and the system has a checker. */
+int  rvn_spelling_active(const rvn_spelling_t* spelling);
+/** Changes the language; R_FALSE when it is the same. */
+int  rvn_spelling_set_language(rvn_spelling_t* spelling, const char* language);
+void rvn_spelling_free(rvn_spelling_t* spelling);
+/** Checks a line again when its text or the results changed. R_TRUE when it did (it costs a call to the checker). */
+int  rvn_spell_line_update(rvn_spell_line_t* line, const rvn_spelling_t* spelling, const char* text, int length);
+/** R_TRUE when the results of the line are those of this text. */
+int  rvn_spell_line_current(const rvn_spell_line_t* line, const char* text, int length);
+/** The misspelled word that touches `offset`. */
+int  rvn_spell_line_hit(const rvn_spell_line_t* line, int offset, int* from, int* to);
+void rvn_spell_line_free(rvn_spell_line_t* line);
+/** The wavy line under a misspelled word, from x0 to x1, its bottom at `bottom`. */
+void rvn_paint_spelling(RPainter* painter, float x0, float x1, float bottom, rvn_color_t color);
+/** Opens the menu of corrections of text[from..to) of a line at the pointer. */
+int  rvn_spelling_open_menu(rvn_spelling_t* spelling, rvn_widget_t* owner, const char* text, int line, int from, int to);
+void rvn_spell_shutdown(void);
+
+/* ---------------------------------------------------------------------------
  *  Single-line text editing (widgets/textedit.c), used by TextInput and SpinBox
  * ------------------------------------------------------------------------- */
 
@@ -485,6 +639,8 @@ typedef struct rvn_textedit_t {
 	int mouse_selecting;
 	Rid blink_timer;
 	double blink_start;
+	/** The misspelled words to underline (TextInput with spell checking), or NULL. */
+	const rvn_spell_line_t* spelling;
 } rvn_textedit_t;
 
 void rvn_textedit_init(rvn_textedit_t* edit);
@@ -501,12 +657,12 @@ void rvn_textedit_set_focused(rvn_textedit_t* edit, rvn_widget_t* widget, int fo
 /** Key and text events. Returns a combination of RVN_TEXTEDIT_... flags. */
 int  rvn_textedit_key(rvn_textedit_t* edit, const REvent* event);
 int  rvn_textedit_input(rvn_textedit_t* edit, uint32_t codepoint);
-/** Pastes the clipboard into the editor. Returns R_TRUE when the text changed. */
-int  rvn_textedit_paste(rvn_textedit_t* edit);
 /** Mouse press / drag at a horizontal position relative to the left of the text area. */
 void rvn_textedit_mouse_down(rvn_textedit_t* edit, const rvn_widget_t* widget, Rid font, float size,
 	float x, int clicks, int extend);
 void rvn_textedit_mouse_drag(rvn_textedit_t* edit, const rvn_widget_t* widget, Rid font, float size, float x);
+/** The byte offset of the text at a horizontal position relative to the left of the text area. */
+int  rvn_textedit_offset_at(const rvn_textedit_t* edit, const rvn_widget_t* widget, Rid font, float size, float x);
 /** Draws selection, text and caret inside `area` (widget coordinates). */
 void rvn_text_input_rect(const rvn_widget_t* widget, const RPainter* painter, rvn_rect_t caret);
 /** The composition of an input method when the widget has the focus (Rwindow_inject_composition), else NULL. */
@@ -516,6 +672,11 @@ void rvn_paint_composition_underline(RPainter* painter, float x0, float x1, floa
 	float baseline, rvn_color_t color);
 void rvn_textedit_paint(rvn_textedit_t* edit, const rvn_widget_t* widget, RPainter* painter,
 	rvn_rect_t area, Rid font, float size, rvn_color_t color, int focused);
+/** The word at a byte offset, as a double click selects it (from == to: none; a password has none). */
+void rvn_textedit_word_at(const rvn_textedit_t* edit, int offset, int* from, int* to);
+/** After rvn_textedit_paint of a field with the focus: where its selection ends are, for the handles of a finger (widget/text_touch.c). */
+void rvn_textedit_touch_ends(const rvn_textedit_t* edit, const rvn_widget_t* widget, RPainter* painter,
+	rvn_rect_t area, Rid font, float size);
 
 /* ---------------------------------------------------------------------------
  *  Looks of the editors drawn on a canvas: NodeGraph, Timeline (canvas_look.c)

@@ -125,6 +125,35 @@ typedef struct rvn_transition_state_t {
 	float pivot_x, pivot_y;
 } rvn_transition_state_t;
 
+/** A place in the text of a widget: a line (0 in a single-line field) and a byte offset in it (widget/text_touch.c). */
+typedef struct rvn_text_pos_t {
+	int line, column;
+} rvn_text_pos_t;
+
+/** rvn_text_touch_ops_t::state */
+#define RVN_TEXT_TOUCH_EDITABLE 1u
+/** The text is hidden (a password): it is neither copied nor cut. */
+#define RVN_TEXT_TOUCH_SECRET   2u
+#define RVN_TEXT_TOUCH_EMPTY    4u
+/** The whole text is selected. */
+#define RVN_TEXT_TOUCH_ALL      8u
+
+/**
+ * What a text widget lets a finger do with its selection (handles, the edit
+ * menu: widget/text_touch.c). Points are local units of the widget.
+ */
+typedef struct rvn_text_touch_ops_t {
+	/** The position nearest to a point of the widget. */
+	rvn_text_pos_t (*position_at)(rvn_widget_t* widget, float x, float y);
+	void (*get_selection)(rvn_widget_t* widget, rvn_text_pos_t* anchor, rvn_text_pos_t* caret);
+	/** Selects from `anchor` to `caret` (a single cursor) and scrolls the caret into view. */
+	void (*set_selection)(rvn_widget_t* widget, rvn_text_pos_t anchor, rvn_text_pos_t caret);
+	/** The word at a position, as a double click selects it (from == to: none). */
+	void (*word_at)(rvn_widget_t* widget, rvn_text_pos_t pos, rvn_text_pos_t* from, rvn_text_pos_t* to);
+	/** RVN_TEXT_TOUCH_* */
+	unsigned (*state)(rvn_widget_t* widget);
+} rvn_text_touch_ops_t;
+
 typedef struct rvn_widget_class_t {
 	RWidgetType type;
 	/** Tag of the widget in XML. */
@@ -200,6 +229,8 @@ typedef struct rvn_widget_class_t {
 	 * (a node, a clip, a scrollbar) instead of panning it. NULL: it pans everywhere.
 	 */
 	int  (*touch_drags)(rvn_widget_t* widget, float x, float y);
+	/** Text whose selection a finger takes (handles, the edit menu of the system); NULL: none. */
+	const rvn_text_touch_ops_t* text_touch;
 } rvn_widget_class_t;
 
 /** What a widget was told about fingers and pens (widget/touch.c), allocated on first use. */
@@ -274,6 +305,8 @@ struct rvn_widget_t {
 	void* destroy_user;
 	/** The tag made by code the widget was built for (Rxml_register_tag): its index + 1, or 0. */
 	uint8_t xml_tag;
+	/** Rwidget_set_remember: 0 default, 1 always, 2 never (widget/window_state.c). */
+	uint8_t remember;
 	RWidgetEventCallback event_callback;
 	void* event_user;
 	/** 0 = inherit from the parent. */
@@ -348,6 +381,8 @@ void rvn_widget_destroy(rvn_widget_t* widget);
 int rvn_widget_add_child(rvn_widget_t* parent, rvn_widget_t* child, int index);
 /** Removes the widget from its parent without destroying it. */
 void rvn_widget_detach(rvn_widget_t* widget);
+/** A widget whose paint must run on the UI thread from now on (+1) or no longer (-1): RVN_CF_UI_PAINT for one widget. */
+void rvn_widget_add_ui_paint(rvn_widget_t* widget, int delta);
 int  rvn_widget_child_index(const rvn_widget_t* parent, const rvn_widget_t* child);
 /** Sets the window of a whole subtree (used for roots and popups). */
 void rvn_widget_set_window(rvn_widget_t* widget, rvn_window_t* window);
@@ -817,6 +852,13 @@ struct rvn_window_t {
 	rvn_atomic_t animating;
 	/** When the window was last painted, for the pace of the animations. */
 	double paint_time;
+	/**
+	 * A frame asked for later (rvn_paint_wake_after) while painting: INT_MAX
+	 * minus its delay in ms, 0 for none; then when that frame is due (clock
+	 * seconds, 0: none).
+	 */
+	rvn_atomic_t wake_request;
+	double wake_time;
 	/** Image drawn behind the content (Rwindow_set_background), or R_INVALID_ID. */
 	Rid background;
 
@@ -907,7 +949,7 @@ struct rvn_window_t {
 	uint32_t shortcut_count;
 	uint32_t shortcut_cap;
 
-	/* viewports of this window that own a native child window */
+	/* viewports of this window that own a native child window, and SystemWebViews whose view is in it */
 	rvn_widget_t** native_viewports;
 	uint32_t native_viewport_count;
 	uint32_t native_viewport_cap;
@@ -933,8 +975,13 @@ struct rvn_window_t {
 	void* event_hook_user;
 	/** Fingers, pen, inertia (widget/touch.c), or NULL before the first of them. */
 	rvn_touch_state_t* touch;
+	/** The text selected with a finger: its handles and edit menu (widget/text_touch.c), or NULL. */
+	struct rvn_text_touch_t* text_touch;
 	/** Theme of the window (Rwindow_set_theme, <Window Theme>): what its widgets wear when they have none of their own; NULL: the one of the application. */
 	const rvn_theme_t* theme;
+
+	/** Remembered between launches (Rwindow_set_remember, widget/window_state.c), or NULL. */
+	struct rvn_window_memory_t* memory;
 
 	RFrameStats stats;
 	uint64_t frame_index;
@@ -951,6 +998,34 @@ RVN_INLINE const rvn_theme_t* rvn_widget_theme(const rvn_widget_t* widget) {
 }
 
 rvn_window_t* rvn_window_get(Rid id);
+
+/*
+ * Remembering windows between launches (widget/window_state.c).
+ */
+typedef struct rvn_window_memory_t rvn_window_memory_t;
+/** Something the user did may have changed what is remembered: saved once it has settled. */
+void rvn_window_memory_touch(rvn_window_t* window);
+void rvn_window_memory_resized(rvn_window_t* window);
+void rvn_window_memory_state(rvn_window_t* window, rvn_pwindow_state_t previous, rvn_pwindow_state_t state);
+/** After the layout of the window: the state of the widgets is put back once after Rwindow_set_remember. R_TRUE when it was. */
+int  rvn_window_memory_update(rvn_window_t* window);
+/** The window is closing: saved and written now. */
+void rvn_window_memory_closing(rvn_window_t* window);
+void rvn_window_memory_free(rvn_window_t* window);
+/** Rshutdown: what changed is written, the store forgotten. */
+void rvn_window_state_shutdown(void);
+/**
+ * Puts a window back on a monitor: x, y (position units, client area) and
+ * width, height (logical units) are kept when the window is whole on the
+ * work area of one of the monitors; else it goes on the monitor that shows
+ * most of it (the nearest one when none does), made smaller when it does not
+ * fit. `frame`: top, right, bottom, left decorations (position units), may be
+ * NULL. Returns the index of the monitor, -1 when there is none.
+ */
+struct rvn_pmonitor_t;
+int rvn_window_state_fit(const struct rvn_pmonitor_t* monitors, int count, const int frame[4], float ui_scale,
+	int* x, int* y, float* width, float* height);
+
 /** The theme of the window (Rwindow_set_theme, <Window Theme>): NULL gives it the one of the application again. */
 void rvn_window_set_theme(rvn_window_t* window, const rvn_theme_t* theme);
 rvn_window_t* rvn_window_check(Rid id, const char* function);
@@ -960,8 +1035,6 @@ void rvn_window_on_platform_event(const rvn_pevent_t* event);
 rvn_pregion_t rvn_window_region_at(void* user, int x, int y);
 /** Asks to close the window as the user would: the close callback may refuse. */
 void rvn_window_request_close(rvn_window_t* window);
-/** The platform says the window is gone (the server no longer has it): close it. */
-void rvn_window_set_gone(rvn_window_t* window);
 /** Maximizes the window, or restores it when it is maximized. */
 void rvn_window_toggle_maximized(rvn_window_t* window);
 /** Lays out and paints the window when something changed. */
@@ -1013,6 +1086,8 @@ int  rvn_touch_on_wheel(rvn_window_t* window, const rvn_pevent_t* event);
 /** Moves flicked content and fires a due long press; R_TRUE while something still moves. */
 int  rvn_touch_step(rvn_window_t* window);
 int  rvn_touch_animating(const rvn_window_t* window);
+/** R_TRUE while the press of a finger is delivered as the left button of the mouse (a tap, or a finger that drags). */
+int  rvn_touch_finger_pressing(const rvn_window_t* window);
 void rvn_touch_forget_widget(rvn_window_t* window, rvn_widget_t* widget);
 /** The window lost the input (the keyboard focus, a dialog of the system): every finger and the pen are let go. */
 void rvn_touch_cancel(rvn_window_t* window);
@@ -1032,6 +1107,50 @@ void rvn_widget_reveal(rvn_widget_t* widget, float margin);
 void rvn_window_reveal_focus(rvn_window_t* window);
 /** RTouchSettings::min_touch_size of the window (NULL: of the application). */
 float rvn_touch_min_size(const rvn_window_t* window);
+
+/* ---- text selected with a finger: handles and the edit menu (widget/text_touch.c) ---- */
+
+/** R_TRUE where fingers select text the way phones do (the platform has an edit menu: iOS, Android). */
+int  rvn_text_touch_enabled(void);
+/** Tests: as if the platform had an edit menu, with the handles of Android (1) or of iOS (2); 0: what the platform has. */
+void rvn_text_touch_force(int mode);
+/**
+ * A finger came down at (x, y) of the window: 1 when it took a handle of the
+ * selection (it drags it), 2 when it is on the caret of iOS (it drags it if
+ * it moves: rvn_text_touch_grab; lifted, it is a tap), 0 otherwise.
+ */
+int  rvn_text_touch_press(rvn_window_t* window, float x, float y);
+/** The finger on the caret (rvn_text_touch_press gave 2) moved: R_TRUE when it drags the caret now. */
+int  rvn_text_touch_grab(rvn_window_t* window);
+/** The finger that took a handle (or that long-pressed a word) moved, or was lifted. */
+void rvn_text_touch_drag(rvn_window_t* window, float x, float y);
+void rvn_text_touch_release(rvn_window_t* window, float x, float y, int cancelled);
+/** A long press on `target`: R_TRUE when it is text, whose word is then selected (the finger then drags its end). */
+int  rvn_text_touch_long_press(rvn_window_t* window, rvn_widget_t* target, float x, float y);
+/** Around the click a tap makes: what it did to the text (a caret, a word) decides the handles and the menu. */
+void rvn_text_touch_before_tap(rvn_window_t* window);
+void rvn_text_touch_after_tap(rvn_window_t* window, rvn_widget_t* target);
+/** Content scrolls under a finger (R_TRUE) or stopped: the edit menu hides meanwhile. */
+void rvn_text_touch_scrolling(rvn_window_t* window, int scrolling);
+/**
+ * Paint of the widget whose selection the finger has: the line of the caret
+ * at the start and at the end of the selection (local units), for the handles.
+ */
+void rvn_text_touch_ends(const rvn_widget_t* widget, const RPainter* painter, rvn_rect_t start, rvn_rect_t end);
+/** The handles, over everything but the popups (after the widgets are painted). */
+void rvn_text_touch_paint(rvn_window_t* window, RPainter* painter);
+/** An entry of the edit menu was chosen: an RVN_EDIT_* (0: the system closed the menu). */
+void rvn_text_touch_command(rvn_window_t* window, unsigned command);
+/** The handles and the menu go away. */
+void rvn_text_touch_end(rvn_window_t* window);
+void rvn_text_touch_forget_widget(rvn_window_t* window, rvn_widget_t* widget);
+void rvn_text_touch_window_free(rvn_window_t* window);
+/** Tests: what is shown (RVN_TEXT_TOUCH_SHOWN_*) and the entries of the menu (RVN_EDIT_*, 0: no menu). */
+#define RVN_TEXT_TOUCH_SHOWN_CARET     1u
+#define RVN_TEXT_TOUCH_SHOWN_SELECTION 2u
+unsigned rvn_text_touch_shown(const rvn_window_t* window, unsigned* menu);
+/** Tests: where a handle is (window units): 0 the start of the selection (or the caret), 1 its end. R_FALSE when not shown. */
+int  rvn_text_touch_handle(const rvn_window_t* window, int end, float* x, float* y);
 /** Touch.*, Pen.* and Trackpad.* attributes of <Window>, applied to its settings. -1: not one of them. */
 int  rvn_touch_window_attribute(RTouchSettings* settings, const char* name, const char* value);
 /** R_TRUE when what is behind the window on the screen shows where the window draws nothing. */
@@ -1062,6 +1181,22 @@ int rvn_locale_attribute(rvn_widget_t* widget, const char* name, const char* val
 int rvn_locale_rtl(void);
 int rvn_locale_code_is_rtl(const char* code);
 void rvn_locale_shutdown(void);
+/* (core/locale.c: the clock) 12 or 24 for the locale now; for a language code; for a time pattern of a system (0: no hour in it). */
+int rvn_locale_clock(void);
+int rvn_locale_code_clock(const char* code);
+int rvn_locale_pattern_clock(const char* pattern, int* period_first);
+/** AM or PM of the locale (never NULL), and whether it is written before the time. */
+const char* rvn_locale_day_period(int pm);
+int rvn_locale_day_period_first(void);
+/** A time as the locale writes it; clock 12 or 24, 0 for the locale's. */
+void rvn_locale_time_text(int hour, int minute, int second, int show_seconds, int clock, char* out, size_t size);
+/* (core/timezone.c) fields: year, month, day, hour, minute, second. NULL or "" zone: the system's. */
+int rvn_timezone_local(const char* zone, double utc, int* fields);
+/** The instant of local fields (see Rtimezone_from_local); returns how many instants have them (0, 1, 2), -1 for an unknown zone. */
+int rvn_timezone_instant(const char* zone, const int* fields, double* utc);
+/** "CET", or "UTC+3" when the abbreviation is not a name; "" for an unknown zone. */
+void rvn_timezone_short_label(const char* zone, double utc, char* out, size_t size);
+void rvn_timezone_shutdown(void);
 
 /* ---- core/accessibility.c ---- */
 float rvn_a11y_text_scale(void);
@@ -1108,13 +1243,26 @@ int rvn_menu_item_is_header(const rvn_widget_t* item);
 /** Where an entry (item or sub-menu) of an open menu is drawn, in its window; R_FALSE when its menu is not shown (widget/testing.c). */
 int rvn_menu_entry_bounds(const rvn_widget_t* entry, rvn_rect_t* rect);
 int rvn_table_multi_select(const rvn_widget_t* table);
+/** R_FALSE for a table whose selection mode is none. */
+int rvn_table_selectable(const rvn_widget_t* table);
+/** The row the keyboard is on (the selected row, or in multiple selection the current one), or -1. */
+int rvn_table_cursor_row(const rvn_widget_t* table);
+/** The width given to a column, or the one the user dragged it to (not the one laid out: a fill column is wider). */
+float rvn_table_column_wanted_width(const rvn_widget_t* table, int column);
+/** The text a screen reader is given for a cell: a check box and a progress bar are said in words. */
+const char* rvn_table_accessible_cell(rvn_widget_t* table, int row, int column);
 rvn_rect_t rvn_table_accessible_rect(rvn_widget_t* table, int row);
 int rvn_table_accessible_row_at(rvn_widget_t* table, float x, float y);
+/** A row of a TreeTable: level (1 at the top), position among its siblings (from 1), their count, and whether it opens. */
+int rvn_tree_table_accessible_row(rvn_widget_t* table, int row, int* level, int* position, int* size, int* expandable, int* expanded);
 /** Destroys the native child windows of the viewports inside a subtree leaving the window. */
 void rvn_window_release_natives(rvn_window_t* window, rvn_widget_t* subtree);
 /** Native viewports (widgets/viewport.c): release the child window / apply its state after a paint. */
 void rvn_viewport_native_release(rvn_widget_t* widget, rvn_window_t* window);
 void rvn_viewport_native_sync(rvn_widget_t* widget, uint64_t frame);
+/* The same for the view of a SystemWebView (widgets/system_web_view.c), kept in the same list of the window. */
+void rvn_system_web_view_native_release(rvn_widget_t* widget, rvn_window_t* window);
+void rvn_system_web_view_native_sync(rvn_widget_t* widget, uint64_t frame);
 
 /** Enabled menu item bound to a shortcut anywhere below `root`, or NULL. Implemented in widgets/menu.c. */
 rvn_widget_t* rvn_menu_find_shortcut(rvn_widget_t* root, RKey key, uint32_t modifiers);
@@ -1140,18 +1288,58 @@ void rvn_tray_update(void);
 int  rvn_tray_count(void);
 void rvn_tray_on_event(const struct rvn_pevent_t* event);
 void rvn_tray_shutdown(void);
+/** The notifications (platform/notify.c): what is remembered of them goes. */
+void rvn_notify_shutdown(void);
+
+/* ---- widgets/toast.c: the fallback of the notifications (Rnotification_set_fallback_toast) ---- */
+struct rvn_notification_t;
+/**
+ * Shows a notification as a message of the toast, with its title, icon and
+ * buttons; a message of the same tag still there is replaced. What the user
+ * does with it goes to rvn_notification_event. R_FALSE: not a toast.
+ */
+int  rvn_toast_show_notification(Rid toast, const struct rvn_notification_t* notification);
+/** Takes away the message of that tag, without reporting anything. */
+void rvn_toast_close_notification(Rid toast, const char* tag);
 
 /* ---- widget/inspector.c (Rwindow_set_inspector) ---- */
 /** Once a frame: the inspectors follow the windows they inspect. */
 void rvn_inspector_update(void);
 /** A window goes: its inspector with it, or it was the window of an inspector. */
 void rvn_inspector_window_destroyed(rvn_window_t* window);
+/** R_TRUE for the window of an inspector (not one of the application: Rwindow_get_count leaves it out). */
+int  rvn_inspector_is_window(Rid window);
 /** Outlines, over the window, the widget selected in its inspector. */
 void rvn_inspector_paint(rvn_window_t* window, RPainter* painter);
 /** While "Pick" is on: the pointer shows which widget a click selects, and the click goes to the inspector only. */
 int  rvn_inspector_pick_move(rvn_window_t* window, float x, float y);
 int  rvn_inspector_pick_button(rvn_window_t* window, int pressed);
 void rvn_inspector_shutdown(void);
+
+/* ---- widget/testing.c and widget/headless.c (raven_testing.h, RAVEN_HEADLESS) ---- */
+/** The pixels of a window, or of the rectangle of a widget in its window (Rpixels_free); NULL (and an error naming `function`) when it cannot be captured. */
+uint8_t* rvn_test_capture(Rid id, const char* function, int* width, int* height);
+/** Writes RGBA8 pixels as a PNG file, making the folders above it. */
+int rvn_test_write_png(const char* path, const uint8_t* rgba, int width, int height);
+/**
+ * Reads the RAVEN_HEADLESS... environment variables before Rinit_ex starts
+ * anything: no window system when asked, the backend, the scale. R_TRUE
+ * when the run is driven by them.
+ */
+int  rvn_headless_configure(RInitDesc* desc);
+/** Rinit_ex could not start the backend asked for: R_TRUE when the run may go on with the null backend. */
+int  rvn_headless_allows_null_fallback(void);
+/** Rinit_ex succeeded: the run starts being driven at the next frame. */
+void rvn_headless_start(void);
+/** Once a frame, at the end of rvn_update: the next steps of the run. */
+void rvn_headless_frame(void);
+/** R_TRUE while a run is driven: Rwait_events must not sleep. */
+int  rvn_headless_busy(void);
+/** R_TRUE when the environment drives this run (RAVEN_HEADLESS, RAVEN_SCRIPT, RAVEN_SNAP...). */
+int  rvn_headless_driven(void);
+/** Rshutdown: frees what the runs held. Returns the exit code of a failed run driven by the environment, else 0. */
+int  rvn_headless_shutdown(void);
+
 /** The same for a window: its menu bars, then the menus that belong to no tree (Rmenu_open, context menus). */
 rvn_widget_t* rvn_menu_find_window_shortcut(rvn_window_t* window, RKey key, uint32_t modifiers);
 /** Parses "Ctrl+Shift+S". Implemented in widgets/menu.c. */

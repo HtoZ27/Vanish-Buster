@@ -13,6 +13,7 @@
 #define RAVEN_CONTROLS_H
 
 #include "raven_widget.h"
+#include "raven_locale.h"
 
 
 typedef enum RTextAlign{
@@ -230,6 +231,49 @@ typedef enum RChartKind{
 	R_CHART_SPARKLINE
 }RChartKind;
 
+/** What happens in a SystemWebView (Rsystem_web_view_set_event_callback). */
+typedef enum RSystemWebViewEvent{
+	/** The view shows another address (Rsystem_web_view_get_url). */
+	R_SYSTEM_WEB_VIEW_NAVIGATED = 0x0B90,
+	/** The title of the page changed (Rsystem_web_view_get_title). */
+	R_SYSTEM_WEB_VIEW_TITLE,
+	/** A page starts loading. */
+	R_SYSTEM_WEB_VIEW_LOADING,
+	/** The page and what it refers to are loaded. */
+	R_SYSTEM_WEB_VIEW_LOADED,
+	/** The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error). */
+	R_SYSTEM_WEB_VIEW_FAILED
+}RSystemWebViewEvent;
+
+/** Where a media player is (Rmedia_player_get_state). */
+typedef enum RMediaState{
+	/** Nothing is loaded. */
+	R_MEDIA_EMPTY = 0x0CD0,
+	/** A file or an address is being opened: its duration and its size are not known yet. */
+	R_MEDIA_LOADING,
+	/** Loaded and still: paused, stopped, or loaded without being played. */
+	R_MEDIA_PAUSED,
+	R_MEDIA_PLAYING,
+	/** It played to its end (without Loop); Rmedia_player_play starts it again. */
+	R_MEDIA_ENDED,
+	/** It cannot be played (Rmedia_player_get_error). */
+	R_MEDIA_ERROR
+}RMediaState;
+
+/** What a media player tells (Rmedia_player_set_event_callback). */
+typedef enum RMediaEvent{
+	/** The state changed (Rmedia_player_get_state). */
+	R_MEDIA_EVENT_STATE = 0x0CD8,
+	/** It is opened: its duration, the size of its picture and its tracks are known. */
+	R_MEDIA_EVENT_LOADED,
+	/** The position moved: about four times a second while it plays, and after a seek. */
+	R_MEDIA_EVENT_TIME,
+	/** It played to its end. With Loop it starts again instead, and this is not sent. */
+	R_MEDIA_EVENT_ENDED,
+	/** It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error). */
+	R_MEDIA_EVENT_ERROR
+}RMediaEvent;
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -273,6 +317,13 @@ extern "C" {
 	 */
 	RAVEN_API void Rlabel_set_markdown(Rid label, int enabled);
 	RAVEN_API int Rlabel_get_markdown(Rid label);
+	/**
+	 * @brief Markdown: draws the blocks of code whose language is "mermaid"
+	 * as diagrams (on by default; see MERMAID VIEW in raven_tools.h). Off,
+	 * they are shown as code. A diagram wider than the label is scaled down.
+	 */
+	RAVEN_API void Rlabel_set_mermaid(Rid label, int enabled);
+	RAVEN_API int Rlabel_get_mermaid(Rid label);
 	/**
 	 * @brief Called when the user clicks a link of a Markdown label.
 	 *
@@ -365,6 +416,11 @@ extern "C" {
 	 * ============================================================================ */
 
 	RAVEN_API void Rimage_set_texture(Rid image, Rid texture);
+	/**
+	 * @brief Color the image is multiplied by (white by default). An SVG in
+	 * currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
+	 * the text around it until a tint is given; then in the tint. XML: Tint.
+	 */
 	RAVEN_API void Rimage_set_tint_color(Rid image, float r, float g, float b, float a);
 	/** @brief R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText. */
 	RAVEN_API void Rimage_set_tint_text(Rid image, int enabled);
@@ -372,6 +428,53 @@ extern "C" {
 	/** @brief Part of the texture to show, in UV coordinates. Default: 0, 0, 1, 1. */
 	RAVEN_API void Rimage_set_region(Rid image, float min_u, float min_v, float max_u, float max_v);
 	RAVEN_API void Rimage_set_corner_radius(Rid image, float radius);
+
+	/*
+	 * Animated images. An Image whose texture is an animated GIF or APNG
+	 * (Rtexture_create_from_file, Source="..." in XML...) plays it: each Image
+	 * has its own playback, driven by the clock of the animations
+	 * (Rset_animation_speed, Rset_animation_time_step, Rtest_set_deterministic).
+	 * Frames are only produced while the Image is painted: hidden, scrolled
+	 * away or in a window that is not shown, it asks for no frame and goes on
+	 * from where it was when it is shown again. When the animations are off
+	 * (Rset_animations_enabled, reduced motion) it stays on its frame.
+	 * Frames of 10 ms or less last 100 ms, as in browsers. Other widgets that
+	 * draw such a texture show its first frame.
+	 */
+
+	/** @brief R_TRUE when the texture of the image is an animated GIF or APNG (two frames or more). */
+	RAVEN_API int Rimage_is_animated(Rid image);
+	/** @return The frames of its animation; 1 for a still image, 0 without a texture. */
+	RAVEN_API int Rimage_get_frame_count(Rid image);
+	/** @return The seconds one play of its animation lasts (0 for a still image). */
+	RAVEN_API double Rimage_get_duration(Rid image);
+	/** @return The seconds a frame of its animation is shown (0 for a frame that does not exist). */
+	RAVEN_API double Rimage_get_frame_delay(Rid image, int frame);
+	/**
+	 * @brief Plays the animation from the frame it is on (from the first
+	 * again when it had finished). An Image plays as soon as it is given an
+	 * animated texture, unless XML says Animate="false".
+	 */
+	RAVEN_API void Rimage_play(Rid image);
+	/** @brief Stops the animation on the frame it is on. */
+	RAVEN_API void Rimage_pause(Rid image);
+	/** @brief Stops the animation and shows its first frame. */
+	RAVEN_API void Rimage_stop(Rid image);
+	RAVEN_API int Rimage_is_playing(Rid image);
+	/** @brief Shows a frame (from 0), playing on from it if it plays. */
+	RAVEN_API void Rimage_set_frame(Rid image, int frame);
+	RAVEN_API int Rimage_get_frame(Rid image);
+	/**
+	 * @brief How many times the animation plays before it stops on its last
+	 * frame: 0 forever, -1 what the file says (the default). XML: Loop
+	 * (a number; also Forever, Once).
+	 */
+	RAVEN_API void Rimage_set_loop_count(Rid image, int count);
+	/** @return The plays of the animation (0: forever), the file's unless it was set. */
+	RAVEN_API int Rimage_get_loop_count(Rid image);
+	/** @brief Called when the animation stops after its last play (at the next frame), before the action of the image. */
+	typedef void (*RImageFinishedCallback)(Rid image, void* user_data);
+	RAVEN_API void Rimage_set_finished_callback(Rid image, RImageFinishedCallback callback, void* user_data);
 
 
 	/* ============================================================================
@@ -400,6 +503,70 @@ extern "C" {
 	RAVEN_API void Rtext_input_set_changed_callback(Rid text_input, RTextChangedCallback callback, void* user_data);
 	/** @brief Called when Enter is pressed. This also fires the action of the widget. */
 	RAVEN_API void Rtext_input_set_committed_callback(Rid text_input, RTextChangedCallback callback, void* user_data);
+	/**
+	 * @brief Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+	 * a right click on one offers corrections (see SPELL CHECKING). Off by
+	 * default. A password is never checked.
+	 */
+	RAVEN_API void Rtext_input_set_spell_check(Rid text_input, int enabled);
+	RAVEN_API int Rtext_input_get_spell_check(Rid text_input);
+	/** @brief Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language). */
+	RAVEN_API void Rtext_input_set_spell_language(Rid text_input, const char* language);
+
+
+	/* ============================================================================
+	 *  SPELL CHECKING
+	 *
+	 * The checker of the system finds the misspelled words: NSSpellChecker on
+	 * macOS, the spell checker of Windows (8 and later), Enchant 2 or else
+	 * Hunspell on Linux and the BSDs (loaded at run time, with the
+	 * dictionaries installed). Raven has none on iOS, Android and the web:
+	 * Rspell_is_supported is then R_FALSE, nothing is ever underlined and the
+	 * other functions find nothing.
+	 *
+	 * A TextInput or a TextEditor with spell checking on (SpellCheck="true")
+	 * underlines the misspelled words, but not the one being typed at the
+	 * caret. A right click on one opens a menu: up to five corrections,
+	 * "Ignore Spelling" and "Add to Dictionary" (localization keys
+	 * Raven.SpellIgnore, Raven.SpellLearn, Raven.SpellNoGuesses).
+	 *
+	 * Languages are codes such as "en", "en_US" or "fr-FR"; a code the checker
+	 * does not have exactly falls back to one of the same language ("fr" for
+	 * "fr_CA"). The language used when none is given is the one of
+	 * Rspell_set_language, else that of the locale of the application
+	 * (Rlocale_get_language), else that of the system.
+	 * Byte offsets are offsets in the UTF-8 text.
+	 * ============================================================================ */
+
+	/** @brief R_TRUE when the system has a spell checker that Raven can use. */
+	RAVEN_API int Rspell_is_supported(void);
+	/** @brief The languages the checker has dictionaries for. */
+	RAVEN_API int Rspell_get_language_count(void);
+	RAVEN_API const char* Rspell_get_language_at(int index);
+	/**
+	 * @brief The language used when a widget or a call gives none. NULL
+	 * follows the locale again.
+	 * @return R_FALSE when the checker has no dictionary for it (the default
+	 * of the system is then used).
+	 */
+	RAVEN_API int Rspell_set_language(const char* language);
+	/** @brief The code of the language used by default, as the checker names it; "" when there is no checker. */
+	RAVEN_API const char* Rspell_get_language(void);
+	/**
+	 * @brief Checks a text. `language` NULL: the default.
+	 * @return The number of misspelled words, read with Rspell_get_misspelling.
+	 */
+	RAVEN_API int Rspell_check(const char* text, const char* language);
+	/** @brief A misspelled word found by the last Rspell_check: bytes [start, end) of its text. */
+	RAVEN_API int Rspell_get_misspelling(int index, int* start, int* end);
+	/** @return The number of corrections for a word (best first), read with Rspell_get_suggestion. */
+	RAVEN_API int Rspell_suggest(const char* word, const char* language);
+	/** @brief A correction found by the last Rspell_suggest; valid until the next call. */
+	RAVEN_API const char* Rspell_get_suggestion(int index);
+	/** @brief Adds a word to the dictionary of the user, which the system keeps (with Hunspell alone: for the session). */
+	RAVEN_API void Rspell_learn(const char* word, const char* language);
+	/** @brief The word is no longer a misspelling, in every language, until the application quits. */
+	RAVEN_API void Rspell_ignore(const char* word);
 
 
 	/* ============================================================================
@@ -441,6 +608,34 @@ extern "C" {
 	RAVEN_API int Rcombo_box_get_selected(Rid combo_box);
 	typedef void (*RComboBoxChangedCallback)(Rid combo_box, int index, void* user_data);
 	RAVEN_API void Rcombo_box_set_changed_callback(Rid combo_box, RComboBoxChangedCallback callback, void* user_data);
+	/**
+	 * @brief R_TRUE: the combo box is a text field with its list: the user
+	 * may type a text that is not one of the items (Editable="true"). The text
+	 * is Rcombo_box_get_text; choosing an item puts its text there. A typed
+	 * text equal to an item selects it, any other selects nothing (-1).
+	 */
+	RAVEN_API void Rcombo_box_set_editable(Rid combo_box, int editable);
+	RAVEN_API int Rcombo_box_is_editable(Rid combo_box);
+	/**
+	 * @brief R_TRUE: typing in the combo box filters its list (Searchable="true"):
+	 * the items that contain what was typed, without regard to case or
+	 * accents ("zoe" finds "Zoë", "sao" finds "São Paulo"), or a row saying that nothing
+	 * matches. Up and Down move in the list, Enter chooses, Escape closes it.
+	 * A searchable combo box that is not editable comes back to the item
+	 * chosen when nothing is.
+	 */
+	RAVEN_API void Rcombo_box_set_searchable(Rid combo_box, int searchable);
+	RAVEN_API int Rcombo_box_is_searchable(Rid combo_box);
+	/** @brief The text shown: what was typed in an editable combo box, else the text of the selected item ("" for none). */
+	RAVEN_API const char* Rcombo_box_get_text(Rid combo_box);
+	/** @brief Editable combo box: sets the text of the field (the item equal to it is selected); otherwise selects the item with this text. */
+	RAVEN_API void Rcombo_box_set_text(Rid combo_box, const char* text);
+	/** @brief Called each time the user changes the text of an editable or searchable combo box. */
+	typedef void (*RComboBoxTextCallback)(Rid combo_box, const char* text, void* user_data);
+	RAVEN_API void Rcombo_box_set_text_changed_callback(Rid combo_box, RComboBoxTextCallback callback, void* user_data);
+	/** @brief Opens (R_TRUE) or closes the list. */
+	RAVEN_API void Rcombo_box_set_open(Rid combo_box, int open);
+	RAVEN_API int Rcombo_box_is_open(Rid combo_box);
 
 
 	/* ============================================================================
@@ -479,14 +674,6 @@ extern "C" {
 	 */
 	typedef int (*RListItemColorCallback)(Rid list_view, int index, float* r, float* g, float* b, float* a, void* user_data);
 	RAVEN_API void Rlist_view_set_item_color_callback(Rid list_view, RListItemColorCallback callback, void* user_data);
-
-	/**
-	 * Local addition (VanishBuster): the icon of a row, a texture made
-	 * already, or R_INVALID_ID for no icon. The icon is drawn at the start of
-	 * the row and the text moves to its right. NULL removes the callback.
-	 */
-	typedef Rid (*RListItemIconCallback)(Rid list_view, int index, void* user_data);
-	RAVEN_API void Rlist_view_set_item_icon_callback(Rid list_view, RListItemIconCallback callback, void* user_data);
 
 	/** @brief Selects a row. -1 selects nothing. */
 	RAVEN_API void Rlist_view_set_selected(Rid list_view, int index);
@@ -535,7 +722,10 @@ extern "C" {
 	/** @brief Called on double click or Enter. This also fires the action of the widget. */
 	RAVEN_API void Rtree_view_set_activated_callback(Rid tree_view, RTreeEventCallback callback, void* user_data);
 
-	/** @brief Icon drawn before the text of the item (a region u0,v0,u1,v1 of the texture). R_INVALID_ID removes it. */
+	/**
+	 * @brief Icon drawn before the text of the item (a region u0,v0,u1,v1 of the texture). R_INVALID_ID removes it.
+	 * An SVG in currentColor (Ricon_get) takes the color of the text. XML: Icon on an Item.
+	 */
 	RAVEN_API void Rtree_item_set_icon(Rid item, Rid texture, float u0, float v0, float u1, float v1);
 	/** @brief Color of the text of the item; alpha 0 goes back to the theme. */
 	RAVEN_API void Rtree_item_set_text_color(Rid item, float r, float g, float b, float a);
@@ -627,6 +817,7 @@ extern "C" {
 	 * @brief Icon drawn before the text of a menu item (after the check mark column).
 	 * @param texture R_INVALID_ID removes it. u0, v0, u1, v1 : region of the texture.
 	 * @param tint    R_TRUE: the texture is a mask drawn in the text color (monochrome icons).
+	 *                An SVG in currentColor (Ricon_get) always is. XML: Icon.
 	 */
 	RAVEN_API void Rmenu_item_set_icon(Rid item, Rid texture, float u0, float v0, float u1, float v1, int tint);
 	RAVEN_API int Rmenu_item_is_checked(Rid item);
@@ -651,7 +842,7 @@ extern "C" {
 		const char* detail;
 		/** Small text at the top right of the tile, or NULL. */
 		const char* badge;
-		/** Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default). */
+		/** Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default; an SVG in currentColor is also tinted with the color of the name). */
 		Rid icon;
 		float uv[4];
 		float tint[4];
@@ -749,6 +940,16 @@ extern "C" {
 	 */
 	typedef const char* (*RTileDragDataCallback)(Rid tile_view, void* user_data);
 	RAVEN_API void Rtile_view_set_drag_data_callback(Rid tile_view, RTileDragDataCallback callback, void* user_data);
+	/**
+	 * @brief Tiles can be dragged out of the window, to other applications:
+	 * when the user starts dragging the selected tiles (`index` is the one
+	 * under the pointer), the callback gives their data by calling
+	 * Rdrag_begin_external (the pictures, the files they stand for...), and
+	 * Rdrag_set_image. With a drag type too (Rtile_view_set_drag_type), the
+	 * drag first goes to the drop targets of the window and only leaves it
+	 * with the pointer. NULL: the tiles stay in the application (default).
+	 */
+	RAVEN_API void Rtile_view_set_drag_out_callback(Rid tile_view, RTileEventCallback callback, void* user_data);
 
 	RAVEN_API void Rtile_view_set_selection_changed_callback(Rid tile_view, RTileEventCallback callback, void* user_data);
 	RAVEN_API void Rtile_view_set_activated_callback(Rid tile_view, RTileEventCallback callback, void* user_data);
@@ -771,7 +972,54 @@ extern "C" {
 	 * the indices are always those of the order shown. A virtual table only
 	 * shows the sorted column and calls the sort callback, where the
 	 * application orders its data.
+	 *
+	 * Cells of the columns made editable (Rtable_set_column_editable, or
+	 * Editable="true" on a Column) are edited in place: a double click, F2,
+	 * Enter or a typed character on the current cell opens a text field over
+	 * it. Enter keeps the text and goes down a row, Tab and Shift+Tab keep it
+	 * and go to the next or previous editable cell, Escape forgets it, and a
+	 * click elsewhere keeps it. Left and Right move the current cell. The
+	 * first columns can stay in place while the others scroll sideways
+	 * (Rtable_set_frozen_columns, FrozenColumns="1").
+	 *
+	 * One row is selected at a time by default. With SelectionMode="Multiple"
+	 * (Rtable_set_selection_mode) a click selects one row, Ctrl/Cmd+click
+	 * toggles a row, Shift+click and Shift with the arrows, Page Up / Page
+	 * Down, Home and End extend from the anchor, Ctrl+arrows move the current
+	 * row without selecting, Space toggles the current row and Ctrl/Cmd+A
+	 * selects every row; a tap of a finger toggles a row. The selection is
+	 * kept as ranges, so selecting a million virtual rows costs nothing.
+	 *
+	 * A column can draw its cells as a check box or a progress bar instead
+	 * of a text (Rtable_set_column_kind, Kind="Check" or Kind="Progress"),
+	 * from the text of the cell, stored or virtual: "1"/"0" for a check box,
+	 * 0..1 (or "45%") for a progress bar. The table draws them itself: no
+	 * widget is made per cell.
 	 * ============================================================================ */
+
+	/** How the rows of a Table are selected (Rtable_set_selection_mode). */
+	typedef enum RTableSelectionMode{
+		/** One row at a time (the default). */
+		R_TABLE_SELECTION_SINGLE = 0x0BC0,
+		/** Any number of rows: Ctrl/Cmd+click, Shift+click, Shift+arrows, Space, Ctrl/Cmd+A. */
+		R_TABLE_SELECTION_MULTIPLE,
+		/** The user selects nothing (the rows are only shown; cells may still be edited and checked). */
+		R_TABLE_SELECTION_NONE
+	}RTableSelectionMode;
+
+	/** What the cells of a column show (Rtable_set_column_kind). */
+	typedef enum RTableColumnKind{
+		/** Their text (the default). */
+		R_TABLE_COLUMN_TEXT = 0x0BD0,
+		/**
+		 * A check box, checked when the text is "1", "true" or "yes". The user
+		 * toggles it with a click or Space unless the column is made not
+		 * editable; the cell edited callback is then called with "1" or "0".
+		 */
+		R_TABLE_COLUMN_CHECK,
+		/** A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing. */
+		R_TABLE_COLUMN_PROGRESS
+	}RTableColumnKind;
 
 	/**
 	 * @brief Adds a column.
@@ -828,18 +1076,51 @@ extern "C" {
 	 * Alpha 0 restores the inherited/theme color. A color from the cell color callback wins over it.
 	 */
 	RAVEN_API void Rtable_set_cell_text_color(Rid table, int row, int column, float r, float g, float b, float a);
-	/** @brief Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default. */
+	/** @brief Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default. Same as Rtable_set_selection_mode(MULTIPLE or SINGLE). */
 	RAVEN_API void Rtable_set_multi_select(Rid table, int enabled);
+	/**
+	 * @brief Single (default), multiple or no selection (SelectionMode="Multiple" in XML).
+	 * Going to single keeps the selected row, going to none clears the selection.
+	 */
+	RAVEN_API void Rtable_set_selection_mode(Rid table, RTableSelectionMode mode);
+	RAVEN_API RTableSelectionMode Rtable_get_selection_mode(Rid table);
 	RAVEN_API void Rtable_set_row_selected(Rid table, int row, int selected);
 	RAVEN_API int Rtable_is_row_selected(Rid table, int row);
+	/**
+	 * @brief Selects (`selected` R_TRUE) or deselects the rows first..last, both
+	 * included, keeping the others: multiple selection only (in single
+	 * selection, selecting a range selects `last`).
+	 */
+	RAVEN_API void Rtable_select_range(Rid table, int first, int last, int selected);
+	/** @brief Multiple selection: selects every row (Ctrl/Cmd+A). Nothing in the other modes. */
+	RAVEN_API void Rtable_select_all(Rid table);
 	RAVEN_API void Rtable_clear_selection(Rid table);
 	RAVEN_API int Rtable_get_selection_count(Rid table);
 	/** @brief Selected row at index, top to bottom; -1 outside the selection. */
 	RAVEN_API int Rtable_get_selection(Rid table, int index);
+	/**
+	 * @brief The selection as runs of consecutive rows, top to bottom: the
+	 * fast way to go through a large selection (select all of a million rows
+	 * is one range).
+	 */
+	RAVEN_API int Rtable_get_selection_range_count(Rid table);
+	/** @brief The rows first..last (both included) of a range of the selection. @return R_FALSE outside the ranges. */
+	RAVEN_API int Rtable_get_selection_range(Rid table, int index, int* first, int* last);
 
 	/** @brief Replaces the selection with one row. -1 selects nothing, including in multi-select mode. */
 	RAVEN_API void Rtable_set_selected(Rid table, int row);
+	/**
+	 * @brief The selected row (-1: none). In multiple selection, the one
+	 * selected last, or else the first one; the selection changed callback
+	 * receives it.
+	 */
 	RAVEN_API int Rtable_get_selected(Rid table);
+	/**
+	 * @brief The row the keyboard is on: the selected row in single
+	 * selection; in multiple selection the row last clicked or reached with
+	 * the arrows, which Space toggles (it may be unselected). -1: none.
+	 */
+	RAVEN_API int Rtable_get_current_row(Rid table);
 	RAVEN_API void Rtable_scroll_to_row(Rid table, int row);
 	/** @brief Sorts by a column (stored rows are moved); -1 shows no sorted column. */
 	RAVEN_API void Rtable_sort(Rid table, int column, int descending);
@@ -858,36 +1139,224 @@ extern "C" {
 	typedef void (*RTableSortCallback)(Rid table, int column, int descending, void* user_data);
 	RAVEN_API void Rtable_set_sort_callback(Rid table, RTableSortCallback callback, void* user_data);
 
-	/*
-	 * Local addition (VanishBuster): a click on a cell, after the row is
-	 * selected. `column` is the number of the column as it is shown (the
-	 * first one on the left). A cell can then carry a mark of its own, such
-	 * as the box that ticks a row.
+	/** @brief R_TRUE: the cells of the column are edited in place by the user (default R_FALSE). */
+	RAVEN_API void Rtable_set_column_editable(Rid table, int column, int editable);
+	RAVEN_API int Rtable_is_column_editable(Rid table, int column);
+	/**
+	 * @brief Called when the user keeps the text typed in a cell (Enter, Tab,
+	 * a click elsewhere). Return R_TRUE to accept it: a stored table then
+	 * keeps the text in the cell, unless the callback set the cell itself
+	 * (Rtable_set_cell, to keep "12.50" for "12.5"). A virtual table stores
+	 * nothing: the application keeps the text in its data. Return R_FALSE to
+	 * refuse it: after Enter or Tab the field stays open on the text, so the
+	 * user can correct it; after a click elsewhere the edit is dropped.
+	 * Without a callback, a stored table keeps every text.
 	 */
-	typedef void (*RTableCellEventCallback)(Rid table, int row, int column, void* user_data);
-	RAVEN_API void Rtable_set_cell_clicked_callback(Rid table, RTableCellEventCallback callback, void* user_data);
+	typedef int (*RTableCellEditedCallback)(Rid table, int row, int column, const char* text, void* user_data);
+	RAVEN_API void Rtable_set_cell_edited_callback(Rid table, RTableCellEditedCallback callback, void* user_data);
+	/**
+	 * @brief Opens the editor on a cell, its text selected, as F2 does (the
+	 * row is selected and scrolled into view). Any column can be edited this
+	 * way, editable or not. @return R_TRUE when the editor is open.
+	 */
+	RAVEN_API int Rtable_edit_cell(Rid table, int row, int column);
+	RAVEN_API int Rtable_is_editing(Rid table);
+	/**
+	 * @brief Closes the editor: `commit` R_TRUE keeps the text (through the
+	 * cell edited callback), R_FALSE forgets it. @return R_FALSE when the text
+	 * was refused (the editor then stays open), R_TRUE otherwise.
+	 */
+	RAVEN_API int Rtable_end_edit(Rid table, int commit);
+	/**
+	 * @brief The first `count` columns stay in place when the table scrolls
+	 * sideways; a thin shadow marks where the others pass under them. 0 (the
+	 * default): every column scrolls.
+	 */
+	RAVEN_API void Rtable_set_frozen_columns(Rid table, int count);
+	RAVEN_API int Rtable_get_frozen_columns(Rid table);
+	/**
+	 * @brief Text (default), check box or progress bar: how the cells of the
+	 * column are drawn from their texts. A check column is made editable (the
+	 * user toggles it; Rtable_set_column_editable(R_FALSE) after this shows it
+	 * only) and centered. For anything else, a cell color callback and the
+	 * texts are what the table offers: it draws no other widget in its cells.
+	 */
+	RAVEN_API void Rtable_set_column_kind(Rid table, int column, RTableColumnKind kind);
+	RAVEN_API RTableColumnKind Rtable_get_column_kind(Rid table, int column);
+	/** @brief A cell of a check column: R_TRUE when its text is "1", "true" or "yes". Any cell can be asked. */
+	RAVEN_API int Rtable_is_cell_checked(Rid table, int row, int column);
+	/** @brief Stored rows: writes "1" or "0" in the cell (no callback is called). */
+	RAVEN_API void Rtable_set_cell_checked(Rid table, int row, int column, int checked);
 
-	/*
-	 * Local addition (VanishBuster): an icon of a cell. For the cells of a
-	 * virtual or stored table, when the callback returns a valid texture
-	 * (or R_INVALID_ID when there is none) the table draws that texture in
-	 * the cell and does not draw its text. The texture is asked while the
-	 * cell is drawn, so it must be a texture made already. NULL removes the
-	 * callback.
+	/* ============================================================================
+	 *  TREE TABLE (a table whose rows nest: files and folders, an outline)
+	 *
+	 *      <TreeTable Name="files" SortColumn="0" GuideLines="true">
+	 *          <Column Header="Name" Width="240"/>
+	 *          <Column Header="Size" Width="80" Align="Right"/>
+	 *          <Row Cells="src|" Icon="raven:folder" Expanded="true">
+	 *              <Row Cells="main.c|12 KB" Icon="raven:file"/>
+	 *          </Row>
+	 *          <Row Cells="README.md|3 KB" Icon="raven:file"/>
+	 *      </TreeTable>
+	 *
+	 * R_WIDGET_TREE_TABLE is a Table whose rows are the nodes of a tree. It
+	 * is the same widget: every Rtable_* function works on it (columns,
+	 * kinds, frozen columns, cells edited in place, sorting, selection,
+	 * callbacks), where a row is a row shown: the nodes whose parents are all
+	 * expanded, from the top. Rtable_add_row adds a node at the top level,
+	 * Rtable_remove_row removes the node of a row with all it holds, and the
+	 * selection (Rtable_get_selection, ranges in multiple selection) is in
+	 * rows shown; it follows its nodes when the rows move.
+	 *
+	 * The nodes are named by numbers that never change while they exist
+	 * (expanded, collapsed, sorted, moved): 0 is the invisible root above
+	 * the top-level nodes. The first column shows the hierarchy: the
+	 * indentation, a chevron that opens and closes the node, an optional
+	 * icon (Rtree_table_set_node_icon, Icon="raven:folder") and optional
+	 * guide lines. Sorting a column sorts the children of each node among
+	 * themselves: the hierarchy stays.
+	 *
+	 * The user opens and closes a node with its chevron or a double click;
+	 * with the keyboard, Right opens it or goes to its first child, Left
+	 * closes it or goes to its parent, + and - open and close it, * opens
+	 * everything under it, and typing the first letters of a name goes to
+	 * the next row of the first column that starts with them (when the
+	 * current cell is not edited by typing). With editable columns, Left and
+	 * Right act on the tree in the first column and move the current cell in
+	 * the others.
+	 *
+	 * Huge trees are virtual (Rtree_table_set_virtual): the table stores no
+	 * node and asks the application how many children a node has, which one
+	 * is at an index, whether it has any, and the text of its cells, only
+	 * for the rows drawn. The application names its nodes by positive
+	 * numbers of its own (an index in its data). Opening a node asks for its
+	 * children then, so an explorer of 100 000 files costs only what it
+	 * shows. In both modes the expanded callback is called before a node
+	 * opens, so its children can be loaded then (lazy loading).
+	 * ============================================================================ */
+
+	/** @brief Called when a node opens (before its children are asked: they can be added or loaded then) or closes. */
+	typedef void (*RTreeTableExpandCallback)(Rid tree_table, int node, int expanded, void* user_data);
+	/** @brief Virtual tree: how many children `node` has (0: the top-level nodes). */
+	typedef int (*RTreeTableChildCountCallback)(Rid tree_table, int node, void* user_data);
+	/** @brief Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it. */
+	typedef int (*RTreeTableChildCallback)(Rid tree_table, int parent, int index, void* user_data);
+	/** @brief Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron. */
+	typedef int (*RTreeTableHasChildrenCallback)(Rid tree_table, int node, void* user_data);
+	/** @brief Virtual tree: the text of a cell of `node`. NULL is "". */
+	typedef const char* (*RTreeTableNodeTextCallback)(Rid tree_table, int node, int column, void* user_data);
+	/** @brief Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID. */
+	typedef Rid (*RTreeTableNodeIconCallback)(Rid tree_table, int node, void* user_data);
+
+	/**
+	 * @brief Adds a node at the end of the children of `parent` (0: the top
+	 * level), with its cells separated by '|' as in Rtable_add_row (NULL:
+	 * empty). @return The number naming the node (> 0), or 0 on error.
 	 */
-	typedef Rid (*RTableCellIconCallback)(Rid table, int row, int column, void* user_data);
-	RAVEN_API void Rtable_set_cell_icon_callback(Rid table, RTableCellIconCallback callback, void* user_data);
+	RAVEN_API int Rtree_table_add_node(Rid tree_table, int parent, const char* cells);
+	/** @brief Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last). */
+	RAVEN_API int Rtree_table_insert_node(Rid tree_table, int parent, int index, const char* cells);
+	/** @brief Removes a node and every node under it. */
+	RAVEN_API void Rtree_table_remove_node(Rid tree_table, int node);
+	/**
+	 * @brief Moves a node, with its subtree, among the children of `parent` at
+	 * `index` (-1: last). A node cannot go under itself. @return R_TRUE when moved.
+	 */
+	RAVEN_API int Rtree_table_move_node(Rid tree_table, int node, int parent, int index);
+	/** @brief R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown. */
+	RAVEN_API int Rtree_table_is_node_valid(Rid tree_table, int node);
+	/** @brief Stored nodes, shown or not (the root not counted). */
+	RAVEN_API int Rtree_table_get_node_count(Rid tree_table);
+	/** @brief The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown. */
+	RAVEN_API int Rtree_table_get_parent(Rid tree_table, int node);
+	/** @brief Children of a node (0: the top-level nodes). Virtual: asks the application. */
+	RAVEN_API int Rtree_table_get_child_count(Rid tree_table, int node);
+	/** @brief The child of a node at `index`, or 0. Virtual: asks the application. */
+	RAVEN_API int Rtree_table_get_child(Rid tree_table, int node, int index);
+	/** @brief Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown. */
+	RAVEN_API int Rtree_table_get_depth(Rid tree_table, int node);
+	/** @brief The text of a cell of a stored node, shown or not. */
+	RAVEN_API void Rtree_table_set_node_cell(Rid tree_table, int node, int column, const char* text);
+	/** @brief The text of a cell of a node (virtual: asks the application). "" for none. */
+	RAVEN_API const char* Rtree_table_get_node_cell(Rid tree_table, int node, int column);
+	/** @brief An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none. */
+	RAVEN_API void Rtree_table_set_node_icon(Rid tree_table, int node, Rid texture);
+	RAVEN_API Rid Rtree_table_get_node_icon(Rid tree_table, int node);
+	/**
+	 * @brief A stored node shows a chevron before it has children
+	 * (HasChildren="true"): opening it calls the expanded callback, where the
+	 * application adds them (now, or later when they are loaded).
+	 */
+	RAVEN_API void Rtree_table_set_node_has_children(Rid tree_table, int node, int has_children);
+	/** @brief Opens or closes a node (a node inside a closed one keeps the state it is given). */
+	RAVEN_API void Rtree_table_set_expanded(Rid tree_table, int node, int expanded);
+	RAVEN_API int Rtree_table_is_expanded(Rid tree_table, int node);
+	/** @brief Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it. */
+	RAVEN_API void Rtree_table_expand_all(Rid tree_table, int node);
+	/** @brief Closes a node and every node under it (0: the whole tree). */
+	RAVEN_API void Rtree_table_collapse_all(Rid tree_table, int node);
+	/** @brief The node shown at a row, 0 for none. */
+	RAVEN_API int Rtree_table_get_row_node(Rid tree_table, int row);
+	/** @brief The row a node is shown at, -1 when it is inside a closed node (or does not exist). */
+	RAVEN_API int Rtree_table_get_node_row(Rid tree_table, int node);
+	/** @brief Opens the parents of a stored node and scrolls to it. */
+	RAVEN_API void Rtree_table_reveal_node(Rid tree_table, int node);
+	/** @brief Reveals a node and makes it the selection (0: none); the selection callback is not called. */
+	RAVEN_API void Rtree_table_select_node(Rid tree_table, int node);
+	/** @brief The node of the selected row (the last one clicked in multiple selection), 0 for none. */
+	RAVEN_API int Rtree_table_get_selected_node(Rid tree_table);
+	/** @brief Called when the user or the application opens or closes a node (lazy loading). */
+	RAVEN_API void Rtree_table_set_expanded_callback(Rid tree_table, RTreeTableExpandCallback callback, void* user_data);
+	/**
+	 * @brief Makes the tree virtual: the stored nodes are removed and the
+	 * application gives the tree with the callbacks, asked for the rows
+	 * drawn only. `has_children` may be NULL (the count is asked then).
+	 * `child_count` NULL makes the tree stored again, empty.
+	 */
+	RAVEN_API void Rtree_table_set_virtual(Rid tree_table, RTreeTableChildCountCallback child_count, RTreeTableChildCallback child,
+		RTreeTableHasChildrenCallback has_children, RTreeTableNodeTextCallback cell_text, void* user_data);
+	/** @brief Virtual tree: the icons of the nodes. */
+	RAVEN_API void Rtree_table_set_icon_callback(Rid tree_table, RTreeTableNodeIconCallback callback, void* user_data);
+	/**
+	 * @brief Virtual tree: the children of `node` changed (0: anything, after a
+	 * sort for instance). Their counts are asked again; the nodes that were
+	 * open stay open, found again by their numbers.
+	 */
+	RAVEN_API void Rtree_table_refresh(Rid tree_table, int node);
+	/** @brief Vertical lines that join the children of a node (GuideLines="true"). */
+	RAVEN_API void Rtree_table_set_guide_lines(Rid tree_table, int visible);
+	RAVEN_API int Rtree_table_get_guide_lines(Rid tree_table);
+	/** @brief Typing the first letters of a name goes to it (TypeSearch, on by default). */
+	RAVEN_API void Rtree_table_set_type_search(Rid tree_table, int enabled);
 
 
 	/* ============================================================================
 	 *  DATE PICKER (a date and the calendar that drops down from it)
 	 *
 	 *      <DatePicker Date="2026-11-03" FirstDayOfWeek="1"/>
+	 *      <DatePicker SelectionMode="Range" Selection="2026-03-12/2026-03-18" MinDays="2" Presets="Last7Days|ThisMonth"/>
 	 *
 	 * Months are 1 to 12, days 1 to 31. The names of the months and of the days
 	 * are English unless the locale has the keys Raven.Month1 to Raven.Month12
 	 * and Raven.Day0 (Sunday) to Raven.Day6.
+	 *
+	 * A picker chooses one date (the default) or, in R_DATE_SELECTION_RANGE, a
+	 * range of two: the selection, its first and its last day (both included).
+	 * The first click in the calendar is one end, the second the other (before
+	 * the first one, the ends are swapped); in between, the days up to the one
+	 * pointed at are shown as the range to come, and Escape forgets the first
+	 * end. The range bounds of Rdate_picker_set_range (Min, Max) are the days
+	 * that can be chosen, for both modes.
 	 * ============================================================================ */
+
+	/** What a DatePicker chooses (SelectionMode="Single|Range" in XML). */
+	typedef enum RDateSelectionMode{
+		/** One date (the default): Rdate_picker_get_date. */
+		R_DATE_SELECTION_SINGLE = 0x0D00,
+		/** A first and a last day: Rdate_picker_get_selection. */
+		R_DATE_SELECTION_RANGE
+	}RDateSelectionMode;
 
 	/** @brief Sets the date (today when the picker is created). An invalid date is refused. */
 	RAVEN_API void Rdate_picker_set_date(Rid date_picker, int year, int month, int day);
@@ -910,12 +1379,83 @@ extern "C" {
 	/** @brief Called when the user chooses a date. This also fires the action of the widget. */
 	typedef void (*RDateChangedCallback)(Rid date_picker, int year, int month, int day, void* user_data);
 	RAVEN_API void Rdate_picker_set_changed_callback(Rid date_picker, RDateChangedCallback callback, void* user_data);
+	/** @brief The time zone of the date, for the instants below; NULL or "" (default): the zone of the system. TimeZone="..." in XML. */
+	RAVEN_API void Rdate_picker_set_time_zone(Rid date_picker, const char* zone);
+	RAVEN_API const char* Rdate_picker_get_time_zone(Rid date_picker);
+	/** @brief Shows the date an instant (seconds since 1970, UTC) has in the zone of the picker. */
+	RAVEN_API void Rdate_picker_set_instant(Rid date_picker, double utc);
+	/** @brief The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to). */
+	RAVEN_API double Rdate_picker_get_instant(Rid date_picker);
+	/**
+	 * @brief One date (default) or a range of two. In the range mode the field
+	 * shows "first – last" in the Format of the picker (the placeholder while
+	 * there is no range) and the calendar shows two months unless
+	 * Rdate_picker_set_month_count says another number.
+	 */
+	RAVEN_API void Rdate_picker_set_selection_mode(Rid date_picker, RDateSelectionMode mode);
+	RAVEN_API RDateSelectionMode Rdate_picker_get_selection_mode(Rid date_picker);
+	/**
+	 * @brief Sets the range (no callback is called): the ends are swapped if the
+	 * first is the later, and kept inside the bounds of Rdate_picker_set_range.
+	 * The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+	 */
+	RAVEN_API void Rdate_picker_set_selection(Rid date_picker, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day);
+	/** @brief The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL. */
+	RAVEN_API int Rdate_picker_get_selection(Rid date_picker, int* start_year, int* start_month, int* start_day, int* end_year, int* end_month, int* end_day);
+	/** @brief No range any more: the field shows its placeholder. */
+	RAVEN_API void Rdate_picker_clear_selection(Rid date_picker);
+	/**
+	 * @brief The range as instants of the time zone of the picker: the first
+	 * instant of the first day, and the first instant of the day after the
+	 * last one (an end excluded, so that the range holds its last day whole).
+	 * R_FALSE (and zeros) when there is no range.
+	 */
+	RAVEN_API int Rdate_picker_get_selection_instants(Rid date_picker, double* start_utc, double* end_utc);
+	/**
+	 * @brief Called once per range the user chooses (in the calendar or with a
+	 * preset), not on the first click. The changed callback is called then too,
+	 * with the first day, and the action of the widget is fired.
+	 */
+	typedef void (*RDateSelectionCallback)(Rid date_picker, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day, void* user_data);
+	RAVEN_API void Rdate_picker_set_selection_callback(Rid date_picker, RDateSelectionCallback callback, void* user_data);
+	/** @brief The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML. */
+	RAVEN_API void Rdate_picker_set_month_count(Rid date_picker, int months);
+	/** @brief The months the calendar shows (the default resolved). */
+	RAVEN_API int Rdate_picker_get_month_count(Rid date_picker);
+	/**
+	 * @brief The fewest and the most days a range chosen by the user can have,
+	 * both ends counted (2 days = 1 night); 0: no limit. The days that would
+	 * break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+	 */
+	RAVEN_API void Rdate_picker_set_selection_limits(Rid date_picker, int min_days, int max_days);
+	/** @brief Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder). */
+	RAVEN_API void Rdate_picker_set_placeholder(Rid date_picker, const char* text);
+	/**
+	 * @brief Adds a preset to the column at the left of the calendar: a click
+	 * chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+	 * in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+	 */
+	RAVEN_API void Rdate_picker_add_preset(Rid date_picker, const char* label, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day);
+	RAVEN_API void Rdate_picker_clear_presets(Rid date_picker);
+	RAVEN_API int Rdate_picker_get_preset_count(Rid date_picker);
 
 
 	/* ============================================================================
-	 *  TIME PICKER (hours : minutes [: seconds], 24 hours)
+	 *  TIME PICKER (hours : minutes [: seconds], on 12 or 24 hours, in a time zone)
 	 *
-	 * A click on a part selects it; the arrows, the wheel or the digits change it.
+	 *      <TimePicker Time="15:30" Clock="Auto" TimeZone="America/New_York" ShowTimeZone="true"/>
+	 *
+	 * A click on a part selects it; the arrows, the wheel or the digits change
+	 * it. On 12 hours (the clock of the locale, see Rlocale_uses_12_hour_clock,
+	 * or Clock="12") the hours show 1 to 12 and a part shows AM or PM: A and P
+	 * (or the first letter of the AM and PM of the language) choose it, the
+	 * arrows on it switch it, and the hours go on from 11 AM to 12 PM. The
+	 * values given and returned stay on 24 hours (0 to 23).
+	 *
+	 * With a time zone, the time is a time of a day in that zone (today
+	 * unless Rtime_picker_set_date says another): Rtime_picker_get_instant
+	 * gives the instant it is, and ShowTimeZone writes the zone after it
+	 * ("EST", "CET", "UTC+3").
 	 * ============================================================================ */
 
 	RAVEN_API void Rtime_picker_set_time(Rid time_picker, int hour, int minute, int second);
@@ -926,6 +1466,32 @@ extern "C" {
 	/** @brief Called when the user changes the time. This also fires the action of the widget. */
 	typedef void (*RTimeChangedCallback)(Rid time_picker, int hour, int minute, int second, void* user_data);
 	RAVEN_API void Rtime_picker_set_changed_callback(Rid time_picker, RTimeChangedCallback callback, void* user_data);
+	/** @brief 12 or 24 hours for this picker; R_CLOCK_AUTO (default): the clock of the locale. Clock="Auto|12|24" in XML. */
+	RAVEN_API void Rtime_picker_set_clock(Rid time_picker, RClock clock);
+	RAVEN_API RClock Rtime_picker_get_clock(Rid time_picker);
+	/** @brief The time as the field shows it: "3:05 PM", "15:05", with the zone when it is shown (valid until the next call). */
+	RAVEN_API const char* Rtime_picker_get_text(Rid time_picker);
+	/**
+	 * @brief The time zone of the time ("America/New_York", see
+	 * Rtimezone_is_valid); NULL or "" (default): the zone of the system. An
+	 * unknown zone is refused. TimeZone="..." in XML.
+	 */
+	RAVEN_API void Rtime_picker_set_time_zone(Rid time_picker, const char* zone);
+	/** @brief The zone set, "" for none. */
+	RAVEN_API const char* Rtime_picker_get_time_zone(Rid time_picker);
+	/** @brief Writes the zone after the time ("EST", "CET", "UTC+3"). ShowTimeZone="true" in XML. */
+	RAVEN_API void Rtime_picker_set_time_zone_visible(Rid time_picker, int visible);
+	/** @brief The day of the time, for its zone (month 1 to 12); year 0: today (default). Date="YYYY-MM-DD" in XML. */
+	RAVEN_API void Rtime_picker_set_date(Rid time_picker, int year, int month, int day);
+	RAVEN_API void Rtime_picker_get_date(Rid time_picker, int* year, int* month, int* day);
+	/** @brief Shows an instant (seconds since 1970, UTC) in the zone of the picker: its day and its time. */
+	RAVEN_API void Rtime_picker_set_instant(Rid time_picker, double utc);
+	/**
+	 * @brief The instant the day and the time are in the zone. A time the
+	 * clocks skipped is moved forward, a time they repeated is the first
+	 * (see Rtimezone_from_local).
+	 */
+	RAVEN_API double Rtime_picker_get_instant(Rid time_picker);
 
 
 	/* ============================================================================
@@ -1552,6 +2118,257 @@ extern "C" {
 	 */
 	RAVEN_API void Rmap_view_set_attribution(Rid map, const char* text);
 	RAVEN_API const char* Rmap_view_get_attribution(Rid map);
+
+
+	/* ============================================================================
+	 *  SYSTEM WEB VIEW (the web engine of the system, embedded in the window)
+	 *
+	 * Web pages shown by the engine that comes with the system, in a view of
+	 * its own kept over the widget: WebKit (WKWebView) on macOS and iOS,
+	 * Microsoft Edge WebView2 on Windows (when its runtime is installed: it
+	 * is found at run time, nothing is linked). Pages are drawn, scrolled
+	 * and typed into by the system, as in its browser; the engine is opened
+	 * when the first view is made, so a program that has none does not load
+	 * it.
+	 *
+	 * Like a native child window (Rviewport_set_native), the page is not
+	 * drawn by Raven: it follows the widget (its place, its size, whether it
+	 * is shown, the part of it a ScrollBox lets be seen), but Raven cannot
+	 * draw over it: popups, menus and tooltips that cross it go under it.
+	 *
+	 * Elsewhere (Linux, the browser, Android, Windows without the WebView2
+	 * Runtime, and without a window system) Rsystem_web_view_is_supported is
+	 * R_FALSE. The widget exists all
+	 * the same, so programs and XML stay the same everywhere: it keeps the
+	 * address it is given and shows a message instead of the page; scripts
+	 * get an error. raven_web.h shows pages with an installed browser of the
+	 * Chromium family on those systems.
+	 *
+	 * The page talks to the application with
+	 * `window.raven.postMessage(value)` (Rsystem_web_view_set_message_callback):
+	 * a string as it is, anything else written as JSON. Every page the view
+	 * shows can call it: check what arrives as you would any input.
+	 *
+	 * Everything here is called from the UI thread; the callbacks come on it.
+	 *
+	 * XML: <SystemWebView Url="https://example.org" OnChanged="..."/>, or
+	 * <SystemWebView Html="&lt;h1&gt;Hello&lt;/h1&gt;" BaseUrl="file:///..."/>
+	 * ============================================================================ */
+
+	/** @return R_TRUE when web views show pages here (the system has an engine Raven can embed, and Raven runs with a window system). */
+	RAVEN_API int Rsystem_web_view_is_supported(void);
+	RAVEN_API Rid Rsystem_web_view_create(void);
+	/** @brief Goes to an address ("https://...", "file:///...", "about:blank"). A file: address may read the files of its folder. */
+	RAVEN_API void Rsystem_web_view_load_url(Rid view, const char* url);
+	/** @brief Shows a file of the computer (an .html file, and what it refers to in its folder). */
+	RAVEN_API void Rsystem_web_view_load_file(Rid view, const char* path);
+	/**
+	 * @brief Shows HTML given as text.
+	 * @param base_url Where the relative addresses of the text are looked
+	 * for ("file:///Users/me/app/pages/", "https://example.org/"), or NULL.
+	 */
+	RAVEN_API void Rsystem_web_view_load_html(Rid view, const char* html, const char* base_url);
+	RAVEN_API void Rsystem_web_view_reload(Rid view);
+	RAVEN_API void Rsystem_web_view_stop(Rid view);
+	RAVEN_API void Rsystem_web_view_go_back(Rid view);
+	RAVEN_API void Rsystem_web_view_go_forward(Rid view);
+	RAVEN_API int Rsystem_web_view_can_go_back(Rid view);
+	RAVEN_API int Rsystem_web_view_can_go_forward(Rid view);
+	/** @return The address of the page shown (the one asked for, where unsupported). Valid until it changes. */
+	RAVEN_API const char* Rsystem_web_view_get_url(Rid view);
+	/** @return The title of the page, "" when it has none. Valid until it changes. */
+	RAVEN_API const char* Rsystem_web_view_get_title(Rid view);
+	RAVEN_API int Rsystem_web_view_is_loading(Rid view);
+	/** @return Why the last page could not be shown, or "" when all is well. */
+	RAVEN_API const char* Rsystem_web_view_get_error(Rid view);
+
+	/**
+	 * @brief Receives the result of a script: `result` is its value written
+	 * as JSON ("42", "\"text\"", "{\"a\":1}", "null"), or NULL when the
+	 * script failed, `error` then telling why.
+	 */
+	typedef void (*RSystemWebViewResultCallback)(Rid view, const char* result, const char* error, void* user_data);
+	/**
+	 * @brief Runs JavaScript in the page; the value of its last statement is
+	 * the result. If it is a promise, the result is what the promise
+	 * resolves to. The callback (may be NULL) always comes later, never
+	 * during this call.
+	 */
+	RAVEN_API void Rsystem_web_view_run_javascript(Rid view, const char* script, RSystemWebViewResultCallback callback, void* user_data);
+	/** @brief Receives what the page sends with `window.raven.postMessage(value)`. */
+	typedef void (*RSystemWebViewMessageCallback)(Rid view, const char* message, void* user_data);
+	RAVEN_API void Rsystem_web_view_set_message_callback(Rid view, RSystemWebViewMessageCallback callback, void* user_data);
+	typedef void (*RSystemWebViewEventCallback)(Rid view, RSystemWebViewEvent event, void* user_data);
+	/**
+	 * @brief Called when something happens in the page. The action of the
+	 * widget (Rwidget_set_action, OnChanged in XML) is fired as well each
+	 * time the address changes.
+	 */
+	RAVEN_API void Rsystem_web_view_set_event_callback(Rid view, RSystemWebViewEventCallback callback, void* user_data);
+	/**
+	 * @brief The view of the system, to go further than these functions:
+	 * a WKWebView* on macOS and iOS, an ICoreWebView2* on Windows (NULL
+	 * until WebView2 has made the view, a moment after it is created). NULL
+	 * where unsupported.
+	 */
+	RAVEN_API void* Rsystem_web_view_get_native_handle(Rid view);
+
+
+	/* ============================================================================
+	 *  VIDEO AND SOUND (played by the media framework of the system)
+	 *
+	 * A media player plays a video or a sound file, or an address where the
+	 * system can stream it, with what the system has: AVFoundation on macOS
+	 * and iOS, Media Foundation on Windows, GStreamer on Linux when it is
+	 * installed (it is opened at run time, Raven does not need it to build or
+	 * to run). The formats are those of the system: H.264 / AAC in MP4 and
+	 * WAV everywhere it plays, more where the system has more. Where there is
+	 * nothing to play with (the browser, Android, Linux without GStreamer)
+	 * Rmedia_is_supported is R_FALSE: players and VideoViews exist all the
+	 * same and end in R_MEDIA_ERROR, so programs stay the same everywhere.
+	 *
+	 * The sound goes to the output of the system on its own; the pictures
+	 * are copied into a texture of Raven (Rmedia_player_get_texture), which a
+	 * VideoView draws, fitted as an Image is. The player keeps its own time
+	 * (the clock of the sound card): a slow frame of the interface does not
+	 * slow the sound, the picture shown is the one of now. Nothing is decoded
+	 * for a picture no one looks at: a VideoView that is hidden or scrolled
+	 * away takes no picture, a paused one asks for no frame.
+	 *
+	 * The functions named Rmedia_player_* also take a VideoView: they act on
+	 * its player. Everything is called from the UI thread; the callbacks
+	 * come on it, between frames.
+	 *
+	 * XML: <VideoView Source="clip.mp4" AutoPlay="true" Loop="true" Muted="true" Controls="true"/>
+	 * ============================================================================ */
+
+	/** @return R_TRUE when the system can play media here (the framework is there). */
+	RAVEN_API int Rmedia_is_supported(void);
+	/** @return The framework that plays: "AVFoundation", "Media Foundation", "GStreamer"; "" where none. */
+	RAVEN_API const char* Rmedia_get_backend_name(void);
+
+	/** @brief A player with nothing loaded, for sound or for pictures drawn by the application. */
+	RAVEN_API Rid Rmedia_player_create(void);
+	/** @brief Stops and deletes a player made by Rmedia_player_create (the one of a VideoView goes with it). */
+	RAVEN_API void Rmedia_player_destroy(Rid player);
+	/** @return R_TRUE while the player exists (a sound of Rsound_play is gone once it ended). */
+	RAVEN_API int Rmedia_player_is_valid(Rid player);
+	/**
+	 * @brief Opens a file; it is then paused at its start (R_MEDIA_LOADING,
+	 * then R_MEDIA_PAUSED). What was loaded before is stopped.
+	 * @return R_FALSE when it cannot even be opened (the state is then R_MEDIA_ERROR).
+	 */
+	RAVEN_API int Rmedia_player_load_file(Rid player, const char* path);
+	/** @brief Opens an address ("https://...", "file:///..."), where the system streams it. */
+	RAVEN_API int Rmedia_player_load_url(Rid player, const char* url);
+	/** @brief Stops and lets go of what is loaded (R_MEDIA_EMPTY). */
+	RAVEN_API void Rmedia_player_close(Rid player);
+	/** @return The file or address loaded, "" when none. */
+	RAVEN_API const char* Rmedia_player_get_source(Rid player);
+
+	/** @brief Plays. While it loads, it plays as soon as it can; at its end, it starts again. */
+	RAVEN_API void Rmedia_player_play(Rid player);
+	RAVEN_API void Rmedia_player_pause(Rid player);
+	/** @brief Pauses and goes back to the start. */
+	RAVEN_API void Rmedia_player_stop(Rid player);
+	/** @brief Goes to a time, in seconds from the start (playing or paused, it stays so). */
+	RAVEN_API void Rmedia_player_seek(Rid player, double seconds);
+	RAVEN_API RMediaState Rmedia_player_get_state(Rid player);
+	/** @return Seconds from the start. */
+	RAVEN_API double Rmedia_player_get_position(Rid player);
+	/** @return Seconds; 0 while it loads, and for a live stream. */
+	RAVEN_API double Rmedia_player_get_duration(Rid player);
+	/** @return R_TRUE when it has a picture; `width` and `height` (may be NULL) receive its size in pixels. */
+	RAVEN_API int Rmedia_player_get_video_size(Rid player, int* width, int* height);
+	RAVEN_API int Rmedia_player_has_audio(Rid player);
+	/** @return Why it cannot be played, "" when all is well. */
+	RAVEN_API const char* Rmedia_player_get_error(Rid player);
+
+	/** @brief The loudness, 0 (silent) to 1 (as recorded, the default). */
+	RAVEN_API void Rmedia_player_set_volume(Rid player, float volume);
+	RAVEN_API float Rmedia_player_get_volume(Rid player);
+	RAVEN_API void Rmedia_player_set_muted(Rid player, int muted);
+	RAVEN_API int Rmedia_player_is_muted(Rid player);
+	/** @brief R_TRUE: at its end it starts again (R_MEDIA_EVENT_ENDED is not sent). */
+	RAVEN_API void Rmedia_player_set_loop(Rid player, int loop);
+	RAVEN_API int Rmedia_player_get_loop(Rid player);
+	/** @brief The speed: 1 normal, 0.5 half, 2 twice (0.25 to 4; the sound follows where the system can). */
+	RAVEN_API void Rmedia_player_set_rate(Rid player, float rate);
+	RAVEN_API float Rmedia_player_get_rate(Rid player);
+
+	/**
+	 * @brief The picture of now, as a texture to draw (Rdraw_image, an
+	 * Image): brought up to date by this call, so call it each time you
+	 * draw, from the UI thread. The same texture all along, while the size of
+	 * the picture stays the same. R_INVALID_ID before the first picture.
+	 */
+	RAVEN_API Rid Rmedia_player_get_texture(Rid player);
+	/** @return The pictures taken from the stream since it was loaded (a measure of the frame rate, a test). */
+	RAVEN_API int Rmedia_player_get_frame_count(Rid player);
+
+	typedef void (*RMediaEventCallback)(Rid player, RMediaEvent event, void* user_data);
+	/** @brief Called when the player changes; `player` is the player itself, even for the player of a VideoView. */
+	RAVEN_API void Rmedia_player_set_event_callback(Rid player, RMediaEventCallback callback, void* user_data);
+
+	/**
+	 * @brief Plays a sound once, for the interface (a click, a chime), and
+	 * forgets it: the player it makes deletes itself at the end, or on an
+	 * error. Several play at once.
+	 * @param volume 0 to 1.
+	 * @return That player, valid until the sound ends (to stop it sooner);
+	 * R_INVALID_ID when it cannot be played.
+	 */
+	RAVEN_API Rid Rsound_play(const char* path, float volume);
+	/** @brief Stops every sound of Rsound_play. */
+	RAVEN_API void Rsound_stop_all(void);
+
+	/**
+	 * VideoView: the picture of a media player, fitted in the widget as an
+	 * Image (Rvideo_view_set_stretch), with controls over it when asked:
+	 * play / pause, the time, a bar to go anywhere in it, the sound and its
+	 * loudness, and full screen when the application handles it. The
+	 * keyboard: Space or K plays and pauses, Left / Right go 5 seconds back
+	 * and forth, Home / End to the start and the end, Up / Down change the
+	 * loudness, M turns the sound off and on. A sound without picture shows
+	 * its name. Where media cannot be played (Rmedia_is_supported) it shows
+	 * why.
+	 *
+	 * The action of the widget (Rwidget_set_action, OnChanged in XML) is
+	 * fired each time its state changes.
+	 */
+	RAVEN_API Rid Rvideo_view_create(void);
+	/** @return Its player, for every Rmedia_player_* function (they also take the VideoView itself). */
+	RAVEN_API Rid Rvideo_view_get_player(Rid view);
+	/** @brief Shortcuts for Rmedia_player_load_file / _load_url on its player; with AutoPlay, it plays. */
+	RAVEN_API int Rvideo_view_load_file(Rid view, const char* path);
+	RAVEN_API int Rvideo_view_load_url(Rid view, const char* url);
+	/** @brief R_TRUE: what is loaded plays at once (XML AutoPlay). Default R_FALSE. */
+	RAVEN_API void Rvideo_view_set_autoplay(Rid view, int autoplay);
+	RAVEN_API int Rvideo_view_get_autoplay(Rid view);
+	/** @brief How the picture fills the widget, as an Image: R_STRETCH_FIT (the default) keeps all of it. */
+	RAVEN_API void Rvideo_view_set_stretch(Rid view, RStretch stretch);
+	RAVEN_API RStretch Rvideo_view_get_stretch(Rid view);
+	/**
+	 * @brief R_TRUE shows the controls over the bottom of the picture (XML
+	 * Controls): always while it does not play, while the pointer moves
+	 * over it or the keyboard uses them; they hide 3 seconds after. Default R_FALSE.
+	 */
+	RAVEN_API void Rvideo_view_set_controls(Rid view, int shown);
+	RAVEN_API int Rvideo_view_get_controls(Rid view);
+	/** @return R_TRUE while the controls are shown (they hide while it plays). */
+	RAVEN_API int Rvideo_view_are_controls_visible(Rid view);
+	typedef void (*RVideoViewFullscreenCallback)(Rid view, int fullscreen, void* user_data);
+	/**
+	 * @brief The controls get a full screen button, which calls this with
+	 * the state asked for: the application gives the view the room (hides
+	 * what is around it, makes its window fill the screen) and the button
+	 * shows the way back. NULL removes the button.
+	 */
+	RAVEN_API void Rvideo_view_set_fullscreen_callback(Rid view, RVideoViewFullscreenCallback callback, void* user_data);
+	/** @brief The state the button shows (also set by its clicks). */
+	RAVEN_API void Rvideo_view_set_fullscreen(Rid view, int fullscreen);
+	RAVEN_API int Rvideo_view_is_fullscreen(Rid view);
+
 
 
 	/* ============================================================================

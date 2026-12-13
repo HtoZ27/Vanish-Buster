@@ -57,13 +57,14 @@ typedef struct rvn_x11_transfer_t {
 struct rvn_pwindow_t {
 	Window handle;
 	void* user;
-	/* the server no longer has the window (DestroyNotify): never touch it again */
-	int gone;
 	XIC input_context;
 	int width, height;
 	int is_child;
 	uint32_t flags;
 	int min_width, min_height;
+	/* mapped once (window_show): before that, a state is set on the window itself, a position given as the user's */
+	int shown_once;
+	int positioned;
 	/* without a window manager, maximizing is done here: what to restore */
 	int maximized;
 	int restore_x, restore_y, restore_width, restore_height;
@@ -213,6 +214,8 @@ static void rvn_x11_set_size_hints(rvn_pwindow_t* window, int width, int height)
 		hints->min_aspect.x = hints->max_aspect.x = window->pip_ratio_width;
 		hints->min_aspect.y = hints->max_aspect.y = window->pip_ratio_height;
 	}
+	/* placed by the application before it was mapped (a remembered window): the window manager keeps the place */
+	if (window->positioned) hints->flags |= USPosition | PPosition;
 	XSetWMNormalHints(g_x11.display, window->handle, hints);
 	XFree(hints);
 }
@@ -746,19 +749,11 @@ static void rvn_x11_window_destroy(rvn_pwindow_t* window) {
 	if (window->input_context) XDestroyIC(window->input_context);
 	rvn_free(window->preedit);
 	rvn_free(window->preedit_marks);
+	if (!window->is_child) XDeleteContext(g_x11.display, window->handle, g_x11.context);
 	if (g_x11.pen_window == window) g_x11.pen_window = NULL;
-	/*
-	 * A window the server already took away must not be destroyed again:
-	 * XDestroyWindow on it raises BadWindow, and the default handler of
-	 * Xlib ends the whole program on the spot. The server freed what it
-	 * held; only what this side owns is freed here.
-	 */
-	if (!window->gone) {
-		if (!window->is_child) XDeleteContext(g_x11.display, window->handle, g_x11.context);
-		XDestroyWindow(g_x11.display, window->handle);
-		if (window->colormap) XFreeColormap(g_x11.display, window->colormap);
-		XFlush(g_x11.display);
-	}
+	XDestroyWindow(g_x11.display, window->handle);
+	if (window->colormap) XFreeColormap(g_x11.display, window->colormap);
+	XFlush(g_x11.display);
 	rvn_free(window);
 }
 
@@ -969,6 +964,45 @@ static int rvn_x11_window_set_progress(rvn_pwindow_t* window, int state, float v
 	return rvn_dbus_launcher_progress(state, value);
 }
 
+/* One monitor: the whole screen, with the work area of the desktop (Xinerama and RandR outputs are not looked at). */
+static int rvn_x11_monitors(rvn_pmonitor_t* monitors, int max) {
+	Screen* screen = DefaultScreenOfDisplay(g_x11.display);
+	if (max <= 0) return 1;
+	monitors->x = monitors->y = 0;
+	monitors->width = WidthOfScreen(screen);
+	monitors->height = HeightOfScreen(screen);
+	rvn_x11_work_area(&monitors->work_x, &monitors->work_y, &monitors->work_width, &monitors->work_height);
+	monitors->scale = monitors->unit = g_x11.scale > 0.0f ? g_x11.scale : 1.0f;
+	return 1;
+}
+
+/* What the window manager puts around the window (_NET_FRAME_EXTENTS: left, right, top, bottom). */
+static void rvn_x11_window_get_frame(rvn_pwindow_t* window, int frame[4]) {
+	Atom type;
+	int format;
+	unsigned long count;
+	unsigned char* data = rvn_x11_property(window->handle, XInternAtom(g_x11.display, "_NET_FRAME_EXTENTS", False), &type, &format, &count, False);
+	frame[0] = frame[1] = frame[2] = frame[3] = 0;
+	if (data && format == 32 && count >= 4) {
+		const unsigned long* extents = (const unsigned long*)data;
+		frame[3] = (int)extents[0];
+		frame[1] = (int)extents[1];
+		frame[0] = (int)extents[2];
+		frame[2] = (int)extents[3];
+	}
+	if (data) XFree(data);
+}
+
+/* Without a window manager, maximizing is done here, and what it goes back to is known. */
+static int rvn_x11_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* y, int* width, int* height) {
+	if (!window->maximized) return R_FALSE;
+	*x = window->restore_x;
+	*y = window->restore_y;
+	*width = window->restore_width;
+	*height = window->restore_height;
+	return R_TRUE;
+}
+
 static void rvn_x11_window_center(rvn_pwindow_t* window) {
 	XWindowAttributes attributes;
 	Screen* screen = DefaultScreenOfDisplay(g_x11.display);
@@ -997,6 +1031,10 @@ static void rvn_x11_window_set_min_size(rvn_pwindow_t* window, int width, int he
 }
 
 static void rvn_x11_window_set_position(rvn_pwindow_t* window, int x, int y) {
+	if (!window->shown_once && !window->positioned) {
+		window->positioned = R_TRUE;
+		rvn_x11_set_size_hints(window, window->width, window->height);
+	}
 	XMoveWindow(g_x11.display, window->handle, x, y);
 	XFlush(g_x11.display);
 }
@@ -1016,6 +1054,7 @@ static void rvn_x11_process(XEvent* xevent);
 static int rvn_x11_wait_event(Window window, int type, XEvent* event, int timeout_ms);
 
 static void rvn_x11_window_show(rvn_pwindow_t* window, int visible) {
+	if (visible) window->shown_once = R_TRUE;
 	if (visible) {
 		XWindowAttributes attributes;
 		int was_mapped = XGetWindowAttributes(g_x11.display, window->handle, &attributes) && attributes.map_state != IsUnmapped;
@@ -1068,6 +1107,20 @@ static void rvn_x11_maximize_by_hand(rvn_pwindow_t* window, int maximize) {
 
 static void rvn_x11_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t state) {
 	int managed = rvn_x11_has_window_manager();
+	if (!window->shown_once && state != RVN_PWINDOW_MINIMIZED && managed) {
+		/* not mapped yet: the state is set on the window itself, for the window manager to find when it is mapped */
+		if (state == RVN_PWINDOW_MAXIMIZED) {
+			Atom states[2];
+			states[0] = g_x11.net_wm_state_maximized_vert;
+			states[1] = g_x11.net_wm_state_maximized_horz;
+			XChangeProperty(g_x11.display, window->handle, g_x11.net_wm_state, XA_ATOM, 32, PropModeReplace,
+				(const unsigned char*)states, 2);
+		} else {
+			XDeleteProperty(g_x11.display, window->handle, g_x11.net_wm_state);
+		}
+		XFlush(g_x11.display);
+		return;
+	}
 	switch (state) {
 		case RVN_PWINDOW_MINIMIZED:
 			XIconifyWindow(g_x11.display, window->handle, g_x11.screen);
@@ -1082,6 +1135,26 @@ static void rvn_x11_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t 
 			if (managed) rvn_x11_send_maximize(window, R_FALSE);
 			else rvn_x11_maximize_by_hand(window, R_FALSE);
 			break;
+	}
+	XFlush(g_x11.display);
+}
+
+/* Rwindow_focus (and a click on a notification): mapped, raised, and asked of the window manager as the
+ * active window, by an application (_NET_ACTIVE_WINDOW, source 1), which also takes it out of the icons.
+ * A window manager that prevents focus stealing may only mark it as asking for attention. */
+static void rvn_x11_window_focus(rvn_pwindow_t* window) {
+	XMapRaised(g_x11.display, window->handle);
+	if (rvn_x11_has_window_manager()) {
+		XEvent event;
+		memset(&event, 0, sizeof(event));
+		event.xclient.type = ClientMessage;
+		event.xclient.window = window->handle;
+		event.xclient.message_type = XInternAtom(g_x11.display, "_NET_ACTIVE_WINDOW", False);
+		event.xclient.format = 32;
+		event.xclient.data.l[0] = 1;
+		event.xclient.data.l[1] = CurrentTime;
+		event.xclient.data.l[2] = 0;
+		XSendEvent(g_x11.display, g_x11.root, False, SubstructureNotifyMask | SubstructureRedirectMask, &event);
 	}
 	XFlush(g_x11.display);
 }
@@ -1915,20 +1988,6 @@ static void rvn_x11_process(XEvent* xevent) {
 	memset(&event, 0, sizeof(event));
 
 	switch (xevent->type) {
-		/*
-		 * The window manager took the window away without asking: a
-		 * compositor that restarts, a session that ends, a close of a
-		 * window that is not ours to ask for. The application would then
-		 * go on waiting for events of a window the server no longer
-		 * knows, holding everything it owns for ever. Answer the way a
-		 * close request is answered: the window of the program closes,
-		 * and the program ends when it was its last one.
-		 */
-		case DestroyNotify:
-			if (xevent->xdestroywindow.window != window->handle) break;
-			window->gone = 1;
-			rvn_window_set_gone(window->user);
-			return;
 		case ClientMessage:
 			if (xevent->xclient.message_type == g_x11.wm_protocols &&
 				(Atom)xevent->xclient.data.l[0] == g_x11.wm_delete_window) {
@@ -2064,9 +2123,9 @@ static void rvn_x11_pump(double timeout_seconds) {
 	XFlush(g_x11.display);
 
 	if (!XPending(g_x11.display) && timeout_seconds != 0.0) {
-		struct pollfd fds[4];
+		struct pollfd fds[5];
 		int timeout_ms = timeout_seconds < 0.0 ? -1 : (int)(timeout_seconds * 1000.0 + 0.999);
-		int count, a11y = rvn_atspi_fd(), tray = rvn_sni_fd();
+		int count, a11y = rvn_atspi_fd(), tray = rvn_sni_fd(), notifications = rvn_dbus_notify_fd();
 		fds[0].fd = ConnectionNumber(g_x11.display);
 		fds[0].events = POLLIN;
 		fds[0].revents = 0;
@@ -2088,10 +2147,18 @@ static void rvn_x11_pump(double timeout_seconds) {
 			fds[count].revents = 0;
 			count++;
 		}
+		/* and the notification server: a click on a notification or on one of its buttons */
+		if (notifications >= 0) {
+			fds[count].fd = notifications;
+			fds[count].events = POLLIN;
+			fds[count].revents = 0;
+			count++;
+		}
 		while (poll(fds, (nfds_t)count, timeout_ms) < 0 && errno == EINTR) {}
 	}
 	rvn_atspi_dispatch();
 	rvn_sni_dispatch();
+	rvn_dbus_notify_dispatch();
 	/* empty the wake-up pipe, whether we slept or not */
 	if (g_x11.wake_pipe[0] >= 0) {
 		char buffer[64];
@@ -2139,6 +2206,7 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.window_get_position = rvn_x11_window_get_position,
 		.window_get_scale = rvn_x11_window_get_scale,
 		.window_show = rvn_x11_window_show,
+		.window_focus = rvn_x11_window_focus,
 		.window_set_state = rvn_x11_window_set_state,
 		.window_get_state = rvn_x11_window_get_state,
 		.window_begin_move = rvn_x11_window_begin_move,
@@ -2149,6 +2217,9 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.window_set_owner = rvn_x11_window_set_owner,
 		.window_set_picture_in_picture = rvn_x11_window_set_picture_in_picture,
 		.window_center = rvn_x11_window_center,
+		.monitors = rvn_x11_monitors,
+		.window_get_frame = rvn_x11_window_get_frame,
+		.window_get_normal_rect = rvn_x11_window_get_normal_rect,
 		.window_set_cursor = rvn_x11_window_set_cursor,
 		.window_get_native = rvn_x11_window_get_native,
 		.child_create = rvn_x11_child_create,
@@ -2163,6 +2234,8 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.a11y_active = rvn_atspi_active,
 		.a11y_settings = rvn_atspi_settings,
 		.notify = rvn_dbus_notify,
+		.notify_close = rvn_dbus_notify_close,
+		.notify_features = rvn_dbus_notify_features,
 		.window_set_progress = rvn_x11_window_set_progress,
 		.window_request_attention = rvn_x11_window_request_attention,
 		.app_set_badge = rvn_dbus_launcher_badge,

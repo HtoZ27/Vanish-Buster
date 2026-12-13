@@ -234,6 +234,26 @@ namespace Raven
     }
 
     /// <summary>
+    /// Whether the state of a widget is remembered with the window it is in
+    /// (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+    /// </summary>
+    public enum RRemember : int
+    {
+        /// <summary>
+        /// Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+        /// </summary>
+        R_REMEMBER_DEFAULT = 0x0D10,
+        /// <summary>
+        /// Remembered when it has a name, a ScrollBox (its scroll offset) too.
+        /// </summary>
+        R_REMEMBER_ALWAYS = 0x0D11,
+        /// <summary>
+        /// Neither the widget nor what it contains is remembered.
+        /// </summary>
+        R_REMEMBER_NEVER = 0x0D12,
+    }
+
+    /// <summary>
     /// What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
     /// </summary>
     public enum RTextInputType : int
@@ -465,6 +485,30 @@ namespace Raven
         /// The user dropped: `paths` and `text` hold what was dropped.
         /// </summary>
         R_DROP_DROPPED = 0x00E3,
+    }
+
+    /// <summary>
+    /// What the application that takes a drag does with it (Rdrag_begin_external): a bitmask of what is allowed, or the one done.
+    /// </summary>
+    [Flags]
+    public enum RDragOperation : int
+    {
+        /// <summary>
+        /// Nothing was taken: dropped where nothing accepted it, or cancelled.
+        /// </summary>
+        R_DRAG_OPERATION_NONE = 0,
+        /// <summary>
+        /// The target made a copy: the source keeps its data.
+        /// </summary>
+        R_DRAG_OPERATION_COPY = 1,
+        /// <summary>
+        /// The target took the data: the source removes it (a file the file manager moved...).
+        /// </summary>
+        R_DRAG_OPERATION_MOVE = 2,
+        /// <summary>
+        /// The target made a link, an alias or a shortcut to it.
+        /// </summary>
+        R_DRAG_OPERATION_LINK = 4,
     }
 
     /// <summary>
@@ -821,6 +865,28 @@ namespace Raven
         /// Background of code in formatted text.
         /// </summary>
         R_COLOR_CODE = 0x0123,
+        /// <summary>
+        /// The matches of a search in a text editor (usually see-through).
+        /// </summary>
+        R_COLOR_SEARCH_MATCH = 0x0124,
+        /// <summary>
+        /// The selected match of a search in a text editor.
+        /// </summary>
+        R_COLOR_SEARCH_CURRENT = 0x0125,
+        /// <summary>
+        /// Wavy underline of the misspelled words of a TextInput or a TextEditor (spell checking).
+        /// </summary>
+        R_COLOR_SPELLING = 0x0126,
+        /// <summary>
+        /// Diff view: the background of an added line and of a removed line (see-through: the background shows).
+        /// </summary>
+        R_COLOR_DIFF_ADDED = 0x0127,
+        R_COLOR_DIFF_REMOVED = 0x0128,
+        /// <summary>
+        /// Diff view: the words that changed inside an added line and inside a removed line, over the color of the line.
+        /// </summary>
+        R_COLOR_DIFF_ADDED_WORD = 0x0129,
+        R_COLOR_DIFF_REMOVED_WORD = 0x012A,
     }
 
     /// <summary>
@@ -1081,6 +1147,30 @@ namespace Raven
         /// Pages shown one at a time and swiped (a page view), with dots and arrows.
         /// </summary>
         R_WIDGET_CAROUSEL = 0x0236,
+        /// <summary>
+        /// A web page shown by the engine of the system (WKWebView, WebView2) in a view kept over the widget.
+        /// </summary>
+        R_WIDGET_SYSTEM_WEB_VIEW = 0x0237,
+        /// <summary>
+        /// The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
+        /// </summary>
+        R_WIDGET_DIFF_VIEW = 0x0238,
+        /// <summary>
+        /// A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
+        /// </summary>
+        R_WIDGET_MERMAID_VIEW = 0x0239,
+        /// <summary>
+        /// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+        /// </summary>
+        R_WIDGET_TREE_TABLE = 0x023A,
+        /// <summary>
+        /// Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
+        /// </summary>
+        R_WIDGET_RICH_TEXT_EDITOR = 0x023B,
+        /// <summary>
+        /// The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
+        /// </summary>
+        R_WIDGET_VIDEO_VIEW = 0x023C,
     }
 
     public enum RHAlign : int
@@ -1530,6 +1620,143 @@ namespace Raven
     }
 
     /// <summary>
+    /// What happens in a SystemWebView (Rsystem_web_view_set_event_callback).
+    /// </summary>
+    public enum RSystemWebViewEvent : int
+    {
+        /// <summary>
+        /// The view shows another address (Rsystem_web_view_get_url).
+        /// </summary>
+        R_SYSTEM_WEB_VIEW_NAVIGATED = 0x0B90,
+        /// <summary>
+        /// The title of the page changed (Rsystem_web_view_get_title).
+        /// </summary>
+        R_SYSTEM_WEB_VIEW_TITLE = 0x0B91,
+        /// <summary>
+        /// A page starts loading.
+        /// </summary>
+        R_SYSTEM_WEB_VIEW_LOADING = 0x0B92,
+        /// <summary>
+        /// The page and what it refers to are loaded.
+        /// </summary>
+        R_SYSTEM_WEB_VIEW_LOADED = 0x0B93,
+        /// <summary>
+        /// The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
+        /// </summary>
+        R_SYSTEM_WEB_VIEW_FAILED = 0x0B94,
+    }
+
+    /// <summary>
+    /// Where a media player is (Rmedia_player_get_state).
+    /// </summary>
+    public enum RMediaState : int
+    {
+        /// <summary>
+        /// Nothing is loaded.
+        /// </summary>
+        R_MEDIA_EMPTY = 0x0CD0,
+        /// <summary>
+        /// A file or an address is being opened: its duration and its size are not known yet.
+        /// </summary>
+        R_MEDIA_LOADING = 0x0CD1,
+        /// <summary>
+        /// Loaded and still: paused, stopped, or loaded without being played.
+        /// </summary>
+        R_MEDIA_PAUSED = 0x0CD2,
+        R_MEDIA_PLAYING = 0x0CD3,
+        /// <summary>
+        /// It played to its end (without Loop); Rmedia_player_play starts it again.
+        /// </summary>
+        R_MEDIA_ENDED = 0x0CD4,
+        /// <summary>
+        /// It cannot be played (Rmedia_player_get_error).
+        /// </summary>
+        R_MEDIA_ERROR = 0x0CD5,
+    }
+
+    /// <summary>
+    /// What a media player tells (Rmedia_player_set_event_callback).
+    /// </summary>
+    public enum RMediaEvent : int
+    {
+        /// <summary>
+        /// The state changed (Rmedia_player_get_state).
+        /// </summary>
+        R_MEDIA_EVENT_STATE = 0x0CD8,
+        /// <summary>
+        /// It is opened: its duration, the size of its picture and its tracks are known.
+        /// </summary>
+        R_MEDIA_EVENT_LOADED = 0x0CD9,
+        /// <summary>
+        /// The position moved: about four times a second while it plays, and after a seek.
+        /// </summary>
+        R_MEDIA_EVENT_TIME = 0x0CDA,
+        /// <summary>
+        /// It played to its end. With Loop it starts again instead, and this is not sent.
+        /// </summary>
+        R_MEDIA_EVENT_ENDED = 0x0CDB,
+        /// <summary>
+        /// It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
+        /// </summary>
+        R_MEDIA_EVENT_ERROR = 0x0CDC,
+    }
+
+    /// <summary>
+    /// How the rows of a Table are selected (Rtable_set_selection_mode).
+    /// </summary>
+    public enum RTableSelectionMode : int
+    {
+        /// <summary>
+        /// One row at a time (the default).
+        /// </summary>
+        R_TABLE_SELECTION_SINGLE = 0x0BC0,
+        /// <summary>
+        /// Any number of rows: Ctrl/Cmd+click, Shift+click, Shift+arrows, Space, Ctrl/Cmd+A.
+        /// </summary>
+        R_TABLE_SELECTION_MULTIPLE = 0x0BC1,
+        /// <summary>
+        /// The user selects nothing (the rows are only shown; cells may still be edited and checked).
+        /// </summary>
+        R_TABLE_SELECTION_NONE = 0x0BC2,
+    }
+
+    /// <summary>
+    /// What the cells of a column show (Rtable_set_column_kind).
+    /// </summary>
+    public enum RTableColumnKind : int
+    {
+        /// <summary>
+        /// Their text (the default).
+        /// </summary>
+        R_TABLE_COLUMN_TEXT = 0x0BD0,
+        /// <summary>
+        /// A check box, checked when the text is "1", "true" or "yes". The user
+        /// toggles it with a click or Space unless the column is made not
+        /// editable; the cell edited callback is then called with "1" or "0".
+        /// </summary>
+        R_TABLE_COLUMN_CHECK = 0x0BD1,
+        /// <summary>
+        /// A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing.
+        /// </summary>
+        R_TABLE_COLUMN_PROGRESS = 0x0BD2,
+    }
+
+    /// <summary>
+    /// What a DatePicker chooses (SelectionMode="Single|Range" in XML).
+    /// </summary>
+    public enum RDateSelectionMode : int
+    {
+        /// <summary>
+        /// One date (the default): Rdate_picker_get_date.
+        /// </summary>
+        R_DATE_SELECTION_SINGLE = 0x0D00,
+        /// <summary>
+        /// A first and a last day: Rdate_picker_get_selection.
+        /// </summary>
+        R_DATE_SELECTION_RANGE = 0x0D01,
+    }
+
+    /// <summary>
     /// Shorthands of Rtext_editor_set_language for two languages.
     /// </summary>
     public enum RSyntax : int
@@ -1620,6 +1847,24 @@ namespace Raven
     }
 
     /// <summary>
+    /// Options of a search (Rtext_editor_set_search), a bitmask.
+    /// </summary>
+    [Flags]
+    public enum RSearchFlags : int
+    {
+        /// <summary>
+        /// Upper and lower case differ. Without it the case is ignored, for the
+        /// letters of ASCII, Latin-1, the Latin letters of Unicode, Greek,
+        /// Cyrillic and Armenian.
+        /// </summary>
+        R_SEARCH_MATCH_CASE = 1,
+        /// <summary>
+        /// A match is a whole word: "for" does not find the start of "format".
+        /// </summary>
+        R_SEARCH_WHOLE_WORD = 2,
+    }
+
+    /// <summary>
     /// What a marker says about the text it underlines.
     /// </summary>
     public enum RMarkerKind : int
@@ -1627,6 +1872,50 @@ namespace Raven
         R_MARKER_ERROR = 0x0350,
         R_MARKER_WARNING = 0x0351,
         R_MARKER_INFO = 0x0352,
+    }
+
+    /// <summary>
+    /// Looks of text: a bitmask.
+    /// </summary>
+    [Flags]
+    public enum RRichTextStyle : int
+    {
+        R_RICH_TEXT_BOLD = 1,
+        R_RICH_TEXT_ITALIC = 2,
+        R_RICH_TEXT_UNDERLINE = 4,
+        R_RICH_TEXT_STRIKETHROUGH = 8,
+        /// <summary>
+        /// Inline code: a monospace font on a tile.
+        /// </summary>
+        R_RICH_TEXT_CODE = 0x0010,
+        /// <summary>
+        /// Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it).
+        /// </summary>
+        R_RICH_TEXT_LINK = 0x0020,
+    }
+
+    /// <summary>
+    /// Kinds of paragraphs.
+    /// </summary>
+    public enum RRichTextBlock : int
+    {
+        R_RICH_TEXT_PARAGRAPH = 0x0CC0,
+        R_RICH_TEXT_HEADING_1 = 0x0CC1,
+        R_RICH_TEXT_HEADING_2 = 0x0CC2,
+        R_RICH_TEXT_HEADING_3 = 0x0CC3,
+        /// <summary>
+        /// An item of a bulleted list.
+        /// </summary>
+        R_RICH_TEXT_BULLET_LIST = 0x0CC4,
+        /// <summary>
+        /// An item of a numbered list: numbered 1, 2, 3... in its list and its level.
+        /// </summary>
+        R_RICH_TEXT_NUMBERED_LIST = 0x0CC5,
+        R_RICH_TEXT_QUOTE = 0x0CC6,
+        /// <summary>
+        /// A line of a block of code: monospace, kept as typed, no looks.
+        /// </summary>
+        R_RICH_TEXT_CODE_BLOCK = 0x0CC7,
     }
 
     /// <summary>
@@ -1754,6 +2043,114 @@ namespace Raven
         R_BLOCK_INPUT = 0x0712,
     }
 
+    public enum RDiffViewMode : int
+    {
+        /// <summary>
+        /// One column: the removed lines, then the added lines, between the lines kept.
+        /// </summary>
+        R_DIFF_VIEW_UNIFIED = 0x0C50,
+        /// <summary>
+        /// Two columns: the left text and the right text side by side, aligned.
+        /// </summary>
+        R_DIFF_VIEW_SPLIT = 0x0C51,
+    }
+
+    public enum RDiffSide : int
+    {
+        /// <summary>
+        /// The text before (the old one, "a/", the lines removed).
+        /// </summary>
+        R_DIFF_LEFT = 0x0C54,
+        /// <summary>
+        /// The text after (the new one, "b/", the lines added).
+        /// </summary>
+        R_DIFF_RIGHT = 0x0C55,
+    }
+
+    public enum RDiffRowKind : int
+    {
+        /// <summary>
+        /// A line that is on both sides.
+        /// </summary>
+        R_DIFF_ROW_SAME = 0x0C58,
+        /// <summary>
+        /// A line of the left text only.
+        /// </summary>
+        R_DIFF_ROW_REMOVED = 0x0C59,
+        /// <summary>
+        /// A line of the right text only.
+        /// </summary>
+        R_DIFF_ROW_ADDED = 0x0C5A,
+        /// <summary>
+        /// Split mode: a removed line facing the added line that replaces it.
+        /// </summary>
+        R_DIFF_ROW_CHANGED = 0x0C5B,
+        /// <summary>
+        /// Unchanged lines folded away ("12 unchanged lines"); Rdiff_view_expand shows them.
+        /// </summary>
+        R_DIFF_ROW_FOLD = 0x0C5C,
+        /// <summary>
+        /// A patch: the header of a hunk ("@@ -12,7 +12,8 @@ main").
+        /// </summary>
+        R_DIFF_ROW_HUNK = 0x0C5D,
+        /// <summary>
+        /// A patch: the names of a file.
+        /// </summary>
+        R_DIFF_ROW_FILE = 0x0C5E,
+        /// <summary>
+        /// A note attached to the line above it (Rdiff_view_add_annotation).
+        /// </summary>
+        R_DIFF_ROW_NOTE = 0x0C5F,
+    }
+
+    /// <summary>
+    /// How lines are compared (Rdiff_view_set_flags, Rdiff_unified).
+    /// </summary>
+    [Flags]
+    public enum RDiffFlags : int
+    {
+        /// <summary>
+        /// Spaces and tabs at the end of a line (and a carriage return) do not count.
+        /// </summary>
+        R_DIFF_IGNORE_TRAILING_SPACE = 1,
+        /// <summary>
+        /// No space or tab counts, wherever it is.
+        /// </summary>
+        R_DIFF_IGNORE_SPACE = 2,
+        /// <summary>
+        /// Upper and lower case letters are the same (A to Z).
+        /// </summary>
+        R_DIFF_IGNORE_CASE = 4,
+    }
+
+    public enum RMermaidKind : int
+    {
+        /// <summary>
+        /// No diagram: the text is empty, or could not be read (Rmermaid_view_get_error).
+        /// </summary>
+        R_MERMAID_NONE = 0x0CF0,
+        R_MERMAID_FLOWCHART = 0x0CF1,
+        R_MERMAID_SEQUENCE = 0x0CF2,
+        R_MERMAID_STATE = 0x0CF3,
+        R_MERMAID_PIE = 0x0CF4,
+    }
+
+    public enum RMermaidFit : int
+    {
+        /// <summary>
+        /// Scaled down to the width of the widget, never up (the default).
+        /// </summary>
+        R_MERMAID_FIT_WIDTH = 0x0CF8,
+        /// <summary>
+        /// Its own size (times the zoom); put it in a ScrollBox to scroll.
+        /// </summary>
+        R_MERMAID_FIT_NONE = 0x0CF9,
+        /// <summary>
+        /// Scaled up or down to fill the widget, its proportions kept.
+        /// </summary>
+        R_MERMAID_FIT_CONTAIN = 0x0CFA,
+    }
+
     /// <summary>
     /// How much a notification of the system asks for attention (Rnotification_show).
     /// </summary>
@@ -1768,6 +2165,57 @@ namespace Raven
         /// Stays until the user dismisses it, where the system allows it.
         /// </summary>
         R_NOTIFICATION_CRITICAL = 0x04F2,
+    }
+
+    /// <summary>
+    /// What happened to a notification (Rnotification_set_callback).
+    /// </summary>
+    public enum RNotificationEvent : int
+    {
+        /// <summary>
+        /// The user clicked the notification itself (not one of its buttons).
+        /// </summary>
+        R_NOTIFICATION_ACTIVATED = 0x0C20,
+        /// <summary>
+        /// The user clicked one of its buttons: `action` is the id of that button.
+        /// </summary>
+        R_NOTIFICATION_ACTION_INVOKED = 0x0C21,
+        /// <summary>
+        /// It went away without being clicked: closed by the user, or its time ran out (where the system tells).
+        /// </summary>
+        R_NOTIFICATION_DISMISSED = 0x0C22,
+    }
+
+    /// <summary>
+    /// What the notifications of the system can do here (Rnotification_supports).
+    /// </summary>
+    [Flags]
+    public enum RNotificationFeature : int
+    {
+        /// <summary>
+        /// Buttons (RNotificationDesc::actions).
+        /// </summary>
+        R_NOTIFICATION_FEATURE_ACTIONS = 1,
+        /// <summary>
+        /// A notification shown again with the same tag replaces the first one.
+        /// </summary>
+        R_NOTIFICATION_FEATURE_REPLACE = 2,
+        /// <summary>
+        /// Rnotification_close takes a notification away.
+        /// </summary>
+        R_NOTIFICATION_FEATURE_CLOSE = 4,
+        /// <summary>
+        /// An image beside the text (RNotificationDesc::icon).
+        /// </summary>
+        R_NOTIFICATION_FEATURE_ICON = 8,
+        /// <summary>
+        /// A click on the notification is reported (R_NOTIFICATION_ACTIVATED).
+        /// </summary>
+        R_NOTIFICATION_FEATURE_ACTIVATED = 0x0010,
+        /// <summary>
+        /// Its dismissal is reported (R_NOTIFICATION_DISMISSED).
+        /// </summary>
+        R_NOTIFICATION_FEATURE_DISMISSED = 0x0020,
     }
 
     [Flags]
@@ -1817,6 +2265,117 @@ namespace Raven
         R_MESSAGE_RESULT_OK = 1,
         R_MESSAGE_RESULT_YES = 2,
         R_MESSAGE_RESULT_NO = 3,
+    }
+
+    /// <summary>
+    /// What the application may be allowed to use (Rpermission_request).
+    /// </summary>
+    public enum RPermission : int
+    {
+        R_PERMISSION_CAMERA = 0x0C00,
+        /// <summary>
+        /// Notifications of the system (Rnotification_show).
+        /// </summary>
+        R_PERMISSION_NOTIFICATIONS = 0x0C01,
+        /// <summary>
+        /// Reading the whole photo library. Rphoto_pick needs none: the system's picker gives only what the user chose.
+        /// </summary>
+        R_PERMISSION_PHOTOS = 0x0C02,
+        R_PERMISSION_MICROPHONE = 0x0C03,
+        /// <summary>
+        /// The location of the device while the application is in use.
+        /// </summary>
+        R_PERMISSION_LOCATION = 0x0C04,
+    }
+
+    /// <summary>
+    /// What the user answered, or would be asked (Rpermission_get_status).
+    /// </summary>
+    public enum RPermissionStatus : int
+    {
+        /// <summary>
+        /// There is nothing to ask for here: the platform has no such permission,
+        /// or Raven cannot ask for it on this platform. Whether the service itself
+        /// exists is told by its own function (Rcamera_is_available,
+        /// Rnotification_is_supported).
+        /// </summary>
+        R_PERMISSION_UNSUPPORTED = 0x0C10,
+        /// <summary>
+        /// Not asked yet: Rpermission_request shows the question of the system.
+        /// </summary>
+        R_PERMISSION_NOT_ASKED = 0x0C11,
+        /// <summary>
+        /// Allowed (also where the system asks nothing: notifications on Windows and Linux).
+        /// </summary>
+        R_PERMISSION_GRANTED = 0x0C12,
+        /// <summary>
+        /// Allowed in part: some photos only (iOS, Android 14), quiet notifications (iOS provisional), the approximate location only.
+        /// </summary>
+        R_PERMISSION_LIMITED = 0x0C13,
+        /// <summary>
+        /// Refused, and the system may ask again (Android, after a first refusal).
+        /// </summary>
+        R_PERMISSION_DENIED = 0x0C14,
+        /// <summary>
+        /// Refused for good, or not the user's to give (parental controls, a
+        /// profile of the company): the system shows no question any more, only
+        /// its Settings can change it (Rpermission_open_settings).
+        /// </summary>
+        R_PERMISSION_BLOCKED = 0x0C15,
+    }
+
+    /// <summary>
+    /// How a request of a picker, the camera or a share sheet ended.
+    /// </summary>
+    public enum RDeviceResult : int
+    {
+        /// <summary>
+        /// Done: the files were chosen, the photo taken, the file saved, the sheet shown.
+        /// </summary>
+        R_DEVICE_DONE = 0x0C20,
+        /// <summary>
+        /// The user closed the screen of the system without choosing.
+        /// </summary>
+        R_DEVICE_CANCELLED = 0x0C21,
+        /// <summary>
+        /// A permission it needs was refused (Rcamera_take_photo: the camera).
+        /// </summary>
+        R_DEVICE_DENIED = 0x0C22,
+        /// <summary>
+        /// The platform does not have this service.
+        /// </summary>
+        R_DEVICE_UNSUPPORTED = 0x0C23,
+        /// <summary>
+        /// Another screen of the system is still open: one at a time.
+        /// </summary>
+        R_DEVICE_BUSY = 0x0C24,
+        /// <summary>
+        /// The system reported an error (also reported as an R_ERROR_PLATFORM warning).
+        /// </summary>
+        R_DEVICE_FAILED = 0x0C25,
+    }
+
+    /// <summary>
+    /// A short vibration that answers a touch (Rhaptic_play).
+    /// </summary>
+    public enum RHaptic : int
+    {
+        /// <summary>
+        /// Impacts: something touched, snapped, landed.
+        /// </summary>
+        R_HAPTIC_LIGHT = 0x0C30,
+        R_HAPTIC_MEDIUM = 0x0C31,
+        R_HAPTIC_HEAVY = 0x0C32,
+        /// <summary>
+        /// The selection moved (a picker wheel, a switch, a segmented control).
+        /// </summary>
+        R_HAPTIC_SELECTION = 0x0C33,
+        /// <summary>
+        /// The outcome of an action.
+        /// </summary>
+        R_HAPTIC_SUCCESS = 0x0C34,
+        R_HAPTIC_WARNING = 0x0C35,
+        R_HAPTIC_ERROR = 0x0C36,
     }
 
     /// <summary>
@@ -1936,6 +2495,25 @@ namespace Raven
         R_XML_LIST = 0x03C8,
     }
 
+    /// <summary>
+    /// How the hours of a time are shown.
+    /// </summary>
+    public enum RClock : int
+    {
+        /// <summary>
+        /// As the locale does (Rlocale_uses_12_hour_clock).
+        /// </summary>
+        R_CLOCK_AUTO = 0x0C30,
+        /// <summary>
+        /// 1 to 12, with AM and PM.
+        /// </summary>
+        R_CLOCK_12_HOUR = 0x0C31,
+        /// <summary>
+        /// 0 to 23.
+        /// </summary>
+        R_CLOCK_24_HOUR = 0x0C32,
+    }
+
     public enum RColorFilter : int
     {
         R_COLOR_FILTER_NONE = 0x0740,
@@ -2001,6 +2579,37 @@ namespace Raven
         R_ROLE_SEPARATOR = 0x0781,
         R_ROLE_SCROLL_BAR = 0x0782,
         R_ROLE_PANE = 0x0783,
+    }
+
+    /// <summary>
+    /// What a request of a service of the device asks the application for (RHostServiceRequest).
+    /// </summary>
+    public enum RHostService : int
+    {
+        /// <summary>
+        /// Files to read (Rfile_open_async): `filters`, `flags` (R_FILE_DIALOG_MULTIPLE).
+        /// </summary>
+        R_HOST_SERVICE_OPEN_FILES = 0x0C40,
+        /// <summary>
+        /// Save `data` / `size`, or the file `path` when data is NULL, as `file_name` (Rfile_save_async, Rfile_export_async).
+        /// </summary>
+        R_HOST_SERVICE_SAVE_FILE = 0x0C41,
+        /// <summary>
+        /// A folder (Rfile_select_folder_async).
+        /// </summary>
+        R_HOST_SERVICE_SELECT_FOLDER = 0x0C42,
+        /// <summary>
+        /// A photo from the camera (Rcamera_take_photo); camera permission already asked.
+        /// </summary>
+        R_HOST_SERVICE_TAKE_PHOTO = 0x0C43,
+        /// <summary>
+        /// Up to `max_count` photos (0: no limit) from the library (Rphoto_pick).
+        /// </summary>
+        R_HOST_SERVICE_PICK_PHOTOS = 0x0C44,
+        /// <summary>
+        /// The share sheet: `text` and / or the file `path` (`mime_type`), pointing at `anchor_*` (Rshare_show).
+        /// </summary>
+        R_HOST_SERVICE_SHARE = 0x0C45,
     }
 
     public enum RGoldenStatus : int
@@ -2130,6 +2739,43 @@ namespace Raven
         public uint backdrop_count;
         public uint paint_job_count;
         public ulong frame_index;
+    }
+
+    /// <summary>
+    /// One format of something given to the other applications: put on
+    /// the clipboard (Rclipboard_set_data) or dragged out of a window
+    /// (Rdrag_begin_external). The program that receives it takes the format
+    /// it prefers.
+    /// 
+    /// `mime` names the format. Raven gives these their native names on each
+    /// system (and converts them), so that every program understands them:
+    /// 
+    ///   text/plain      UTF-8 text
+    ///   text/html       HTML (UTF-8)
+    ///   image/png       a PNG file (Rimage_encode_png); on Windows it is also
+    ///                   given as a bitmap (CF_DIBV5), on macOS also as TIFF
+    ///   text/uri-list   files, as file:// URLs, one per line: the file
+    ///                   manager copies or moves them, the other programs
+    ///                   open them
+    ///   text/rtf, image/jpeg, image/tiff, image/gif, application/pdf,
+    ///   application/json, text/csv, image/svg+xml
+    /// 
+    /// Any other name is a format of the application ("application/x-myapp-node"):
+    /// passed as it is, and read back by the programs that know it (other
+    /// instances of the application).
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RDataItem
+    {
+        /// <summary>
+        /// The format: a MIME type.
+        /// </summary>
+        public IntPtr mime;
+        /// <summary>
+        /// The bytes (copied by the function they are given to). Text is not followed by a '\0'.
+        /// </summary>
+        public IntPtr data;
+        public UIntPtr size;
     }
 
     /// <summary>
@@ -2582,7 +3228,7 @@ namespace Raven
         /// </summary>
         public IntPtr badge;
         /// <summary>
-        /// Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default).
+        /// Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default; an SVG in currentColor is also tinted with the color of the name).
         /// </summary>
         public uint icon;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)]
@@ -2713,6 +3359,63 @@ namespace Raven
     }
 
     /// <summary>
+    /// A button of a notification.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RNotificationAction
+    {
+        /// <summary>
+        /// Given back to the callback ("reply", "snooze"); not empty, and not "default".
+        /// </summary>
+        public IntPtr id;
+        /// <summary>
+        /// Shown to the user ("Reply").
+        /// </summary>
+        public IntPtr label;
+    }
+
+    /// <summary>
+    /// A notification for Rnotification_show_desc. `size` must be
+    /// sizeof(RNotificationDesc): the fields that later versions of Raven add
+    /// come after the others, and a smaller size tells Raven they were not
+    /// given. The other fields may be left to zero.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RNotificationDesc
+    {
+        /// <summary>
+        /// sizeof(RNotificationDesc).
+        /// </summary>
+        public uint size;
+        /// <summary>
+        /// Names the notification: shown again with the same tag, it replaces the
+        /// one still shown instead of adding another; Rnotification_close takes it
+        /// away; the callback is given it. NULL or "": a tag of its own
+        /// ("raven.1", "raven.2"...).
+        /// </summary>
+        public IntPtr tag;
+        public IntPtr title;
+        public IntPtr body;
+        /// <summary>
+        /// 0: R_NOTIFICATION_NORMAL.
+        /// </summary>
+        public RNotificationUrgency urgency;
+        /// <summary>
+        /// An image file shown beside the text (PNG, JPEG, SVG...: what Raven reads), or NULL.
+        /// </summary>
+        public IntPtr icon;
+        /// <summary>
+        /// Up to 3 buttons, or NULL.
+        /// </summary>
+        public IntPtr actions;
+        public int action_count;
+        /// <summary>
+        /// The window brought back when the notification is clicked. R_INVALID_ID: the main window (the first one opened).
+        /// </summary>
+        public uint window;
+    }
+
+    /// <summary>
     /// A kind of file in a file dialog.
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -2760,6 +3463,69 @@ namespace Raven
         /// Bitmask of RFileDialogFlags.
         /// </summary>
         public uint flags;
+    }
+
+    /// <summary>
+    /// A file given by a service of the device. Valid during the callback only: copy what you keep.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RPickedFile
+    {
+        /// <summary>
+        /// A path Raven and the C library can read (Rfile_read, textures, fonts,
+        /// fopen). On iOS and Android a copy in the cache of the application.
+        /// NULL for Rfile_save_async on iOS and Android: the file went where the
+        /// user chose, which the application cannot write to again.
+        /// </summary>
+        public IntPtr path;
+        /// <summary>
+        /// The name the user saw ("IMG_0042.JPG"), to show.
+        /// </summary>
+        public IntPtr name;
+        /// <summary>
+        /// The MIME type when the system tells ("image/jpeg"), or NULL.
+        /// </summary>
+        public IntPtr mime_type;
+        /// <summary>
+        /// Bytes.
+        /// </summary>
+        public ulong size;
+        /// <summary>
+        /// Pixels of a photo (Rcamera_take_photo, Rphoto_pick) when known, else 0.
+        /// </summary>
+        public int width;
+        /// <summary>
+        /// Pixels of a photo (Rcamera_take_photo, Rphoto_pick) when known, else 0.
+        /// </summary>
+        public int height;
+    }
+
+    /// <summary>
+    /// What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RShareDesc
+    {
+        /// <summary>
+        /// Text, or a link ("https://..."). May be NULL.
+        /// </summary>
+        public IntPtr text;
+        /// <summary>
+        /// A file to send (a path Raven can read), or NULL.
+        /// </summary>
+        public IntPtr path;
+        /// <summary>
+        /// Its MIME type ("image/png"); NULL: guessed from its extension.
+        /// </summary>
+        public IntPtr mime_type;
+        /// <summary>
+        /// The title of the sheet, where the system shows one (Android's chooser). May be NULL.
+        /// </summary>
+        public IntPtr title;
+        /// <summary>
+        /// The widget the sheet points at on a tablet (the button that shares). 0 or R_INVALID_ID: the middle of the window.
+        /// </summary>
+        public uint anchor;
     }
 
     /// <summary>
@@ -2943,6 +3709,55 @@ namespace Raven
         public int screen_reader;
     }
 
+    /// <summary>
+    /// A request of a service of the device, valid during the call only. Fields that do not concern the service are zero.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RHostServiceRequest
+    {
+        /// <summary>
+        /// Given back to Rhost_service_complete.
+        /// </summary>
+        public uint id;
+        public RHostService service;
+        /// <summary>
+        /// The window it is for (R_INVALID_ID: none).
+        /// </summary>
+        public uint window;
+        /// <summary>
+        /// What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+        /// </summary>
+        public float anchor_x;
+        /// <summary>
+        /// What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+        /// </summary>
+        public float anchor_y;
+        /// <summary>
+        /// What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+        /// </summary>
+        public float anchor_width;
+        /// <summary>
+        /// What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+        /// </summary>
+        public float anchor_height;
+        public IntPtr title;
+        public IntPtr filters;
+        public int filter_count;
+        /// <summary>
+        /// Bitmask of RFileDialogFlags.
+        /// </summary>
+        public uint flags;
+        public IntPtr file_name;
+        public IntPtr default_extension;
+        public IntPtr data;
+        public UIntPtr size;
+        public IntPtr path;
+        public int max_count;
+        public IntPtr text;
+        public IntPtr mime_type;
+        public IntPtr share_title;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct RHostPlatformDesc
     {
@@ -2963,6 +3778,36 @@ namespace Raven
         /// </summary>
         public IntPtr wake;
         public IntPtr user_data;
+        /// <summary>
+        /// An RPermissionStatus, without asking. NULL: as on desktops (notifications granted, the rest unsupported).
+        /// </summary>
+        public IntPtr permission_status;
+        /// <summary>
+        /// Ask the user (the status is not asked or denied); answer with Rhost_permission_answer.
+        /// </summary>
+        public IntPtr permission_request;
+        /// <summary>
+        /// A picker, the camera, a save or a share sheet; answer with Rhost_service_complete. NULL: the file dialogs of Raven, nothing else.
+        /// </summary>
+        public IntPtr service_request;
+        /// <summary>
+        /// R_TRUE: there is a camera (Rcamera_is_available) for R_HOST_SERVICE_TAKE_PHOTO.
+        /// </summary>
+        public int has_camera;
+        /// <summary>
+        /// Ropen_url. Returns R_FALSE when it could not. NULL: as on desktops (`open`, `xdg-open`...).
+        /// </summary>
+        public IntPtr open_url;
+        /// <summary>
+        /// Rhaptic_play: an RHaptic. Returns R_TRUE when played.
+        /// </summary>
+        public IntPtr haptic;
+        /// <summary>
+        /// Downloads an http(s) URL (images from a URL): returns its content in a
+        /// buffer from Rmemory_alloc and its size, or NULL. Called on worker
+        /// threads, several at a time, and may block. NULL: as on desktops.
+        /// </summary>
+        public IntPtr download;
     }
 
     /// <summary>
@@ -3109,6 +3954,14 @@ namespace Raven
     public delegate int RDropCallback(uint target, ref RDropEvent @event, IntPtr user_data);
 
     /// <summary>
+    /// The end of a drag out of the window (Rdrag_begin_external):
+    /// `operation` is what the target did, R_DRAG_OPERATION_NONE when nothing
+    /// took it. Called once per drag, whatever ended it.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RDragFinishedCallback(uint source, RDragOperation operation, IntPtr user_data);
+
+    /// <summary>
     /// Called on Back when no popup or dialog of Raven is open. Return
     /// R_TRUE when the application went back, R_FALSE when it had nowhere to
     /// go (the system then does its default). NULL removes it.
@@ -3207,6 +4060,12 @@ namespace Raven
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RSliderChangedCallback(uint slider, float value, IntPtr user_data);
 
+    /// <summary>
+    /// Called when the animation stops after its last play (at the next frame), before the action of the image.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RImageFinishedCallback(uint image, IntPtr user_data);
+
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RTextChangedCallback(uint text_input, IntPtr text, IntPtr user_data);
 
@@ -3215,6 +4074,12 @@ namespace Raven
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RComboBoxChangedCallback(uint combo_box, int index, IntPtr user_data);
+
+    /// <summary>
+    /// Called each time the user changes the text of an editable or searchable combo box.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RComboBoxTextCallback(uint combo_box, IntPtr text, IntPtr user_data);
 
     /// <summary>
     /// Virtual mode, for large or computed data: the list stores nothing and
@@ -3311,10 +4176,67 @@ namespace Raven
     public delegate void RTableSortCallback(uint table, int column, int descending, IntPtr user_data);
 
     /// <summary>
+    /// Called when the user keeps the text typed in a cell (Enter, Tab,
+    /// a click elsewhere). Return R_TRUE to accept it: a stored table then
+    /// keeps the text in the cell, unless the callback set the cell itself
+    /// (Rtable_set_cell, to keep "12.50" for "12.5"). A virtual table stores
+    /// nothing: the application keeps the text in its data. Return R_FALSE to
+    /// refuse it: after Enter or Tab the field stays open on the text, so the
+    /// user can correct it; after a click elsewhere the edit is dropped.
+    /// Without a callback, a stored table keeps every text.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate int RTableCellEditedCallback(uint table, int row, int column, IntPtr text, IntPtr user_data);
+
+    /// <summary>
+    /// Called when a node opens (before its children are asked: they can be added or loaded then) or closes.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RTreeTableExpandCallback(uint tree_table, int node, int expanded, IntPtr user_data);
+
+    /// <summary>
+    /// Virtual tree: how many children `node` has (0: the top-level nodes).
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate int RTreeTableChildCountCallback(uint tree_table, int node, IntPtr user_data);
+
+    /// <summary>
+    /// Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate int RTreeTableChildCallback(uint tree_table, int parent, int index, IntPtr user_data);
+
+    /// <summary>
+    /// Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate int RTreeTableHasChildrenCallback(uint tree_table, int node, IntPtr user_data);
+
+    /// <summary>
+    /// Virtual tree: the text of a cell of `node`. NULL is "".
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate IntPtr RTreeTableNodeTextCallback(uint tree_table, int node, int column, IntPtr user_data);
+
+    /// <summary>
+    /// Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate uint RTreeTableNodeIconCallback(uint tree_table, int node, IntPtr user_data);
+
+    /// <summary>
     /// Called when the user chooses a date. This also fires the action of the widget.
     /// </summary>
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RDateChangedCallback(uint date_picker, int year, int month, int day, IntPtr user_data);
+
+    /// <summary>
+    /// Called once per range the user chooses (in the calendar or with a
+    /// preset), not on the first click. The changed callback is called then too,
+    /// with the first day, and the action of the widget is fired.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RDateSelectionCallback(uint date_picker, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day, IntPtr user_data);
 
     /// <summary>
     /// Called when the user changes the time. This also fires the action of the widget.
@@ -3411,6 +4333,29 @@ namespace Raven
     public delegate void RMapViewCallback(uint map, double latitude, double longitude, double zoom, IntPtr user_data);
 
     /// <summary>
+    /// Receives the result of a script: `result` is its value written
+    /// as JSON ("42", "\"text\"", "{\"a\":1}", "null"), or NULL when the
+    /// script failed, `error` then telling why.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RSystemWebViewResultCallback(uint view, IntPtr result, IntPtr error, IntPtr user_data);
+
+    /// <summary>
+    /// Receives what the page sends with `window.raven.postMessage(value)`.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RSystemWebViewMessageCallback(uint view, IntPtr message, IntPtr user_data);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RSystemWebViewEventCallback(uint view, RSystemWebViewEvent @event, IntPtr user_data);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RMediaEventCallback(uint player, RMediaEvent @event, IntPtr user_data);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RVideoViewFullscreenCallback(uint view, int fullscreen, IntPtr user_data);
+
+    /// <summary>
     /// Called when the user zoomed (to zoom other editors the same, or to keep it for the next time).
     /// </summary>
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -3442,6 +4387,21 @@ namespace Raven
     /// </summary>
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RTextEditorChangedCallback(uint editor, IntPtr user_data);
+
+    /// <summary>
+    /// Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RRichTextChangedCallback(uint editor, IntPtr user_data);
+
+    /// <summary>
+    /// Called when a link is followed: Ctrl+click (Cmd+click), or a
+    /// click when the editor is read-only. Without a callback, a link
+    /// written action:name fires the action "name" and http, https and mailto
+    /// links open in the browser (Ropen_url).
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RRichTextLinkCallback(uint editor, IntPtr url, IntPtr user_data);
 
     /// <summary>
     /// Called when the tray icon is clicked (Rtray_set_clicked_callback).
@@ -3544,6 +4504,15 @@ namespace Raven
     public delegate void RBlockEditorContextCallback(uint editor, int block, float x, float y, IntPtr user_data);
 
     /// <summary>
+    /// A line, or its number in the gutter, was clicked. `side` is the side
+    /// of the line clicked (in unified mode: the left side for a removed line
+    /// and for the left column of numbers, else the right side), `line` its
+    /// number on that side, from 1.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RDiffViewLineCallback(uint diff_view, RDiffSide side, int line, int in_gutter, IntPtr user_data);
+
+    /// <summary>
     /// Called when a dialog closes. `result` is the value given to Rdialog_close, 0 when dismissed.
     /// </summary>
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -3563,6 +4532,29 @@ namespace Raven
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RNotificationClickedCallback(IntPtr user_data);
+
+    /// <summary>
+    /// Called on the UI thread when the user clicks a notification or
+    /// one of its buttons, or dismisses it. `tag` names the notification,
+    /// `action` is the id of the button for R_NOTIFICATION_ACTION_INVOKED, else NULL.
+    /// NULL: none.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RNotificationCallback(IntPtr tag, RNotificationEvent @event, IntPtr action, IntPtr user_data);
+
+    /// <summary>
+    /// The answer to Rpermission_request.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RPermissionCallback(RPermission permission, RPermissionStatus status, IntPtr user_data);
+
+    /// <summary>
+    /// The end of a request of a picker, the camera, a save or a share
+    /// sheet. `files` (count of them) are what it gave: none unless `result` is
+    /// R_DEVICE_DONE. Called on the UI thread, once.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RDeviceCallback(RDeviceResult result, ref RPickedFile files, int count, IntPtr user_data);
 
     /// <summary>
     /// Called on the render thread each time the window is rendered.
@@ -3640,7 +4632,7 @@ namespace Raven
 
         public const int RAVEN_VERSION_MAJOR = 0;
         public const int RAVEN_VERSION_MINOR = 3;
-        public const int RAVEN_VERSION_PATCH = 0;
+        public const int RAVEN_VERSION_PATCH = 1;
         public const string RAVEN_API_VERSION = "0.3";
         public const int R_FALSE = 0;
         public const int R_TRUE = 1;
@@ -4091,7 +5083,9 @@ namespace Raven
         /// <summary>
         /// Opens an address with the program the user has for it: a web
         /// page in the browser, a mailto: in the mail program, a file in its
-        /// application. Returns at once.
+        /// application. Returns at once. On iOS and Android the system opens it
+        /// (a web page, a tel:, a mailto:; not a file: share it with Rshare_show),
+        /// and Raven must be initialized and this be called on the UI thread.
         /// Returns: R_FALSE when the OS could not be asked (nothing tells whether
         /// a program then really opened it).
         /// </summary>
@@ -4105,18 +5099,90 @@ namespace Raven
         /// Copies one content in two formats: `html` for the programs that
         /// paste formatting (word processors, chat, mail) and `text` for the
         /// others (editors, terminals). Each program takes the format it prefers.
-        /// Where the window system has no clipboard formats (Win32 and macOS for
-        /// now), or `html` is NULL, it is Rclipboard_set_text(text).
+        /// Where the window system has no clipboard formats, or `html` is NULL,
+        /// it is Rclipboard_set_text(text).
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rclipboard_set_html([MarshalAs(Utf8.Str)] string text, [MarshalAs(Utf8.Str)] string html);
 
         /// <summary>
         /// Returns: The clipboard text, or "" when empty. Valid until the next call.
+        /// On iOS a read that does not follow a paste of the user (the Paste of a
+        /// menu, a button, Command-V) shows the system's question "Allow Paste?",
+        /// and on Android 12+ the system says that the application pasted: read it
+        /// when the user pastes, not to look at it. Android lets only the
+        /// application in front read it.
         /// </summary>
         [DllImport(Lib, EntryPoint = "Rclipboard_get_text", CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr Rclipboard_get_text_();
         public static string Rclipboard_get_text() { return Text(Rclipboard_get_text_()); }
+
+        /// <summary>
+        /// Returns: R_TRUE when the clipboard holds text, without reading it (no
+        /// question of the system on iOS): to enable a Paste button.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rclipboard_has_text();
+
+        /// <summary>
+        /// Replaces what the clipboard holds with one content in several
+        /// formats (RDataItem): each program pastes the one it prefers.
+        /// Returns: R_TRUE when every format was put on the clipboard; R_FALSE when
+        /// some could not be (a window system that only takes text: X11 and
+        /// Wayland for now, where the text/plain item, if any, still is).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rclipboard_set_data(ref RDataItem items, int count);
+
+        /// <summary>
+        /// Replaces what the clipboard holds with one content in several
+        /// formats (RDataItem): each program pastes the one it prefers.
+        /// Returns: R_TRUE when every format was put on the clipboard; R_FALSE when
+        /// some could not be (a window system that only takes text: X11 and
+        /// Wayland for now, where the text/plain item, if any, still is).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rclipboard_set_data(IntPtr items, int count);
+
+        /// <summary>
+        /// Returns: R_TRUE when the clipboard holds this format (Rclipboard_set_data), or one Raven converts to it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rclipboard_has_data([MarshalAs(Utf8.Str)] string mime);
+
+        /// <summary>
+        /// What the clipboard holds in one format, converted from the
+        /// native one when needed (a bitmap given as image/png...).
+        /// Returns: The bytes, followed by a '\0' that `size` does not count, to
+        /// release with Rmemory_free; NULL when the clipboard does not hold it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rclipboard_get_data([MarshalAs(Utf8.Str)] string mime, out UIntPtr size);
+
+        /// <summary>
+        /// Copies a picture: RGBA8 pixels, straight alpha, rows `stride`
+        /// bytes apart (0: width * 4). It goes on the clipboard as image/png
+        /// (and as the bitmaps of the system), so that image editors, documents
+        /// and mail paste it.
+        /// Returns: R_FALSE when it could not be put there.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rclipboard_set_image(byte[] rgba, int width, int height, int stride);
+
+        /// <summary>
+        /// Returns: R_TRUE when the clipboard holds a picture Rclipboard_get_image can read.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rclipboard_has_image();
+
+        /// <summary>
+        /// The picture on the clipboard (copied from any program: PNG,
+        /// TIFF, a bitmap...), as tightly packed RGBA8 pixels, straight alpha.
+        /// Returns: The pixels, to release with Rpixels_free; NULL when there is
+        /// none (or no decoder: RAVEN_WITH_STB_IMAGE off).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rclipboard_get_image(out int width, out int height);
 
         /// <summary>
         /// Retrieves and clears the last recorded error.
@@ -4163,6 +5229,31 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rwindow_is_valid(uint window);
+
+        /// <summary>
+        /// Number of windows of the application: every window made with
+        /// Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+        /// the splash screen, owned windows (Rwindow_set_owner), the floating
+        /// windows of dock areas and a window Raven opened to show a dialog
+        /// included. The window of an inspector (Rwindow_get_inspector) and the
+        /// one that shows an island in the camera housing are not counted: they
+        /// belong to their window. A window is no longer counted from the moment
+        /// it starts to be destroyed (Rwindow_destroy, closed, or with its
+        /// owner). Menus, lists and popups are inside their window
+        /// (Rwindow_get_popup_count).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rwindow_get_count();
+
+        /// <summary>
+        /// Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+        /// order they were created; R_INVALID_ID out of range. Destroying a window
+        /// moves the ones after it down, and takes the windows it owns with it:
+        /// to destroy several, read the handles first, then destroy the ones that
+        /// are still valid (Rwindow_is_valid).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rwindow_get_at(int index);
 
         /// <summary>
         /// Sets the root widget of the window. The window takes ownership of
@@ -4625,6 +5716,15 @@ namespace Raven
         public static extern int Rwindow_inject_drop(uint window, float x, float y, [MarshalAs(UnmanagedType.LPArray, ArraySubType = Utf8.Str)] string[] paths, int path_count, [MarshalAs(Utf8.Str)] string text);
 
         /// <summary>
+        /// The end of the drag out of the window that the window system
+        /// holds (Rdrag_begin_external), as it reports it: `operation` is what the
+        /// target did (an RDragOperation). Returns R_FALSE when no such drag is in
+        /// progress.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rwindow_inject_drag_end(uint window, RDragOperation operation);
+
+        /// <summary>
         /// Back, as the system sends it (Rwindow_set_back_callback). Returns R_TRUE when something took it.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -4785,11 +5885,212 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rdrag_cancel(uint window);
 
+        /// <summary>
+        /// Lets the user drag data out of the window, to another
+        /// application: a picture into a document, files into the file manager,
+        /// text into an editor. `items` is one content in several formats
+        /// (RDataItem, copied): the target takes the one it prefers.
+        /// `operations` is a bitmask of RDragOperation the target may do (0:
+        /// R_DRAG_OPERATION_COPY).
+        /// 
+        /// Call it as Rdrag_begin, while the mouse button is held (from a mouse
+        /// move once the pointer has moved a few units). The window system then
+        /// takes the drag at the next move of the pointer: it shows the picture
+        /// that follows the pointer (Rdrag_set_image) and the cursor that tells
+        /// what a drop there does; the button released, `callback` (may be NULL)
+        /// is told what the target did.
+        /// 
+        /// Called while a drag inside the application (Rdrag_begin) is in progress
+        /// in the window of `source`, it gives that drag the data for outside:
+        /// the drag stays inside the window, to its drop targets, and becomes a
+        /// drag of the window system only when the pointer leaves the window.
+        /// Brought back over a window of the application, it still comes to the
+        /// drop targets with the type and data given to Rdrag_begin.
+        /// 
+        /// Implemented on macOS and Windows; elsewhere it returns R_FALSE
+        /// (Rdrag_external_supported).
+        /// Returns: R_FALSE when the widget is not in a window or the window
+        /// system cannot drag out of its windows.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdrag_begin_external(uint source, ref RDataItem items, int count, uint operations, RDragFinishedCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Lets the user drag data out of the window, to another
+        /// application: a picture into a document, files into the file manager,
+        /// text into an editor. `items` is one content in several formats
+        /// (RDataItem, copied): the target takes the one it prefers.
+        /// `operations` is a bitmask of RDragOperation the target may do (0:
+        /// R_DRAG_OPERATION_COPY).
+        /// 
+        /// Call it as Rdrag_begin, while the mouse button is held (from a mouse
+        /// move once the pointer has moved a few units). The window system then
+        /// takes the drag at the next move of the pointer: it shows the picture
+        /// that follows the pointer (Rdrag_set_image) and the cursor that tells
+        /// what a drop there does; the button released, `callback` (may be NULL)
+        /// is told what the target did.
+        /// 
+        /// Called while a drag inside the application (Rdrag_begin) is in progress
+        /// in the window of `source`, it gives that drag the data for outside:
+        /// the drag stays inside the window, to its drop targets, and becomes a
+        /// drag of the window system only when the pointer leaves the window.
+        /// Brought back over a window of the application, it still comes to the
+        /// drop targets with the type and data given to Rdrag_begin.
+        /// 
+        /// Implemented on macOS and Windows; elsewhere it returns R_FALSE
+        /// (Rdrag_external_supported).
+        /// Returns: R_FALSE when the widget is not in a window or the window
+        /// system cannot drag out of its windows.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdrag_begin_external(uint source, IntPtr items, int count, uint operations, RDragFinishedCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// The picture that follows the pointer during the drag given by
+        /// Rdrag_begin_external (RGBA8 pixels, straight alpha, tightly packed,
+        /// copied), held by the pointer at its center. Call it right after
+        /// Rdrag_begin_external. Without it the system chooses: the picture
+        /// dragged, the icons of the files, or a generic one.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdrag_set_image(byte[] rgba, int width, int height);
+
+        /// <summary>
+        /// R_TRUE when the window system lets Raven drag data out of its windows (Rdrag_begin_external).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdrag_external_supported();
+
+        /// <summary>
+        /// R_TRUE from Rdrag_begin_external until its callback was called.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdrag_external_is_active();
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rwindow_register_shortcut(uint window, RKey key, uint modifiers, [MarshalAs(Utf8.Str)] string action);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rwindow_unregister_shortcut(uint window, RKey key, uint modifiers);
+
+        /// <summary>
+        /// The name of the application, as a reverse domain name
+        /// ("com.example.notes"): the folder of its remembered state. May be
+        /// called before Rinit. Without it, RInitDesc::app_name is used, else
+        /// "raven". Characters other than letters, digits, '.', '-' and '_'
+        /// become '_'.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rapp_set_id([MarshalAs(Utf8.Str)] string id);
+
+        /// <summary>
+        /// Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rapp_get_id", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rapp_get_id_();
+        public static string Rapp_get_id() { return Text(Rapp_get_id_()); }
+
+        /// <summary>
+        /// Remembers the window under `key` (several windows take
+        /// different keys): what was saved under that key is put back now, the
+        /// size and place at once and the state of the widgets at the next
+        /// layout, then the window is saved as it changes. NULL stops remembering
+        /// it (what was saved stays). To see no jump from the default size,
+        /// create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+        /// (XML does that for Remember="key").
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwindow_set_remember(uint window, [MarshalAs(Utf8.Str)] string key);
+
+        /// <summary>
+        /// Returns: The key given to Rwindow_set_remember, or NULL.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rwindow_get_remember", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rwindow_get_remember_(uint window);
+        public static string Rwindow_get_remember(uint window) { return Text(Rwindow_get_remember_(window)); }
+
+        /// <summary>
+        /// Saves the window and its widgets now and writes the file.
+        /// Returns: R_FALSE when the window is not remembered or the file cannot be written.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rwindow_save_state(uint window);
+
+        /// <summary>
+        /// Puts back what was saved for the window now (its widgets
+        /// included): after the application has built content that was not there
+        /// at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rwindow_restore_state(uint window);
+
+        /// <summary>
+        /// Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwidget_set_remember(uint widget, RRemember mode);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RRemember Rwidget_get_remember(uint widget);
+
+        /// <summary>
+        /// Keeps a value of the application in the same file (the last
+        /// file opened, a choice of the user): it is there at the next launch.
+        /// NULL removes it. Written with the rest (Rstate_save to write now).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rstate_set_string([MarshalAs(Utf8.Str)] string key, [MarshalAs(Utf8.Str)] string value);
+
+        /// <summary>
+        /// Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rstate_get_string", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rstate_get_string_([MarshalAs(Utf8.Str)] string key, [MarshalAs(Utf8.Str)] string fallback);
+        public static string Rstate_get_string(string key, string fallback) { return Text(Rstate_get_string_(key, fallback)); }
+
+        /// <summary>
+        /// Forgets everything remembered (windows, widgets and values); the
+        /// file is emptied at the next save. A window still remembered is saved
+        /// again when it changes or closes: Rwindow_set_remember(window, NULL)
+        /// first for a next launch that starts from the defaults.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rstate_clear();
+
+        /// <summary>
+        /// Writes what changed now. Returns: R_FALSE when the file cannot be written.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rstate_save();
+
+        /// <summary>
+        /// The file of the remembered state. NULL (the default): state.ini
+        /// in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+        /// variable is set, else in
+        ///   Windows   %APPDATA%
+        ///   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+        ///   Linux     $XDG_STATE_HOME, else ~/.local/state
+        ///   Android   the internal storage of the application
+        ///   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+        /// A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+        /// file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+        /// memory only, and Rstate_get_path gives "".
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rstate_set_path([MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// Returns: The file of the remembered state (it may not exist yet).
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rstate_get_path", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rstate_get_path_();
+        public static string Rstate_get_path() { return Text(Rstate_get_path_()); }
+
+        /// <summary>
+        /// Seconds a change has to settle before it is written. Default: 1.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rstate_set_save_delay(double seconds);
 
         /// <summary>
         /// The settings every window follows, unless it has its own.
@@ -5220,7 +6521,8 @@ namespace Raven
 
         /// <summary>
         /// Creates a texture from the content of an image file (PNG, JPEG,
-        /// BMP, TGA, GIF, PSD, SVG). Decoding happens on the calling thread.
+        /// BMP, TGA, GIF, PSD, SVG). Decoding happens on the calling thread. An
+        /// animated GIF or APNG keeps its frames: an Image showing it plays them.
         /// Returns: R_INVALID_ID on failure.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -5249,9 +6551,26 @@ namespace Raven
         /// does not. Rtexture_create, Rtexture_create_from_file and the asynchronous
         /// ones read SVG files this way. Paths, fills, strokes and gradients are
         /// drawn; text, filters and masks are not.
+        /// 
+        /// currentColor: an SVG painted only in currentColor (fill="currentColor",
+        /// stroke="currentColor") is drawn in white, keeping its shape and its
+        /// opacity, and the widgets that show it (Image, the icons of menu items,
+        /// tabs, tree items, dock panels, tiles, nodes) tint it with the color of
+        /// their text at draw time: it follows the theme, hover, pressed and
+        /// disabled without being drawn again. Rdraw_image draws it in its tint
+        /// color. In an SVG that also uses other colors, currentColor is black.
+        /// See Rtexture_uses_current_color.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern uint Rtexture_create_from_svg([MarshalAs(Utf8.Str)] string svg, UIntPtr svg_size, float scale);
+
+        /// <summary>
+        /// R_TRUE when the texture is an SVG painted only in currentColor:
+        /// white where it is painted, tinted with the color of the text by the
+        /// widgets that show it (see Rtexture_create_from_svg).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtexture_uses_current_color(uint texture);
 
         /// <summary>
         /// Pixels of the texture per logical unit: the scale of an SVG, 1 otherwise.
@@ -5267,6 +6586,19 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern uint Rtexture_create_from_file_async([MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// Downloads an http:// or https:// image and decodes it on a worker
+        /// thread, as an Image whose Source is a URL does. The handle is usable at
+        /// once: widgets showing it draw nothing until it is ready (Rtexture_is_ready;
+        /// a texture that could not be downloaded is ready with a size of 0, and the
+        /// failure is reported as a warning). Desktops download with WinHTTP or
+        /// `curl`; iOS and Android through their platform. Android needs the INTERNET
+        /// permission in the manifest; iOS refuses http:// unless Info.plist allows
+        /// it (App Transport Security). Up to 32 MiB.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rtexture_create_from_url_async([MarshalAs(Utf8.Str)] string url);
 
         /// <summary>
         /// Creates a texture from tightly packed RGBA8 pixels (straight alpha). Its filter is R_FILTER_LINEAR.
@@ -5291,6 +6623,26 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr Rimage_decode(byte[] data, UIntPtr data_size, out int width, out int height);
+
+        /// <summary>
+        /// Reads what an image file in memory holds without keeping its
+        /// pixels: its size, its frames (1 for a still image, more for an animated
+        /// GIF or APNG) and how many times it plays (0: forever). Thread-safe.
+        /// Each pointer may be NULL.
+        /// Returns: R_FALSE when the data is not an image Raven can read.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rimage_decode_info(byte[] data, UIntPtr data_size, out int width, out int height, out int frame_count, out int loop_count);
+
+        /// <summary>
+        /// Decodes one frame of an animated GIF or APNG into tightly packed
+        /// RGBA8 pixels, composed as it is shown (the frames before it drawn and
+        /// disposed of). Frame 0 of a still image is the image. Thread-safe.
+        /// delay Receives the seconds the frame is shown (0 for a still image); may be NULL.
+        /// Returns: The pixels, to release with Rpixels_free; NULL when the frame does not exist.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rimage_decode_frame(byte[] data, UIntPtr data_size, int frame, out int width, out int height, out double delay);
 
         /// <summary>
         /// Releases pixels returned by Raven (Rimage_decode, Rwindow_capture). Thread-safe.
@@ -5344,6 +6696,34 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtexture_set_filter(uint texture, RFilterType filter);
+
+        /// <summary>
+        /// An icon shipped with Raven, by its name: "search", "settings",
+        /// "close"... (Ricon_get_name lists them; "raven:search" works too, as in
+        /// XML: Source="raven:search"). The icons are the ones of Lucide (ISC
+        /// License), 24 x 24 logical units, drawn with lines in currentColor: the
+        /// widgets that show them tint them with the color of their text, so they
+        /// follow the theme and the states (Rtexture_create_from_svg). Drawn at
+        /// the density they are shown with, sharp on every screen.
+        /// Returns: A texture owned by Raven, made on first use and then shared
+        /// (do not destroy it; if it was, the next call makes it again);
+        /// R_INVALID_ID, with an error, when there is no icon of that name.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Ricon_get([MarshalAs(Utf8.Str)] string name);
+
+        /// <summary>
+        /// Returns: The number of icons shipped with Raven.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Ricon_get_count();
+
+        /// <summary>
+        /// Returns: The name of an icon, from 0 to Ricon_get_count() - 1, in alphabetical order; NULL out of range.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Ricon_get_name", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Ricon_get_name_(int index);
+        public static string Ricon_get_name(int index) { return Text(Ricon_get_name_(index)); }
 
         /// <summary>
         /// Creates a widget. It is not shown until it is added to a parent
@@ -6014,7 +7394,7 @@ namespace Raven
         public static extern void Rtab_view_set_tab_title(uint tab_view, uint content, [MarshalAs(Utf8.Str)] string title);
 
         /// <summary>
-        /// Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color.
+        /// Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color (always, for an SVG in currentColor). XML: Slot.Icon.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtab_view_set_tab_icon(uint tab_view, uint content, uint texture, float u0, float v0, float u1, float v1, int tint);
@@ -6140,6 +7520,17 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rlabel_get_markdown(uint label);
 
+        /// <summary>
+        /// Markdown: draws the blocks of code whose language is "mermaid"
+        /// as diagrams (on by default; see MERMAID VIEW in raven_tools.h). Off,
+        /// they are shown as code. A diagram wider than the label is scaled down.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlabel_set_mermaid(uint label, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlabel_get_mermaid(uint label);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlabel_set_link_callback(uint label, RLabelLinkCallback callback, IntPtr user_data);
 
@@ -6263,6 +7654,11 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rimage_set_texture(uint image, uint texture);
 
+        /// <summary>
+        /// Color the image is multiplied by (white by default). An SVG in
+        /// currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
+        /// the text around it until a tint is given; then in the tint. XML: Tint.
+        /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rimage_set_tint_color(uint image, float r, float g, float b, float a);
 
@@ -6283,6 +7679,79 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rimage_set_corner_radius(uint image, float radius);
+
+        /// <summary>
+        /// R_TRUE when the texture of the image is an animated GIF or APNG (two frames or more).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rimage_is_animated(uint image);
+
+        /// <summary>
+        /// Returns: The frames of its animation; 1 for a still image, 0 without a texture.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rimage_get_frame_count(uint image);
+
+        /// <summary>
+        /// Returns: The seconds one play of its animation lasts (0 for a still image).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rimage_get_duration(uint image);
+
+        /// <summary>
+        /// Returns: The seconds a frame of its animation is shown (0 for a frame that does not exist).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rimage_get_frame_delay(uint image, int frame);
+
+        /// <summary>
+        /// Plays the animation from the frame it is on (from the first
+        /// again when it had finished). An Image plays as soon as it is given an
+        /// animated texture, unless XML says Animate="false".
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rimage_play(uint image);
+
+        /// <summary>
+        /// Stops the animation on the frame it is on.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rimage_pause(uint image);
+
+        /// <summary>
+        /// Stops the animation and shows its first frame.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rimage_stop(uint image);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rimage_is_playing(uint image);
+
+        /// <summary>
+        /// Shows a frame (from 0), playing on from it if it plays.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rimage_set_frame(uint image, int frame);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rimage_get_frame(uint image);
+
+        /// <summary>
+        /// How many times the animation plays before it stops on its last
+        /// frame: 0 forever, -1 what the file says (the default). XML: Loop
+        /// (a number; also Forever, Once).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rimage_set_loop_count(uint image, int count);
+
+        /// <summary>
+        /// Returns: The plays of the animation (0: forever), the file's unless it was set.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rimage_get_loop_count(uint image);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rimage_set_finished_callback(uint image, RImageFinishedCallback callback, IntPtr user_data);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_input_set_text(uint text_input, [MarshalAs(Utf8.Str)] string text);
@@ -6347,6 +7816,93 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_input_set_committed_callback(uint text_input, RTextChangedCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+        /// a right click on one offers corrections (see SPELL CHECKING). Off by
+        /// default. A password is never checked.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_input_set_spell_check(uint text_input, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_input_get_spell_check(uint text_input);
+
+        /// <summary>
+        /// Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_input_set_spell_language(uint text_input, [MarshalAs(Utf8.Str)] string language);
+
+        /// <summary>
+        /// R_TRUE when the system has a spell checker that Raven can use.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rspell_is_supported();
+
+        /// <summary>
+        /// The languages the checker has dictionaries for.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rspell_get_language_count();
+
+        [DllImport(Lib, EntryPoint = "Rspell_get_language_at", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rspell_get_language_at_(int index);
+        public static string Rspell_get_language_at(int index) { return Text(Rspell_get_language_at_(index)); }
+
+        /// <summary>
+        /// The language used when a widget or a call gives none. NULL
+        /// follows the locale again.
+        /// Returns: R_FALSE when the checker has no dictionary for it (the default
+        /// of the system is then used).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rspell_set_language([MarshalAs(Utf8.Str)] string language);
+
+        /// <summary>
+        /// The code of the language used by default, as the checker names it; "" when there is no checker.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rspell_get_language", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rspell_get_language_();
+        public static string Rspell_get_language() { return Text(Rspell_get_language_()); }
+
+        /// <summary>
+        /// Checks a text. `language` NULL: the default.
+        /// Returns: The number of misspelled words, read with Rspell_get_misspelling.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rspell_check([MarshalAs(Utf8.Str)] string text, [MarshalAs(Utf8.Str)] string language);
+
+        /// <summary>
+        /// A misspelled word found by the last Rspell_check: bytes [start, end) of its text.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rspell_get_misspelling(int index, out int start, out int end);
+
+        /// <summary>
+        /// Returns: The number of corrections for a word (best first), read with Rspell_get_suggestion.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rspell_suggest([MarshalAs(Utf8.Str)] string word, [MarshalAs(Utf8.Str)] string language);
+
+        /// <summary>
+        /// A correction found by the last Rspell_suggest; valid until the next call.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rspell_get_suggestion", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rspell_get_suggestion_(int index);
+        public static string Rspell_get_suggestion(int index) { return Text(Rspell_get_suggestion_(index)); }
+
+        /// <summary>
+        /// Adds a word to the dictionary of the user, which the system keeps (with Hunspell alone: for the session).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rspell_learn([MarshalAs(Utf8.Str)] string word, [MarshalAs(Utf8.Str)] string language);
+
+        /// <summary>
+        /// The word is no longer a misspelling, in every language, until the application quits.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rspell_ignore([MarshalAs(Utf8.Str)] string word);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rspin_box_set_range(uint spin_box, double minimum, double maximum);
@@ -6415,6 +7971,57 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rcombo_box_set_changed_callback(uint combo_box, RComboBoxChangedCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// R_TRUE: the combo box is a text field with its list: the user
+        /// may type a text that is not one of the items (Editable="true"). The text
+        /// is Rcombo_box_get_text; choosing an item puts its text there. A typed
+        /// text equal to an item selects it, any other selects nothing (-1).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rcombo_box_set_editable(uint combo_box, int editable);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rcombo_box_is_editable(uint combo_box);
+
+        /// <summary>
+        /// R_TRUE: typing in the combo box filters its list (Searchable="true"):
+        /// the items that contain what was typed, without regard to case or
+        /// accents ("zoe" finds "Zoë", "sao" finds "São Paulo"), or a row saying that nothing
+        /// matches. Up and Down move in the list, Enter chooses, Escape closes it.
+        /// A searchable combo box that is not editable comes back to the item
+        /// chosen when nothing is.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rcombo_box_set_searchable(uint combo_box, int searchable);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rcombo_box_is_searchable(uint combo_box);
+
+        /// <summary>
+        /// The text shown: what was typed in an editable combo box, else the text of the selected item ("" for none).
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rcombo_box_get_text", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rcombo_box_get_text_(uint combo_box);
+        public static string Rcombo_box_get_text(uint combo_box) { return Text(Rcombo_box_get_text_(combo_box)); }
+
+        /// <summary>
+        /// Editable combo box: sets the text of the field (the item equal to it is selected); otherwise selects the item with this text.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rcombo_box_set_text(uint combo_box, [MarshalAs(Utf8.Str)] string text);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rcombo_box_set_text_changed_callback(uint combo_box, RComboBoxTextCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Opens (R_TRUE) or closes the list.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rcombo_box_set_open(uint combo_box, int open);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rcombo_box_is_open(uint combo_box);
 
         /// <summary>
         /// R_HORIZONTAL draws a horizontal line (default).
@@ -6551,6 +8158,7 @@ namespace Raven
 
         /// <summary>
         /// Icon drawn before the text of the item (a region u0,v0,u1,v1 of the texture). R_INVALID_ID removes it.
+        /// An SVG in currentColor (Ricon_get) takes the color of the text. XML: Icon on an Item.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtree_item_set_icon(uint item, uint texture, float u0, float v0, float u1, float v1);
@@ -6696,6 +8304,7 @@ namespace Raven
         /// Icon drawn before the text of a menu item (after the check mark column).
         /// texture R_INVALID_ID removes it. u0, v0, u1, v1 : region of the texture.
         /// tint    R_TRUE: the texture is a mask drawn in the text color (monochrome icons).
+        ///                An SVG in currentColor (Ricon_get) always is. XML: Icon.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rmenu_item_set_icon(uint item, uint texture, float u0, float v0, float u1, float v1, int tint);
@@ -6837,6 +8446,18 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtile_view_set_drag_data_callback(uint tile_view, RTileDragDataCallback callback, IntPtr user_data);
 
+        /// <summary>
+        /// Tiles can be dragged out of the window, to other applications:
+        /// when the user starts dragging the selected tiles (`index` is the one
+        /// under the pointer), the callback gives their data by calling
+        /// Rdrag_begin_external (the pictures, the files they stand for...), and
+        /// Rdrag_set_image. With a drag type too (Rtile_view_set_drag_type), the
+        /// drag first goes to the drop targets of the window and only leaves it
+        /// with the pointer. NULL: the tiles stay in the application (default).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtile_view_set_drag_out_callback(uint tile_view, RTileEventCallback callback, IntPtr user_data);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtile_view_set_selection_changed_callback(uint tile_view, RTileEventCallback callback, IntPtr user_data);
 
@@ -6936,16 +8557,40 @@ namespace Raven
         public static extern void Rtable_set_cell_text_color(uint table, int row, int column, float r, float g, float b, float a);
 
         /// <summary>
-        /// Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default.
+        /// Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default. Same as Rtable_set_selection_mode(MULTIPLE or SINGLE).
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtable_set_multi_select(uint table, int enabled);
+
+        /// <summary>
+        /// Single (default), multiple or no selection (SelectionMode="Multiple" in XML).
+        /// Going to single keeps the selected row, going to none clears the selection.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtable_set_selection_mode(uint table, RTableSelectionMode mode);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RTableSelectionMode Rtable_get_selection_mode(uint table);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtable_set_row_selected(uint table, int row, int selected);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rtable_is_row_selected(uint table, int row);
+
+        /// <summary>
+        /// Selects (`selected` R_TRUE) or deselects the rows first..last, both
+        /// included, keeping the others: multiple selection only (in single
+        /// selection, selecting a range selects `last`).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtable_select_range(uint table, int first, int last, int selected);
+
+        /// <summary>
+        /// Multiple selection: selects every row (Ctrl/Cmd+A). Nothing in the other modes.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtable_select_all(uint table);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtable_clear_selection(uint table);
@@ -6960,13 +8605,40 @@ namespace Raven
         public static extern int Rtable_get_selection(uint table, int index);
 
         /// <summary>
+        /// The selection as runs of consecutive rows, top to bottom: the
+        /// fast way to go through a large selection (select all of a million rows
+        /// is one range).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtable_get_selection_range_count(uint table);
+
+        /// <summary>
+        /// The rows first..last (both included) of a range of the selection. Returns: R_FALSE outside the ranges.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtable_get_selection_range(uint table, int index, out int first, out int last);
+
+        /// <summary>
         /// Replaces the selection with one row. -1 selects nothing, including in multi-select mode.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtable_set_selected(uint table, int row);
 
+        /// <summary>
+        /// The selected row (-1: none). In multiple selection, the one
+        /// selected last, or else the first one; the selection changed callback
+        /// receives it.
+        /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rtable_get_selected(uint table);
+
+        /// <summary>
+        /// The row the keyboard is on: the selected row in single
+        /// selection; in multiple selection the row last clicked or reached with
+        /// the arrows, which Space toggles (it may be unselected). -1: none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtable_get_current_row(uint table);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtable_scroll_to_row(uint table, int row);
@@ -7006,6 +8678,261 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtable_set_sort_callback(uint table, RTableSortCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// R_TRUE: the cells of the column are edited in place by the user (default R_FALSE).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtable_set_column_editable(uint table, int column, int editable);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtable_is_column_editable(uint table, int column);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtable_set_cell_edited_callback(uint table, RTableCellEditedCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Opens the editor on a cell, its text selected, as F2 does (the
+        /// row is selected and scrolled into view). Any column can be edited this
+        /// way, editable or not. Returns: R_TRUE when the editor is open.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtable_edit_cell(uint table, int row, int column);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtable_is_editing(uint table);
+
+        /// <summary>
+        /// Closes the editor: `commit` R_TRUE keeps the text (through the
+        /// cell edited callback), R_FALSE forgets it. Returns: R_FALSE when the text
+        /// was refused (the editor then stays open), R_TRUE otherwise.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtable_end_edit(uint table, int commit);
+
+        /// <summary>
+        /// The first `count` columns stay in place when the table scrolls
+        /// sideways; a thin shadow marks where the others pass under them. 0 (the
+        /// default): every column scrolls.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtable_set_frozen_columns(uint table, int count);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtable_get_frozen_columns(uint table);
+
+        /// <summary>
+        /// Text (default), check box or progress bar: how the cells of the
+        /// column are drawn from their texts. A check column is made editable (the
+        /// user toggles it; Rtable_set_column_editable(R_FALSE) after this shows it
+        /// only) and centered. For anything else, a cell color callback and the
+        /// texts are what the table offers: it draws no other widget in its cells.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtable_set_column_kind(uint table, int column, RTableColumnKind kind);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RTableColumnKind Rtable_get_column_kind(uint table, int column);
+
+        /// <summary>
+        /// A cell of a check column: R_TRUE when its text is "1", "true" or "yes". Any cell can be asked.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtable_is_cell_checked(uint table, int row, int column);
+
+        /// <summary>
+        /// Stored rows: writes "1" or "0" in the cell (no callback is called).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtable_set_cell_checked(uint table, int row, int column, int @checked);
+
+        /// <summary>
+        /// Adds a node at the end of the children of `parent` (0: the top
+        /// level), with its cells separated by '|' as in Rtable_add_row (NULL:
+        /// empty). Returns: The number naming the node (&gt; 0), or 0 on error.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_add_node(uint tree_table, int parent, [MarshalAs(Utf8.Str)] string cells);
+
+        /// <summary>
+        /// Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_insert_node(uint tree_table, int parent, int index, [MarshalAs(Utf8.Str)] string cells);
+
+        /// <summary>
+        /// Removes a node and every node under it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_remove_node(uint tree_table, int node);
+
+        /// <summary>
+        /// Moves a node, with its subtree, among the children of `parent` at
+        /// `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_move_node(uint tree_table, int node, int parent, int index);
+
+        /// <summary>
+        /// R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_is_node_valid(uint tree_table, int node);
+
+        /// <summary>
+        /// Stored nodes, shown or not (the root not counted).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_get_node_count(uint tree_table);
+
+        /// <summary>
+        /// The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_get_parent(uint tree_table, int node);
+
+        /// <summary>
+        /// Children of a node (0: the top-level nodes). Virtual: asks the application.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_get_child_count(uint tree_table, int node);
+
+        /// <summary>
+        /// The child of a node at `index`, or 0. Virtual: asks the application.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_get_child(uint tree_table, int node, int index);
+
+        /// <summary>
+        /// Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_get_depth(uint tree_table, int node);
+
+        /// <summary>
+        /// The text of a cell of a stored node, shown or not.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_set_node_cell(uint tree_table, int node, int column, [MarshalAs(Utf8.Str)] string text);
+
+        /// <summary>
+        /// The text of a cell of a node (virtual: asks the application). "" for none.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtree_table_get_node_cell", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtree_table_get_node_cell_(uint tree_table, int node, int column);
+        public static string Rtree_table_get_node_cell(uint tree_table, int node, int column) { return Text(Rtree_table_get_node_cell_(tree_table, node, column)); }
+
+        /// <summary>
+        /// An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_set_node_icon(uint tree_table, int node, uint texture);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rtree_table_get_node_icon(uint tree_table, int node);
+
+        /// <summary>
+        /// A stored node shows a chevron before it has children
+        /// (HasChildren="true"): opening it calls the expanded callback, where the
+        /// application adds them (now, or later when they are loaded).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_set_node_has_children(uint tree_table, int node, int has_children);
+
+        /// <summary>
+        /// Opens or closes a node (a node inside a closed one keeps the state it is given).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_set_expanded(uint tree_table, int node, int expanded);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_is_expanded(uint tree_table, int node);
+
+        /// <summary>
+        /// Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_expand_all(uint tree_table, int node);
+
+        /// <summary>
+        /// Closes a node and every node under it (0: the whole tree).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_collapse_all(uint tree_table, int node);
+
+        /// <summary>
+        /// The node shown at a row, 0 for none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_get_row_node(uint tree_table, int row);
+
+        /// <summary>
+        /// The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_get_node_row(uint tree_table, int node);
+
+        /// <summary>
+        /// Opens the parents of a stored node and scrolls to it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_reveal_node(uint tree_table, int node);
+
+        /// <summary>
+        /// Reveals a node and makes it the selection (0: none); the selection callback is not called.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_select_node(uint tree_table, int node);
+
+        /// <summary>
+        /// The node of the selected row (the last one clicked in multiple selection), 0 for none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_get_selected_node(uint tree_table);
+
+        /// <summary>
+        /// Called when the user or the application opens or closes a node (lazy loading).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_set_expanded_callback(uint tree_table, RTreeTableExpandCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Makes the tree virtual: the stored nodes are removed and the
+        /// application gives the tree with the callbacks, asked for the rows
+        /// drawn only. `has_children` may be NULL (the count is asked then).
+        /// `child_count` NULL makes the tree stored again, empty.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_set_virtual(uint tree_table, RTreeTableChildCountCallback child_count, RTreeTableChildCallback child, RTreeTableHasChildrenCallback has_children, RTreeTableNodeTextCallback cell_text, IntPtr user_data);
+
+        /// <summary>
+        /// Virtual tree: the icons of the nodes.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_set_icon_callback(uint tree_table, RTreeTableNodeIconCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Virtual tree: the children of `node` changed (0: anything, after a
+        /// sort for instance). Their counts are asked again; the nodes that were
+        /// open stay open, found again by their numbers.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_refresh(uint tree_table, int node);
+
+        /// <summary>
+        /// Vertical lines that join the children of a node (GuideLines="true").
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_set_guide_lines(uint tree_table, int visible);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_table_get_guide_lines(uint tree_table);
+
+        /// <summary>
+        /// Typing the first letters of a name goes to it (TypeSearch, on by default).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_table_set_type_search(uint tree_table, int enabled);
 
         /// <summary>
         /// Sets the date (today when the picker is created). An invalid date is refused.
@@ -7055,6 +8982,112 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rdate_picker_set_changed_callback(uint date_picker, RDateChangedCallback callback, IntPtr user_data);
 
+        /// <summary>
+        /// The time zone of the date, for the instants below; NULL or "" (default): the zone of the system. TimeZone="..." in XML.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_set_time_zone(uint date_picker, [MarshalAs(Utf8.Str)] string zone);
+
+        [DllImport(Lib, EntryPoint = "Rdate_picker_get_time_zone", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rdate_picker_get_time_zone_(uint date_picker);
+        public static string Rdate_picker_get_time_zone(uint date_picker) { return Text(Rdate_picker_get_time_zone_(date_picker)); }
+
+        /// <summary>
+        /// Shows the date an instant (seconds since 1970, UTC) has in the zone of the picker.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_set_instant(uint date_picker, double utc);
+
+        /// <summary>
+        /// The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rdate_picker_get_instant(uint date_picker);
+
+        /// <summary>
+        /// One date (default) or a range of two. In the range mode the field
+        /// shows "first – last" in the Format of the picker (the placeholder while
+        /// there is no range) and the calendar shows two months unless
+        /// Rdate_picker_set_month_count says another number.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_set_selection_mode(uint date_picker, RDateSelectionMode mode);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RDateSelectionMode Rdate_picker_get_selection_mode(uint date_picker);
+
+        /// <summary>
+        /// Sets the range (no callback is called): the ends are swapped if the
+        /// first is the later, and kept inside the bounds of Rdate_picker_set_range.
+        /// The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_set_selection(uint date_picker, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day);
+
+        /// <summary>
+        /// The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdate_picker_get_selection(uint date_picker, out int start_year, out int start_month, out int start_day, out int end_year, out int end_month, out int end_day);
+
+        /// <summary>
+        /// No range any more: the field shows its placeholder.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_clear_selection(uint date_picker);
+
+        /// <summary>
+        /// The range as instants of the time zone of the picker: the first
+        /// instant of the first day, and the first instant of the day after the
+        /// last one (an end excluded, so that the range holds its last day whole).
+        /// R_FALSE (and zeros) when there is no range.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdate_picker_get_selection_instants(uint date_picker, out double start_utc, out double end_utc);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_set_selection_callback(uint date_picker, RDateSelectionCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_set_month_count(uint date_picker, int months);
+
+        /// <summary>
+        /// The months the calendar shows (the default resolved).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdate_picker_get_month_count(uint date_picker);
+
+        /// <summary>
+        /// The fewest and the most days a range chosen by the user can have,
+        /// both ends counted (2 days = 1 night); 0: no limit. The days that would
+        /// break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_set_selection_limits(uint date_picker, int min_days, int max_days);
+
+        /// <summary>
+        /// Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_set_placeholder(uint date_picker, [MarshalAs(Utf8.Str)] string text);
+
+        /// <summary>
+        /// Adds a preset to the column at the left of the calendar: a click
+        /// chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+        /// in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_add_preset(uint date_picker, [MarshalAs(Utf8.Str)] string label, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdate_picker_clear_presets(uint date_picker);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdate_picker_get_preset_count(uint date_picker);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtime_picker_set_time(uint time_picker, int hour, int minute, int second);
 
@@ -7072,6 +9105,66 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtime_picker_set_changed_callback(uint time_picker, RTimeChangedCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// 12 or 24 hours for this picker; R_CLOCK_AUTO (default): the clock of the locale. Clock="Auto|12|24" in XML.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtime_picker_set_clock(uint time_picker, RClock clock);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RClock Rtime_picker_get_clock(uint time_picker);
+
+        /// <summary>
+        /// The time as the field shows it: "3:05 PM", "15:05", with the zone when it is shown (valid until the next call).
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtime_picker_get_text", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtime_picker_get_text_(uint time_picker);
+        public static string Rtime_picker_get_text(uint time_picker) { return Text(Rtime_picker_get_text_(time_picker)); }
+
+        /// <summary>
+        /// The time zone of the time ("America/New_York", see
+        /// Rtimezone_is_valid); NULL or "" (default): the zone of the system. An
+        /// unknown zone is refused. TimeZone="..." in XML.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtime_picker_set_time_zone(uint time_picker, [MarshalAs(Utf8.Str)] string zone);
+
+        /// <summary>
+        /// The zone set, "" for none.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtime_picker_get_time_zone", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtime_picker_get_time_zone_(uint time_picker);
+        public static string Rtime_picker_get_time_zone(uint time_picker) { return Text(Rtime_picker_get_time_zone_(time_picker)); }
+
+        /// <summary>
+        /// Writes the zone after the time ("EST", "CET", "UTC+3"). ShowTimeZone="true" in XML.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtime_picker_set_time_zone_visible(uint time_picker, int visible);
+
+        /// <summary>
+        /// The day of the time, for its zone (month 1 to 12); year 0: today (default). Date="YYYY-MM-DD" in XML.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtime_picker_set_date(uint time_picker, int year, int month, int day);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtime_picker_get_date(uint time_picker, out int year, out int month, out int day);
+
+        /// <summary>
+        /// Shows an instant (seconds since 1970, UTC) in the zone of the picker: its day and its time.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtime_picker_set_instant(uint time_picker, double utc);
+
+        /// <summary>
+        /// The instant the day and the time are in the zone. A time the
+        /// clocks skipped is moved forward, a time they repeated is the first
+        /// (see Rtimezone_from_local).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rtime_picker_get_instant(uint time_picker);
 
         /// <summary>
         /// Shows a message for `seconds` (0 or less: until Rtoast_hide), with the kind and button set now.
@@ -8095,6 +10188,372 @@ namespace Raven
         private static extern IntPtr Rmap_view_get_attribution_(uint map);
         public static string Rmap_view_get_attribution(uint map) { return Text(Rmap_view_get_attribution_(map)); }
 
+        /// <summary>
+        /// Returns: R_TRUE when web views show pages here (the system has an engine Raven can embed, and Raven runs with a window system).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rsystem_web_view_is_supported();
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rsystem_web_view_create();
+
+        /// <summary>
+        /// Goes to an address ("https://...", "file:///...", "about:blank"). A file: address may read the files of its folder.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_load_url(uint view, [MarshalAs(Utf8.Str)] string url);
+
+        /// <summary>
+        /// Shows a file of the computer (an .html file, and what it refers to in its folder).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_load_file(uint view, [MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// Shows HTML given as text.
+        /// base_url Where the relative addresses of the text are looked
+        /// for ("file:///Users/me/app/pages/", "https://example.org/"), or NULL.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_load_html(uint view, [MarshalAs(Utf8.Str)] string html, [MarshalAs(Utf8.Str)] string base_url);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_reload(uint view);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_stop(uint view);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_go_back(uint view);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_go_forward(uint view);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rsystem_web_view_can_go_back(uint view);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rsystem_web_view_can_go_forward(uint view);
+
+        /// <summary>
+        /// Returns: The address of the page shown (the one asked for, where unsupported). Valid until it changes.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rsystem_web_view_get_url", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rsystem_web_view_get_url_(uint view);
+        public static string Rsystem_web_view_get_url(uint view) { return Text(Rsystem_web_view_get_url_(view)); }
+
+        /// <summary>
+        /// Returns: The title of the page, "" when it has none. Valid until it changes.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rsystem_web_view_get_title", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rsystem_web_view_get_title_(uint view);
+        public static string Rsystem_web_view_get_title(uint view) { return Text(Rsystem_web_view_get_title_(view)); }
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rsystem_web_view_is_loading(uint view);
+
+        /// <summary>
+        /// Returns: Why the last page could not be shown, or "" when all is well.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rsystem_web_view_get_error", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rsystem_web_view_get_error_(uint view);
+        public static string Rsystem_web_view_get_error(uint view) { return Text(Rsystem_web_view_get_error_(view)); }
+
+        /// <summary>
+        /// Runs JavaScript in the page; the value of its last statement is
+        /// the result. If it is a promise, the result is what the promise
+        /// resolves to. The callback (may be NULL) always comes later, never
+        /// during this call.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_run_javascript(uint view, [MarshalAs(Utf8.Str)] string script, RSystemWebViewResultCallback callback, IntPtr user_data);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_set_message_callback(uint view, RSystemWebViewMessageCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Called when something happens in the page. The action of the
+        /// widget (Rwidget_set_action, OnChanged in XML) is fired as well each
+        /// time the address changes.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsystem_web_view_set_event_callback(uint view, RSystemWebViewEventCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// The view of the system, to go further than these functions:
+        /// a WKWebView* on macOS and iOS, an ICoreWebView2* on Windows (NULL
+        /// until WebView2 has made the view, a moment after it is created). NULL
+        /// where unsupported.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rsystem_web_view_get_native_handle(uint view);
+
+        /// <summary>
+        /// Returns: R_TRUE when the system can play media here (the framework is there).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmedia_is_supported();
+
+        /// <summary>
+        /// Returns: The framework that plays: "AVFoundation", "Media Foundation", "GStreamer"; "" where none.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rmedia_get_backend_name", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rmedia_get_backend_name_();
+        public static string Rmedia_get_backend_name() { return Text(Rmedia_get_backend_name_()); }
+
+        /// <summary>
+        /// A player with nothing loaded, for sound or for pictures drawn by the application.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rmedia_player_create();
+
+        /// <summary>
+        /// Stops and deletes a player made by Rmedia_player_create (the one of a VideoView goes with it).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_destroy(uint player);
+
+        /// <summary>
+        /// Returns: R_TRUE while the player exists (a sound of Rsound_play is gone once it ended).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmedia_player_is_valid(uint player);
+
+        /// <summary>
+        /// Opens a file; it is then paused at its start (R_MEDIA_LOADING,
+        /// then R_MEDIA_PAUSED). What was loaded before is stopped.
+        /// Returns: R_FALSE when it cannot even be opened (the state is then R_MEDIA_ERROR).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmedia_player_load_file(uint player, [MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// Opens an address ("https://...", "file:///..."), where the system streams it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmedia_player_load_url(uint player, [MarshalAs(Utf8.Str)] string url);
+
+        /// <summary>
+        /// Stops and lets go of what is loaded (R_MEDIA_EMPTY).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_close(uint player);
+
+        /// <summary>
+        /// Returns: The file or address loaded, "" when none.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rmedia_player_get_source", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rmedia_player_get_source_(uint player);
+        public static string Rmedia_player_get_source(uint player) { return Text(Rmedia_player_get_source_(player)); }
+
+        /// <summary>
+        /// Plays. While it loads, it plays as soon as it can; at its end, it starts again.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_play(uint player);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_pause(uint player);
+
+        /// <summary>
+        /// Pauses and goes back to the start.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_stop(uint player);
+
+        /// <summary>
+        /// Goes to a time, in seconds from the start (playing or paused, it stays so).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_seek(uint player, double seconds);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RMediaState Rmedia_player_get_state(uint player);
+
+        /// <summary>
+        /// Returns: Seconds from the start.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rmedia_player_get_position(uint player);
+
+        /// <summary>
+        /// Returns: Seconds; 0 while it loads, and for a live stream.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rmedia_player_get_duration(uint player);
+
+        /// <summary>
+        /// Returns: R_TRUE when it has a picture; `width` and `height` (may be NULL) receive its size in pixels.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmedia_player_get_video_size(uint player, out int width, out int height);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmedia_player_has_audio(uint player);
+
+        /// <summary>
+        /// Returns: Why it cannot be played, "" when all is well.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rmedia_player_get_error", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rmedia_player_get_error_(uint player);
+        public static string Rmedia_player_get_error(uint player) { return Text(Rmedia_player_get_error_(player)); }
+
+        /// <summary>
+        /// The loudness, 0 (silent) to 1 (as recorded, the default).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_set_volume(uint player, float volume);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern float Rmedia_player_get_volume(uint player);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_set_muted(uint player, int muted);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmedia_player_is_muted(uint player);
+
+        /// <summary>
+        /// R_TRUE: at its end it starts again (R_MEDIA_EVENT_ENDED is not sent).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_set_loop(uint player, int loop);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmedia_player_get_loop(uint player);
+
+        /// <summary>
+        /// The speed: 1 normal, 0.5 half, 2 twice (0.25 to 4; the sound follows where the system can).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_set_rate(uint player, float rate);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern float Rmedia_player_get_rate(uint player);
+
+        /// <summary>
+        /// The picture of now, as a texture to draw (Rdraw_image, an
+        /// Image): brought up to date by this call, so call it each time you
+        /// draw, from the UI thread. The same texture all along, while the size of
+        /// the picture stays the same. R_INVALID_ID before the first picture.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rmedia_player_get_texture(uint player);
+
+        /// <summary>
+        /// Returns: The pictures taken from the stream since it was loaded (a measure of the frame rate, a test).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmedia_player_get_frame_count(uint player);
+
+        /// <summary>
+        /// Called when the player changes; `player` is the player itself, even for the player of a VideoView.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmedia_player_set_event_callback(uint player, RMediaEventCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Plays a sound once, for the interface (a click, a chime), and
+        /// forgets it: the player it makes deletes itself at the end, or on an
+        /// error. Several play at once.
+        /// volume 0 to 1.
+        /// Returns: That player, valid until the sound ends (to stop it sooner);
+        /// R_INVALID_ID when it cannot be played.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rsound_play([MarshalAs(Utf8.Str)] string path, float volume);
+
+        /// <summary>
+        /// Stops every sound of Rsound_play.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsound_stop_all();
+
+        /// <summary>
+        /// VideoView: the picture of a media player, fitted in the widget as an
+        /// Image (Rvideo_view_set_stretch), with controls over it when asked:
+        /// play / pause, the time, a bar to go anywhere in it, the sound and its
+        /// loudness, and full screen when the application handles it. The
+        /// keyboard: Space or K plays and pauses, Left / Right go 5 seconds back
+        /// and forth, Home / End to the start and the end, Up / Down change the
+        /// loudness, M turns the sound off and on. A sound without picture shows
+        /// its name. Where media cannot be played (Rmedia_is_supported) it shows
+        /// why.
+        /// 
+        /// The action of the widget (Rwidget_set_action, OnChanged in XML) is
+        /// fired each time its state changes.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rvideo_view_create();
+
+        /// <summary>
+        /// Returns: Its player, for every Rmedia_player_* function (they also take the VideoView itself).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rvideo_view_get_player(uint view);
+
+        /// <summary>
+        /// Shortcuts for Rmedia_player_load_file / _load_url on its player; with AutoPlay, it plays.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rvideo_view_load_file(uint view, [MarshalAs(Utf8.Str)] string path);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rvideo_view_load_url(uint view, [MarshalAs(Utf8.Str)] string url);
+
+        /// <summary>
+        /// R_TRUE: what is loaded plays at once (XML AutoPlay). Default R_FALSE.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rvideo_view_set_autoplay(uint view, int autoplay);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rvideo_view_get_autoplay(uint view);
+
+        /// <summary>
+        /// How the picture fills the widget, as an Image: R_STRETCH_FIT (the default) keeps all of it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rvideo_view_set_stretch(uint view, RStretch stretch);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RStretch Rvideo_view_get_stretch(uint view);
+
+        /// <summary>
+        /// R_TRUE shows the controls over the bottom of the picture (XML
+        /// Controls): always while it does not play, while the pointer moves
+        /// over it or the keyboard uses them; they hide 3 seconds after. Default R_FALSE.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rvideo_view_set_controls(uint view, int shown);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rvideo_view_get_controls(uint view);
+
+        /// <summary>
+        /// Returns: R_TRUE while the controls are shown (they hide while it plays).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rvideo_view_are_controls_visible(uint view);
+
+        /// <summary>
+        /// The controls get a full screen button, which calls this with
+        /// the state asked for: the application gives the view the room (hides
+        /// what is around it, makes its window fill the screen) and the button
+        /// shows the way back. NULL removes the button.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rvideo_view_set_fullscreen_callback(uint view, RVideoViewFullscreenCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// The state the button shows (also set by its clicks).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rvideo_view_set_fullscreen(uint view, int fullscreen);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rvideo_view_is_fullscreen(uint view);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern uint Rpdf_document_create();
 
@@ -8300,7 +10759,8 @@ namespace Raven
 
         /// <summary>
         /// Types a text at the cursor, replacing the selection, as the user
-        /// would: it can be undone and the changed callback is called.
+        /// would (at every cursor when there are several): it can be undone and
+        /// the changed callback is called.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_editor_insert_text(uint editor, [MarshalAs(Utf8.Str)] string text);
@@ -8338,6 +10798,121 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_editor_scroll_to_line(uint editor, int line);
+
+        /// <summary>
+        /// Adds a cursor (a caret) to the editor; the main cursor stays
+        /// the main one. A cursor over another one, or at the place of another
+        /// caret, becomes one with it. Rtext_editor_set_cursor,
+        /// Rtext_editor_select and Rtext_editor_set_text go back to one cursor.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_add_cursor(uint editor, int line, int column);
+
+        /// <summary>
+        /// Adds a cursor that selects from one position to another (its caret on the second).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_add_selection(uint editor, int from_line, int from_column, int to_line, int to_column);
+
+        /// <summary>
+        /// Returns: The number of cursors, the main one included (1 at least).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_cursor_count(uint editor);
+
+        /// <summary>
+        /// A cursor by its index, in the order of the text (0 for the
+        /// first): its caret and the anchor of its selection (the same position
+        /// when nothing is selected). Returns R_FALSE when `index` is out of range.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_cursor_at(uint editor, int index, out int line, out int column, out int anchor_line, out int anchor_column);
+
+        /// <summary>
+        /// Returns: The index of the main cursor, in the order of Rtext_editor_get_cursor_at.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_main_cursor(uint editor);
+
+        /// <summary>
+        /// Back to the main cursor alone, as Escape does.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_clear_cursors(uint editor);
+
+        /// <summary>
+        /// What Ctrl+D does: with nothing selected, selects the word at
+        /// each caret; else adds a cursor on the next occurrence of the main
+        /// selection (with its case, a whole word when it was selected so) that no
+        /// cursor selects, going on from the start of the text. Returns R_FALSE
+        /// when there is none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_add_next_occurrence(uint editor);
+
+        /// <summary>
+        /// What Ctrl+Shift+L does: a cursor on every occurrence of the main selection (or of the word at the caret). Returns their number.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_select_all_occurrences(uint editor);
+
+        /// <summary>
+        /// Folds the region that starts at a line: the lines after it, up
+        /// to the one before the bracket that closes it (or to the last one more
+        /// indented), are hidden. When the line starts none, or it is folded
+        /// already, the nearest region around the line is folded. Cursors in it
+        /// go to the end of its first line. Returns R_FALSE when there is none.
+        /// Line numbers stay those of the text. Folds follow the lines when text
+        /// is added or removed elsewhere; editing a hidden line (or the line break
+        /// of the first line) unfolds its region, and so does a match of the
+        /// search or a cursor that goes into it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_fold(uint editor, int line);
+
+        /// <summary>
+        /// Unfolds the region that starts at a line, or what hides it. Returns R_FALSE when nothing was folded there.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_unfold(uint editor, int line);
+
+        /// <summary>
+        /// Folds every region, those inside others too.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_fold_all(uint editor);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_unfold_all(uint editor);
+
+        /// <summary>
+        /// Returns: R_TRUE when a folded region starts at this line.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_is_folded(uint editor, int line);
+
+        /// <summary>
+        /// Returns: R_TRUE when the line is hidden in a folded region.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_is_line_hidden(uint editor, int line);
+
+        /// <summary>
+        /// Returns: The last line of the region that starts at a line (folded or not), -1 when it starts none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_fold_end(uint editor, int line);
+
+        /// <summary>
+        /// R_FALSE unfolds everything and stops folding: no markers, and
+        /// Ctrl+Shift+[ / ] go to the shortcuts of the window. On by default.
+        /// XML: Folding="false".
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_set_folding(uint editor, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_folding(uint editor);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_editor_undo(uint editor);
@@ -8496,6 +11071,24 @@ namespace Raven
         public static extern int Rtext_editor_get_markdown(uint editor);
 
         /// <summary>
+        /// Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+        /// a right click on one offers corrections (see SPELL CHECKING in
+        /// raven_controls.h). Only the lines shown are checked, again when they
+        /// change. Off by default: it is meant for prose, not for code.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_set_spell_check(uint editor, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_spell_check(uint editor);
+
+        /// <summary>
+        /// Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_set_spell_language(uint editor, [MarshalAs(Utf8.Str)] string language);
+
+        /// <summary>
         /// What the language of the editor makes of the character at a
         /// position: the colors come from it. R_TOKEN_TEXT without a language.
         /// </summary>
@@ -8573,6 +11166,117 @@ namespace Raven
         public static extern void Rtext_editor_set_hover_callback(uint editor, RTextEditorHoverCallback callback, IntPtr user_data);
 
         /// <summary>
+        /// Sets what is searched for, with RSearchFlags, and shows every
+        /// match of the visible text (theme colors R_COLOR_SEARCH_MATCH and
+        /// R_COLOR_SEARCH_CURRENT). A match lies on one line: a query with a line
+        /// break finds nothing. NULL or "" clears the search. The selection does
+        /// not move; Rtext_editor_find_next goes to a match.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_set_search(uint editor, [MarshalAs(Utf8.Str)] string query, uint flags);
+
+        /// <summary>
+        /// Returns: The text searched for, "" when there is none.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtext_editor_get_search", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtext_editor_get_search_(uint editor);
+        public static string Rtext_editor_get_search(uint editor) { return Text(Rtext_editor_get_search_(editor)); }
+
+        /// <summary>
+        /// Returns: The RSearchFlags of the search.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rtext_editor_get_search_flags(uint editor);
+
+        /// <summary>
+        /// Selects the next match after the selection (or the cursor),
+        /// going on from the start of the text after its end, and scrolls to it.
+        /// Returns R_FALSE when the text has no match.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_find_next(uint editor);
+
+        /// <summary>
+        /// The same, toward the start: the match before the selection, from the end of the text after its start.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_find_previous(uint editor);
+
+        /// <summary>
+        /// Returns: The number of matches in the whole text. Counted once per change of the text or of the search.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_match_count(uint editor);
+
+        /// <summary>
+        /// Returns: The index of the selected match (0 for the first in the text), -1 when the selection is not a match.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_match_index(uint editor);
+
+        /// <summary>
+        /// Where a match is: its line and the columns of its first byte and
+        /// of the byte after it. Returns R_FALSE when `index` is out of range.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_match(uint editor, int index, out int line, out int from_column, out int to_column);
+
+        /// <summary>
+        /// Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_select_match(uint editor, int index);
+
+        /// <summary>
+        /// Replaces the selected match by `replacement`, as one step of
+        /// the history, then selects the next match. When the selection is not a
+        /// match, only selects the next one (the user sees what will be replaced).
+        /// Returns R_TRUE when something was replaced. As with
+        /// Rtext_editor_insert_text, the changed callback is called.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_replace(uint editor, [MarshalAs(Utf8.Str)] string replacement);
+
+        /// <summary>
+        /// Replaces every match by `replacement`, as a single step of the
+        /// history (one undo puts them all back). Returns the number of matches
+        /// replaced.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_replace_all(uint editor, [MarshalAs(Utf8.Str)] string replacement);
+
+        /// <summary>
+        /// Opens the find bar of the editor (Ctrl+F), with the row to
+        /// replace when `replace` is R_TRUE (Ctrl+H), and gives it the keyboard.
+        /// Text selected on one line becomes the text searched for.
+        /// Its texts are English unless the locale has the keys Raven.Find,
+        /// Raven.Replace, Raven.ReplaceAll, Raven.FindNoResults, Raven.FindCount
+        /// ("{0} of {1}"), Raven.FindMatchCase, Raven.FindWholeWord,
+        /// Raven.FindPrevious, Raven.FindNext, Raven.FindClose and
+        /// Raven.FindToggleReplace.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_show_find(uint editor, int replace);
+
+        /// <summary>
+        /// Closes the find bar; the matches are no longer shown, F3 still goes to the next one.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_hide_find(uint editor);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_is_find_shown(uint editor);
+
+        /// <summary>
+        /// R_FALSE removes the find bar and its keys (Ctrl+F, Ctrl+H, F3,
+        /// Cmd+G), which then go to the shortcuts of the window: for an
+        /// application with its own search, built on Rtext_editor_set_search. On
+        /// by default. XML: FindBar="false".
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_set_find_bar(uint editor, int enabled);
+
+        /// <summary>
         /// Color of a kind of token in the theme in use, instead of the
         /// one Raven picks for dark and for light themes. Theme files set them
         /// with &lt;Syntax Keyword="#FF7AB2" String="..."/&gt;.
@@ -8591,6 +11295,248 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_editor_set_changed_callback(uint editor, RTextEditorChangedCallback callback, IntPtr user_data);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rrich_text_editor_create();
+
+        /// <summary>
+        /// Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; &lt;u&gt; for underlined). Clears the history. XML: the text inside the element, or Markdown.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_markdown(uint editor, [MarshalAs(Utf8.Str)] string markdown);
+
+        /// <summary>
+        /// The document as Markdown; set_markdown gives the same document back. Valid until the next call.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rrich_text_editor_get_markdown", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rrich_text_editor_get_markdown_(uint editor);
+        public static string Rrich_text_editor_get_markdown(uint editor) { return Text(Rrich_text_editor_get_markdown_(editor)); }
+
+        /// <summary>
+        /// Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_html(uint editor, [MarshalAs(Utf8.Str)] string html);
+
+        /// <summary>
+        /// The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rrich_text_editor_get_html", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rrich_text_editor_get_html_(uint editor);
+        public static string Rrich_text_editor_get_html(uint editor) { return Text(Rrich_text_editor_get_html_(editor)); }
+
+        /// <summary>
+        /// Replaces the document with plain text: a paragraph per line. Clears the history.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_text(uint editor, [MarshalAs(Utf8.Str)] string text);
+
+        /// <summary>
+        /// The text without its looks, a line per paragraph. Valid until the next call.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rrich_text_editor_get_text", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rrich_text_editor_get_text_(uint editor);
+        public static string Rrich_text_editor_get_text(uint editor) { return Text(Rrich_text_editor_get_text_(editor)); }
+
+        /// <summary>
+        /// Types plain text in place of the selection, as one step of the history (the changed callback is called).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_insert_text(uint editor, [MarshalAs(Utf8.Str)] string text);
+
+        /// <summary>
+        /// Puts HTML in place of the selection, as pasting it would (one step of the history).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_insert_html(uint editor, [MarshalAs(Utf8.Str)] string html);
+
+        /// <summary>
+        /// Puts Markdown in place of the selection (one step of the history).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_insert_markdown(uint editor, [MarshalAs(Utf8.Str)] string markdown);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rrich_text_editor_get_paragraph_count(uint editor);
+
+        /// <summary>
+        /// The text of a paragraph, without its looks. Valid until the next call.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rrich_text_editor_get_paragraph_text", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rrich_text_editor_get_paragraph_text_(uint editor, int paragraph);
+        public static string Rrich_text_editor_get_paragraph_text(uint editor, int paragraph) { return Text(Rrich_text_editor_get_paragraph_text_(editor, paragraph)); }
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RRichTextBlock Rrich_text_editor_get_paragraph_block(uint editor, int paragraph);
+
+        /// <summary>
+        /// How deep an item of a list is (0: not in another list).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rrich_text_editor_get_paragraph_indent(uint editor, int paragraph);
+
+        /// <summary>
+        /// The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rrich_text_editor_get_style_at(uint editor, int paragraph, int offset);
+
+        /// <summary>
+        /// Selects from the anchor to the caret (equal: no selection, the caret there).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_selection(uint editor, int anchor_paragraph, int anchor_offset, int caret_paragraph, int caret_offset);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_get_selection(uint editor, out int anchor_paragraph, out int anchor_offset, out int caret_paragraph, out int caret_offset);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_select_all(uint editor);
+
+        /// <summary>
+        /// The selected text, without its looks. Valid until the next call.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rrich_text_editor_get_selected_text", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rrich_text_editor_get_selected_text_(uint editor);
+        public static string Rrich_text_editor_get_selected_text(uint editor) { return Text(Rrich_text_editor_get_selected_text_(editor)); }
+
+        /// <summary>
+        /// Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+        /// over the selection; with no selection, for what is typed next at the
+        /// caret.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_style(uint editor, uint style, int enabled);
+
+        /// <summary>
+        /// Turns a look off where all the selection has it, else on (Ctrl+B...).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_toggle_style(uint editor, uint style);
+
+        /// <summary>
+        /// The looks the whole selection has (with no selection: those
+        /// that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rrich_text_editor_get_style(uint editor);
+
+        /// <summary>
+        /// Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_block(uint editor, RRichTextBlock block);
+
+        /// <summary>
+        /// The kind of the paragraph of the caret.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RRichTextBlock Rrich_text_editor_get_block(uint editor);
+
+        /// <summary>
+        /// Indents (`levels` &gt; 0) or outdents the items of lists of the selection (Tab, Shift+Tab).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_indent(uint editor, int levels);
+
+        /// <summary>
+        /// Makes the selection a link to `url` (NULL or "": no link any
+        /// more). With no selection: the link the caret is in; outside of any, the
+        /// address is typed as a link.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_link(uint editor, [MarshalAs(Utf8.Str)] string url);
+
+        /// <summary>
+        /// The address of the link at the caret (or at the start of the selection), NULL when there is none.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rrich_text_editor_get_link", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rrich_text_editor_get_link_(uint editor);
+        public static string Rrich_text_editor_get_link(uint editor) { return Text(Rrich_text_editor_get_link_(editor)); }
+
+        /// <summary>
+        /// Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_edit_link(uint editor);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rrich_text_editor_undo(uint editor);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rrich_text_editor_redo(uint editor);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rrich_text_editor_can_undo(uint editor);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rrich_text_editor_can_redo(uint editor);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_clear_history(uint editor);
+
+        /// <summary>
+        /// The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_read_only(uint editor, int read_only);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rrich_text_editor_is_read_only(uint editor);
+
+        /// <summary>
+        /// Text shown while the document is empty. XML: Placeholder.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_placeholder(uint editor, [MarshalAs(Utf8.Str)] string text);
+
+        /// <summary>
+        /// Shows or hides the toolbar (shown by default). XML: Toolbar.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_toolbar(uint editor, int visible);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rrich_text_editor_get_toolbar(uint editor);
+
+        /// <summary>
+        /// Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_markdown_shortcuts(uint editor, int enabled);
+
+        /// <summary>
+        /// Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_spell_check(uint editor, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_spell_language(uint editor, [MarshalAs(Utf8.Str)] string language);
+
+        /// <summary>
+        /// The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_font(uint editor, uint font, float size);
+
+        /// <summary>
+        /// Scrolls so that the caret is seen.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_scroll_to_caret(uint editor);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_changed_callback(uint editor, RRichTextChangedCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Called when the selection or the caret moved (to update a toolbar of the application).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_selection_callback(uint editor, RRichTextChangedCallback callback, IntPtr user_data);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rrich_text_editor_set_link_callback(uint editor, RRichTextLinkCallback callback, IntPtr user_data);
 
         /// <summary>
         /// title Text shown in the bar; NULL shows the title of the window.
@@ -10035,6 +12981,337 @@ namespace Raven
         public static extern void Rblock_editor_set_view(uint editor, float x, float y, float zoom);
 
         /// <summary>
+        /// The differences between two texts as a unified diff (the format
+        /// of `diff -u` and `git diff`), with `context` unchanged lines around each
+        /// change (3 is usual). `left_name` and `right_name` follow `---` and `+++`
+        /// (NULL: "a" and "b"). `flags`: RDiffFlags. It touches nothing else of
+        /// the library: it may be called from any thread.
+        /// Returns: The patch followed by a '\0' (an empty text when the texts are
+        /// the same), to release with Rmemory_free; NULL when a text is NULL.
+        /// `size` receives its length in bytes, and may be NULL.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rdiff_unified([MarshalAs(Utf8.Str)] string left, [MarshalAs(Utf8.Str)] string right, [MarshalAs(Utf8.Str)] string left_name, [MarshalAs(Utf8.Str)] string right_name, int context, uint flags, out UIntPtr size);
+
+        /// <summary>
+        /// The number of changes (runs of lines removed and / or added) between two texts. Any thread.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_count_changes([MarshalAs(Utf8.Str)] string left, [MarshalAs(Utf8.Str)] string right, uint flags);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rdiff_view_create();
+
+        /// <summary>
+        /// The two texts to compare (NULL: empty). Lines end with "\n" or "\r\n".
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_texts(uint diff_view, [MarshalAs(Utf8.Str)] string left, [MarshalAs(Utf8.Str)] string right);
+
+        /// <summary>
+        /// Names shown over the two sides (file names, "Before" / "After"); NULL: none. Their extension chooses the colors of the code.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_names(uint diff_view, [MarshalAs(Utf8.Str)] string left_name, [MarshalAs(Utf8.Str)] string right_name);
+
+        /// <summary>
+        /// Compares two files. Their paths become the names unless names
+        /// were given. Returns: R_FALSE when a file cannot be read (it is compared
+        /// as empty).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_load_files(uint diff_view, [MarshalAs(Utf8.Str)] string left_path, [MarshalAs(Utf8.Str)] string right_path);
+
+        /// <summary>
+        /// Shows a patch (unified diff: the output of `git diff`, `diff -u`)
+        /// instead of two texts: each file with its name, each hunk with its header.
+        /// Returns: R_FALSE when the text holds no hunk (nothing is shown).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_set_patch(uint diff_view, [MarshalAs(Utf8.Str)] string patch);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_mode(uint diff_view, RDiffViewMode mode);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RDiffViewMode Rdiff_view_get_mode(uint diff_view);
+
+        /// <summary>
+        /// Unchanged lines shown around each change (3 by default); the
+        /// others are folded. A negative number shows every line.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_context(uint diff_view, int lines);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_context(uint diff_view);
+
+        /// <summary>
+        /// How lines are compared: RDiffFlags (0 by default). Not used by a patch.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_flags(uint diff_view, uint flags);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rdiff_view_get_flags(uint diff_view);
+
+        /// <summary>
+        /// Marks the words that changed inside a changed line (default R_TRUE).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_word_diff(uint diff_view, int enabled);
+
+        /// <summary>
+        /// Shows the numbers of the lines (default R_TRUE).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_line_numbers(uint diff_view, int visible);
+
+        /// <summary>
+        /// Colors the code as the text editor does: a language name of
+        /// Rlanguage_register ("C", "Python", "JSON"...), "None" for plain text,
+        /// NULL (default) to guess it from the extension of the names.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_language(uint diff_view, [MarshalAs(Utf8.Str)] string language);
+
+        /// <summary>
+        /// The number of changes: runs of lines removed and / or added.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_change_count(uint diff_view);
+
+        /// <summary>
+        /// Where a change is: its first line and its number of lines on
+        /// each side (a count of 0: nothing on that side; the line is then the one
+        /// after which the other side's lines go). Returns: R_FALSE when there is
+        /// no such change.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_change(uint diff_view, int change, out int left_line, out int left_count, out int right_line, out int right_count);
+
+        /// <summary>
+        /// Scrolls to a change (from 0) and marks it as the current one.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_go_to_change(uint diff_view, int change);
+
+        /// <summary>
+        /// The current change, -1 before the first one is gone to.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_current_change(uint diff_view);
+
+        /// <summary>
+        /// Goes to the next / previous change. Returns: Its index, -1 when there is none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_next_change(uint diff_view);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_prev_change(uint diff_view);
+
+        /// <summary>
+        /// The rows shown, folds, hunk headers and notes included.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_row_count(uint diff_view);
+
+        /// <summary>
+        /// What a row shows, and the numbers of its lines (0 for a side it
+        /// has no line of). A fold gives the first line it hides on each side.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RDiffRowKind Rdiff_view_get_row(uint diff_view, int row, out int left_line, out int right_line);
+
+        /// <summary>
+        /// The text of a row on one side (in unified mode the side does not
+        /// matter for a line); a fold, a hunk, a file or a note give their label.
+        /// Valid until the next call. "" when there is none.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rdiff_view_get_row_text", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rdiff_view_get_row_text_(uint diff_view, int row, RDiffSide side);
+        public static string Rdiff_view_get_row_text(uint diff_view, int row, RDiffSide side) { return Text(Rdiff_view_get_row_text_(diff_view, row, side)); }
+
+        /// <summary>
+        /// Shows the lines of a fold. Returns: R_FALSE when the row is not a fold.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_expand(uint diff_view, int row);
+
+        /// <summary>
+        /// The first row at the top of the view; Rdiff_view_scroll_to_row brings one there.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_first_visible_row(uint diff_view);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_scroll_to_row(uint diff_view, int row);
+
+        /// <summary>
+        /// Attaches a short note to a line (a review comment, an error): a
+        /// mark in the gutter and the text in a row under the line, which is never
+        /// folded away. Several notes may go to one line.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_add_annotation(uint diff_view, RDiffSide side, int line, [MarshalAs(Utf8.Str)] string text);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_clear_annotations(uint diff_view);
+
+        /// <summary>
+        /// The text selected by the user ("" when none), one line after another.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rdiff_view_get_selected_text", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rdiff_view_get_selected_text_(uint diff_view);
+        public static string Rdiff_view_get_selected_text(uint diff_view) { return Text(Rdiff_view_get_selected_text_(diff_view)); }
+
+        /// <summary>
+        /// Called when a line or its number is clicked (the action of the widget is fired too).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_line_clicked_callback(uint diff_view, RDiffViewLineCallback callback, IntPtr user_data);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rmermaid_view_create([MarshalAs(Utf8.Str)] string source);
+
+        /// <summary>
+        /// The text of the diagram (NULL: none). It is read and laid out again.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmermaid_view_set_source(uint view, [MarshalAs(Utf8.Str)] string source);
+
+        [DllImport(Lib, EntryPoint = "Rmermaid_view_get_source", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rmermaid_view_get_source_(uint view);
+        public static string Rmermaid_view_get_source(uint view) { return Text(Rmermaid_view_get_source_(view)); }
+
+        /// <summary>
+        /// Reads the text of a file (a .mmd) as the diagram. Returns: R_FALSE when it cannot be read.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmermaid_view_load_file(uint view, [MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// The kind of diagram read; R_MERMAID_NONE for an empty text or an error.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RMermaidKind Rmermaid_view_get_kind(uint view);
+
+        /// <summary>
+        /// The line (from 1) of the first error of the text; 0 when it was read.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmermaid_view_get_error_line(uint view);
+
+        /// <summary>
+        /// What the error is ("unknown statement \"foo\""); "" when none.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rmermaid_view_get_error", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rmermaid_view_get_error_(uint view);
+        public static string Rmermaid_view_get_error(uint view) { return Text(Rmermaid_view_get_error_(view)); }
+
+        /// <summary>
+        /// "flowchart with 12 nodes and 11 links": the accessible name of the view.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rmermaid_view_get_summary", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rmermaid_view_get_summary_(uint view);
+        public static string Rmermaid_view_get_summary(uint view) { return Text(Rmermaid_view_get_summary_(view)); }
+
+        /// <summary>
+        /// The nodes of a flowchart or a state diagram (states, the start
+        /// and end points), the participants of a sequence diagram, the slices of
+        /// a pie.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmermaid_view_get_node_count(uint view);
+
+        /// <summary>
+        /// A node: its name in the text, its label, and its rectangle in the
+        /// units of the diagram (Rmermaid_view_get_scale gives the size on screen).
+        /// Any pointer may be NULL. The texts are valid until the source changes.
+        /// Returns: R_FALSE when `index` is out of range.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmermaid_view_get_node(uint view, int index, out IntPtr id, out IntPtr label, out float x, out float y, out float width, out float height);
+
+        /// <summary>
+        /// Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmermaid_view_get_edge_count(uint view);
+
+        /// <summary>
+        /// The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmermaid_view_get_edge(uint view, int index, out int from, out int to, out IntPtr label);
+
+        /// <summary>
+        /// The size of the diagram in its own units (at the font size of the widget).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmermaid_view_get_diagram_size(uint view, out float width, out float height);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmermaid_view_set_fit(uint view, RMermaidFit fit);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RMermaidFit Rmermaid_view_get_fit(uint view);
+
+        /// <summary>
+        /// A factor applied to the size of the diagram (1 by default; 0.25 to 8).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmermaid_view_set_zoom(uint view, float zoom);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern float Rmermaid_view_get_zoom(uint view);
+
+        /// <summary>
+        /// The scale the diagram is drawn at: the zoom, and what the fit made of it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern float Rmermaid_view_get_scale(uint view);
+
+        /// <summary>
+        /// Writes the view as shown as a PNG file (the window is captured,
+        /// Rwindow_capture). Returns: R_FALSE when the view is not in a shown
+        /// window, the backend cannot capture, or the file cannot be written.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmermaid_view_save_png(uint view, [MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// Writes the diagram as an SVG file, in the colors of the theme.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rmermaid_view_save_svg(uint view, [MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// The diagram as an SVG document, to release with Rmemory_free.
+        /// `size` receives its length in bytes, and may be NULL.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rmermaid_view_to_svg(uint view, out UIntPtr size);
+
+        /// <summary>
+        /// Reads a text without drawing it: what an editor checks as the
+        /// user types. Callable from any thread.
+        /// error_line Receives the line of the first error (from 1), 0 when none; may be NULL.
+        /// Returns: The kind of diagram; R_MERMAID_NONE when the text is empty or has an error.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RMermaidKind Rmermaid_check([MarshalAs(Utf8.Str)] string source, out int error_line);
+
+        /// <summary>
+        /// What the first error of a text is ("unknown statement \"foo\""),
+        /// to release with Rmemory_free; NULL when the text has none. `size`
+        /// receives its length in bytes, and may be NULL. Callable from any thread.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rmermaid_check_message([MarshalAs(Utf8.Str)] string source, out UIntPtr size);
+
+        /// <summary>
         /// Shows a widget as a dialog of a window. The window takes
         /// ownership of `content`: it is deleted when the dialog closes, so read
         /// what you need from it before, or in `closed`.
@@ -10295,7 +13572,9 @@ namespace Raven
         public static extern int Rnotification_show([MarshalAs(Utf8.Str)] string title, [MarshalAs(Utf8.Str)] string body, RNotificationUrgency urgency);
 
         /// <summary>
-        /// R_FALSE when the platform has no notifications (Rnotification_show then always uses the fallback).
+        /// R_FALSE when the system shows no notifications here (Rnotification_show then always uses
+        /// the fallback): the null platform, no notification server on Linux, an executable outside of a
+        /// bundle on macOS.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rnotification_is_supported();
@@ -10308,13 +13587,206 @@ namespace Raven
 
         /// <summary>
         /// Called when the user clicks a notification of Rnotification_show
-        /// (on the UI thread; the application may then bring its window to the
-        /// front: the system lets it). It is the last one shown that was clicked:
-        /// the application remembers what it was about. NULL: none.
-        /// Windows and macOS (elsewhere it is never called).
+        /// (on the UI thread), as R_NOTIFICATION_ACTIVATED of
+        /// Rnotification_set_callback, which also tells which one. NULL: none.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rnotification_set_clicked_callback(RNotificationClickedCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Shows a notification described by `desc` (see RNotificationDesc).
+        /// Returns: R_TRUE when the system took it; R_FALSE when it went to the fallback (or nowhere).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnotification_show_desc(ref RNotificationDesc desc);
+
+        /// <summary>
+        /// Shows a notification described by `desc` (see RNotificationDesc).
+        /// Returns: R_TRUE when the system took it; R_FALSE when it went to the fallback (or nowhere).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnotification_show_desc(IntPtr desc);
+
+        /// <summary>
+        /// Takes away the notification of that tag, shown by the system or by the fallback toast. The callback is not called.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnotification_close([MarshalAs(Utf8.Str)] string tag);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnotification_set_callback(RNotificationCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// R_TRUE (the default): a click on a notification (not on one of
+        /// its buttons) brings its window back before the callback is called:
+        /// shown again if it was hidden or minimized, in front, with the keyboard.
+        /// R_FALSE: the application does what it wants in the callback.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnotification_set_bring_to_front(int enabled);
+
+        /// <summary>
+        /// A Toast that shows the notifications the system could not show,
+        /// with their title, icon and buttons; a click on one, or on a button, is
+        /// reported to Rnotification_set_callback as for the system's. Put it in
+        /// an Overlay (Queue="Stack" shows several at once). It takes the place
+        /// of the fallback callback (Rnotification_set_fallback). R_INVALID_ID: none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnotification_set_fallback_toast(uint toast);
+
+        /// <summary>
+        /// Whether the notifications of the system have that feature here (R_FALSE where there are none).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnotification_supports(RNotificationFeature feature);
+
+        /// <summary>
+        /// What the user answered, without asking. Cheap: the platform
+        /// remembers it. On iOS the status of notifications is known shortly after
+        /// the start (R_PERMISSION_NOT_ASKED until then).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RPermissionStatus Rpermission_get_status(RPermission permission);
+
+        /// <summary>
+        /// Asks the user, with the question of the system, when the status
+        /// is R_PERMISSION_NOT_ASKED or R_PERMISSION_DENIED; otherwise only answers
+        /// with the status. Several requests for the same permission share one
+        /// question. `callback` may be NULL.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rpermission_request(RPermission permission, RPermissionCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Opens the page of the application in the Settings of the system,
+        /// where the user changes what was refused for good (R_PERMISSION_BLOCKED).
+        /// Returns: R_FALSE when the platform has no such page.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rpermission_open_settings();
+
+        /// <summary>
+        /// Returns: The name of a permission or a status ("camera", "granted"...), for logs.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rpermission_to_string", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rpermission_to_string_(RPermission permission);
+        public static string Rpermission_to_string(RPermission permission) { return Text(Rpermission_to_string_(permission)); }
+
+        [DllImport(Lib, EntryPoint = "Rpermission_status_to_string", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rpermission_status_to_string_(RPermissionStatus status);
+        public static string Rpermission_status_to_string(RPermissionStatus status) { return Text(Rpermission_status_to_string_(status)); }
+
+        /// <summary>
+        /// Asks for one file to read (several with R_FILE_DIALOG_MULTIPLE). `desc` may be NULL.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rfile_open_async(ref RFileDialogDesc desc, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Asks for one file to read (several with R_FILE_DIALOG_MULTIPLE). `desc` may be NULL.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rfile_open_async(IntPtr desc, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Saves `size` bytes (copied: `data` may be freed at once) as a
+        /// file where the user chooses, proposed under `desc-&gt;file_name`. The
+        /// callback gives the file as saved: its name, and its path on desktops.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rfile_save_async(ref RFileDialogDesc desc, byte[] data, UIntPtr size, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Saves `size` bytes (copied: `data` may be freed at once) as a
+        /// file where the user chooses, proposed under `desc-&gt;file_name`. The
+        /// callback gives the file as saved: its name, and its path on desktops.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rfile_save_async(IntPtr desc, byte[] data, UIntPtr size, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Same as Rfile_save_async, for a file that already exists (a path Raven can read), copied where the user chooses.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rfile_export_async(ref RFileDialogDesc desc, [MarshalAs(Utf8.Str)] string path, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Same as Rfile_save_async, for a file that already exists (a path Raven can read), copied where the user chooses.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rfile_export_async(IntPtr desc, [MarshalAs(Utf8.Str)] string path, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Asks for a folder: desktops only for now (R_DEVICE_UNSUPPORTED on iOS and Android).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rfile_select_folder_async(ref RFileDialogDesc desc, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Asks for a folder: desktops only for now (R_DEVICE_UNSUPPORTED on iOS and Android).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rfile_select_folder_async(IntPtr desc, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Returns: R_TRUE when Rcamera_take_photo can show a camera (none on desktops, nor in the iOS Simulator).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rcamera_is_available();
+
+        /// <summary>
+        /// Shows the camera of the system to take one photo. It asks for
+        /// R_PERMISSION_CAMERA first when needed (R_DEVICE_DENIED when refused).
+        /// The photo is a JPEG file in the cache of the application, with its
+        /// size in pixels, upright.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rcamera_take_photo(RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Shows the photo picker of the system (desktops: a file dialog for
+        /// images). No permission is needed: the application only sees what the
+        /// user picks. Each photo is a file Raven can load (iOS: converted to JPEG
+        /// when it is HEIC).
+        /// max_count How many photos may be picked; 0: no limit.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rphoto_pick(int max_count, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Returns: R_TRUE when the device can play haptics (a phone; never a desktop).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rhaptic_is_supported();
+
+        /// <summary>
+        /// A short vibration, as the controls of the system play when
+        /// touched. Nothing happens where there are none, or when the user turned
+        /// them off. Returns: R_TRUE when it was handed to the system.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rhaptic_play(RHaptic haptic);
+
+        /// <summary>
+        /// Shows the share sheet of the system with a text and / or a file,
+        /// to send them to another application (mail, chat, Files...). The
+        /// callback says R_DEVICE_DONE once something was chosen (Android: once the
+        /// sheet was shown; it does not tell more), R_DEVICE_CANCELLED when it was
+        /// closed. R_DEVICE_UNSUPPORTED on desktops.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rshare_show(ref RShareDesc desc, RDeviceCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Shows the share sheet of the system with a text and / or a file,
+        /// to send them to another application (mail, chat, Files...). The
+        /// callback says R_DEVICE_DONE once something was chosen (Android: once the
+        /// sheet was shown; it does not tell more), R_DEVICE_CANCELLED when it was
+        /// closed. R_DEVICE_UNSUPPORTED on desktops.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rshare_show(IntPtr desc, RDeviceCallback callback, IntPtr user_data);
 
         /// <summary>
         /// Shows a texture. R_INVALID_ID shows nothing.
@@ -10659,9 +14131,10 @@ namespace Raven
         public static extern int Rxml_get_auto_load();
 
         /// <summary>
-        /// Turns live reload on or off. It is on by default; the
-        /// environment variable RAVEN_LIVE_RELOAD=0 turns it off without
-        /// rebuilding. When off, files are never looked at again.
+        /// Turns live reload on or off. It is on by default, except in
+        /// the browser (Emscripten), where watching files would keep the page
+        /// drawing; the environment variable RAVEN_LIVE_RELOAD=0 or 1 changes the
+        /// default without rebuilding. When off, files are never looked at again.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rxml_set_live_reload(int enabled);
@@ -11196,6 +14669,117 @@ namespace Raven
         public static string Rlocale_format_number(double value, int decimals) { return Text(Rlocale_format_number_(value, decimals)); }
 
         /// <summary>
+        /// Forces the clock of every time shown (a setting of the
+        /// application): R_CLOCK_12_HOUR, R_CLOCK_24_HOUR, or R_CLOCK_AUTO (default)
+        /// to follow the locale. A TimePicker can still choose its own (Clock="24").
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlocale_set_clock(RClock clock);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern RClock Rlocale_get_clock();
+
+        /// <summary>
+        /// R_TRUE when times are shown on 12 hours with AM and PM. With
+        /// Rlocale_set_clock, what it forces; else, when the application chose a
+        /// language (Rlocale_set_language), the usage of that language (from CLDR:
+        /// en-US, en-CA, en-AU, en-IN, hi, ar, ko, zh-TW, fil... use 12 hours, most
+        /// others 24); else the setting of the user on the system (Windows, macOS,
+        /// the LC_TIME of Linux), or the usage of the language of the system.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlocale_uses_12_hour_clock();
+
+        /// <summary>
+        /// "AM" (pm = R_FALSE) or "PM" in the language: the keys Raven.AM / Raven.PM when the tables have them. Never NULL.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rlocale_get_day_period", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rlocale_get_day_period_(int pm);
+        public static string Rlocale_get_day_period(int pm) { return Text(Rlocale_get_day_period_(pm)); }
+
+        /// <summary>
+        /// A time of the day (hour 0 to 23) as the locale writes it: "3:05 PM", "15:05", "오후 3:05".
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rlocale_format_time", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rlocale_format_time_(int hour, int minute, int second, int show_seconds);
+        public static string Rlocale_format_time(int hour, int minute, int second, int show_seconds) { return Text(Rlocale_format_time_(hour, minute, second, show_seconds)); }
+
+        /// <summary>
+        /// The zone of the system ("Europe/Paris"): the TZ variable, the
+        /// link /etc/localtime, else what the system says; "UTC" when it says
+        /// nothing. Valid until the next call.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtimezone_get_system", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtimezone_get_system_();
+        public static string Rtimezone_get_system() { return Text(Rtimezone_get_system_()); }
+
+        /// <summary>
+        /// The folder of the tz database (the files "Europe/Paris"...), or
+        /// the packed tzdata file of Android, to read instead of the system's: for
+        /// a database shipped with the application, or tests. It is then the only
+        /// one read. NULL: the system's (or the TZDIR variable). Forgets the zones
+        /// read so far.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtimezone_set_directory([MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// R_TRUE when the zone is known. Every function takes a name of
+        /// the tz database, "UTC", a POSIX TZ rule ("EST5EDT,M3.2.0,M11.1.0"), or
+        /// NULL / "" for the zone of the system.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtimezone_is_valid([MarshalAs(Utf8.Str)] string zone);
+
+        /// <summary>
+        /// The date and time an instant shows in a zone (month 1 to 12). R_FALSE for an unknown zone.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtimezone_to_local([MarshalAs(Utf8.Str)] string zone, double utc, out int year, out int month, out int day, out int hour, out int minute, out int second);
+
+        /// <summary>
+        /// The instant a date and time of a zone is. When the clocks go
+        /// forward, the times they skip do not exist: such a time is moved forward
+        /// by the length of the gap (02:30 becomes 03:30). When they go back, the
+        /// times of the hour repeated happen twice: the first is taken (still in
+        /// summer time). Rtimezone_count_local tells these cases apart.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rtimezone_from_local([MarshalAs(Utf8.Str)] string zone, int year, int month, int day, int hour, int minute, int second);
+
+        /// <summary>
+        /// How many instants show this date and time in the zone: 1, 0 (skipped when the clocks went forward) or 2 (repeated when they went back).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtimezone_count_local([MarshalAs(Utf8.Str)] string zone, int year, int month, int day, int hour, int minute, int second);
+
+        /// <summary>
+        /// Seconds the zone is ahead of UTC at an instant (3600 in Paris in winter, -14400 in New York in summer).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtimezone_get_offset([MarshalAs(Utf8.Str)] string zone, double utc);
+
+        /// <summary>
+        /// R_TRUE when the zone is on summer (daylight saving) time at the instant.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtimezone_is_daylight_saving([MarshalAs(Utf8.Str)] string zone, double utc);
+
+        /// <summary>
+        /// The abbreviation of the zone at an instant ("CET", "EDT"; "+03" where the database has no name).
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtimezone_get_abbreviation", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtimezone_get_abbreviation_([MarshalAs(Utf8.Str)] string zone, double utc);
+        public static string Rtimezone_get_abbreviation(string zone, double utc) { return Text(Rtimezone_get_abbreviation_(zone, utc)); }
+
+        /// <summary>
+        /// The zone at an instant, to show: "CET, UTC+1", "EDT, UTC-4", "IST, UTC+5:30", "UTC+3" when it has no name.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtimezone_get_label", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtimezone_get_label_([MarshalAs(Utf8.Str)] string zone, double utc);
+        public static string Rtimezone_get_label(string zone, double utc) { return Text(Rtimezone_get_label_(zone, utc)); }
+
+        /// <summary>
         /// Size of every text, 1 = as designed (0.5 to 4). Controls grow with their text.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -11425,6 +15009,30 @@ namespace Raven
         public static extern void Rhost_inject_close(uint window);
 
         /// <summary>
+        /// The user answered a permission_request (or the status changed
+        /// by itself). The waiting Rpermission_request callbacks get it at the
+        /// next frame. Any thread.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rhost_permission_answer(RPermission permission, RPermissionStatus status);
+
+        /// <summary>
+        /// The end of a service_request: the files it gave (copied; paths
+        /// Raven can read; size 0 is read from the file), at the next frame. Once
+        /// per request. Any thread.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rhost_service_complete(uint request, RDeviceResult result, ref RPickedFile files, int count);
+
+        /// <summary>
+        /// The end of a service_request: the files it gave (copied; paths
+        /// Raven can read; size 0 is read from the file), at the next frame. Once
+        /// per request. Any thread.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rhost_service_complete(uint request, RDeviceResult result, IntPtr files, int count);
+
+        /// <summary>
         /// R_TRUE makes what is drawn depend only on what the test does:
         /// every frame advances the animations by 1/60 s (Rset_animation_time_step),
         /// and the carets of the text fields stay lit instead of blinking. R_FALSE
@@ -11435,6 +15043,21 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rtest_is_deterministic();
+
+        /// <summary>
+        /// Media players (raven_controls.h, VIDEO AND SOUND) made from now
+        /// on play a fake clip instead of their file: `duration` seconds of
+        /// `width` x `height` pictures, `fps` per second, computed from the time
+        /// (the red channel of the top-left pixel is the number of the picture,
+        /// modulo 256), with a sound track. It plays on the clock of the
+        /// animations, so with Rtest_set_deterministic each frame is 1/60 s of
+        /// it. It opens at the first frame after the load; a source whose name
+        /// contains "invalid" fails then, one that ends in .wav, .mp3, .m4a, .aac,
+        /// .ogg or .flac has no picture. Rmedia_is_supported is then R_TRUE.
+        /// A duration of 0 or less gives the media of the system back.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtest_set_fake_media(double duration, int width, int height, double fps);
 
         /// <summary>
         /// Returns: What the goldens of this run are made with, "OS-backend":
@@ -11628,5 +15251,64 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rtest_compare_pixels(byte[] actual, byte[] expected, int width, int height, int channel_tolerance, out int max_channel_difference, IntPtr diff_rgba);
+
+        /// <summary>
+        /// The widgets as JSON, what a test, a script or an agent reads of
+        /// the interface. Each widget gives its "type" (its XML tag), "name" and
+        /// "path" (for Rtest_find) when it has a name, its accessibility "role",
+        /// its "text" (Rtest_get_text), "label" and "value" when they differ,
+        /// "bounds" [x, y, width, height] in logical units of its window,
+        /// "shown", "enabled", and when they apply "focused", "checked",
+        /// "selected", "expanded", "number"/"minimum"/"maximum", the rows of a
+        /// list ("items") and its "children", in the order of the layout.
+        /// target A window or a widget; R_INVALID_ID for every window of
+        /// the application: {"raven": version, "backend": tag, "windows": [...]},
+        /// each with its "title", "size", "scale", "content", "popups".
+        /// Returns: The JSON text, valid until the next call. "" on error.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtest_dump_tree", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtest_dump_tree_(uint target);
+        public static string Rtest_dump_tree(uint target) { return Text(Rtest_dump_tree_(target)); }
+
+        /// <summary>
+        /// Rtest_dump_tree written to a file ("-": the standard output).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtest_save_tree(uint target, [MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// Captures a window, or the rectangle of a widget, into a PNG
+        /// file. The null backend draws nothing: its picture is the clear color.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtest_save_png(uint target, [MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// Runs a script of steps, one per line, as RAVEN_SCRIPT does (see
+        /// "Driving any application headlessly" in README.md):
+        /// 
+        ///     click form/user
+        ///     type "ada"
+        ///     key Enter
+        ///     expect status text "Welcome, ada"
+        ///     snap after-login
+        /// 
+        /// The frames are produced by the function (Rdraw_frame) until the script
+        /// ends. A widget is named by its name or path, by "text:Sign in" (the
+        /// first one shown that reads it), or a point of the window by "@x,y".
+        /// script The text of the script.
+        /// source_name The name its messages give it ("login.script"); may be NULL.
+        /// Returns: R_TRUE when every step was done and every check was true;
+        /// R_FALSE otherwise, with the reason in Rtest_get_script_error.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtest_run_script([MarshalAs(Utf8.Str)] string script, [MarshalAs(Utf8.Str)] string source_name);
+
+        /// <summary>
+        /// Returns: Why the last Rtest_run_script failed ("login.script:4: expect: ..."), "" when it passed.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtest_get_script_error", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtest_get_script_error_();
+        public static string Rtest_get_script_error() { return Text(Rtest_get_script_error_()); }
     }
 }

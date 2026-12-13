@@ -337,6 +337,9 @@ static const struct { const char* tag; const char* xml; } TEMPLATES[] = {
 	{ "Viewport", "<Viewport Width=\"160\" Height=\"100\"/>" },
 	{ "Custom", "<Custom Width=\"80\" Height=\"40\"/>" },
 	{ "TextEditor", "<TextEditor Height=\"110\" Placeholder=\"Notes\"/>" },
+	{ "MermaidView", "<MermaidView Height=\"160\" Text=\"flowchart LR&#10;  A[Start] --&gt; B{Ready?}&#10;  B --&gt;|yes| C([Go])&#10;  B --&gt;|no| A\"/>" },
+	{ "RichTextEditor", "<RichTextEditor Height=\"180\" Placeholder=\"Write a note\" Markdown=\"# Title&#10;&#10;Some **bold** and *italic* text.&#10;&#10;- an item\"/>" },
+	{ "DiffView", "<DiffView Height=\"160\" Mode=\"Split\" LeftName=\"Before\" RightName=\"After\" Left=\"int count = 1;&#10;int total = 0;&#10;\" Right=\"int count = 2;&#10;int total = 0;&#10;\"/>" },
 	{ "HeaderBar", "<HeaderBar Title=\"Title\"/>" },
 	{ "FileBrowser", "<FileBrowser Height=\"300\"/>" },
 	{ "DockArea", "<DockArea Height=\"220\"><Label Text=\"Center\" Slot.Title=\"Main\"/><Label Text=\"Side\" Slot.Title=\"Side\" Slot.Dock=\"Left\" Slot.DockSize=\"0.3\"/></DockArea>" },
@@ -348,6 +351,9 @@ static const struct { const char* tag; const char* xml; } TEMPLATES[] = {
 		"<Node Name=\"b\" Title=\"Result\" X=\"260\" Y=\"70\"><Input Name=\"in\" Label=\"Value\"/></Node><Link From=\"a.out\" To=\"b.in\"/></NodeGraph>" },
 	{ "Table", "<Table Height=\"140\" Striped=\"true\"><Column Header=\"Name\" Width=\"120\"/><Column Header=\"Age\" Width=\"60\" Align=\"Right\"/>"
 		"<Column Header=\"City\" Fill=\"1\"/><Row>Ada|36|London</Row><Row>Grace|85|New York</Row><Row>Linus|56|Portland</Row></Table>" },
+	{ "TreeTable", "<TreeTable Height=\"150\" GuideLines=\"true\"><Column Header=\"Name\" Width=\"150\"/><Column Header=\"Size\" Width=\"70\" Align=\"Right\"/>"
+		"<Row Cells=\"src|\" Icon=\"raven:folder\" Expanded=\"true\"><Row Cells=\"main.c|12 KB\" Icon=\"raven:file\"/><Row Cells=\"util.c|4 KB\" Icon=\"raven:file\"/></Row>"
+		"<Row Cells=\"README.md|3 KB\" Icon=\"raven:file\"/></TreeTable>" },
 	{ "DatePicker", "<DatePicker Date=\"Today\"/>" },
 	{ "TimePicker", "<TimePicker Time=\"09:30\"/>" },
 	{ "Toast", "<Toast Text=\"Saved\" Duration=\"0\" ActionText=\"Undo\" Kind=\"Success\"/>" },
@@ -361,6 +367,8 @@ static const struct { const char* tag; const char* xml; } TEMPLATES[] = {
 	{ "Plot", "<Plot Height=\"220\" Title=\"Plot\" XLabel=\"x\" YLabel=\"y\"><Series Name=\"Line\" Y=\"1 3 2 5 4 6\"/>"
 		"<Scatter Name=\"Points\" Points=\"0,2 1,1.5 2,3.5 3,3 4,5.5 5,5\" Marker=\"Diamond\"/></Plot>" },
 	{ "PdfView", "<PdfView Height=\"260\" Fit=\"Width\"/>" },
+	{ "SystemWebView", "<SystemWebView Height=\"220\" Html=\"&lt;h1&gt;Hello&lt;/h1&gt;&lt;p&gt;A page shown by the web engine of the system.&lt;/p&gt;\"/>" },
+	{ "VideoView", "<VideoView Height=\"220\" Controls=\"true\" Loop=\"true\"/>" },
 	{ "MapView", "<MapView Height=\"260\" Latitude=\"48.85\" Longitude=\"2.35\" Zoom=\"4\"><Marker Latitude=\"48.85\" Longitude=\"2.35\" Label=\"Paris\"/></MapView>" },
 	{ "Series", "<Series Name=\"Series\" Y=\"1 2 3\"/>" },
 	{ "DragLine", "<DragLine Axis=\"X\" Value=\"1\" Label=\"x\"/>" },
@@ -374,7 +382,7 @@ static const struct { const char* tag; const char* xml; } TEMPLATES[] = {
 static const struct { const char* tag; const char* attributes; const char* about; } SPECIAL_TAGS[] = {
 	{ "Item", "Text", "A row of the list, tree or combo box it is in, or an item of a Breadcrumb." },
 	{ "Column", "Header|Width|Fill|Sortable|Align", "A column of a Table: its header, its width, the share of the free width it takes." },
-	{ "Row", "Cells", "A row of a Table: its cells separated by '|', or Cell elements." },
+	{ "Row", "Cells|Icon|Expanded|HasChildren", "A row of a Table: its cells separated by '|', or Cell elements. In a TreeTable, it holds Row elements: its children." },
 	{ "Cell", "Text", "A cell of a Row, for a text that holds a '|'." },
 	{ "Series", "Name|Color|Line|LineWidth|Marker|MarkerSize|MarkerFilled|Step|Fill|XAxis|Axis|MaxPoints|Visible|X|Y|Points", "A series of a Plot: its points (X and Y lists, or Points \"x,y x,y\") and how they are drawn." },
 	{ "Scatter", "Name|Color|Marker|MarkerSize|MarkerFilled|XAxis|Axis|X|Y|Points", "A series of a Plot drawn as markers only." },

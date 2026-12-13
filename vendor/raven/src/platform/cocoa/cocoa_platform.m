@@ -12,6 +12,8 @@
 
 #include "../platform.h"
 #include "../../core/accessibility.h"
+#include "../../core/transfer.h"
+#include "../apple/webkit_web_view.h"
 #include "../../widget/widget.h"
 
 struct rvn_pwindow_t {
@@ -44,6 +46,9 @@ struct rvn_pwindow_t {
     NSSize pip_aspect;
     /* its menus in the menu bar of the system (window_set_menu_bar), after the menu of the application; nil: none */
     NSMenu* menu_bar;
+    /* the frame it had before it was zoomed (windowShouldZoom:toFrame:), for window_get_normal_rect */
+    int has_normal_frame;
+    NSRect normal_frame;
 };
 
 static struct {
@@ -248,6 +253,150 @@ static void rvn_cocoa_resize_drag(rvn_pwindow_t* window) {
 - (BOOL)canBecomeMainWindow { return YES; }
 @end
 
+/* ---------------------------------------------------------------------------
+ *  Data for the other applications: the pasteboard (clipboard, drags)
+ *
+ *  The formats Raven names by MIME types (RDataItem) are given their uniform
+ *  type identifiers; a format of the application has one made from its MIME
+ *  type ("org.raven.mime." and the MIME type escaped), the same in every
+ *  application made with Raven. Files (text/uri-list) are one pasteboard item
+ *  each, as the Finder writes and reads them; the other formats go into the
+ *  first item. A PNG is also given as TIFF, the picture older programs read.
+ * ------------------------------------------------------------------------- */
+
+static NSString* rvn_cocoa_type_for_mime(const char* mime) {
+    static const struct { const char* mime; const char* type; } known[] = {
+        { "text/plain", "public.utf8-plain-text" }, { "text/html", "public.html" },
+        { "text/rtf", "public.rtf" }, { "image/png", "public.png" }, { "image/tiff", "public.tiff" },
+        { "image/jpeg", "public.jpeg" }, { "image/gif", "com.compuserve.gif" },
+        { "image/svg+xml", "public.svg-image" }, { "application/pdf", "com.adobe.pdf" },
+        { "application/json", "public.json" }, { "text/csv", "public.comma-separated-values-text" },
+        { "image/bmp", "com.microsoft.bmp" }
+    };
+    static const char hex[] = "0123456789ABCDEF";
+    NSMutableString* type;
+    const unsigned char* p;
+    size_t i;
+    for (i = 0; i < sizeof(known) / sizeof(known[0]); i++) {
+        if (rvn_mime_is(mime, known[i].mime)) return [NSString stringWithUTF8String:known[i].type];
+    }
+    type = [NSMutableString stringWithString:@"org.raven.mime."];
+    for (p = (const unsigned char*)mime; *p && *p != ';' && *p != ' '; p++) {
+        unsigned char c = *p;
+        if (c >= 'A' && c <= 'Z') c = (unsigned char)(c - 'A' + 'a');
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.') [type appendFormat:@"%c", c];
+        else [type appendFormat:@"-%c%c", hex[c >> 4], hex[c & 15]];
+    }
+    return type;
+}
+
+/* The items of the pasteboard for these formats (autoreleased), or nil when there are none. */
+static NSArray* rvn_cocoa_pasteboard_items(const RDataItem* items, int count) {
+    NSMutableArray* result = [NSMutableArray array];
+    NSPasteboardItem* first = [[[NSPasteboardItem alloc] init] autorelease];
+    int i, has_tiff = rvn_data_find(items, count, "image/tiff") != NULL, first_used = 0;
+    for (i = 0; i < count; i++) {
+        NSData* data = [NSData dataWithBytes:items[i].data length:items[i].size];
+        if (rvn_mime_is(items[i].mime, "text/uri-list")) continue;
+        [first setData:data forType:rvn_cocoa_type_for_mime(items[i].mime)];
+        first_used = 1;
+        if (rvn_mime_is(items[i].mime, "image/png") && !has_tiff) {
+            NSBitmapImageRep* image = [NSBitmapImageRep imageRepWithData:data];
+            NSData* tiff = image ? [image TIFFRepresentation] : nil;
+            if (tiff) [first setData:tiff forType:NSPasteboardTypeTIFF];
+        }
+    }
+    if (first_used) [result addObject:first];
+    for (i = 0; i < count; i++) {
+        NSString* list;
+        NSArray* lines;
+        if (!rvn_mime_is(items[i].mime, "text/uri-list")) continue;
+        list = [[[NSString alloc] initWithBytes:items[i].data length:items[i].size encoding:NSUTF8StringEncoding] autorelease];
+        lines = list ? [list componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]] : nil;
+        for (NSString* line in lines) {
+            NSString* trimmed = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            NSURL* url;
+            NSPasteboardItem* item;
+            if (![trimmed length] || [trimmed hasPrefix:@"#"]) continue;
+            url = [NSURL URLWithString:trimmed];
+            if (!url) continue;
+            item = [[[NSPasteboardItem alloc] init] autorelease];
+            [item setString:[url absoluteString] forType:[url isFileURL] ? NSPasteboardTypeFileURL : NSPasteboardTypeURL];
+            /* (a page or a file: the programs that only take text get its address) */
+            if (![url isFileURL] && ![item stringForType:NSPasteboardTypeString]) [item setString:[url absoluteString] forType:NSPasteboardTypeString];
+            [result addObject:item];
+        }
+    }
+    return [result count] ? result : nil;
+}
+
+/* What `board` holds as `mime` (rvn_alloc'ed, followed by a '\0'), converted from what it has. */
+static char* rvn_cocoa_pasteboard_read(NSPasteboard* board, const char* mime, size_t* size) {
+    NSData* data = nil;
+    if (rvn_mime_is(mime, "text/uri-list")) {
+        NSArray* urls = [board readObjectsForClasses:@[[NSURL class]] options:nil];
+        NSMutableString* list = [NSMutableString string];
+        for (NSURL* url in urls) [list appendFormat:@"%@\r\n", [url absoluteString]];
+        if ([list length]) data = [list dataUsingEncoding:NSUTF8StringEncoding];
+    } else if (rvn_mime_is(mime, "text/plain")) {
+        NSString* text = [board stringForType:NSPasteboardTypeString];
+        if (text) data = [text dataUsingEncoding:NSUTF8StringEncoding];
+    } else if (rvn_mime_is(mime, "image/png")) {
+        data = [board dataForType:NSPasteboardTypePNG];
+        if (!data) {
+            /* another picture (TIFF, PDF, JPEG...): through the images of AppKit */
+            NSImage* image = [NSImage canInitWithPasteboard:board] ? [[[NSImage alloc] initWithPasteboard:board] autorelease] : nil;
+            CGImageRef cg = image ? [image CGImageForProposedRect:NULL context:nil hints:nil] : NULL;
+            if (cg) {
+                NSBitmapImageRep* rep = [[[NSBitmapImageRep alloc] initWithCGImage:cg] autorelease];
+                data = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+            }
+        }
+    } else {
+        data = [board dataForType:rvn_cocoa_type_for_mime(mime)];
+    }
+    if (!data) return NULL;
+    if (size) *size = (size_t)[data length];
+    return rvn_bytes_dup([data bytes], (size_t)[data length]);
+}
+
+static int rvn_cocoa_pasteboard_has(NSPasteboard* board, const char* mime) {
+    if (rvn_mime_is(mime, "text/uri-list")) return [board canReadObjectForClasses:@[[NSURL class]] options:nil];
+    if (rvn_mime_is(mime, "text/plain")) return [board availableTypeFromArray:@[NSPasteboardTypeString]] != nil;
+    if (rvn_mime_is(mime, "image/png")) return [board availableTypeFromArray:@[NSPasteboardTypePNG]] != nil || [NSImage canInitWithPasteboard:board];
+    return [board availableTypeFromArray:@[rvn_cocoa_type_for_mime(mime)]] != nil;
+}
+
+static NSDragOperation rvn_cocoa_drag_mask(uint32_t operations) {
+    NSDragOperation mask = NSDragOperationNone;
+    if (operations & R_DRAG_OPERATION_COPY) mask |= NSDragOperationCopy;
+    if (operations & R_DRAG_OPERATION_MOVE) mask |= NSDragOperationMove | NSDragOperationDelete;
+    if (operations & R_DRAG_OPERATION_LINK) mask |= NSDragOperationLink;
+    return mask;
+}
+
+static int rvn_cocoa_drag_done(NSDragOperation operation) {
+    if (operation & NSDragOperationMove) return R_DRAG_OPERATION_MOVE;
+    /* (dropped on the Trash: the source removes it) */
+    if (operation & NSDragOperationDelete) return R_DRAG_OPERATION_MOVE;
+    if (operation & NSDragOperationLink) return R_DRAG_OPERATION_LINK;
+    if (operation & (NSDragOperationCopy | NSDragOperationGeneric)) return R_DRAG_OPERATION_COPY;
+    return R_DRAG_OPERATION_NONE;
+}
+
+/* An image from RGBA8 pixels, straight alpha (autoreleased); `points` its size on the screen. */
+static NSImage* rvn_cocoa_image_from_rgba(const uint8_t* rgba, int width, int height, NSSize points) {
+    NSBitmapImageRep* rep = [[[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:width pixelsHigh:height
+        bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace
+        bitmapFormat:NSBitmapFormatAlphaNonpremultiplied bytesPerRow:(NSInteger)width * 4 bitsPerPixel:32] autorelease];
+    NSImage* image;
+    if (!rep || ![rep bitmapData]) return nil;
+    memcpy([rep bitmapData], rgba, (size_t)width * (size_t)height * 4u);
+    image = [[[NSImage alloc] initWithSize:points] autorelease];
+    [image addRepresentation:rep];
+    return image;
+}
+
 /*
  * The content view. It is an NSTextInputClient: while the focus is in a
  * TextInput, SpinBox or TextEditor, keys go through the input method of the
@@ -259,9 +408,14 @@ static void rvn_cocoa_resize_drag(rvn_pwindow_t* window) {
  * Elsewhere (no text focus) and with Command or Control, keys go to the core
  * directly, as before.
  */
-@interface RavenCocoaView : NSView <NSDraggingDestination, NSTextInputClient> {
+@interface RavenCocoaView : NSView <NSDraggingDestination, NSDraggingSource, NSTextInputClient> {
 @public rvn_pwindow_t* ravenWindow;
     NSTrackingArea* trackingArea;
+    /* the press or move of the mouse a drag out of the window starts from (beginDraggingSession needs it) */
+    NSEvent* dragEvent;
+    /* a drag out of the window is going on: what the target may do with it */
+    NSDragOperation dragMask;
+@public int dragging;
     /* the marked text of the input method (nil: none) and its selection, UTF-16 */
     NSString* ravenMarked;
     NSRange ravenMarkedSelection;
@@ -284,10 +438,12 @@ static void rvn_cocoa_resize_drag(rvn_pwindow_t* window) {
 }
 - (void)dealloc {
     if (trackingArea) [trackingArea release];
+    [dragEvent release];
     [ravenMarked release];
     [ravenKeyText release];
     [super dealloc];
 }
+- (void)rvnKeepDragEvent:(NSEvent*)event { [dragEvent release]; dragEvent = [event retain]; }
 - (BOOL)acceptsFirstResponder { return YES; }
 /* (the island of the camera housing takes the click at once, without becoming the key window first) */
 - (BOOL)acceptsFirstMouse:(NSEvent*)event { (void)event; return ravenWindow && ravenWindow->overlay; }
@@ -382,9 +538,9 @@ static void rvn_cocoa_resize_drag(rvn_pwindow_t* window) {
     rvn_pevent_t e; memset(&e, 0, sizeof(e)); e.type = RVN_PEVENT_MOUSE_MOVE; e.x = (int)lrint(p.x * s); e.y = (int)lrint(p.y * s); e.modifiers = rvn_cocoa_modifiers([event modifierFlags]); rvn_cocoa_emit(ravenWindow, &e);
     [self rvnPen:event phase:[event type] == NSEventTypeLeftMouseDragged ? R_PEN_MOVE : R_PEN_HOVER];
 }
-- (void)mouseDragged:(NSEvent*)event { rvn_cocoa_resize_drag(ravenWindow); [self mouseMoved:event]; }
-- (void)rightMouseDragged:(NSEvent*)event { rvn_cocoa_resize_drag(ravenWindow); [self mouseMoved:event]; }
-- (void)otherMouseDragged:(NSEvent*)event { rvn_cocoa_resize_drag(ravenWindow); [self mouseMoved:event]; }
+- (void)mouseDragged:(NSEvent*)event { [self rvnKeepDragEvent:event]; rvn_cocoa_resize_drag(ravenWindow); [self mouseMoved:event]; }
+- (void)rightMouseDragged:(NSEvent*)event { [self rvnKeepDragEvent:event]; rvn_cocoa_resize_drag(ravenWindow); [self mouseMoved:event]; }
+- (void)otherMouseDragged:(NSEvent*)event { [self rvnKeepDragEvent:event]; rvn_cocoa_resize_drag(ravenWindow); [self mouseMoved:event]; }
 - (void)mouseEntered:(NSEvent*)event { (void)event; }
 - (void)mouseExited:(NSEvent*)event {
     (void)event; rvn_pevent_t e; memset(&e, 0, sizeof(e)); e.type = RVN_PEVENT_MOUSE_LEAVE; rvn_cocoa_emit(ravenWindow, &e);
@@ -403,12 +559,12 @@ static void rvn_cocoa_resize_drag(rvn_pwindow_t* window) {
     e.button = button; e.pressed = pressed; e.x = (int)lrint(p.x * s); e.y = (int)lrint(p.y * s);
     e.modifiers = rvn_cocoa_modifiers([event modifierFlags]); rvn_cocoa_emit(ravenWindow, &e);
 }
-- (void)mouseDown:(NSEvent*)event { [self rvnMouse:event button:0 pressed:1]; [self rvnPen:event phase:R_PEN_DOWN]; }
-- (void)mouseUp:(NSEvent*)event { [self rvnMouse:event button:0 pressed:0]; [self rvnPen:event phase:R_PEN_UP]; if (g_cocoa.resize_window == ravenWindow) g_cocoa.resize_window = NULL; }
-- (void)rightMouseDown:(NSEvent*)event { [self rvnMouse:event button:1 pressed:1]; }
-- (void)rightMouseUp:(NSEvent*)event { [self rvnMouse:event button:1 pressed:0]; if (g_cocoa.resize_window == ravenWindow) g_cocoa.resize_window = NULL; }
-- (void)otherMouseDown:(NSEvent*)event { [self rvnMouse:event button:(int)[event buttonNumber] pressed:1]; }
-- (void)otherMouseUp:(NSEvent*)event { [self rvnMouse:event button:(int)[event buttonNumber] pressed:0]; if (g_cocoa.resize_window == ravenWindow) g_cocoa.resize_window = NULL; }
+- (void)mouseDown:(NSEvent*)event { [self rvnKeepDragEvent:event]; [self rvnMouse:event button:0 pressed:1]; [self rvnPen:event phase:R_PEN_DOWN]; }
+- (void)mouseUp:(NSEvent*)event { [self rvnKeepDragEvent:nil]; [self rvnMouse:event button:0 pressed:0]; [self rvnPen:event phase:R_PEN_UP]; if (g_cocoa.resize_window == ravenWindow) g_cocoa.resize_window = NULL; }
+- (void)rightMouseDown:(NSEvent*)event { [self rvnKeepDragEvent:event]; [self rvnMouse:event button:1 pressed:1]; }
+- (void)rightMouseUp:(NSEvent*)event { [self rvnKeepDragEvent:nil]; [self rvnMouse:event button:1 pressed:0]; if (g_cocoa.resize_window == ravenWindow) g_cocoa.resize_window = NULL; }
+- (void)otherMouseDown:(NSEvent*)event { [self rvnKeepDragEvent:event]; [self rvnMouse:event button:(int)[event buttonNumber] pressed:1]; }
+- (void)otherMouseUp:(NSEvent*)event { [self rvnKeepDragEvent:nil]; [self rvnMouse:event button:(int)[event buttonNumber] pressed:0]; if (g_cocoa.resize_window == ravenWindow) g_cocoa.resize_window = NULL; }
 /*
  * A trackpad (or a Magic Mouse) gives its deltas in points, the content
  * following the fingers: RVN_WHEEL_LINE points make a line, and the wheel is
@@ -632,7 +788,15 @@ static void rvn_cocoa_resize_drag(rvn_pwindow_t* window) {
     rvn_pevent_t e; memset(&e, 0, sizeof(e)); e.type = RVN_PEVENT_DRAG;
     e.x = (int)lrint(p.x * scale); e.y = (int)lrint(p.y * scale);
     e.leaving = leaving; e.accepted = &accepted; rvn_cocoa_emit(ravenWindow, &e);
-    return accepted ? NSDragOperationCopy : NSDragOperationNone;
+    if (!accepted) return NSDragOperationNone;
+    {
+        /* an operation the source allows: a copy when it may */
+        NSDragOperation mask = [sender draggingSourceOperationMask];
+        if (mask & NSDragOperationCopy) return NSDragOperationCopy;
+        if (mask & NSDragOperationMove) return NSDragOperationMove;
+        if (mask & NSDragOperationLink) return NSDragOperationLink;
+        return NSDragOperationGeneric;
+    }
 }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender { return [self rvnDrag:sender leaving:0]; }
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender { return [self rvnDrag:sender leaving:0]; }
@@ -655,7 +819,83 @@ static void rvn_cocoa_resize_drag(rvn_pwindow_t* window) {
     if (text) { rvn_pevent_t e; memset(&e, 0, sizeof(e)); e.type = RVN_PEVENT_DROP; e.drop_text = [text UTF8String]; rvn_cocoa_emit(ravenWindow, &e); return YES; }
     return NO;
 }
+/*
+ * Dragging out of the window (drag_begin): AppKit runs the drag, from the
+ * press or move of the mouse being handled, and tells its end here.
+ */
+- (NSDragOperation)draggingSession:(NSDraggingSession*)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
+    (void)session; (void)context;
+    return dragMask;
+}
+- (void)draggingSession:(NSDraggingSession*)session endedAtPoint:(NSPoint)screenPoint operation:(NSDragOperation)operation {
+    (void)session; (void)screenPoint;
+    rvn_pevent_t e; memset(&e, 0, sizeof(e)); e.type = RVN_PEVENT_DRAG_END; e.operation = rvn_cocoa_drag_done(operation);
+    if (!dragging) return;
+    dragging = 0;
+    /* (the window may be gone: the core holds the drag itself) */
+    if (ravenWindow) rvn_cocoa_emit(ravenWindow, &e);
+    else if (g_cocoa.handler) g_cocoa.handler(&e);
+}
+- (BOOL)rvnDragItems:(const RDataItem*)items count:(int)count operations:(uint32_t)operations
+    rgba:(const uint8_t*)rgba width:(int)width height:(int)height {
+    NSArray* writers = rvn_cocoa_pasteboard_items(items, count);
+    NSMutableArray* dragged;
+    NSImage* image = nil;
+    NSPoint at;
+    NSSize size;
+    NSUInteger i, n;
+    NSDraggingSession* session;
+    CGFloat scale = [[self window] backingScaleFactor] > 0.0 ? [[self window] backingScaleFactor] : 1.0;
+    if (!writers || !dragEvent) return NO;
+    at = [self convertPoint:[dragEvent locationInWindow] fromView:nil];
+    /* the picture that follows the pointer: the one given, else the picture dragged, else the icon of the file */
+    if (rgba && width > 0 && height > 0) {
+        image = rvn_cocoa_image_from_rgba(rgba, width, height, NSMakeSize(width / scale, height / scale));
+    } else {
+        const RDataItem* png = rvn_data_find(items, count, "image/png");
+        NSImage* picture = png ? [[[NSImage alloc] initWithData:[NSData dataWithBytes:png->data length:png->size]] autorelease] : nil;
+        if (picture && [picture size].width > 0 && [picture size].height > 0) {
+            CGFloat fit = MIN(1.0, 128.0 / MAX([picture size].width, [picture size].height));
+            [picture setSize:NSMakeSize([picture size].width * fit, [picture size].height * fit)];
+            image = picture;
+        }
+    }
+    n = [writers count];
+    dragged = [NSMutableArray arrayWithCapacity:n];
+    for (i = 0; i < n; i++) {
+        NSPasteboardItem* writer = [writers objectAtIndex:i];
+        NSDraggingItem* item = [[[NSDraggingItem alloc] initWithPasteboardWriter:writer] autorelease];
+        NSImage* shown = i == 0 ? image : nil;
+        NSString* file = [writer stringForType:NSPasteboardTypeFileURL];
+        if (!shown && file) {
+            NSURL* url = [NSURL URLWithString:file];
+            if ([url path]) shown = [[NSWorkspace sharedWorkspace] iconForFile:[url path]];
+            if (shown) [shown setSize:NSMakeSize(48, 48)];
+        }
+        if (!shown) {
+            shown = [NSImage imageNamed:NSImageNameMultipleDocuments];
+            if (shown) [shown setSize:NSMakeSize(48, 48)];
+        }
+        size = shown ? [shown size] : NSMakeSize(48, 48);
+        /* (the others a little behind the first one) */
+        [item setDraggingFrame:NSMakeRect(at.x - size.width * 0.5 + (CGFloat)MIN(i, 4) * 6.0, at.y - size.height * 0.5 + (CGFloat)MIN(i, 4) * 6.0,
+            size.width, size.height) contents:shown];
+        [dragged addObject:item];
+    }
+    dragMask = rvn_cocoa_drag_mask(operations);
+    dragging = 1;
+    session = [self beginDraggingSessionWithItems:dragged event:dragEvent source:self];
+    [self rvnKeepDragEvent:nil];
+    if (!session) dragging = 0;
+    return session != nil;
+}
 @end
+
+static int rvn_cocoa_drag_begin(rvn_pwindow_t* window, const RDataItem* items, int count, uint32_t operations,
+    const uint8_t* rgba, int width, int height) {
+    if (!window || ![window->view isKindOfClass:[RavenCocoaView class]]) return R_FALSE;
+    return [(RavenCocoaView*)window->view rvnDragItems:items count:count operations:operations rgba:rgba width:width height:height] ? R_TRUE : R_FALSE;
+}
 
 /* ---------------------------------------------------------------------------
  *  The menu bar of the system
@@ -1056,6 +1296,12 @@ static void rvn_cocoa_tray_set_menu(rvn_ptray_t* tray, const rvn_pmenu_t* items,
 }
 @end
 @implementation RavenCocoaDelegate
+- (BOOL)windowShouldZoom:(NSWindow*)window toFrame:(NSRect)frame {
+    (void)frame;
+    /* what it comes back to (window_get_normal_rect) */
+    if (ravenWindow && ![window isZoomed]) { ravenWindow->normal_frame = [window frame]; ravenWindow->has_normal_frame = R_TRUE; }
+    return YES;
+}
 - (BOOL)windowShouldClose:(id)sender {
     (void)sender; rvn_pevent_t e; memset(&e, 0, sizeof(e)); e.type = RVN_PEVENT_CLOSE; rvn_cocoa_emit(ravenWindow, &e); return NO;
 }
@@ -1218,7 +1464,8 @@ static void rvn_cocoa_window_destroy(rvn_pwindow_t* window) {
     if (window->handle) { [window->handle setDelegate:nil]; [window->handle close]; [window->handle release]; }
     if (window->delegate) [window->delegate release];
     if (window->view) {
-        ((RavenCocoaView*)window->view)->ravenWindow = NULL;
+        /* (a drag out of it going on keeps the view: it no longer stands for a window) */
+        if ([window->view isKindOfClass:[RavenCocoaView class]]) ((RavenCocoaView*)window->view)->ravenWindow = NULL;
         if (window->is_child) [window->view removeFromSuperview];
         [window->view release];
     }
@@ -1238,15 +1485,63 @@ static void rvn_cocoa_window_set_min_size(rvn_pwindow_t* window, int width, int 
     window->min_width = width; window->min_height = height;
     [window->handle setContentMinSize:NSMakeSize(width / scale, height / scale)];
 }
+/* Positions count from the top left of the primary screen (the one with the menu bar), downwards: the
+ * same on every screen, so that a window on a second screen keeps its place (AppKit counts upwards). */
+static CGFloat rvn_cocoa_primary_height(CGFloat fallback) {
+    NSArray<NSScreen*>* screens = [NSScreen screens];
+    return screens.count ? [screens[0] frame].size.height : fallback;
+}
 static void rvn_cocoa_window_set_position(rvn_pwindow_t* window, int x, int y) {
-    NSRect frame = [window->handle frame]; NSScreen* screen = [window->handle screen] ? [window->handle screen] : [NSScreen mainScreen];
-    CGFloat screen_h = screen ? [screen frame].size.height : frame.size.height;
+    NSRect frame = [window->handle frame];
+    CGFloat screen_h = rvn_cocoa_primary_height(frame.size.height);
     frame.origin = NSMakePoint(x, screen_h - y - frame.size.height); [window->handle setFrameOrigin:frame.origin];
 }
 static void rvn_cocoa_window_get_position(rvn_pwindow_t* window, int* x, int* y) {
-    NSRect frame = [window->handle frame]; NSScreen* screen = [window->handle screen] ? [window->handle screen] : [NSScreen mainScreen];
-    CGFloat screen_h = screen ? [screen frame].size.height : frame.size.height;
+    NSRect frame = [window->handle frame];
+    CGFloat screen_h = rvn_cocoa_primary_height(frame.size.height);
     *x = (int)lrint(frame.origin.x); *y = (int)lrint(screen_h - frame.origin.y - frame.size.height);
+}
+/* The screens, in the coordinates of the positions (points, from the top left of the primary screen). */
+static int rvn_cocoa_monitors(rvn_pmonitor_t* monitors, int max) {
+    NSArray<NSScreen*>* screens = [NSScreen screens];
+    CGFloat primary_h = rvn_cocoa_primary_height(0.0);
+    int count = 0;
+    for (NSScreen* screen in screens) {
+        NSRect frame = [screen frame], visible = [screen visibleFrame];
+        rvn_pmonitor_t* monitor;
+        if (count >= max) break;
+        monitor = &monitors[count++];
+        monitor->x = (int)lrint(frame.origin.x);
+        monitor->y = (int)lrint(primary_h - frame.origin.y - frame.size.height);
+        monitor->width = (int)lrint(frame.size.width);
+        monitor->height = (int)lrint(frame.size.height);
+        monitor->work_x = (int)lrint(visible.origin.x);
+        monitor->work_y = (int)lrint(primary_h - visible.origin.y - visible.size.height);
+        monitor->work_width = (int)lrint(visible.size.width);
+        monitor->work_height = (int)lrint(visible.size.height);
+        monitor->scale = [screen backingScaleFactor] > 0.0 ? (float)[screen backingScaleFactor] : 1.0f;
+        monitor->unit = 1.0f;
+    }
+    return (int)screens.count;
+}
+/* The position is the top left of the frame: the title bar is in it, below which the content goes. */
+static void rvn_cocoa_window_get_frame(rvn_pwindow_t* window, int frame[4]) {
+    NSRect outer = [window->handle frame];
+    NSRect content = [window->handle contentRectForFrameRect:outer];
+    frame[0] = frame[1] = frame[3] = 0;
+    frame[2] = (int)lrint(rvn_maxf((float)(outer.size.height - content.size.height), 0.0f));
+}
+static int rvn_cocoa_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* y, int* width, int* height) {
+    NSRect content;
+    CGFloat scale;
+    if (![window->handle isZoomed] || !window->has_normal_frame) return R_FALSE;
+    content = [window->handle contentRectForFrameRect:window->normal_frame];
+    scale = rvn_cocoa_scale(window);
+    *x = (int)lrint(window->normal_frame.origin.x);
+    *y = (int)lrint(rvn_cocoa_primary_height(window->normal_frame.size.height) - window->normal_frame.origin.y - window->normal_frame.size.height);
+    *width = (int)lrint(content.size.width * scale);
+    *height = (int)lrint(content.size.height * scale);
+    return R_TRUE;
 }
 static float rvn_cocoa_window_get_scale(rvn_pwindow_t* window) { return rvn_cocoa_scale(window); }
 static void rvn_cocoa_window_show(rvn_pwindow_t* window, int visible) {
@@ -1260,6 +1555,8 @@ static void rvn_cocoa_window_show(rvn_pwindow_t* window, int visible) {
 static void rvn_cocoa_window_focus(rvn_pwindow_t* window) {
     if ([NSApp respondsToSelector:@selector(activate)]) [NSApp activate];
     else [NSApp activateIgnoringOtherApps:YES];
+    /* (out of the Dock: a click on a notification brings the window back) */
+    if ([window->handle isMiniaturized]) [window->handle deminiaturize:nil];
     [window->handle makeKeyAndOrderFront:nil];
 }
 static void rvn_cocoa_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t state) {
@@ -1412,6 +1709,10 @@ static void rvn_cocoa_child_set_rect(rvn_pwindow_t* child, int x, int y, int wid
     }
     else [child->view setHidden:YES];
 }
+/* The web view of the system (platform/apple/webkit_web_view.m) goes into the content view of the window. */
+static void rvn_cocoa_web_view_set_parent(rvn_pweb_view_t* view, rvn_pwindow_t* parent) {
+    rvn_webkit_set_parent_view(view, parent ? (void*)parent->view : NULL);
+}
 static void rvn_cocoa_pump(double timeout_seconds) {
     NSDate* limit = timeout_seconds < 0.0 ? [NSDate distantFuture] :
         (timeout_seconds == 0.0 ? [NSDate distantPast] : [NSDate dateWithTimeIntervalSinceNow:timeout_seconds]);
@@ -1433,8 +1734,15 @@ static void rvn_cocoa_pump(double timeout_seconds) {
     [g_cocoa.pool drain]; g_cocoa.pool = [[NSAutoreleasePool alloc] init];
 }
 static void rvn_cocoa_wake(void) {
-    NSEvent* event = [NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0];
-    [NSApp postEvent:event atStart:YES];
+    /* Called from any thread: the render thread after every frame, worker
+       threads through Rtask_post, the application through Rwake_up. The event
+       is autoreleased on the calling thread, and only the UI thread drains a
+       pool (the pump): without one here, a thread that has none keeps every
+       event for good. */
+    @autoreleasepool {
+        NSEvent* event = [NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0];
+        [NSApp postEvent:event atStart:YES];
+    }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1540,6 +1848,18 @@ static char* rvn_cocoa_clipboard_get(void) {
     if (!value) return NULL;
     const char* utf8 = [value UTF8String]; return utf8 ? rvn_strdup(utf8) : NULL;
 }
+static int rvn_cocoa_clipboard_set_data(const RDataItem* items, int count) {
+    NSPasteboard* board = [NSPasteboard generalPasteboard];
+    NSArray* writers = rvn_cocoa_pasteboard_items(items, count);
+    [board clearContents];
+    return writers && [board writeObjects:writers] ? R_TRUE : R_FALSE;
+}
+static int rvn_cocoa_clipboard_has_data(const char* mime) {
+    return rvn_cocoa_pasteboard_has([NSPasteboard generalPasteboard], mime) ? R_TRUE : R_FALSE;
+}
+static char* rvn_cocoa_clipboard_get_data(const char* mime, size_t* size) {
+    return rvn_cocoa_pasteboard_read([NSPasteboard generalPasteboard], mime, size);
+}
 
 /* ---------------------------------------------------------------------------
  *  Accessibility: VoiceOver (NSAccessibility)
@@ -1589,7 +1909,8 @@ static NSAccessibilityRole rvn_cocoa_a11y_role(const rvn_a11y_node_t* node) {
         case R_ROLE_LIST_ITEM: return NSAccessibilityStaticTextRole;
         case R_ROLE_TREE: return NSAccessibilityOutlineRole;
         case R_ROLE_TREE_ITEM: return NSAccessibilityRowRole;
-        case R_ROLE_TABLE: return NSAccessibilityTableRole;
+        /* a table whose rows nest is an outline */
+        case R_ROLE_TABLE: return (node->states & RVN_A11Y_TREE_GRID) ? NSAccessibilityOutlineRole : NSAccessibilityTableRole;
         case R_ROLE_MENU_BAR: return NSAccessibilityMenuBarRole;
         case R_ROLE_MENU: return NSAccessibilityMenuRole;
         case R_ROLE_MENU_ITEM: return NSAccessibilityMenuItemRole;
@@ -1725,9 +2046,24 @@ static NSArray* rvn_cocoa_a11y_children(rvn_pwindow_t* window, rvn_a11y_id_t nod
     if (!rvn_a11y_describe(nodeId, &node) || !(node.states & RVN_A11Y_HAS_RANGE)) return NO;
     return rvn_a11y_set_number(nodeId, node.number - (node.step > 0.0 ? node.step : 1.0)) ? YES : NO;
 }
+/* a row of an outline: its level, open or closed */
+- (NSInteger)accessibilityDisclosureLevel {
+    rvn_a11y_node_t node;
+    return rvn_a11y_describe(nodeId, &node) && node.level > 0 ? (NSInteger)(node.level - 1) : 0;
+}
+- (BOOL)isAccessibilityDisclosed {
+    rvn_a11y_node_t node;
+    return rvn_a11y_describe(nodeId, &node) && (node.states & RVN_A11Y_EXPANDED) ? YES : NO;
+}
+- (void)setAccessibilityDisclosed:(BOOL)disclosed {
+    rvn_a11y_act(nodeId, disclosed ? RVN_A11Y_EXPAND : RVN_A11Y_COLLAPSE);
+}
 - (BOOL)isAccessibilitySelectorAllowed:(SEL)selector {
     rvn_a11y_node_t node;
     if (!rvn_a11y_describe(nodeId, &node)) return NO;
+    if (selector == @selector(accessibilityDisclosureLevel) || selector == @selector(isAccessibilityDisclosed))
+        return node.level > 0 ? YES : NO;
+    if (selector == @selector(setAccessibilityDisclosed:)) return node.level > 0 && (node.states & RVN_A11Y_EXPANDABLE) ? YES : NO;
     if (selector == @selector(accessibilityPerformPress)) return (node.states & (RVN_A11Y_INVOKABLE | RVN_A11Y_CHECKABLE)) ? YES : NO;
     if (selector == @selector(setAccessibilitySelectedRows:)) return node.role == R_ROLE_TABLE ? YES : NO;
     if (selector == @selector(accessibilityPerformIncrement) || selector == @selector(accessibilityPerformDecrement))
@@ -1877,9 +2213,15 @@ static int rvn_cocoa_accent_color(float rgb[3]) {
  * at once). When the user said no, the notifications go to the fallback: the
  * one being asked about from its completion, the later ones by returning R_FALSE.
  *
+ * The tag of a notification is the identifier of its request: a request of
+ * the same identifier replaces the one shown. Its buttons are the actions of
+ * a category, one per set of buttons; every category asks for the dismissals
+ * too (UNNotificationCategoryOptionCustomDismissAction). Its icon is an
+ * attachment: a copy of the file, as the center moves the file it is given.
+ *
  * Raven is the delegate of the center unless the application set one: its
  * notifications then show while the application is in front too, as banners,
- * and a click calls the callback of Rnotification_set_clicked_callback.
+ * and what the user does with them goes to rvn_notification_event.
  */
 @interface RavenNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
 @end
@@ -1898,12 +2240,17 @@ static int rvn_cocoa_accent_color(float rgb[3]) {
 - (void)userNotificationCenter:(UNUserNotificationCenter*)center
     didReceiveNotificationResponse:(UNNotificationResponse*)response
              withCompletionHandler:(void (^)(void))completionHandler {
+    NSString* tag = [[[[response notification] request] identifier] copy];
+    NSString* action = [[response actionIdentifier] copy];
+    int event = R_NOTIFICATION_ACTION_INVOKED;
     (void)center;
-    if ([[response actionIdentifier] isEqualToString:UNNotificationDefaultActionIdentifier]) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            rvn_notification_clicked();
-        });
-    }
+    if ([action isEqualToString:UNNotificationDefaultActionIdentifier]) event = R_NOTIFICATION_ACTIVATED;
+    else if ([action isEqualToString:UNNotificationDismissActionIdentifier]) event = R_NOTIFICATION_DISMISSED;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        rvn_notification_event([tag UTF8String], event, event == R_NOTIFICATION_ACTION_INVOKED ? [action UTF8String] : NULL);
+    });
+    [tag release];
+    [action release];
     completionHandler();
 }
 
@@ -1912,19 +2259,99 @@ static int rvn_cocoa_accent_color(float rgb[3]) {
 /* the answer of the user: 0 not known yet, 1 allowed, -1 refused */
 static volatile int g_rvn_notify_allowed = 0;
 static RavenNotificationDelegate* g_rvn_notify_delegate = nil;
-static unsigned long g_rvn_notify_serial = 0;
+/* the categories given to the center, by identifier (one per set of buttons) */
+static NSMutableDictionary* g_rvn_notify_categories = nil;
 
-static int rvn_cocoa_notify(const char* app, const char* title, const char* body, int urgency) {
+static int rvn_cocoa_notify_available(void) {
+    return [[NSBundle mainBundle] bundleIdentifier] != nil;
+}
+
+/* The category of the buttons of a notification (made and given to the center the first time). */
+static NSString* rvn_cocoa_notify_category(UNUserNotificationCenter* center, const rvn_notification_t* notification) {
+    NSMutableString* identifier = [NSMutableString stringWithString:@"raven"];
+    NSMutableArray* actions;
+    int i;
+    /* (the lengths keep "a|b" + "c" apart from "a" + "b|c") */
+    for (i = 0; i < notification->action_count; i++) {
+        [identifier appendFormat:@"|%zu:%s|%zu:%s", strlen(notification->action_ids[i]), notification->action_ids[i],
+            strlen(notification->action_labels[i]), notification->action_labels[i]];
+    }
+    if (!g_rvn_notify_categories) g_rvn_notify_categories = [[NSMutableDictionary alloc] init];
+    if ([g_rvn_notify_categories objectForKey:identifier]) return identifier;
+    actions = [NSMutableArray array];
+    for (i = 0; i < notification->action_count; i++) {
+        [actions addObject:[UNNotificationAction actionWithIdentifier:rvn_cocoa_string(notification->action_ids[i])
+            title:rvn_cocoa_string(notification->action_labels[i]) options:UNNotificationActionOptionNone]];
+    }
+    [g_rvn_notify_categories setObject:[UNNotificationCategory categoryWithIdentifier:identifier actions:actions
+        intentIdentifiers:@[] options:UNNotificationCategoryOptionCustomDismissAction] forKey:identifier];
+    [center setNotificationCategories:[NSSet setWithArray:[g_rvn_notify_categories allValues]]];
+    return identifier;
+}
+
+/* The icon as an attachment: a copy in the temporary folder, which the center takes. An image the
+ * center does not read (SVG, BMP, TGA) is decoded by Raven and given as a PNG. */
+static void rvn_cocoa_notify_icon(UNMutableNotificationContent* content, const char* icon) {
+    NSString* source = rvn_cocoa_string(icon);
+    NSString* extension = [[source pathExtension] lowercaseString];
+    int readable = [@[@"png", @"jpg", @"jpeg", @"gif", @"heic"] containsObject:extension];
+    NSString* copy;
+    UNNotificationAttachment* attachment;
+    if (!icon[0]) return;
+    copy = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat:@"raven-notification-%@.%@", [[NSUUID UUID] UUIDString], readable ? extension : @"png"]];
+    if (readable) {
+        if (![[NSFileManager defaultManager] copyItemAtPath:source toPath:copy error:NULL]) return;
+    } else {
+        NSData* file = [NSData dataWithContentsOfFile:source];
+        int width = 0, height = 0;
+        size_t size = 0;
+        uint8_t* pixels = file ? Rimage_decode([file bytes], (size_t)[file length], &width, &height) : NULL;
+        uint8_t* png = pixels ? Rimage_encode_png(pixels, width, height, &size) : NULL;
+        int written = png && [[NSData dataWithBytes:png length:size] writeToFile:copy atomically:NO];
+        Rpixels_free(pixels);
+        Rpixels_free(png);
+        if (!written) return;
+    }
+    attachment = [UNNotificationAttachment attachmentWithIdentifier:@"icon" URL:[NSURL fileURLWithPath:copy] options:nil error:NULL];
+    if (attachment) [content setAttachments:@[attachment]];
+    else [[NSFileManager defaultManager] removeItemAtPath:copy error:NULL];
+}
+
+/* A notification refused by the user, sent to the fallback once the answer came (on the main queue). */
+static void rvn_cocoa_notify_refused(NSArray* strings, NSArray* ids, NSArray* labels, int urgency, NSString* reason) {
+    rvn_notification_t notification;
+    const char* action_ids[8];
+    const char* action_labels[8];
+    NSUInteger i;
+    memset(&notification, 0, sizeof(notification));
+    notification.app = [[strings objectAtIndex:0] UTF8String];
+    notification.tag = [[strings objectAtIndex:1] UTF8String];
+    notification.title = [[strings objectAtIndex:2] UTF8String];
+    notification.body = [[strings objectAtIndex:3] UTF8String];
+    notification.icon = [[strings objectAtIndex:4] UTF8String];
+    notification.urgency = urgency;
+    for (i = 0; i < [ids count] && i < 8; i++) {
+        action_ids[i] = [[ids objectAtIndex:i] UTF8String];
+        action_labels[i] = [[labels objectAtIndex:i] UTF8String];
+    }
+    notification.action_ids = action_ids;
+    notification.action_labels = action_labels;
+    notification.action_count = (int)i;
+    rvn_notification_fallback(&notification, reason ? [reason UTF8String] : NULL);
+}
+
+static int rvn_cocoa_notify(const rvn_notification_t* notification) {
     @autoreleasepool {
         UNUserNotificationCenter* center;
         UNMutableNotificationContent* content;
         UNNotificationRequest* request;
-        NSString* identifier;
-        NSString* fallback_title;
-        NSString* fallback_body;
-        int fallback_urgency = urgency;
+        NSArray* strings;
+        NSMutableArray* ids;
+        NSMutableArray* labels;
+        int urgency = notification->urgency, i;
 
-        if (![[NSBundle mainBundle] bundleIdentifier]) return R_FALSE;
+        if (!rvn_cocoa_notify_available()) return R_FALSE;
         if (__atomic_load_n(&g_rvn_notify_allowed, __ATOMIC_ACQUIRE) < 0) return R_FALSE;
         center = [UNUserNotificationCenter currentNotificationCenter];
         if (!center) return R_FALSE;
@@ -1934,31 +2361,101 @@ static int rvn_cocoa_notify(const char* app, const char* title, const char* body
         }
 
         content = [[[UNMutableNotificationContent alloc] init] autorelease];
-        [content setTitle:[NSString stringWithUTF8String:(*title ? title : app)]];
-        [content setBody:[NSString stringWithUTF8String:body]];
+        [content setTitle:rvn_cocoa_string(notification->title[0] ? notification->title : notification->app)];
+        [content setBody:rvn_cocoa_string(notification->body)];
         if (urgency > 0) [content setSound:[UNNotificationSound defaultSound]];
-        identifier = [NSString stringWithFormat:@"raven.%lu", ++g_rvn_notify_serial];
-        request = [UNNotificationRequest requestWithIdentifier:identifier content:content trigger:nil];
-        fallback_title = [NSString stringWithUTF8String:title];
-        fallback_body = [NSString stringWithUTF8String:body];
+        [content setCategoryIdentifier:rvn_cocoa_notify_category(center, notification)];
+        rvn_cocoa_notify_icon(content, notification->icon);
+        /* (the same identifier: the notification shown is replaced) */
+        request = [UNNotificationRequest requestWithIdentifier:rvn_cocoa_string(notification->tag) content:content trigger:nil];
+
+        /* what the fallback needs, should the user refuse */
+        strings = @[rvn_cocoa_string(notification->app), rvn_cocoa_string(notification->tag), rvn_cocoa_string(notification->title),
+            rvn_cocoa_string(notification->body), rvn_cocoa_string(notification->icon)];
+        ids = [NSMutableArray array];
+        labels = [NSMutableArray array];
+        for (i = 0; i < notification->action_count; i++) {
+            [ids addObject:rvn_cocoa_string(notification->action_ids[i])];
+            [labels addObject:rvn_cocoa_string(notification->action_labels[i])];
+        }
 
         /* (blocks copied by the center retain what they use) */
         [center requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)
                               completionHandler:^(BOOL granted, NSError* error) {
             __atomic_store_n(&g_rvn_notify_allowed, granted ? 1 : -1, __ATOMIC_RELEASE);
+            /* (Rpermission_request may be waiting for this same answer) */
+            rvn_permission_answer(R_PERMISSION_NOTIFICATIONS, granted ? R_PERMISSION_GRANTED : R_PERMISSION_BLOCKED);
             if (granted) {
                 [center addNotificationRequest:request withCompletionHandler:nil];
             } else {
                 /* (an error rather than a no of the user: the bundle is not allowed notifications, for one) */
                 NSString* reason = error ? [error localizedDescription] : nil;
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    rvn_notification_fallback([fallback_title UTF8String], [fallback_body UTF8String], fallback_urgency,
-                        reason ? [reason UTF8String] : NULL);
+                    rvn_cocoa_notify_refused(strings, ids, labels, urgency, reason);
                 });
             }
         }];
         return R_TRUE;
     }
+}
+
+/*
+ * The permission of notifications (Rpermission_get_status / _request): the
+ * one the first notification asks for. Without a bundle there are none.
+ * The center answers its settings on a queue of its own: waited for here,
+ * briefly (a status must not block long).
+ */
+static int rvn_cocoa_permission_status(int permission) {
+    __block int status = R_PERMISSION_NOT_ASKED;
+    dispatch_semaphore_t done;
+    if (permission != R_PERMISSION_NOTIFICATIONS || ![[NSBundle mainBundle] bundleIdentifier]) return R_PERMISSION_UNSUPPORTED;
+    done = dispatch_semaphore_create(0);
+    dispatch_retain(done);
+    [[UNUserNotificationCenter currentNotificationCenter] getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings* settings) {
+        switch ([settings authorizationStatus]) {
+        case UNAuthorizationStatusAuthorized: status = R_PERMISSION_GRANTED; break;
+        case UNAuthorizationStatusProvisional: status = R_PERMISSION_LIMITED; break;
+        /* (macOS never asks twice) */
+        case UNAuthorizationStatusDenied: status = R_PERMISSION_BLOCKED; break;
+        default: status = R_PERMISSION_NOT_ASKED; break;
+        }
+        dispatch_semaphore_signal(done);
+        dispatch_release(done);
+    }];
+    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC / 2))) != 0) status = R_PERMISSION_NOT_ASKED;
+    dispatch_release(done);
+    return status;
+}
+
+static void rvn_cocoa_permission_request(int permission) {
+    if (permission != R_PERMISSION_NOTIFICATIONS) {
+        rvn_permission_answer(permission, R_PERMISSION_UNSUPPORTED);
+        return;
+    }
+    [[UNUserNotificationCenter currentNotificationCenter] requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)
+                                                                        completionHandler:^(BOOL granted, NSError* error) {
+        (void)error;
+        __atomic_store_n(&g_rvn_notify_allowed, granted ? 1 : -1, __ATOMIC_RELEASE);
+        rvn_permission_answer(R_PERMISSION_NOTIFICATIONS, granted ? R_PERMISSION_GRANTED : R_PERMISSION_BLOCKED);
+    }];
+}
+
+static void rvn_cocoa_notify_close(const char* tag) {
+    @autoreleasepool {
+        UNUserNotificationCenter* center;
+        NSArray* identifiers;
+        if (!rvn_cocoa_notify_available()) return;
+        center = [UNUserNotificationCenter currentNotificationCenter];
+        identifiers = @[rvn_cocoa_string(tag)];
+        [center removePendingNotificationRequestsWithIdentifiers:identifiers];
+        [center removeDeliveredNotificationsWithIdentifiers:identifiers];
+    }
+}
+
+static unsigned rvn_cocoa_notify_features(void) {
+    if (!rvn_cocoa_notify_available()) return 0;
+    return R_NOTIFICATION_FEATURE_ACTIONS | R_NOTIFICATION_FEATURE_REPLACE | R_NOTIFICATION_FEATURE_CLOSE |
+        R_NOTIFICATION_FEATURE_ICON | R_NOTIFICATION_FEATURE_ACTIVATED | R_NOTIFICATION_FEATURE_DISMISSED;
 }
 
 const rvn_platform_t* rvn_platform_cocoa(void) {
@@ -1975,6 +2472,7 @@ const rvn_platform_t* rvn_platform_cocoa(void) {
         .native_regions = R_FALSE, .window_set_backdrop = rvn_cocoa_window_set_backdrop,
         .window_set_opacity = rvn_cocoa_window_set_opacity, .window_set_cursor = rvn_cocoa_window_set_cursor,
         .window_set_topmost = rvn_cocoa_window_set_topmost, .window_center = rvn_cocoa_window_center,
+        .monitors = rvn_cocoa_monitors, .window_get_normal_rect = rvn_cocoa_window_get_normal_rect, .window_get_frame = rvn_cocoa_window_get_frame,
         .window_set_picture_in_picture = rvn_cocoa_window_set_picture_in_picture,
         .window_set_menu_bar = rvn_cocoa_window_set_menu_bar,
         .window_set_progress = rvn_cocoa_window_set_progress,
@@ -1987,11 +2485,21 @@ const rvn_platform_t* rvn_platform_cocoa(void) {
         .window_get_native = rvn_cocoa_window_get_native, .child_create = rvn_cocoa_child_create,
         .child_set_rect = rvn_cocoa_child_set_rect, .pump = rvn_cocoa_pump, .wake = rvn_cocoa_wake,
         .clipboard_set = rvn_cocoa_clipboard_set, .clipboard_get = rvn_cocoa_clipboard_get,
+        .clipboard_set_data = rvn_cocoa_clipboard_set_data, .clipboard_has_data = rvn_cocoa_clipboard_has_data,
+        .clipboard_get_data = rvn_cocoa_clipboard_get_data, .drag_begin = rvn_cocoa_drag_begin,
         .a11y_event = rvn_cocoa_a11y_event, .a11y_announce = rvn_cocoa_a11y_announce,
         .a11y_active = rvn_cocoa_a11y_active, .a11y_settings = rvn_cocoa_a11y_settings,
         .accent_color = rvn_cocoa_accent_color, .notify = rvn_cocoa_notify,
+        .permission_status = rvn_cocoa_permission_status, .permission_request = rvn_cocoa_permission_request,
+        .notify_close = rvn_cocoa_notify_close, .notify_features = rvn_cocoa_notify_features,
         .screen_notch = rvn_cocoa_screen_notch, .overlay_place = rvn_cocoa_overlay_place,
-        .overlay_set_input = rvn_cocoa_overlay_set_input, .overlay_set_key = rvn_cocoa_overlay_set_key
+        .overlay_set_input = rvn_cocoa_overlay_set_input, .overlay_set_key = rvn_cocoa_overlay_set_key,
+        .web_view_supported = rvn_webkit_supported, .web_view_create = rvn_webkit_create,
+        .web_view_destroy = rvn_webkit_destroy, .web_view_set_parent = rvn_cocoa_web_view_set_parent,
+        .web_view_set_rect = rvn_webkit_set_rect, .web_view_load_url = rvn_webkit_load_url,
+        .web_view_load_html = rvn_webkit_load_html, .web_view_command = rvn_webkit_command,
+        .web_view_can = rvn_webkit_can, .web_view_run_javascript = rvn_webkit_run_javascript,
+        .web_view_focus = rvn_webkit_focus, .web_view_native = rvn_webkit_native
     };
     return &platform;
 }
