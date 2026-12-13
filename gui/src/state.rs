@@ -835,12 +835,16 @@ pub fn rebuild(state: &mut AppState) {
                 },
                 package.display.clone(),
                 package.version.clone(),
-                // The name of the source: the table draws the picture of
-                // the package manager at the start of the cell and the name
-                // after it. DNF, YUM and RPM share one picture, so the name
-                // is what tells them apart there; the color is the one of
-                // the picture.
-                source_label(package.backend).to_string(),
+                // The name of the source with its mark: the current table
+                // draws no pictures in its cells, so the coloured badge
+                // letter of the source stands where its picture was. DNF,
+                // YUM and RPM share one mark family, so the name after it
+                // is what tells them apart there.
+                format!(
+                    "{} {}",
+                    source_style(package.backend).symbol,
+                    source_label(package.backend)
+                ),
                 // The kind of the package: the system, the libraries, the
                 // dependencies, or the programs.
                 format!("{} {}", kind_style.symbol, kind_label(kind)),
