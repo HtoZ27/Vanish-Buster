@@ -269,7 +269,8 @@ const WINDOW_HEAD: &str = r##"
         <!-- Old kernels: how many of the newest each flavour keeps, and a box
              on every line so that any kernel the user needs stays -->
         <Overlay Name="kernels_root" Visibility="Collapsed">
-            <Border Name="kernels_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Button Name="kernels_scrim" Background="#05060A99" Style="Flat" Slot.HAlign="Fill" Slot.VAlign="Fill"
+                    OnClicked="app.kernels.cancel"/>
             <Border Name="kernels_dialog" Class="dialog" Width="640" Padding="22"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="12">
@@ -343,7 +344,8 @@ const WINDOW_MID: &str = r##"
 const WINDOW_TAIL: &str = r##"
         <!-- One popup with all thirty languages, in six columns -->
         <Overlay Name="lang_root" Visibility="Collapsed">
-            <Border Name="lang_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Button Name="lang_scrim" Background="#05060A99" Style="Flat" Slot.HAlign="Fill" Slot.VAlign="Fill"
+                    OnClicked="app.lang.cancel"/>
             <Border Name="lang_dialog" Class="dialog" Width="960" Padding="14"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="6">
@@ -389,7 +391,8 @@ const WINDOW_TAIL: &str = r##"
 
         <!-- the question before removing anything -->
         <Overlay Name="confirm_root" Visibility="Collapsed">
-            <Border Name="scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Button Name="scrim" Background="#05060A99" Style="Flat" Slot.HAlign="Fill" Slot.VAlign="Fill"
+                    OnClicked="app.confirm.cancel"/>
             <Border Name="dialog" Class="dialog" Width="620" Padding="22"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="12">

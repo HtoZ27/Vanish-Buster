@@ -45,7 +45,6 @@ fn settle() {
         unsafe { Rtest_settle(0.1) };
     }
 }
-
 /// Every check of the window, in one test.
 ///
 /// The library belongs to the thread that starts it, so the checks cannot be
@@ -80,15 +79,16 @@ fn the_window_works_without_a_desktop() {
     orphans::a_folder_of_each_application_gets_one_heading();
     orphans::the_sort_by_size_puts_the_largest_first();
     orphans::enter_answers_the_cleanup_question();
+    orphans::a_click_on_the_dimmed_background_closes_the_cleanup();
     perf::ten_thousand_rows_rebuild_quickly();
     the_history_shows_what_was_removed();
     history::the_history_dialog_has_restore_and_trash_buttons();
+    history::a_click_on_the_dimmed_background_closes_the_history();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
     a_double_activation_prepares_only_one_question();
     removal::a_confirm_before_the_question_is_ready_is_ignored();
     removal::the_question_is_drawn_before_the_answer_is_ready();
 }
-
 /// A package manager of the tests: it holds the packages it is given.
 struct FakeBackend {
     id: &'static str,

@@ -178,3 +178,30 @@ pub(super) fn enter_answers_the_cleanup_question() {
         unsafe { Rwindow_destroy(window) };
     });
 }
+
+/// A click on the dimmed background closes the cleanup dialog, like its
+/// Cancel button does, and moves nothing.
+pub(super) fn a_click_on_the_dimmed_background_closes_the_cleanup() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        draw(vec![orphan("alpha", "/home/u/.config/one", 10)]);
+        let ui = crate::state::ui();
+        unsafe { Rwidget_set_visibility(ui.orphans_root, R_VISIBLE) };
+        for _ in 0..4 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        super::click_at(window, 30.0, 30.0);
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.orphans_root) },
+            R_COLLAPSED,
+            "a click on the background did not close the cleanup"
+        );
+        unsafe { Rwindow_destroy(window) };
+    });
+}

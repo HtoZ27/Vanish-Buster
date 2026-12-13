@@ -5,7 +5,8 @@
 /// The dialog that offers the leftover folders of every application.
 pub const ORPHANS_XML: &str = r##"
 <Overlay Name="orphans_root" Visibility="Collapsed">
-            <Border Name="orphans_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Button Name="orphans_scrim" Background="#05060A99" Style="Flat" Slot.HAlign="Fill" Slot.VAlign="Fill"
+                    OnClicked="app.orphans.cancel"/>
             <Border Name="orphans_dialog" Class="dialog" Width="680" Padding="22"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="12">
@@ -74,7 +75,8 @@ pub const ORPHANS_XML: &str = r##"
 /// The dialog of the history, with the undo of the last cleanup.
 pub const HISTORY_XML: &str = r##"
 <Overlay Name="history_root" Visibility="Collapsed">
-            <Border Name="history_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Button Name="history_scrim" Background="#05060A99" Style="Flat" Slot.HAlign="Fill" Slot.VAlign="Fill"
+                    OnClicked="app.history.cancel"/>
             <Border Name="history_dialog" Class="dialog" Width="760" Padding="22"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="12">
@@ -113,7 +115,8 @@ pub const HISTORY_XML: &str = r##"
 /// The card that reports the result of an operation, package by package.
 pub const RESULT_XML: &str = r##"
 <Overlay Name="result_root" Visibility="Collapsed">
-            <Border Name="result_scrim" Background="#05060A99" Slot.HAlign="Fill" Slot.VAlign="Fill"/>
+            <Button Name="result_scrim" Background="#05060A99" Style="Flat" Slot.HAlign="Fill" Slot.VAlign="Fill"
+                    OnClicked="app.result.close"/>
             <Border Name="result_dialog" Class="dialog" Width="640" Padding="22"
                     Appear="Zoom" Slot.HAlign="Center" Slot.VAlign="Center">
                 <VBox Spacing="12">
