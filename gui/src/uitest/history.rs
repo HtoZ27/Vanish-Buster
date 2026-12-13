@@ -28,3 +28,34 @@ pub(super) fn the_history_dialog_has_restore_and_trash_buttons() {
         unsafe { Rwindow_destroy(window) };
     });
 }
+
+/// A click on the dimmed background closes the history, like its Close
+/// button does: the background is not a dead surface.
+pub(super) fn a_click_on_the_dimmed_background_closes_the_history() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        crate::open_history();
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        let ui = crate::state::ui();
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_root) },
+            R_VISIBLE,
+            "the history did not come up"
+        );
+        super::click_at(window, 30.0, 30.0);
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_root) },
+            R_COLLAPSED,
+            "a click on the background did not close the history"
+        );
+        unsafe { Rwindow_destroy(window) };
+    });
+}
