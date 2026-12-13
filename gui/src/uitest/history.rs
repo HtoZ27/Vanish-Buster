@@ -59,3 +59,42 @@ pub(super) fn a_click_on_the_dimmed_background_closes_the_history() {
         unsafe { Rwindow_destroy(window) };
     });
 }
+
+/// The release of the click that opened the dialog must not close it: a
+/// double click activates on the second press, the dialog appears, and
+/// the release of that same press lands on the dimmed background. Only a
+/// click that both starts and ends on the background closes it.
+pub(super) fn a_click_that_opens_the_dialog_does_not_close_it() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        let ui = crate::state::ui();
+        unsafe {
+            Rwindow_inject_mouse_move(window, 30.0, 30.0);
+            Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, 1);
+        }
+        // The press activates what is under it: the history opens.
+        crate::open_history();
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_root) },
+            R_VISIBLE,
+            "the history did not come up"
+        );
+        // The release of that same press lands on the background.
+        unsafe { Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, 0) };
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_root) },
+            R_VISIBLE,
+            "the release that opened the dialog closed it again"
+        );
+        unsafe { Rwindow_destroy(window) };
+    });
+}

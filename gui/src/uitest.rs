@@ -84,6 +84,7 @@ fn the_window_works_without_a_desktop() {
     the_history_shows_what_was_removed();
     history::the_history_dialog_has_restore_and_trash_buttons();
     history::a_click_on_the_dimmed_background_closes_the_history();
+    history::a_click_that_opens_the_dialog_does_not_close_it();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
     a_double_activation_prepares_only_one_question();
     removal::a_confirm_before_the_question_is_ready_is_ignored();
@@ -136,7 +137,6 @@ impl vanish_buster_core::backends::Backend for FakeBackend {
         })
     }
 }
-
 /// A package manager that reports one program that depends on every choice.
 ///
 /// The question must refuse such a removal: the dependent was not chosen by
