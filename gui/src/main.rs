@@ -982,6 +982,39 @@ fn bind_actions() {
     action_bind("app.result.history", |_, _| result_view::open_history());
 }
 
+/// A click on the dimmed background of a dialog closes it like its Cancel
+/// button. The background is a Border, which fires no click action, so the
+/// event callback is registered from here instead: the look of the
+/// background is unchanged, and a click inside the dialog never reaches
+/// it. The user data names the Cancel action of the dialog.
+unsafe extern "C" fn on_scrim_event(
+    _widget: Rid,
+    event: *const REvent,
+    action: *mut c_void,
+) -> i32 {
+    if event.is_null() || action.is_null() {
+        return 0;
+    }
+    let event = unsafe { &*event };
+    if event.type_ == R_EVENT_MOUSE_UP && event.clicks >= 1 {
+        unsafe { Raction_fire(action as *const std::ffi::c_char, R_INVALID_ID) };
+        1
+    } else {
+        0
+    }
+}
+
+/// Give the dimmed background of one dialog the click of its Cancel action.
+fn bind_scrim(window: Rid, name: &str, action: &'static std::ffi::CStr) {
+    let widget = widget_find(window, name);
+    if widget == R_INVALID_ID {
+        return;
+    }
+    unsafe {
+        Rwidget_set_event_callback(widget, Some(on_scrim_event), action.as_ptr() as *mut c_void)
+    };
+}
+
 fn bind_callbacks() {
     let ui = state::ui();
     let handle = state::handle();
@@ -998,6 +1031,12 @@ fn bind_callbacks() {
         Rtext_input_set_changed_callback(ui.search, Some(on_search_changed), handle);
         Rlocale_set_changed_callback(Some(on_language_changed), handle);
     }
+    bind_scrim(ui.window, "scrim", c"app.confirm.cancel");
+    bind_scrim(ui.window, "kernels_scrim", c"app.kernels.cancel");
+    bind_scrim(ui.window, "lang_scrim", c"app.lang.cancel");
+    bind_scrim(ui.window, "orphans_scrim", c"app.orphans.cancel");
+    bind_scrim(ui.window, "history_scrim", c"app.history.cancel");
+    bind_scrim(ui.window, "result_scrim", c"app.result.close");
 }
 
 /// The menu of the search field, opened with the right button.
