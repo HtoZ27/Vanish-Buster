@@ -1709,6 +1709,11 @@ pub type RListItemColorCallback = Option<
         user_data: *mut c_void,
     ) -> c_int,
 >;
+/// Local addition (VanishBuster): the icon drawn at the start of a row.
+/// Return a texture id, or R_INVALID_ID for no icon. NULL removes the
+/// callback.
+pub type RListItemIconCallback =
+    Option<unsafe extern "C" fn(list_view: Rid, index: c_int, user_data: *mut c_void) -> Rid>;
 pub type RListEventCallback =
     Option<unsafe extern "C" fn(list_view: Rid, index: c_int, user_data: *mut c_void)>;
 pub type RTreeEventCallback =
@@ -1777,6 +1782,10 @@ pub type RTableCellColorCallback = Option<
         a: *mut f32,
         user_data: *mut c_void,
     ) -> c_int,
+>;
+/// Local addition (VanishBuster): the icon of a cell: a texture, or R_INVALID_ID for no icon.
+pub type RTableCellIconCallback = Option<
+    unsafe extern "C" fn(table: Rid, row: c_int, column: c_int, user_data: *mut c_void) -> Rid,
 >;
 pub type RTableEventCallback =
     Option<unsafe extern "C" fn(table: Rid, row: c_int, user_data: *mut c_void)>;
@@ -4648,6 +4657,12 @@ extern "C" {
         callback: RListItemColorCallback,
         user_data: *mut c_void,
     );
+    /// Local addition (VanishBuster): the icon drawn at the start of a row.
+    pub fn Rlist_view_set_item_icon_callback(
+        list_view: Rid,
+        callback: RListItemIconCallback,
+        user_data: *mut c_void,
+    );
     /// Selects a row. -1 selects nothing.
     pub fn Rlist_view_set_selected(list_view: Rid, index: c_int);
     pub fn Rlist_view_get_selected(list_view: Rid) -> c_int;
@@ -4905,6 +4920,12 @@ extern "C" {
     pub fn Rtable_set_cell_color_callback(
         table: Rid,
         callback: RTableCellColorCallback,
+        user_data: *mut c_void,
+    );
+    /// Local addition (VanishBuster): the icon of a cell, drawn at its start.
+    pub fn Rtable_set_cell_icon_callback(
+        table: Rid,
+        callback: RTableCellIconCallback,
         user_data: *mut c_void,
     );
     /// Stored rows: a fixed text color; column -1 colors the row; cells override it.

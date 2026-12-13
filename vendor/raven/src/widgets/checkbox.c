@@ -292,7 +292,11 @@ static rvn_color_t rvn_checkbox_raven_mark(const rvn_widget_t* widget, int part,
 static void rvn_checkbox_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_checkbox_t* checkbox = (rvn_checkbox_t*)widget;
 	rvn_vec2_t mark = rvn_checkbox_mark(widget);
-	rvn_rect_t box = rvn_rect(0.0f, floorf((widget->rect.h - mark.y) * 0.5f), mark.x, mark.y);
+	/* local addition: a right-to-left language puts the mark at the right of
+	   the words, where the eye starts, instead of leaving it alone at the far
+	   left of a row whose words are read from the other side. */
+	float box_x = painter->rtl ? widget->rect.w - mark.x : 0.0f;
+	rvn_rect_t box = rvn_rect(box_x, floorf((widget->rect.h - mark.y) * 0.5f), mark.x, mark.y);
 	int hovered = (widget->flags & RVN_WF_HOVERED) && painter->enabled;
 	int pressed = (widget->flags & RVN_WF_PRESSED) && checkbox->armed;
 	int glass = rvn_widget_glass(widget);
@@ -362,10 +366,19 @@ static void rvn_checkbox_paint(rvn_widget_t* widget, RPainter* painter) {
 		}
 	}
 	if (checkbox->text && checkbox->text[0]) {
-		float x = mark.x + rvn_widget_metric(widget, R_METRIC_SPACING);
-		rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
-			rvn_rect(x, 0.0f, rvn_maxf(0.0f, widget->rect.w - x), widget->rect.h), 0.0f, checkbox->text, -1,
-			rvn_widget_text_color(widget, painter));
+		float spacing = rvn_widget_metric(widget, R_METRIC_SPACING);
+		if (painter->rtl) {
+			/* the words end a step before the mark, which is at the right */
+			float width = rvn_maxf(0.0f, box.x - spacing);
+			rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
+				rvn_rect(0.0f, 0.0f, width, widget->rect.h), 0.0f, checkbox->text, -1,
+				rvn_widget_text_color(widget, painter));
+		} else {
+			float x = mark.x + spacing;
+			rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
+				rvn_rect(x, 0.0f, rvn_maxf(0.0f, widget->rect.w - x), widget->rect.h), 0.0f, checkbox->text, -1,
+				rvn_widget_text_color(widget, painter));
+		}
 	}
 }
 
