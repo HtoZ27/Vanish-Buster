@@ -14,6 +14,7 @@
 
 #include "common.h"
 #include "../xml/xml.h"
+#include "../render/renderer.h"
 
 typedef struct rvn_menu_item_t {
 	rvn_widget_t base;
@@ -215,6 +216,15 @@ static int rvn_menu_item_set_attribute(rvn_widget_t* widget, const char* name, c
 		if (item->checked) item->checkable = R_TRUE;
 	} else if (RVN_ATTR("Separator")) {
 		if (!rvn_parse_bool(value, &item->separator)) return R_FALSE;
+	} else if (RVN_ATTR("Icon")) {
+		/* "raven:save" or an image file; an empty value removes it */
+		Rid icon = value[0] ? rvn_xml_texture(value) : R_INVALID_ID;
+		if (value[0] && icon == R_INVALID_ID) return R_FALSE;
+		item->has_icon = icon != R_INVALID_ID;
+		item->icon = icon;
+		item->icon_uv[0] = item->icon_uv[1] = 0.0f;
+		item->icon_uv[2] = item->icon_uv[3] = 1.0f;
+		item->icon_tint = R_FALSE;
 	} else {
 		return R_FALSE;
 	}
@@ -268,7 +278,7 @@ static int rvn_menu_entry_selectable(const rvn_widget_t* child) {
 static int rvn_menu_paint_header(const rvn_widget_t* child, rvn_widget_t* menu, RPainter* painter, rvn_rect_t row, float inset) {
 	if (!rvn_menu_item_is_header(child)) return R_FALSE;
 	rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(menu, 0.0f) - 1.0f,
-		rvn_rect(painter->rtl ? row.x : row.x + inset, row.y, row.w - inset, row.h), 0.0f,
+		rvn_rect(row.x + inset, row.y, row.w - inset, row.h), 0.0f,
 		rvn_menu_entry_text(child), -1, rvn_platform_secondary(menu));
 	return R_TRUE;
 }
@@ -453,7 +463,7 @@ static void rvn_menu_paint_fluent(rvn_widget_t* widget, RPainter* painter) {
 		if (family == RVN_FAMILY_MACOS && (states & (RVN_STATE_HOVERED | RVN_STATE_OPEN)) && enabled) secondary = look.foreground;
 		if (child->cls->type == R_WIDGET_MENU_ITEM && ((rvn_menu_item_t*)child)->has_icon) {
 			const rvn_menu_item_t* item = (const rvn_menu_item_t*)child;
-			rvn_color_t tint = item->icon_tint ? look.foreground : rvn_rgba(1.0f, 1.0f, 1.0f, enabled ? 1.0f : 0.45f);
+			rvn_color_t tint = rvn_icon_tint(item->icon, item->icon_tint, look.foreground, rvn_rgba(1.0f, 1.0f, 1.0f, enabled ? 1.0f : 0.45f));
 			rvn_paint_image(painter, rvn_rect(row.x + 12.0f, floorf(row.y + (row.h - 16.0f) * 0.5f), 16.0f, 16.0f), item->icon, item->icon_uv, tint, 0.0f);
 		}
 		rvn_paint_text_in(painter, R_INVALID_ID, font_size, rvn_rect(row.x + text_x, row.y, row.w - text_x, row.h), 0.0f,
@@ -485,9 +495,6 @@ static void rvn_menu_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_color_t text = rvn_widget_color(widget, R_COLOR_TEXT);
 	rvn_color_t dim = rvn_widget_color(widget, R_COLOR_TEXT_DISABLED);
 	const int icons = rvn_menu_has_icons(widget);
-	/* (a menu of the right-to-left layout: the marks and the icons keep the
-	   edge of the words, and the arrow of a sub-menu points left) */
-	const int rtl = rvn_widget_is_rtl(widget);
 	uint32_t i;
 
 	if (rvn_widget_family(widget) != RVN_FAMILY_RAVEN) {
@@ -530,34 +537,23 @@ static void rvn_menu_paint(rvn_widget_t* widget, RPainter* painter) {
 		}
 		if (child->cls->type == R_WIDGET_MENU_ITEM && ((rvn_menu_item_t*)child)->has_icon) {
 			const rvn_menu_item_t* item = (const rvn_menu_item_t*)child;
-			rvn_color_t tint = item->icon_tint ? color : rvn_rgba(1.0f, 1.0f, 1.0f, enabled ? 1.0f : 0.45f);
-			float icon_x = rtl ? row.x + row.w - RVN_MENU_GUTTER + RVN_MENU_PADDING - RVN_MENU_ICON
-				: row.x + RVN_MENU_GUTTER - RVN_MENU_PADDING;
-			rvn_paint_image(painter, rvn_rect(icon_x, floorf(row.y + (row.h - RVN_MENU_ICON) * 0.5f),
+			rvn_color_t tint = rvn_icon_tint(item->icon, item->icon_tint, color, rvn_rgba(1.0f, 1.0f, 1.0f, enabled ? 1.0f : 0.45f));
+			rvn_paint_image(painter, rvn_rect(row.x + RVN_MENU_GUTTER - RVN_MENU_PADDING, floorf(row.y + (row.h - RVN_MENU_ICON) * 0.5f),
 				RVN_MENU_ICON, RVN_MENU_ICON), item->icon, item->icon_uv, tint, 0.0f);
 		}
-		{
-			/* the words start after the check marks and the icons, from the
-			   left edge in a left-to-right layout, from the right edge in a
-			   right-to-left one (where the text is drawn against its right) */
-			float inset = RVN_MENU_GUTTER - RVN_MENU_PADDING + (icons ? RVN_MENU_ICON_COLUMN : 0.0f);
-			rvn_rect_t text_rect = rtl ? rvn_rect(row.x, row.y, row.w - inset, row.h)
-				: rvn_rect(row.x + inset, row.y, row.w, row.h);
-			rvn_paint_text_in(painter, R_INVALID_ID, font_size, text_rect, 0.0f,
-				rvn_menu_entry_text(child), -1, color);
-		}
+		rvn_paint_text_in(painter, R_INVALID_ID, font_size,
+			rvn_rect(row.x + RVN_MENU_GUTTER - RVN_MENU_PADDING + (icons ? RVN_MENU_ICON_COLUMN : 0.0f), row.y, row.w, row.h), 0.0f,
+			rvn_menu_entry_text(child), -1, color);
 
 		if (child->cls->type == R_WIDGET_MENU) {
-			rvn_paint_icon(painter, rtl ? RVN_ICON_CHEVRON_LEFT : RVN_ICON_CHEVRON_RIGHT,
-				rtl ? row.x + 10.0f : row.x + row.w - 10.0f, row.y + row.h * 0.5f, 7.0f, color);
+			rvn_paint_icon(painter, RVN_ICON_CHEVRON_RIGHT, row.x + row.w - 10.0f, row.y + row.h * 0.5f, 7.0f, color);
 		} else {
 			rvn_menu_item_t* item = (rvn_menu_item_t*)child;
 			if (item->checked) {
-				rvn_paint_icon(painter, RVN_ICON_CHECK, rtl ? row.x + row.w - 10.0f : row.x + 10.0f, row.y + row.h * 0.5f, 8.0f, color);
+				rvn_paint_icon(painter, RVN_ICON_CHECK, row.x + 10.0f, row.y + row.h * 0.5f, 8.0f, color);
 			}
 			if (rvn_menu_shortcut_text(item)) {
-				rvn_paint_text_in(painter, R_INVALID_ID, font_size,
-					rvn_rect(rtl ? row.x + 10.0f : row.x, row.y, row.w - 10.0f, row.h), 1.0f,
+				rvn_paint_text_in(painter, R_INVALID_ID, font_size, rvn_rect(row.x, row.y, row.w - 10.0f, row.h), 1.0f,
 					rvn_menu_shortcut_text(item), -1, rvn_color_mix(color, dim, 0.6f));
 			}
 		}

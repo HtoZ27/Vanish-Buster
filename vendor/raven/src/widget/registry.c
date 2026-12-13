@@ -62,7 +62,13 @@ static const rvn_widget_class_t* const g_classes[] = {
 	&rvn_class_pdf_view,
 	&rvn_class_chart,
 	&rvn_class_map_view,
-	&rvn_class_carousel
+	&rvn_class_carousel,
+	&rvn_class_system_web_view,
+	&rvn_class_diff_view,
+	&rvn_class_mermaid_view,
+	&rvn_class_tree_table,
+	&rvn_class_rich_text_editor,
+	&rvn_class_video_view
 };
 
 /** Other tags accepted in XML, for people coming from Slate / UMG. */
@@ -96,7 +102,15 @@ static const struct { const char* alias; RWidgetType type; } g_aliases[] = {
 	{ "Map", R_WIDGET_MAP_VIEW },
 	{ "TileMap", R_WIDGET_MAP_VIEW },
 	{ "PageView", R_WIDGET_CAROUSEL },
-	{ "Slideshow", R_WIDGET_CAROUSEL }
+	{ "Video", R_WIDGET_VIDEO_VIEW },
+	{ "VideoPlayer", R_WIDGET_VIDEO_VIEW },
+	{ "Slideshow", R_WIDGET_CAROUSEL },
+	{ "DiffViewer", R_WIDGET_DIFF_VIEW },
+	{ "Mermaid", R_WIDGET_MERMAID_VIEW },
+	{ "TreeGrid", R_WIDGET_TREE_TABLE },
+	{ "TreeListView", R_WIDGET_TREE_TABLE },
+	{ "RichText", R_WIDGET_RICH_TEXT_EDITOR },
+	{ "RichTextBox", R_WIDGET_RICH_TEXT_EDITOR }
 };
 
 const rvn_widget_class_t* rvn_widget_class_by_type(RWidgetType type) {

@@ -14,6 +14,7 @@
 #include "../script/script_raven.h"
 #include "../widgets/common.h"
 #include "../render/renderer.h"
+#include "../render/icons.h"
 #include "../core/fs.h"
 
 /* ---------------------------------------------------------------------------
@@ -473,10 +474,15 @@ char* rvn_xml_resolve_path(const char* path) {
 }
 
 Rid rvn_xml_texture(const char* path) {
-	char* full = rvn_is_http_url(path) ? rvn_strdup(path) : rvn_xml_resolve(path);
-	int remote = rvn_is_http_url(path);
+	char* full;
+	int remote;
 	Rid texture;
 	uint32_t i;
+
+	/* an icon shipped with Raven: "raven:search" */
+	if (rvn_icon_is_reference(path)) return Ricon_get(path);
+	full = rvn_is_http_url(path) ? rvn_strdup(path) : rvn_xml_resolve(path);
+	remote = rvn_is_http_url(path);
 
 	for (i = 0; i < g_xml.texture_count; i++) {
 		if (strcmp(g_xml.textures[i].path, full) != 0) continue;
@@ -487,7 +493,7 @@ Rid rvn_xml_texture(const char* path) {
 		}
 		break;
 	}
-	texture = remote ? rvn_texture_create_from_url_async(full) : Rtexture_create_from_file(full);
+	texture = remote ? Rtexture_create_from_url_async(full) : Rtexture_create_from_file(full);
 	if (texture == R_INVALID_ID) {
 		rvn_free(full);
 		return R_INVALID_ID;
@@ -889,6 +895,10 @@ void rvn_xml_window_read(const rvn_xml_node_t* root, rvn_xml_window_t* window, i
 			ok = window->background != R_INVALID_ID;
 		} else if (RVN_ATTR("Theme")) {
 			window->theme = value;
+		} else if (RVN_ATTR("Remember")) {
+			/* a key; "false" (or empty) remembers nothing */
+			int remember;
+			window->remember = value[0] && !(rvn_parse_bool(value, &remember) && !remember) ? value : NULL;
 		} else {
 			ok = R_FALSE;
 		}
@@ -963,7 +973,9 @@ static Rid rvn_xml_make_window_of(rvn_xml_document_t* document) {
 		}
 	}
 
-	window = Rwindow_create(description.title, description.width, description.height, description.flags);
+	/* remembered: made hidden, put back as it was left, then shown (no jump from the default size) */
+	window = Rwindow_create(description.title, description.width, description.height,
+		description.remember ? (description.flags | R_WINDOW_HIDDEN) : description.flags);
 	if (window == R_INVALID_ID) {
 		if (content) rvn_widget_destroy(content);
 		if (island) rvn_widget_destroy(island);
@@ -987,6 +999,10 @@ static Rid rvn_xml_make_window_of(rvn_xml_document_t* document) {
 	if (content) Rwindow_set_content(window, content->id);
 	if (island) Rwindow_set_island(window, island->id);
 	if (window_object) rvn_xml_window_shortcuts(window_object, root, R_TRUE);
+	if (description.remember) {
+		Rwindow_set_remember(window, description.remember);
+		if (!(description.flags & R_WINDOW_HIDDEN)) Rwindow_show(window);
+	}
 	return window;
 }
 

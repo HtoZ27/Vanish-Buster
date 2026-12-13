@@ -107,7 +107,7 @@ Rid = ctypes.c_uint32
 
 RAVEN_VERSION_MAJOR = 0
 RAVEN_VERSION_MINOR = 3
-RAVEN_VERSION_PATCH = 0
+RAVEN_VERSION_PATCH = 1
 RAVEN_API_VERSION = "0.3"
 R_FALSE = 0
 R_TRUE = 1
@@ -266,6 +266,17 @@ R_WINDOW_SYSTEM_COCOA = RWindowSystem.R_WINDOW_SYSTEM_COCOA
 R_WINDOW_SYSTEM_EMSCRIPTEN = RWindowSystem.R_WINDOW_SYSTEM_EMSCRIPTEN
 R_WINDOW_SYSTEM_ANDROID = RWindowSystem.R_WINDOW_SYSTEM_ANDROID
 R_WINDOW_SYSTEM_UIKIT = RWindowSystem.R_WINDOW_SYSTEM_UIKIT
+
+class RRemember(enum.IntEnum):
+    """Whether the state of a widget is remembered with the window it is in
+    (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember."""
+    R_REMEMBER_DEFAULT = 0x0D10
+    R_REMEMBER_ALWAYS = 0x0D11
+    R_REMEMBER_NEVER = 0x0D12
+
+R_REMEMBER_DEFAULT = RRemember.R_REMEMBER_DEFAULT
+R_REMEMBER_ALWAYS = RRemember.R_REMEMBER_ALWAYS
+R_REMEMBER_NEVER = RRemember.R_REMEMBER_NEVER
 
 class RTextInputType(enum.IntEnum):
     """What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...)."""
@@ -621,6 +632,18 @@ R_DROP_MOVE = RDropPhase.R_DROP_MOVE
 R_DROP_LEAVE = RDropPhase.R_DROP_LEAVE
 R_DROP_DROPPED = RDropPhase.R_DROP_DROPPED
 
+class RDragOperation(enum.IntFlag):
+    """What the application that takes a drag does with it (Rdrag_begin_external): a bitmask of what is allowed, or the one done."""
+    R_DRAG_OPERATION_NONE = 0
+    R_DRAG_OPERATION_COPY = 1
+    R_DRAG_OPERATION_MOVE = 2
+    R_DRAG_OPERATION_LINK = 4
+
+R_DRAG_OPERATION_NONE = RDragOperation.R_DRAG_OPERATION_NONE
+R_DRAG_OPERATION_COPY = RDragOperation.R_DRAG_OPERATION_COPY
+R_DRAG_OPERATION_MOVE = RDragOperation.R_DRAG_OPERATION_MOVE
+R_DRAG_OPERATION_LINK = RDragOperation.R_DRAG_OPERATION_LINK
+
 class RTouchMode(enum.IntEnum):
     """What a finger does on a widget (Rwidget_set_touch_mode)."""
     R_TOUCH_MODE_AUTO = 0x0480
@@ -811,6 +834,13 @@ class RColorRole(enum.IntEnum):
     R_COLOR_DANGER = 0x0121
     R_COLOR_LINK = 0x0122
     R_COLOR_CODE = 0x0123
+    R_COLOR_SEARCH_MATCH = 0x0124
+    R_COLOR_SEARCH_CURRENT = 0x0125
+    R_COLOR_SPELLING = 0x0126
+    R_COLOR_DIFF_ADDED = 0x0127
+    R_COLOR_DIFF_REMOVED = 0x0128
+    R_COLOR_DIFF_ADDED_WORD = 0x0129
+    R_COLOR_DIFF_REMOVED_WORD = 0x012A
 
 R_COLOR_WINDOW = RColorRole.R_COLOR_WINDOW
 R_COLOR_PANEL = RColorRole.R_COLOR_PANEL
@@ -848,6 +878,13 @@ R_COLOR_WARNING = RColorRole.R_COLOR_WARNING
 R_COLOR_DANGER = RColorRole.R_COLOR_DANGER
 R_COLOR_LINK = RColorRole.R_COLOR_LINK
 R_COLOR_CODE = RColorRole.R_COLOR_CODE
+R_COLOR_SEARCH_MATCH = RColorRole.R_COLOR_SEARCH_MATCH
+R_COLOR_SEARCH_CURRENT = RColorRole.R_COLOR_SEARCH_CURRENT
+R_COLOR_SPELLING = RColorRole.R_COLOR_SPELLING
+R_COLOR_DIFF_ADDED = RColorRole.R_COLOR_DIFF_ADDED
+R_COLOR_DIFF_REMOVED = RColorRole.R_COLOR_DIFF_REMOVED
+R_COLOR_DIFF_ADDED_WORD = RColorRole.R_COLOR_DIFF_ADDED_WORD
+R_COLOR_DIFF_REMOVED_WORD = RColorRole.R_COLOR_DIFF_REMOVED_WORD
 
 class RMetric(enum.IntEnum):
     """Sizes, in logical units."""
@@ -970,6 +1007,12 @@ class RWidgetType(enum.IntEnum):
     R_WIDGET_CHART = 0x0234
     R_WIDGET_MAP_VIEW = 0x0235
     R_WIDGET_CAROUSEL = 0x0236
+    R_WIDGET_SYSTEM_WEB_VIEW = 0x0237
+    R_WIDGET_DIFF_VIEW = 0x0238
+    R_WIDGET_MERMAID_VIEW = 0x0239
+    R_WIDGET_TREE_TABLE = 0x023A
+    R_WIDGET_RICH_TEXT_EDITOR = 0x023B
+    R_WIDGET_VIDEO_VIEW = 0x023C
 
 R_WIDGET_VBOX = RWidgetType.R_WIDGET_VBOX
 R_WIDGET_HBOX = RWidgetType.R_WIDGET_HBOX
@@ -1026,6 +1069,12 @@ R_WIDGET_PDF_VIEW = RWidgetType.R_WIDGET_PDF_VIEW
 R_WIDGET_CHART = RWidgetType.R_WIDGET_CHART
 R_WIDGET_MAP_VIEW = RWidgetType.R_WIDGET_MAP_VIEW
 R_WIDGET_CAROUSEL = RWidgetType.R_WIDGET_CAROUSEL
+R_WIDGET_SYSTEM_WEB_VIEW = RWidgetType.R_WIDGET_SYSTEM_WEB_VIEW
+R_WIDGET_DIFF_VIEW = RWidgetType.R_WIDGET_DIFF_VIEW
+R_WIDGET_MERMAID_VIEW = RWidgetType.R_WIDGET_MERMAID_VIEW
+R_WIDGET_TREE_TABLE = RWidgetType.R_WIDGET_TREE_TABLE
+R_WIDGET_RICH_TEXT_EDITOR = RWidgetType.R_WIDGET_RICH_TEXT_EDITOR
+R_WIDGET_VIDEO_VIEW = RWidgetType.R_WIDGET_VIDEO_VIEW
 
 class RHAlign(enum.IntEnum):
     R_HALIGN_FILL = 0x0240
@@ -1340,6 +1389,78 @@ R_CHART_GAUGE = RChartKind.R_CHART_GAUGE
 R_CHART_HEATMAP = RChartKind.R_CHART_HEATMAP
 R_CHART_SPARKLINE = RChartKind.R_CHART_SPARKLINE
 
+class RSystemWebViewEvent(enum.IntEnum):
+    """What happens in a SystemWebView (Rsystem_web_view_set_event_callback)."""
+    R_SYSTEM_WEB_VIEW_NAVIGATED = 0x0B90
+    R_SYSTEM_WEB_VIEW_TITLE = 0x0B91
+    R_SYSTEM_WEB_VIEW_LOADING = 0x0B92
+    R_SYSTEM_WEB_VIEW_LOADED = 0x0B93
+    R_SYSTEM_WEB_VIEW_FAILED = 0x0B94
+
+R_SYSTEM_WEB_VIEW_NAVIGATED = RSystemWebViewEvent.R_SYSTEM_WEB_VIEW_NAVIGATED
+R_SYSTEM_WEB_VIEW_TITLE = RSystemWebViewEvent.R_SYSTEM_WEB_VIEW_TITLE
+R_SYSTEM_WEB_VIEW_LOADING = RSystemWebViewEvent.R_SYSTEM_WEB_VIEW_LOADING
+R_SYSTEM_WEB_VIEW_LOADED = RSystemWebViewEvent.R_SYSTEM_WEB_VIEW_LOADED
+R_SYSTEM_WEB_VIEW_FAILED = RSystemWebViewEvent.R_SYSTEM_WEB_VIEW_FAILED
+
+class RMediaState(enum.IntEnum):
+    """Where a media player is (Rmedia_player_get_state)."""
+    R_MEDIA_EMPTY = 0x0CD0
+    R_MEDIA_LOADING = 0x0CD1
+    R_MEDIA_PAUSED = 0x0CD2
+    R_MEDIA_PLAYING = 0x0CD3
+    R_MEDIA_ENDED = 0x0CD4
+    R_MEDIA_ERROR = 0x0CD5
+
+R_MEDIA_EMPTY = RMediaState.R_MEDIA_EMPTY
+R_MEDIA_LOADING = RMediaState.R_MEDIA_LOADING
+R_MEDIA_PAUSED = RMediaState.R_MEDIA_PAUSED
+R_MEDIA_PLAYING = RMediaState.R_MEDIA_PLAYING
+R_MEDIA_ENDED = RMediaState.R_MEDIA_ENDED
+R_MEDIA_ERROR = RMediaState.R_MEDIA_ERROR
+
+class RMediaEvent(enum.IntEnum):
+    """What a media player tells (Rmedia_player_set_event_callback)."""
+    R_MEDIA_EVENT_STATE = 0x0CD8
+    R_MEDIA_EVENT_LOADED = 0x0CD9
+    R_MEDIA_EVENT_TIME = 0x0CDA
+    R_MEDIA_EVENT_ENDED = 0x0CDB
+    R_MEDIA_EVENT_ERROR = 0x0CDC
+
+R_MEDIA_EVENT_STATE = RMediaEvent.R_MEDIA_EVENT_STATE
+R_MEDIA_EVENT_LOADED = RMediaEvent.R_MEDIA_EVENT_LOADED
+R_MEDIA_EVENT_TIME = RMediaEvent.R_MEDIA_EVENT_TIME
+R_MEDIA_EVENT_ENDED = RMediaEvent.R_MEDIA_EVENT_ENDED
+R_MEDIA_EVENT_ERROR = RMediaEvent.R_MEDIA_EVENT_ERROR
+
+class RTableSelectionMode(enum.IntEnum):
+    """How the rows of a Table are selected (Rtable_set_selection_mode)."""
+    R_TABLE_SELECTION_SINGLE = 0x0BC0
+    R_TABLE_SELECTION_MULTIPLE = 0x0BC1
+    R_TABLE_SELECTION_NONE = 0x0BC2
+
+R_TABLE_SELECTION_SINGLE = RTableSelectionMode.R_TABLE_SELECTION_SINGLE
+R_TABLE_SELECTION_MULTIPLE = RTableSelectionMode.R_TABLE_SELECTION_MULTIPLE
+R_TABLE_SELECTION_NONE = RTableSelectionMode.R_TABLE_SELECTION_NONE
+
+class RTableColumnKind(enum.IntEnum):
+    """What the cells of a column show (Rtable_set_column_kind)."""
+    R_TABLE_COLUMN_TEXT = 0x0BD0
+    R_TABLE_COLUMN_CHECK = 0x0BD1
+    R_TABLE_COLUMN_PROGRESS = 0x0BD2
+
+R_TABLE_COLUMN_TEXT = RTableColumnKind.R_TABLE_COLUMN_TEXT
+R_TABLE_COLUMN_CHECK = RTableColumnKind.R_TABLE_COLUMN_CHECK
+R_TABLE_COLUMN_PROGRESS = RTableColumnKind.R_TABLE_COLUMN_PROGRESS
+
+class RDateSelectionMode(enum.IntEnum):
+    """What a DatePicker chooses (SelectionMode="Single|Range" in XML)."""
+    R_DATE_SELECTION_SINGLE = 0x0D00
+    R_DATE_SELECTION_RANGE = 0x0D01
+
+R_DATE_SELECTION_SINGLE = RDateSelectionMode.R_DATE_SELECTION_SINGLE
+R_DATE_SELECTION_RANGE = RDateSelectionMode.R_DATE_SELECTION_RANGE
+
 class RSyntax(enum.IntEnum):
     """Shorthands of Rtext_editor_set_language for two languages."""
     R_SYNTAX_NONE = 0x0340
@@ -1403,6 +1524,14 @@ R_TOKEN_STRONG = RToken.R_TOKEN_STRONG
 R_TOKEN_EMPHASIS = RToken.R_TOKEN_EMPHASIS
 R_TOKEN_LINK = RToken.R_TOKEN_LINK
 
+class RSearchFlags(enum.IntFlag):
+    """Options of a search (Rtext_editor_set_search), a bitmask."""
+    R_SEARCH_MATCH_CASE = 1
+    R_SEARCH_WHOLE_WORD = 2
+
+R_SEARCH_MATCH_CASE = RSearchFlags.R_SEARCH_MATCH_CASE
+R_SEARCH_WHOLE_WORD = RSearchFlags.R_SEARCH_WHOLE_WORD
+
 class RMarkerKind(enum.IntEnum):
     """What a marker says about the text it underlines."""
     R_MARKER_ERROR = 0x0350
@@ -1412,6 +1541,42 @@ class RMarkerKind(enum.IntEnum):
 R_MARKER_ERROR = RMarkerKind.R_MARKER_ERROR
 R_MARKER_WARNING = RMarkerKind.R_MARKER_WARNING
 R_MARKER_INFO = RMarkerKind.R_MARKER_INFO
+
+class RRichTextStyle(enum.IntFlag):
+    """Looks of text: a bitmask."""
+    R_RICH_TEXT_BOLD = 1
+    R_RICH_TEXT_ITALIC = 2
+    R_RICH_TEXT_UNDERLINE = 4
+    R_RICH_TEXT_STRIKETHROUGH = 8
+    R_RICH_TEXT_CODE = 0x0010
+    R_RICH_TEXT_LINK = 0x0020
+
+R_RICH_TEXT_BOLD = RRichTextStyle.R_RICH_TEXT_BOLD
+R_RICH_TEXT_ITALIC = RRichTextStyle.R_RICH_TEXT_ITALIC
+R_RICH_TEXT_UNDERLINE = RRichTextStyle.R_RICH_TEXT_UNDERLINE
+R_RICH_TEXT_STRIKETHROUGH = RRichTextStyle.R_RICH_TEXT_STRIKETHROUGH
+R_RICH_TEXT_CODE = RRichTextStyle.R_RICH_TEXT_CODE
+R_RICH_TEXT_LINK = RRichTextStyle.R_RICH_TEXT_LINK
+
+class RRichTextBlock(enum.IntEnum):
+    """Kinds of paragraphs."""
+    R_RICH_TEXT_PARAGRAPH = 0x0CC0
+    R_RICH_TEXT_HEADING_1 = 0x0CC1
+    R_RICH_TEXT_HEADING_2 = 0x0CC2
+    R_RICH_TEXT_HEADING_3 = 0x0CC3
+    R_RICH_TEXT_BULLET_LIST = 0x0CC4
+    R_RICH_TEXT_NUMBERED_LIST = 0x0CC5
+    R_RICH_TEXT_QUOTE = 0x0CC6
+    R_RICH_TEXT_CODE_BLOCK = 0x0CC7
+
+R_RICH_TEXT_PARAGRAPH = RRichTextBlock.R_RICH_TEXT_PARAGRAPH
+R_RICH_TEXT_HEADING_1 = RRichTextBlock.R_RICH_TEXT_HEADING_1
+R_RICH_TEXT_HEADING_2 = RRichTextBlock.R_RICH_TEXT_HEADING_2
+R_RICH_TEXT_HEADING_3 = RRichTextBlock.R_RICH_TEXT_HEADING_3
+R_RICH_TEXT_BULLET_LIST = RRichTextBlock.R_RICH_TEXT_BULLET_LIST
+R_RICH_TEXT_NUMBERED_LIST = RRichTextBlock.R_RICH_TEXT_NUMBERED_LIST
+R_RICH_TEXT_QUOTE = RRichTextBlock.R_RICH_TEXT_QUOTE
+R_RICH_TEXT_CODE_BLOCK = RRichTextBlock.R_RICH_TEXT_CODE_BLOCK
 
 class RHeaderButtons(enum.IntFlag):
     """Buttons of a header bar."""
@@ -1511,6 +1676,71 @@ R_BLOCK_NEXT = RBlockPlace.R_BLOCK_NEXT
 R_BLOCK_BODY = RBlockPlace.R_BLOCK_BODY
 R_BLOCK_INPUT = RBlockPlace.R_BLOCK_INPUT
 
+class RDiffViewMode(enum.IntEnum):
+    R_DIFF_VIEW_UNIFIED = 0x0C50
+    R_DIFF_VIEW_SPLIT = 0x0C51
+
+R_DIFF_VIEW_UNIFIED = RDiffViewMode.R_DIFF_VIEW_UNIFIED
+R_DIFF_VIEW_SPLIT = RDiffViewMode.R_DIFF_VIEW_SPLIT
+
+class RDiffSide(enum.IntEnum):
+    R_DIFF_LEFT = 0x0C54
+    R_DIFF_RIGHT = 0x0C55
+
+R_DIFF_LEFT = RDiffSide.R_DIFF_LEFT
+R_DIFF_RIGHT = RDiffSide.R_DIFF_RIGHT
+
+class RDiffRowKind(enum.IntEnum):
+    R_DIFF_ROW_SAME = 0x0C58
+    R_DIFF_ROW_REMOVED = 0x0C59
+    R_DIFF_ROW_ADDED = 0x0C5A
+    R_DIFF_ROW_CHANGED = 0x0C5B
+    R_DIFF_ROW_FOLD = 0x0C5C
+    R_DIFF_ROW_HUNK = 0x0C5D
+    R_DIFF_ROW_FILE = 0x0C5E
+    R_DIFF_ROW_NOTE = 0x0C5F
+
+R_DIFF_ROW_SAME = RDiffRowKind.R_DIFF_ROW_SAME
+R_DIFF_ROW_REMOVED = RDiffRowKind.R_DIFF_ROW_REMOVED
+R_DIFF_ROW_ADDED = RDiffRowKind.R_DIFF_ROW_ADDED
+R_DIFF_ROW_CHANGED = RDiffRowKind.R_DIFF_ROW_CHANGED
+R_DIFF_ROW_FOLD = RDiffRowKind.R_DIFF_ROW_FOLD
+R_DIFF_ROW_HUNK = RDiffRowKind.R_DIFF_ROW_HUNK
+R_DIFF_ROW_FILE = RDiffRowKind.R_DIFF_ROW_FILE
+R_DIFF_ROW_NOTE = RDiffRowKind.R_DIFF_ROW_NOTE
+
+class RDiffFlags(enum.IntFlag):
+    """How lines are compared (Rdiff_view_set_flags, Rdiff_unified)."""
+    R_DIFF_IGNORE_TRAILING_SPACE = 1
+    R_DIFF_IGNORE_SPACE = 2
+    R_DIFF_IGNORE_CASE = 4
+
+R_DIFF_IGNORE_TRAILING_SPACE = RDiffFlags.R_DIFF_IGNORE_TRAILING_SPACE
+R_DIFF_IGNORE_SPACE = RDiffFlags.R_DIFF_IGNORE_SPACE
+R_DIFF_IGNORE_CASE = RDiffFlags.R_DIFF_IGNORE_CASE
+
+class RMermaidKind(enum.IntEnum):
+    R_MERMAID_NONE = 0x0CF0
+    R_MERMAID_FLOWCHART = 0x0CF1
+    R_MERMAID_SEQUENCE = 0x0CF2
+    R_MERMAID_STATE = 0x0CF3
+    R_MERMAID_PIE = 0x0CF4
+
+R_MERMAID_NONE = RMermaidKind.R_MERMAID_NONE
+R_MERMAID_FLOWCHART = RMermaidKind.R_MERMAID_FLOWCHART
+R_MERMAID_SEQUENCE = RMermaidKind.R_MERMAID_SEQUENCE
+R_MERMAID_STATE = RMermaidKind.R_MERMAID_STATE
+R_MERMAID_PIE = RMermaidKind.R_MERMAID_PIE
+
+class RMermaidFit(enum.IntEnum):
+    R_MERMAID_FIT_WIDTH = 0x0CF8
+    R_MERMAID_FIT_NONE = 0x0CF9
+    R_MERMAID_FIT_CONTAIN = 0x0CFA
+
+R_MERMAID_FIT_WIDTH = RMermaidFit.R_MERMAID_FIT_WIDTH
+R_MERMAID_FIT_NONE = RMermaidFit.R_MERMAID_FIT_NONE
+R_MERMAID_FIT_CONTAIN = RMermaidFit.R_MERMAID_FIT_CONTAIN
+
 class RNotificationUrgency(enum.IntEnum):
     """How much a notification of the system asks for attention (Rnotification_show)."""
     R_NOTIFICATION_LOW = 0x04F0
@@ -1520,6 +1750,32 @@ class RNotificationUrgency(enum.IntEnum):
 R_NOTIFICATION_LOW = RNotificationUrgency.R_NOTIFICATION_LOW
 R_NOTIFICATION_NORMAL = RNotificationUrgency.R_NOTIFICATION_NORMAL
 R_NOTIFICATION_CRITICAL = RNotificationUrgency.R_NOTIFICATION_CRITICAL
+
+class RNotificationEvent(enum.IntEnum):
+    """What happened to a notification (Rnotification_set_callback)."""
+    R_NOTIFICATION_ACTIVATED = 0x0C20
+    R_NOTIFICATION_ACTION_INVOKED = 0x0C21
+    R_NOTIFICATION_DISMISSED = 0x0C22
+
+R_NOTIFICATION_ACTIVATED = RNotificationEvent.R_NOTIFICATION_ACTIVATED
+R_NOTIFICATION_ACTION_INVOKED = RNotificationEvent.R_NOTIFICATION_ACTION_INVOKED
+R_NOTIFICATION_DISMISSED = RNotificationEvent.R_NOTIFICATION_DISMISSED
+
+class RNotificationFeature(enum.IntFlag):
+    """What the notifications of the system can do here (Rnotification_supports)."""
+    R_NOTIFICATION_FEATURE_ACTIONS = 1
+    R_NOTIFICATION_FEATURE_REPLACE = 2
+    R_NOTIFICATION_FEATURE_CLOSE = 4
+    R_NOTIFICATION_FEATURE_ICON = 8
+    R_NOTIFICATION_FEATURE_ACTIVATED = 0x0010
+    R_NOTIFICATION_FEATURE_DISMISSED = 0x0020
+
+R_NOTIFICATION_FEATURE_ACTIONS = RNotificationFeature.R_NOTIFICATION_FEATURE_ACTIONS
+R_NOTIFICATION_FEATURE_REPLACE = RNotificationFeature.R_NOTIFICATION_FEATURE_REPLACE
+R_NOTIFICATION_FEATURE_CLOSE = RNotificationFeature.R_NOTIFICATION_FEATURE_CLOSE
+R_NOTIFICATION_FEATURE_ICON = RNotificationFeature.R_NOTIFICATION_FEATURE_ICON
+R_NOTIFICATION_FEATURE_ACTIVATED = RNotificationFeature.R_NOTIFICATION_FEATURE_ACTIVATED
+R_NOTIFICATION_FEATURE_DISMISSED = RNotificationFeature.R_NOTIFICATION_FEATURE_DISMISSED
 
 class RFileDialogFlags(enum.IntFlag):
     R_FILE_DIALOG_MULTIPLE = 1
@@ -1560,6 +1816,70 @@ R_MESSAGE_RESULT_CANCEL = RMessageResult.R_MESSAGE_RESULT_CANCEL
 R_MESSAGE_RESULT_OK = RMessageResult.R_MESSAGE_RESULT_OK
 R_MESSAGE_RESULT_YES = RMessageResult.R_MESSAGE_RESULT_YES
 R_MESSAGE_RESULT_NO = RMessageResult.R_MESSAGE_RESULT_NO
+
+class RPermission(enum.IntEnum):
+    """What the application may be allowed to use (Rpermission_request)."""
+    R_PERMISSION_CAMERA = 0x0C00
+    R_PERMISSION_NOTIFICATIONS = 0x0C01
+    R_PERMISSION_PHOTOS = 0x0C02
+    R_PERMISSION_MICROPHONE = 0x0C03
+    R_PERMISSION_LOCATION = 0x0C04
+
+R_PERMISSION_CAMERA = RPermission.R_PERMISSION_CAMERA
+R_PERMISSION_NOTIFICATIONS = RPermission.R_PERMISSION_NOTIFICATIONS
+R_PERMISSION_PHOTOS = RPermission.R_PERMISSION_PHOTOS
+R_PERMISSION_MICROPHONE = RPermission.R_PERMISSION_MICROPHONE
+R_PERMISSION_LOCATION = RPermission.R_PERMISSION_LOCATION
+
+class RPermissionStatus(enum.IntEnum):
+    """What the user answered, or would be asked (Rpermission_get_status)."""
+    R_PERMISSION_UNSUPPORTED = 0x0C10
+    R_PERMISSION_NOT_ASKED = 0x0C11
+    R_PERMISSION_GRANTED = 0x0C12
+    R_PERMISSION_LIMITED = 0x0C13
+    R_PERMISSION_DENIED = 0x0C14
+    R_PERMISSION_BLOCKED = 0x0C15
+
+R_PERMISSION_UNSUPPORTED = RPermissionStatus.R_PERMISSION_UNSUPPORTED
+R_PERMISSION_NOT_ASKED = RPermissionStatus.R_PERMISSION_NOT_ASKED
+R_PERMISSION_GRANTED = RPermissionStatus.R_PERMISSION_GRANTED
+R_PERMISSION_LIMITED = RPermissionStatus.R_PERMISSION_LIMITED
+R_PERMISSION_DENIED = RPermissionStatus.R_PERMISSION_DENIED
+R_PERMISSION_BLOCKED = RPermissionStatus.R_PERMISSION_BLOCKED
+
+class RDeviceResult(enum.IntEnum):
+    """How a request of a picker, the camera or a share sheet ended."""
+    R_DEVICE_DONE = 0x0C20
+    R_DEVICE_CANCELLED = 0x0C21
+    R_DEVICE_DENIED = 0x0C22
+    R_DEVICE_UNSUPPORTED = 0x0C23
+    R_DEVICE_BUSY = 0x0C24
+    R_DEVICE_FAILED = 0x0C25
+
+R_DEVICE_DONE = RDeviceResult.R_DEVICE_DONE
+R_DEVICE_CANCELLED = RDeviceResult.R_DEVICE_CANCELLED
+R_DEVICE_DENIED = RDeviceResult.R_DEVICE_DENIED
+R_DEVICE_UNSUPPORTED = RDeviceResult.R_DEVICE_UNSUPPORTED
+R_DEVICE_BUSY = RDeviceResult.R_DEVICE_BUSY
+R_DEVICE_FAILED = RDeviceResult.R_DEVICE_FAILED
+
+class RHaptic(enum.IntEnum):
+    """A short vibration that answers a touch (Rhaptic_play)."""
+    R_HAPTIC_LIGHT = 0x0C30
+    R_HAPTIC_MEDIUM = 0x0C31
+    R_HAPTIC_HEAVY = 0x0C32
+    R_HAPTIC_SELECTION = 0x0C33
+    R_HAPTIC_SUCCESS = 0x0C34
+    R_HAPTIC_WARNING = 0x0C35
+    R_HAPTIC_ERROR = 0x0C36
+
+R_HAPTIC_LIGHT = RHaptic.R_HAPTIC_LIGHT
+R_HAPTIC_MEDIUM = RHaptic.R_HAPTIC_MEDIUM
+R_HAPTIC_HEAVY = RHaptic.R_HAPTIC_HEAVY
+R_HAPTIC_SELECTION = RHaptic.R_HAPTIC_SELECTION
+R_HAPTIC_SUCCESS = RHaptic.R_HAPTIC_SUCCESS
+R_HAPTIC_WARNING = RHaptic.R_HAPTIC_WARNING
+R_HAPTIC_ERROR = RHaptic.R_HAPTIC_ERROR
 
 class RMotion(enum.IntEnum):
     """How a spring moves. Animations in Raven are springs, as on iOS: a value is
@@ -1624,6 +1944,16 @@ R_XML_ACTION = RXmlValueType.R_XML_ACTION
 R_XML_FILE = RXmlValueType.R_XML_FILE
 R_XML_NUMBERS = RXmlValueType.R_XML_NUMBERS
 R_XML_LIST = RXmlValueType.R_XML_LIST
+
+class RClock(enum.IntEnum):
+    """How the hours of a time are shown."""
+    R_CLOCK_AUTO = 0x0C30
+    R_CLOCK_12_HOUR = 0x0C31
+    R_CLOCK_24_HOUR = 0x0C32
+
+R_CLOCK_AUTO = RClock.R_CLOCK_AUTO
+R_CLOCK_12_HOUR = RClock.R_CLOCK_12_HOUR
+R_CLOCK_24_HOUR = RClock.R_CLOCK_24_HOUR
 
 class RColorFilter(enum.IntEnum):
     R_COLOR_FILTER_NONE = 0x0740
@@ -1725,6 +2055,22 @@ R_ROLE_SEPARATOR = RAccessibleRole.R_ROLE_SEPARATOR
 R_ROLE_SCROLL_BAR = RAccessibleRole.R_ROLE_SCROLL_BAR
 R_ROLE_PANE = RAccessibleRole.R_ROLE_PANE
 
+class RHostService(enum.IntEnum):
+    """What a request of a service of the device asks the application for (RHostServiceRequest)."""
+    R_HOST_SERVICE_OPEN_FILES = 0x0C40
+    R_HOST_SERVICE_SAVE_FILE = 0x0C41
+    R_HOST_SERVICE_SELECT_FOLDER = 0x0C42
+    R_HOST_SERVICE_TAKE_PHOTO = 0x0C43
+    R_HOST_SERVICE_PICK_PHOTOS = 0x0C44
+    R_HOST_SERVICE_SHARE = 0x0C45
+
+R_HOST_SERVICE_OPEN_FILES = RHostService.R_HOST_SERVICE_OPEN_FILES
+R_HOST_SERVICE_SAVE_FILE = RHostService.R_HOST_SERVICE_SAVE_FILE
+R_HOST_SERVICE_SELECT_FOLDER = RHostService.R_HOST_SERVICE_SELECT_FOLDER
+R_HOST_SERVICE_TAKE_PHOTO = RHostService.R_HOST_SERVICE_TAKE_PHOTO
+R_HOST_SERVICE_PICK_PHOTOS = RHostService.R_HOST_SERVICE_PICK_PHOTOS
+R_HOST_SERVICE_SHARE = RHostService.R_HOST_SERVICE_SHARE
+
 class RGoldenStatus(enum.IntEnum):
     R_GOLDEN_MATCH = 0x0BA0
     R_GOLDEN_UPDATED = 0x0BA1
@@ -1789,6 +2135,35 @@ class RFrameStats(ctypes.Structure):
         ("backdrop_count", ctypes.c_uint32),
         ("paint_job_count", ctypes.c_uint32),
         ("frame_index", ctypes.c_uint64),
+    ]
+
+
+class RDataItem(ctypes.Structure):
+    """One format of something given to the other applications: put on
+    the clipboard (Rclipboard_set_data) or dragged out of a window
+    (Rdrag_begin_external). The program that receives it takes the format
+    it prefers.
+    
+    `mime` names the format. Raven gives these their native names on each
+    system (and converts them), so that every program understands them:
+    
+      text/plain      UTF-8 text
+      text/html       HTML (UTF-8)
+      image/png       a PNG file (Rimage_encode_png); on Windows it is also
+                      given as a bitmap (CF_DIBV5), on macOS also as TIFF
+      text/uri-list   files, as file:// URLs, one per line: the file
+                      manager copies or moves them, the other programs
+                      open them
+      text/rtf, image/jpeg, image/tiff, image/gif, application/pdf,
+      application/json, text/csv, image/svg+xml
+    
+    Any other name is a format of the application ("application/x-myapp-node"):
+    passed as it is, and read back by the programs that know it (other
+    instances of the application)."""
+    _fields_ = [
+        ("mime", ctypes.c_char_p),
+        ("data", ctypes.c_void_p),
+        ("size", ctypes.c_size_t),
     ]
 
 
@@ -2025,6 +2400,32 @@ class RJumpTask(ctypes.Structure):
     ]
 
 
+class RNotificationAction(ctypes.Structure):
+    """A button of a notification."""
+    _fields_ = [
+        ("id", ctypes.c_char_p),
+        ("label", ctypes.c_char_p),
+    ]
+
+
+class RNotificationDesc(ctypes.Structure):
+    """A notification for Rnotification_show_desc. `size` must be
+    sizeof(RNotificationDesc): the fields that later versions of Raven add
+    come after the others, and a smaller size tells Raven they were not
+    given. The other fields may be left to zero."""
+    _fields_ = [
+        ("size", ctypes.c_uint32),
+        ("tag", ctypes.c_char_p),
+        ("title", ctypes.c_char_p),
+        ("body", ctypes.c_char_p),
+        ("urgency", ctypes.c_int),
+        ("icon", ctypes.c_char_p),
+        ("actions", ctypes.POINTER(RNotificationAction)),
+        ("action_count", ctypes.c_int),
+        ("window", ctypes.c_uint32),
+    ]
+
+
 class RFileFilter(ctypes.Structure):
     """A kind of file in a file dialog."""
     _fields_ = [
@@ -2044,6 +2445,29 @@ class RFileDialogDesc(ctypes.Structure):
         ("filter_count", ctypes.c_int),
         ("default_extension", ctypes.c_char_p),
         ("flags", ctypes.c_uint32),
+    ]
+
+
+class RPickedFile(ctypes.Structure):
+    """A file given by a service of the device. Valid during the callback only: copy what you keep."""
+    _fields_ = [
+        ("path", ctypes.c_char_p),
+        ("name", ctypes.c_char_p),
+        ("mime_type", ctypes.c_char_p),
+        ("size", ctypes.c_uint64),
+        ("width", ctypes.c_int),
+        ("height", ctypes.c_int),
+    ]
+
+
+class RShareDesc(ctypes.Structure):
+    """What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them."""
+    _fields_ = [
+        ("text", ctypes.c_char_p),
+        ("path", ctypes.c_char_p),
+        ("mime_type", ctypes.c_char_p),
+        ("title", ctypes.c_char_p),
+        ("anchor", ctypes.c_uint32),
     ]
 
 
@@ -2127,6 +2551,32 @@ class RAccessibilitySettings(ctypes.Structure):
     ]
 
 
+class RHostServiceRequest(ctypes.Structure):
+    """A request of a service of the device, valid during the call only. Fields that do not concern the service are zero."""
+    _fields_ = [
+        ("id", ctypes.c_uint32),
+        ("service", ctypes.c_int),
+        ("window", ctypes.c_uint32),
+        ("anchor_x", ctypes.c_float),
+        ("anchor_y", ctypes.c_float),
+        ("anchor_width", ctypes.c_float),
+        ("anchor_height", ctypes.c_float),
+        ("title", ctypes.c_char_p),
+        ("filters", ctypes.POINTER(RFileFilter)),
+        ("filter_count", ctypes.c_int),
+        ("flags", ctypes.c_uint32),
+        ("file_name", ctypes.c_char_p),
+        ("default_extension", ctypes.c_char_p),
+        ("data", ctypes.c_void_p),
+        ("size", ctypes.c_size_t),
+        ("path", ctypes.c_char_p),
+        ("max_count", ctypes.c_int),
+        ("text", ctypes.c_char_p),
+        ("mime_type", ctypes.c_char_p),
+        ("share_title", ctypes.c_char_p),
+    ]
+
+
 class RHostPlatformDesc(ctypes.Structure):
     _fields_ = [
         ("set_cursor", ctypes.c_void_p),
@@ -2134,6 +2584,13 @@ class RHostPlatformDesc(ctypes.Structure):
         ("clipboard_get", ctypes.c_void_p),
         ("wake", ctypes.c_void_p),
         ("user_data", ctypes.c_void_p),
+        ("permission_status", ctypes.c_void_p),
+        ("permission_request", ctypes.c_void_p),
+        ("service_request", ctypes.c_void_p),
+        ("has_camera", ctypes.c_int),
+        ("open_url", ctypes.c_void_p),
+        ("haptic", ctypes.c_void_p),
+        ("download", ctypes.c_void_p),
     ]
 
 
@@ -2246,6 +2703,14 @@ RDropCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.POINTER(R
 def _adapt_RDropCallback(function):
     def call(target, event, user_data):
         return function(target, event.contents if event else None, user_data) or 0
+    return call
+
+RDragFinishedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RDragFinishedCallback(function):
+    def call(source, operation, user_data):
+        function(source, _e(RDragOperation, operation), user_data)
     return call
 
 RBackCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.c_void_p)
@@ -2376,6 +2841,14 @@ def _adapt_RSliderChangedCallback(function):
         function(slider, value, user_data)
     return call
 
+RImageFinishedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_void_p)
+
+
+def _adapt_RImageFinishedCallback(function):
+    def call(image, user_data):
+        function(image, user_data)
+    return call
+
 RTextChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_void_p)
 
 
@@ -2398,6 +2871,14 @@ RComboBoxChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int,
 def _adapt_RComboBoxChangedCallback(function):
     def call(combo_box, index, user_data):
         function(combo_box, index, user_data)
+    return call
+
+RComboBoxTextCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_void_p)
+
+
+def _adapt_RComboBoxTextCallback(function):
+    def call(combo_box, text, user_data):
+        function(combo_box, _r(text), user_data)
     return call
 
 RListItemTextCallback = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
@@ -2526,12 +3007,78 @@ def _adapt_RTableSortCallback(function):
         function(table, column, descending, user_data)
     return call
 
+RTableCellEditedCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_char_p, ctypes.c_void_p)
+
+
+def _adapt_RTableCellEditedCallback(function):
+    def call(table, row, column, text, user_data):
+        return function(table, row, column, _r(text), user_data) or 0
+    return call
+
+RTreeTableExpandCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableExpandCallback(function):
+    def call(tree_table, node, expanded, user_data):
+        function(tree_table, node, expanded, user_data)
+    return call
+
+RTreeTableChildCountCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableChildCountCallback(function):
+    def call(tree_table, node, user_data):
+        return function(tree_table, node, user_data) or 0
+    return call
+
+RTreeTableChildCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableChildCallback(function):
+    def call(tree_table, parent, index, user_data):
+        return function(tree_table, parent, index, user_data) or 0
+    return call
+
+RTreeTableHasChildrenCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableHasChildrenCallback(function):
+    def call(tree_table, node, user_data):
+        return function(tree_table, node, user_data) or 0
+    return call
+
+RTreeTableNodeTextCallback = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableNodeTextCallback(function):
+    def call(tree_table, node, column, user_data):
+        text = ctypes.create_string_buffer(_s(function(tree_table, node, column, user_data)) or b"")
+        call.text = text
+        return ctypes.cast(text, ctypes.c_void_p).value
+    return call
+
+RTreeTableNodeIconCallback = ctypes.CFUNCTYPE(ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableNodeIconCallback(function):
+    def call(tree_table, node, user_data):
+        return function(tree_table, node, user_data) or 0
+    return call
+
 RDateChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
 
 
 def _adapt_RDateChangedCallback(function):
     def call(date_picker, year, month, day, user_data):
         function(date_picker, year, month, day, user_data)
+    return call
+
+RDateSelectionCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RDateSelectionCallback(function):
+    def call(date_picker, start_year, start_month, start_day, end_year, end_month, end_day, user_data):
+        function(date_picker, start_year, start_month, start_day, end_year, end_month, end_day, user_data)
     return call
 
 RTimeChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
@@ -2654,6 +3201,46 @@ def _adapt_RMapViewCallback(function):
         function(map, latitude, longitude, zoom, user_data)
     return call
 
+RSystemWebViewResultCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p)
+
+
+def _adapt_RSystemWebViewResultCallback(function):
+    def call(view, result, error, user_data):
+        function(view, _r(result), _r(error), user_data)
+    return call
+
+RSystemWebViewMessageCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_void_p)
+
+
+def _adapt_RSystemWebViewMessageCallback(function):
+    def call(view, message, user_data):
+        function(view, _r(message), user_data)
+    return call
+
+RSystemWebViewEventCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RSystemWebViewEventCallback(function):
+    def call(view, event, user_data):
+        function(view, _e(RSystemWebViewEvent, event), user_data)
+    return call
+
+RMediaEventCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RMediaEventCallback(function):
+    def call(player, event, user_data):
+        function(player, _e(RMediaEvent, event), user_data)
+    return call
+
+RVideoViewFullscreenCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RVideoViewFullscreenCallback(function):
+    def call(view, fullscreen, user_data):
+        function(view, fullscreen, user_data)
+    return call
+
 RTextEditorZoomCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_float, ctypes.c_void_p)
 
 
@@ -2686,6 +3273,22 @@ RTextEditorChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_vo
 def _adapt_RTextEditorChangedCallback(function):
     def call(editor, user_data):
         function(editor, user_data)
+    return call
+
+RRichTextChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_void_p)
+
+
+def _adapt_RRichTextChangedCallback(function):
+    def call(editor, user_data):
+        function(editor, user_data)
+    return call
+
+RRichTextLinkCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_void_p)
+
+
+def _adapt_RRichTextLinkCallback(function):
+    def call(editor, url, user_data):
+        function(editor, _r(url), user_data)
     return call
 
 RTrayClickedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
@@ -2800,6 +3403,14 @@ def _adapt_RBlockEditorContextCallback(function):
         function(editor, block, x, y, user_data)
     return call
 
+RDiffViewLineCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RDiffViewLineCallback(function):
+    def call(diff_view, side, line, in_gutter, user_data):
+        function(diff_view, _e(RDiffSide, side), line, in_gutter, user_data)
+    return call
+
 RDialogClosedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
 
 
@@ -2830,6 +3441,30 @@ RNotificationClickedCallback = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
 def _adapt_RNotificationClickedCallback(function):
     def call(user_data):
         function(user_data)
+    return call
+
+RNotificationCallback = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_void_p)
+
+
+def _adapt_RNotificationCallback(function):
+    def call(tag, event, action, user_data):
+        function(_r(tag), _e(RNotificationEvent, event), _r(action), user_data)
+    return call
+
+RPermissionCallback = ctypes.CFUNCTYPE(None, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RPermissionCallback(function):
+    def call(permission, status, user_data):
+        function(_e(RPermission, permission), _e(RPermissionStatus, status), user_data)
+    return call
+
+RDeviceCallback = ctypes.CFUNCTYPE(None, ctypes.c_int, ctypes.POINTER(RPickedFile), ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RDeviceCallback(function):
+    def call(result, files, count, user_data):
+        function(_e(RDeviceResult, result), files.contents if files else None, count, user_data)
     return call
 
 RViewportDrawCallback = ctypes.CFUNCTYPE(None, ctypes.POINTER(RViewportDrawInfo), ctypes.c_void_p)
@@ -3527,7 +4162,9 @@ _lib.Ropen_url.restype = ctypes.c_int
 def Ropen_url(url):
     """Opens an address with the program the user has for it: a web
     page in the browser, a mailto: in the mail program, a file in its
-    application. Returns at once.
+    application. Returns at once. On iOS and Android the system opens it
+    (a web page, a tel:, a mailto:; not a file: share it with Rshare_show),
+    and Raven must be initialized and this be called on the UI thread.
     Returns: R_FALSE when the OS could not be asked (nothing tells whether
     a program then really opened it)."""
     return _lib.Ropen_url(_s(url))
@@ -3549,8 +4186,8 @@ def Rclipboard_set_html(text, html):
     """Copies one content in two formats: `html` for the programs that
     paste formatting (word processors, chat, mail) and `text` for the
     others (editors, terminals). Each program takes the format it prefers.
-    Where the window system has no clipboard formats (Win32 and macOS for
-    now), or `html` is NULL, it is Rclipboard_set_text(text)."""
+    Where the window system has no clipboard formats, or `html` is NULL,
+    it is Rclipboard_set_text(text)."""
     _lib.Rclipboard_set_html(_s(text), _s(html))
 
 
@@ -3559,8 +4196,100 @@ _lib.Rclipboard_get_text.restype = ctypes.c_char_p
 
 
 def Rclipboard_get_text():
-    """Returns: The clipboard text, or "" when empty. Valid until the next call."""
+    """Returns: The clipboard text, or "" when empty. Valid until the next call.
+    On iOS a read that does not follow a paste of the user (the Paste of a
+    menu, a button, Command-V) shows the system's question "Allow Paste?",
+    and on Android 12+ the system says that the application pasted: read it
+    when the user pastes, not to look at it. Android lets only the
+    application in front read it."""
     return _r(_lib.Rclipboard_get_text())
+
+
+_lib.Rclipboard_has_text.argtypes = []
+_lib.Rclipboard_has_text.restype = ctypes.c_int
+
+
+def Rclipboard_has_text():
+    """Returns: R_TRUE when the clipboard holds text, without reading it (no
+    question of the system on iOS): to enable a Paste button."""
+    return _lib.Rclipboard_has_text()
+
+
+_lib.Rclipboard_set_data.argtypes = [ctypes.POINTER(RDataItem), ctypes.c_int]
+_lib.Rclipboard_set_data.restype = ctypes.c_int
+
+
+def Rclipboard_set_data(items, count):
+    """Replaces what the clipboard holds with one content in several
+    formats (RDataItem): each program pastes the one it prefers.
+    Returns: R_TRUE when every format was put on the clipboard; R_FALSE when
+    some could not be (a window system that only takes text: X11 and
+    Wayland for now, where the text/plain item, if any, still is)."""
+    return _lib.Rclipboard_set_data(_p(items), count)
+
+
+_lib.Rclipboard_has_data.argtypes = [ctypes.c_char_p]
+_lib.Rclipboard_has_data.restype = ctypes.c_int
+
+
+def Rclipboard_has_data(mime):
+    """Returns: R_TRUE when the clipboard holds this format (Rclipboard_set_data), or one Raven converts to it."""
+    return _lib.Rclipboard_has_data(_s(mime))
+
+
+_lib.Rclipboard_get_data.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_size_t)]
+_lib.Rclipboard_get_data.restype = ctypes.c_void_p
+
+
+def Rclipboard_get_data(mime):
+    """What the clipboard holds in one format, converted from the
+    native one when needed (a bitmap given as image/png...).
+    Returns: The bytes, followed by a '\\0' that `size` does not count, to
+    release with Rmemory_free; NULL when the clipboard does not hold it."""
+    size_ = ctypes.c_size_t()
+    address = _lib.Rclipboard_get_data(_s(mime), ctypes.byref(size_))
+    if not address:
+        return None
+    data = ctypes.string_at(address, size_.value)
+    _lib.Rmemory_free(address)
+    return data
+
+
+_lib.Rclipboard_set_image.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rclipboard_set_image.restype = ctypes.c_int
+
+
+def Rclipboard_set_image(rgba, width, height, stride):
+    """Copies a picture: RGBA8 pixels, straight alpha, rows `stride`
+    bytes apart (0: width * 4). It goes on the clipboard as image/png
+    (and as the bitmaps of the system), so that image editors, documents
+    and mail paste it.
+    Returns: R_FALSE when it could not be put there."""
+    return _lib.Rclipboard_set_image(rgba, width, height, stride)
+
+
+_lib.Rclipboard_has_image.argtypes = []
+_lib.Rclipboard_has_image.restype = ctypes.c_int
+
+
+def Rclipboard_has_image():
+    """Returns: R_TRUE when the clipboard holds a picture Rclipboard_get_image can read."""
+    return _lib.Rclipboard_has_image()
+
+
+_lib.Rclipboard_get_image.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rclipboard_get_image.restype = ctypes.c_void_p
+
+
+def Rclipboard_get_image():
+    """The picture on the clipboard (copied from any program: PNG,
+    TIFF, a bitmap...), as tightly packed RGBA8 pixels, straight alpha.
+    Returns: The pixels, to release with Rpixels_free; NULL when there is
+    none (or no decoder: RAVEN_WITH_STB_IMAGE off)."""
+    width_ = ctypes.c_int()
+    height_ = ctypes.c_int()
+    result = _lib.Rclipboard_get_image(ctypes.byref(width_), ctypes.byref(height_))
+    return (result, width_.value, height_.value)
 
 
 _lib.Rerror_get_last.argtypes = [ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_int)]
@@ -3644,6 +4373,37 @@ _lib.Rwindow_is_valid.restype = ctypes.c_int
 
 def Rwindow_is_valid(window):
     return _lib.Rwindow_is_valid(window)
+
+
+_lib.Rwindow_get_count.argtypes = []
+_lib.Rwindow_get_count.restype = ctypes.c_int
+
+
+def Rwindow_get_count():
+    """Number of windows of the application: every window made with
+    Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+    the splash screen, owned windows (Rwindow_set_owner), the floating
+    windows of dock areas and a window Raven opened to show a dialog
+    included. The window of an inspector (Rwindow_get_inspector) and the
+    one that shows an island in the camera housing are not counted: they
+    belong to their window. A window is no longer counted from the moment
+    it starts to be destroyed (Rwindow_destroy, closed, or with its
+    owner). Menus, lists and popups are inside their window
+    (Rwindow_get_popup_count)."""
+    return _lib.Rwindow_get_count()
+
+
+_lib.Rwindow_get_at.argtypes = [ctypes.c_int]
+_lib.Rwindow_get_at.restype = ctypes.c_uint32
+
+
+def Rwindow_get_at(index):
+    """Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+    order they were created; R_INVALID_ID out of range. Destroying a window
+    moves the ones after it down, and takes the windows it owns with it:
+    to destroy several, read the handles first, then destroy the ones that
+    are still valid (Rwindow_is_valid)."""
+    return _lib.Rwindow_get_at(index)
 
 
 _lib.Rwindow_set_content.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
@@ -4374,6 +5134,18 @@ def Rwindow_inject_drop(window, x, y, paths, text):
     return _lib.Rwindow_inject_drop(window, x, y, paths_array, len(paths_), _s(text))
 
 
+_lib.Rwindow_inject_drag_end.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rwindow_inject_drag_end.restype = ctypes.c_int
+
+
+def Rwindow_inject_drag_end(window, operation):
+    """The end of the drag out of the window that the window system
+    holds (Rdrag_begin_external), as it reports it: `operation` is what the
+    target did (an RDragOperation). Returns R_FALSE when no such drag is in
+    progress."""
+    return _lib.Rwindow_inject_drag_end(window, int(operation))
+
+
 _lib.Rwindow_inject_back.argtypes = [ctypes.c_uint32]
 _lib.Rwindow_inject_back.restype = ctypes.c_int
 
@@ -4607,6 +5379,70 @@ def Rdrag_cancel(window):
     _lib.Rdrag_cancel(window)
 
 
+_lib.Rdrag_begin_external.argtypes = [ctypes.c_uint32, ctypes.POINTER(RDataItem), ctypes.c_int, ctypes.c_uint32, RDragFinishedCallback, ctypes.c_void_p]
+_lib.Rdrag_begin_external.restype = ctypes.c_int
+
+
+def Rdrag_begin_external(source, items, count, operations, callback, user_data=None):
+    """Lets the user drag data out of the window, to another
+    application: a picture into a document, files into the file manager,
+    text into an editor. `items` is one content in several formats
+    (RDataItem, copied): the target takes the one it prefers.
+    `operations` is a bitmask of RDragOperation the target may do (0:
+    R_DRAG_OPERATION_COPY).
+    
+    Call it as Rdrag_begin, while the mouse button is held (from a mouse
+    move once the pointer has moved a few units). The window system then
+    takes the drag at the next move of the pointer: it shows the picture
+    that follows the pointer (Rdrag_set_image) and the cursor that tells
+    what a drop there does; the button released, `callback` (may be NULL)
+    is told what the target did.
+    
+    Called while a drag inside the application (Rdrag_begin) is in progress
+    in the window of `source`, it gives that drag the data for outside:
+    the drag stays inside the window, to its drop targets, and becomes a
+    drag of the window system only when the pointer leaves the window.
+    Brought back over a window of the application, it still comes to the
+    drop targets with the type and data given to Rdrag_begin.
+    
+    Implemented on macOS and Windows; elsewhere it returns R_FALSE
+    (Rdrag_external_supported).
+    Returns: R_FALSE when the widget is not in a window or the window
+    system cannot drag out of its windows."""
+    return _lib.Rdrag_begin_external(source, _p(items), count, operations, _callback(RDragFinishedCallback, _adapt_RDragFinishedCallback, callback), user_data)
+
+
+_lib.Rdrag_set_image.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+_lib.Rdrag_set_image.restype = None
+
+
+def Rdrag_set_image(rgba, width, height):
+    """The picture that follows the pointer during the drag given by
+    Rdrag_begin_external (RGBA8 pixels, straight alpha, tightly packed,
+    copied), held by the pointer at its center. Call it right after
+    Rdrag_begin_external. Without it the system chooses: the picture
+    dragged, the icons of the files, or a generic one."""
+    _lib.Rdrag_set_image(rgba, width, height)
+
+
+_lib.Rdrag_external_supported.argtypes = []
+_lib.Rdrag_external_supported.restype = ctypes.c_int
+
+
+def Rdrag_external_supported():
+    """R_TRUE when the window system lets Raven drag data out of its windows (Rdrag_begin_external)."""
+    return _lib.Rdrag_external_supported()
+
+
+_lib.Rdrag_external_is_active.argtypes = []
+_lib.Rdrag_external_is_active.restype = ctypes.c_int
+
+
+def Rdrag_external_is_active():
+    """R_TRUE from Rdrag_begin_external until its callback was called."""
+    return _lib.Rdrag_external_is_active()
+
+
 _lib.Rwindow_register_shortcut.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32, ctypes.c_char_p]
 _lib.Rwindow_register_shortcut.restype = None
 
@@ -4621,6 +5457,168 @@ _lib.Rwindow_unregister_shortcut.restype = None
 
 def Rwindow_unregister_shortcut(window, key, modifiers):
     _lib.Rwindow_unregister_shortcut(window, int(key), modifiers)
+
+
+_lib.Rapp_set_id.argtypes = [ctypes.c_char_p]
+_lib.Rapp_set_id.restype = None
+
+
+def Rapp_set_id(id_):
+    """The name of the application, as a reverse domain name
+    ("com.example.notes"): the folder of its remembered state. May be
+    called before Rinit. Without it, RInitDesc::app_name is used, else
+    "raven". Characters other than letters, digits, '.', '-' and '_'
+    become '_'."""
+    _lib.Rapp_set_id(_s(id_))
+
+
+_lib.Rapp_get_id.argtypes = []
+_lib.Rapp_get_id.restype = ctypes.c_char_p
+
+
+def Rapp_get_id():
+    """Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven"."""
+    return _r(_lib.Rapp_get_id())
+
+
+_lib.Rwindow_set_remember.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rwindow_set_remember.restype = None
+
+
+def Rwindow_set_remember(window, key):
+    """Remembers the window under `key` (several windows take
+    different keys): what was saved under that key is put back now, the
+    size and place at once and the state of the widgets at the next
+    layout, then the window is saved as it changes. NULL stops remembering
+    it (what was saved stays). To see no jump from the default size,
+    create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+    (XML does that for Remember="key")."""
+    _lib.Rwindow_set_remember(window, _s(key))
+
+
+_lib.Rwindow_get_remember.argtypes = [ctypes.c_uint32]
+_lib.Rwindow_get_remember.restype = ctypes.c_char_p
+
+
+def Rwindow_get_remember(window):
+    """Returns: The key given to Rwindow_set_remember, or NULL."""
+    return _r(_lib.Rwindow_get_remember(window))
+
+
+_lib.Rwindow_save_state.argtypes = [ctypes.c_uint32]
+_lib.Rwindow_save_state.restype = ctypes.c_int
+
+
+def Rwindow_save_state(window):
+    """Saves the window and its widgets now and writes the file.
+    Returns: R_FALSE when the window is not remembered or the file cannot be written."""
+    return _lib.Rwindow_save_state(window)
+
+
+_lib.Rwindow_restore_state.argtypes = [ctypes.c_uint32]
+_lib.Rwindow_restore_state.restype = ctypes.c_int
+
+
+def Rwindow_restore_state(window):
+    """Puts back what was saved for the window now (its widgets
+    included): after the application has built content that was not there
+    at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it."""
+    return _lib.Rwindow_restore_state(window)
+
+
+_lib.Rwidget_set_remember.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rwidget_set_remember.restype = None
+
+
+def Rwidget_set_remember(widget, mode):
+    """Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT."""
+    _lib.Rwidget_set_remember(widget, int(mode))
+
+
+_lib.Rwidget_get_remember.argtypes = [ctypes.c_uint32]
+_lib.Rwidget_get_remember.restype = ctypes.c_int
+
+
+def Rwidget_get_remember(widget):
+    return _e(RRemember, _lib.Rwidget_get_remember(widget))
+
+
+_lib.Rstate_set_string.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rstate_set_string.restype = None
+
+
+def Rstate_set_string(key, value):
+    """Keeps a value of the application in the same file (the last
+    file opened, a choice of the user): it is there at the next launch.
+    NULL removes it. Written with the rest (Rstate_save to write now)."""
+    _lib.Rstate_set_string(_s(key), _s(value))
+
+
+_lib.Rstate_get_string.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rstate_get_string.restype = ctypes.c_char_p
+
+
+def Rstate_get_string(key, fallback):
+    """Returns: The value kept under `key`, or `fallback`. Valid until that value changes."""
+    return _r(_lib.Rstate_get_string(_s(key), _s(fallback)))
+
+
+_lib.Rstate_clear.argtypes = []
+_lib.Rstate_clear.restype = None
+
+
+def Rstate_clear():
+    """Forgets everything remembered (windows, widgets and values); the
+    file is emptied at the next save. A window still remembered is saved
+    again when it changes or closes: Rwindow_set_remember(window, NULL)
+    first for a next launch that starts from the defaults."""
+    _lib.Rstate_clear()
+
+
+_lib.Rstate_save.argtypes = []
+_lib.Rstate_save.restype = ctypes.c_int
+
+
+def Rstate_save():
+    """Writes what changed now. Returns: R_FALSE when the file cannot be written."""
+    return _lib.Rstate_save()
+
+
+_lib.Rstate_set_path.argtypes = [ctypes.c_char_p]
+_lib.Rstate_set_path.restype = None
+
+
+def Rstate_set_path(path):
+    """The file of the remembered state. NULL (the default): state.ini
+    in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+    variable is set, else in
+      Windows   %APPDATA%
+      macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+      Linux     $XDG_STATE_HOME, else ~/.local/state
+      Android   the internal storage of the application
+      browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+    A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+    file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+    memory only, and Rstate_get_path gives ""."""
+    _lib.Rstate_set_path(_s(path))
+
+
+_lib.Rstate_get_path.argtypes = []
+_lib.Rstate_get_path.restype = ctypes.c_char_p
+
+
+def Rstate_get_path():
+    """Returns: The file of the remembered state (it may not exist yet)."""
+    return _r(_lib.Rstate_get_path())
+
+
+_lib.Rstate_set_save_delay.argtypes = [ctypes.c_double]
+_lib.Rstate_set_save_delay.restype = None
+
+
+def Rstate_set_save_delay(seconds):
+    """Seconds a change has to settle before it is written. Default: 1."""
+    _lib.Rstate_set_save_delay(seconds)
 
 
 _lib.Rtouch_get_settings.argtypes = [ctypes.POINTER(RTouchSettings)]
@@ -5252,7 +6250,8 @@ _lib.Rtexture_create.restype = ctypes.c_uint32
 
 def Rtexture_create(data):
     """Creates a texture from the content of an image file (PNG, JPEG,
-    BMP, TGA, GIF, PSD, SVG). Decoding happens on the calling thread.
+    BMP, TGA, GIF, PSD, SVG). Decoding happens on the calling thread. An
+    animated GIF or APNG keeps its frames: an Image showing it plays them.
     Returns: R_INVALID_ID on failure."""
     data = _s(data)
     return _lib.Rtexture_create(data, len(data) if data is not None else 0)
@@ -5288,8 +6287,28 @@ def Rtexture_create_from_svg(svg, svg_size, scale):
     in pixels (Rtexture_get_size) change then; its size in logical units
     does not. Rtexture_create, Rtexture_create_from_file and the asynchronous
     ones read SVG files this way. Paths, fills, strokes and gradients are
-    drawn; text, filters and masks are not."""
+    drawn; text, filters and masks are not.
+    
+    currentColor: an SVG painted only in currentColor (fill="currentColor",
+    stroke="currentColor") is drawn in white, keeping its shape and its
+    opacity, and the widgets that show it (Image, the icons of menu items,
+    tabs, tree items, dock panels, tiles, nodes) tint it with the color of
+    their text at draw time: it follows the theme, hover, pressed and
+    disabled without being drawn again. Rdraw_image draws it in its tint
+    color. In an SVG that also uses other colors, currentColor is black.
+    See Rtexture_uses_current_color."""
     return _lib.Rtexture_create_from_svg(_s(svg), svg_size, scale)
+
+
+_lib.Rtexture_uses_current_color.argtypes = [ctypes.c_uint32]
+_lib.Rtexture_uses_current_color.restype = ctypes.c_int
+
+
+def Rtexture_uses_current_color(texture):
+    """R_TRUE when the texture is an SVG painted only in currentColor:
+    white where it is painted, tinted with the color of the text by the
+    widgets that show it (see Rtexture_create_from_svg)."""
+    return _lib.Rtexture_uses_current_color(texture)
 
 
 _lib.Rtexture_get_density.argtypes = [ctypes.c_uint32]
@@ -5316,6 +6335,22 @@ _lib.Rtexture_create_from_file_async.restype = ctypes.c_uint32
 def Rtexture_create_from_file_async(path):
     """Reads and decodes the file on a worker thread."""
     return _lib.Rtexture_create_from_file_async(_s(path))
+
+
+_lib.Rtexture_create_from_url_async.argtypes = [ctypes.c_char_p]
+_lib.Rtexture_create_from_url_async.restype = ctypes.c_uint32
+
+
+def Rtexture_create_from_url_async(url):
+    """Downloads an http:// or https:// image and decodes it on a worker
+    thread, as an Image whose Source is a URL does. The handle is usable at
+    once: widgets showing it draw nothing until it is ready (Rtexture_is_ready;
+    a texture that could not be downloaded is ready with a size of 0, and the
+    failure is reported as a warning). Desktops download with WinHTTP or
+    `curl`; iOS and Android through their platform. Android needs the INTERNET
+    permission in the manifest; iOS refuses http:// unless Info.plist allows
+    it (App Transport Security). Up to 32 MiB."""
+    return _lib.Rtexture_create_from_url_async(_s(url))
 
 
 _lib.Rtexture_create_from_pixels.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
@@ -5353,6 +6388,43 @@ def Rimage_decode(data):
     height_ = ctypes.c_int()
     result = _lib.Rimage_decode(data, len(data) if data is not None else 0, ctypes.byref(width_), ctypes.byref(height_))
     return (result, width_.value, height_.value)
+
+
+_lib.Rimage_decode_info.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rimage_decode_info.restype = ctypes.c_int
+
+
+def Rimage_decode_info(data):
+    """Reads what an image file in memory holds without keeping its
+    pixels: its size, its frames (1 for a still image, more for an animated
+    GIF or APNG) and how many times it plays (0: forever). Thread-safe.
+    Each pointer may be NULL.
+    Returns: R_FALSE when the data is not an image Raven can read."""
+    data = bytes(data) if data is not None else None
+    width_ = ctypes.c_int()
+    height_ = ctypes.c_int()
+    frame_count_ = ctypes.c_int()
+    loop_count_ = ctypes.c_int()
+    result = _lib.Rimage_decode_info(data, len(data) if data is not None else 0, ctypes.byref(width_), ctypes.byref(height_), ctypes.byref(frame_count_), ctypes.byref(loop_count_))
+    return (result, width_.value, height_.value, frame_count_.value, loop_count_.value)
+
+
+_lib.Rimage_decode_frame.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_double)]
+_lib.Rimage_decode_frame.restype = ctypes.c_void_p
+
+
+def Rimage_decode_frame(data, frame):
+    """Decodes one frame of an animated GIF or APNG into tightly packed
+    RGBA8 pixels, composed as it is shown (the frames before it drawn and
+    disposed of). Frame 0 of a still image is the image. Thread-safe.
+    delay Receives the seconds the frame is shown (0 for a still image); may be NULL.
+    Returns: The pixels, to release with Rpixels_free; NULL when the frame does not exist."""
+    data = bytes(data) if data is not None else None
+    width_ = ctypes.c_int()
+    height_ = ctypes.c_int()
+    delay_ = ctypes.c_double()
+    result = _lib.Rimage_decode_frame(data, len(data) if data is not None else 0, frame, ctypes.byref(width_), ctypes.byref(height_), ctypes.byref(delay_))
+    return (result, width_.value, height_.value, delay_.value)
 
 
 _lib.Rpixels_free.argtypes = [ctypes.c_void_p]
@@ -5444,6 +6516,42 @@ def Rtexture_set_filter(texture, filter_):
     from image files start with R_FILTER_MIPMAP, the others with
     R_FILTER_LINEAR."""
     _lib.Rtexture_set_filter(texture, int(filter_))
+
+
+_lib.Ricon_get.argtypes = [ctypes.c_char_p]
+_lib.Ricon_get.restype = ctypes.c_uint32
+
+
+def Ricon_get(name):
+    """An icon shipped with Raven, by its name: "search", "settings",
+    "close"... (Ricon_get_name lists them; "raven:search" works too, as in
+    XML: Source="raven:search"). The icons are the ones of Lucide (ISC
+    License), 24 x 24 logical units, drawn with lines in currentColor: the
+    widgets that show them tint them with the color of their text, so they
+    follow the theme and the states (Rtexture_create_from_svg). Drawn at
+    the density they are shown with, sharp on every screen.
+    Returns: A texture owned by Raven, made on first use and then shared
+    (do not destroy it; if it was, the next call makes it again);
+    R_INVALID_ID, with an error, when there is no icon of that name."""
+    return _lib.Ricon_get(_s(name))
+
+
+_lib.Ricon_get_count.argtypes = []
+_lib.Ricon_get_count.restype = ctypes.c_int
+
+
+def Ricon_get_count():
+    """Returns: The number of icons shipped with Raven."""
+    return _lib.Ricon_get_count()
+
+
+_lib.Ricon_get_name.argtypes = [ctypes.c_int]
+_lib.Ricon_get_name.restype = ctypes.c_char_p
+
+
+def Ricon_get_name(index):
+    """Returns: The name of an icon, from 0 to Ricon_get_count() - 1, in alphabetical order; NULL out of range."""
+    return _r(_lib.Ricon_get_name(index))
 
 
 _lib.Rwidget_create.argtypes = [ctypes.c_int]
@@ -6605,7 +7713,7 @@ _lib.Rtab_view_set_tab_icon.restype = None
 
 
 def Rtab_view_set_tab_icon(tab_view, content, texture, u0, v0, u1, v1, tint):
-    """Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color."""
+    """Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color (always, for an SVG in currentColor). XML: Slot.Icon."""
     _lib.Rtab_view_set_tab_icon(tab_view, content, texture, u0, v0, u1, v1, tint)
 
 
@@ -6810,6 +7918,25 @@ _lib.Rlabel_get_markdown.restype = ctypes.c_int
 
 def Rlabel_get_markdown(label):
     return _lib.Rlabel_get_markdown(label)
+
+
+_lib.Rlabel_set_mermaid.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rlabel_set_mermaid.restype = None
+
+
+def Rlabel_set_mermaid(label, enabled):
+    """Markdown: draws the blocks of code whose language is "mermaid"
+    as diagrams (on by default; see MERMAID VIEW in raven_tools.h). Off,
+    they are shown as code. A diagram wider than the label is scaled down."""
+    _lib.Rlabel_set_mermaid(label, enabled)
+
+
+_lib.Rlabel_get_mermaid.argtypes = [ctypes.c_uint32]
+_lib.Rlabel_get_mermaid.restype = ctypes.c_int
+
+
+def Rlabel_get_mermaid(label):
+    return _lib.Rlabel_get_mermaid(label)
 
 
 _lib.Rlabel_set_link_callback.argtypes = [ctypes.c_uint32, RLabelLinkCallback, ctypes.c_void_p]
@@ -7063,6 +8190,9 @@ _lib.Rimage_set_tint_color.restype = None
 
 
 def Rimage_set_tint_color(image, r, g, b, a):
+    """Color the image is multiplied by (white by default). An SVG in
+    currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
+    the text around it until a tint is given; then in the tint. XML: Tint."""
     _lib.Rimage_set_tint_color(image, r, g, b, a)
 
 
@@ -7098,6 +8228,124 @@ _lib.Rimage_set_corner_radius.restype = None
 
 def Rimage_set_corner_radius(image, radius):
     _lib.Rimage_set_corner_radius(image, radius)
+
+
+_lib.Rimage_is_animated.argtypes = [ctypes.c_uint32]
+_lib.Rimage_is_animated.restype = ctypes.c_int
+
+
+def Rimage_is_animated(image):
+    """R_TRUE when the texture of the image is an animated GIF or APNG (two frames or more)."""
+    return _lib.Rimage_is_animated(image)
+
+
+_lib.Rimage_get_frame_count.argtypes = [ctypes.c_uint32]
+_lib.Rimage_get_frame_count.restype = ctypes.c_int
+
+
+def Rimage_get_frame_count(image):
+    """Returns: The frames of its animation; 1 for a still image, 0 without a texture."""
+    return _lib.Rimage_get_frame_count(image)
+
+
+_lib.Rimage_get_duration.argtypes = [ctypes.c_uint32]
+_lib.Rimage_get_duration.restype = ctypes.c_double
+
+
+def Rimage_get_duration(image):
+    """Returns: The seconds one play of its animation lasts (0 for a still image)."""
+    return _lib.Rimage_get_duration(image)
+
+
+_lib.Rimage_get_frame_delay.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rimage_get_frame_delay.restype = ctypes.c_double
+
+
+def Rimage_get_frame_delay(image, frame):
+    """Returns: The seconds a frame of its animation is shown (0 for a frame that does not exist)."""
+    return _lib.Rimage_get_frame_delay(image, frame)
+
+
+_lib.Rimage_play.argtypes = [ctypes.c_uint32]
+_lib.Rimage_play.restype = None
+
+
+def Rimage_play(image):
+    """Plays the animation from the frame it is on (from the first
+    again when it had finished). An Image plays as soon as it is given an
+    animated texture, unless XML says Animate="false"."""
+    _lib.Rimage_play(image)
+
+
+_lib.Rimage_pause.argtypes = [ctypes.c_uint32]
+_lib.Rimage_pause.restype = None
+
+
+def Rimage_pause(image):
+    """Stops the animation on the frame it is on."""
+    _lib.Rimage_pause(image)
+
+
+_lib.Rimage_stop.argtypes = [ctypes.c_uint32]
+_lib.Rimage_stop.restype = None
+
+
+def Rimage_stop(image):
+    """Stops the animation and shows its first frame."""
+    _lib.Rimage_stop(image)
+
+
+_lib.Rimage_is_playing.argtypes = [ctypes.c_uint32]
+_lib.Rimage_is_playing.restype = ctypes.c_int
+
+
+def Rimage_is_playing(image):
+    return _lib.Rimage_is_playing(image)
+
+
+_lib.Rimage_set_frame.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rimage_set_frame.restype = None
+
+
+def Rimage_set_frame(image, frame):
+    """Shows a frame (from 0), playing on from it if it plays."""
+    _lib.Rimage_set_frame(image, frame)
+
+
+_lib.Rimage_get_frame.argtypes = [ctypes.c_uint32]
+_lib.Rimage_get_frame.restype = ctypes.c_int
+
+
+def Rimage_get_frame(image):
+    return _lib.Rimage_get_frame(image)
+
+
+_lib.Rimage_set_loop_count.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rimage_set_loop_count.restype = None
+
+
+def Rimage_set_loop_count(image, count):
+    """How many times the animation plays before it stops on its last
+    frame: 0 forever, -1 what the file says (the default). XML: Loop
+    (a number; also Forever, Once)."""
+    _lib.Rimage_set_loop_count(image, count)
+
+
+_lib.Rimage_get_loop_count.argtypes = [ctypes.c_uint32]
+_lib.Rimage_get_loop_count.restype = ctypes.c_int
+
+
+def Rimage_get_loop_count(image):
+    """Returns: The plays of the animation (0: forever), the file's unless it was set."""
+    return _lib.Rimage_get_loop_count(image)
+
+
+_lib.Rimage_set_finished_callback.argtypes = [ctypes.c_uint32, RImageFinishedCallback, ctypes.c_void_p]
+_lib.Rimage_set_finished_callback.restype = None
+
+
+def Rimage_set_finished_callback(image, callback, user_data=None):
+    _lib.Rimage_set_finished_callback(image, _callback(RImageFinishedCallback, _adapt_RImageFinishedCallback, callback), user_data)
 
 
 _lib.Rtext_input_set_text.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
@@ -7224,6 +8472,139 @@ _lib.Rtext_input_set_committed_callback.restype = None
 def Rtext_input_set_committed_callback(text_input, callback, user_data=None):
     """Called when Enter is pressed. This also fires the action of the widget."""
     _lib.Rtext_input_set_committed_callback(text_input, _callback(RTextChangedCallback, _adapt_RTextChangedCallback, callback), user_data)
+
+
+_lib.Rtext_input_set_spell_check.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_input_set_spell_check.restype = None
+
+
+def Rtext_input_set_spell_check(text_input, enabled):
+    """Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+    a right click on one offers corrections (see SPELL CHECKING). Off by
+    default. A password is never checked."""
+    _lib.Rtext_input_set_spell_check(text_input, enabled)
+
+
+_lib.Rtext_input_get_spell_check.argtypes = [ctypes.c_uint32]
+_lib.Rtext_input_get_spell_check.restype = ctypes.c_int
+
+
+def Rtext_input_get_spell_check(text_input):
+    return _lib.Rtext_input_get_spell_check(text_input)
+
+
+_lib.Rtext_input_set_spell_language.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rtext_input_set_spell_language.restype = None
+
+
+def Rtext_input_set_spell_language(text_input, language):
+    """Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language)."""
+    _lib.Rtext_input_set_spell_language(text_input, _s(language))
+
+
+_lib.Rspell_is_supported.argtypes = []
+_lib.Rspell_is_supported.restype = ctypes.c_int
+
+
+def Rspell_is_supported():
+    """R_TRUE when the system has a spell checker that Raven can use."""
+    return _lib.Rspell_is_supported()
+
+
+_lib.Rspell_get_language_count.argtypes = []
+_lib.Rspell_get_language_count.restype = ctypes.c_int
+
+
+def Rspell_get_language_count():
+    """The languages the checker has dictionaries for."""
+    return _lib.Rspell_get_language_count()
+
+
+_lib.Rspell_get_language_at.argtypes = [ctypes.c_int]
+_lib.Rspell_get_language_at.restype = ctypes.c_char_p
+
+
+def Rspell_get_language_at(index):
+    return _r(_lib.Rspell_get_language_at(index))
+
+
+_lib.Rspell_set_language.argtypes = [ctypes.c_char_p]
+_lib.Rspell_set_language.restype = ctypes.c_int
+
+
+def Rspell_set_language(language):
+    """The language used when a widget or a call gives none. NULL
+    follows the locale again.
+    Returns: R_FALSE when the checker has no dictionary for it (the default
+    of the system is then used)."""
+    return _lib.Rspell_set_language(_s(language))
+
+
+_lib.Rspell_get_language.argtypes = []
+_lib.Rspell_get_language.restype = ctypes.c_char_p
+
+
+def Rspell_get_language():
+    """The code of the language used by default, as the checker names it; "" when there is no checker."""
+    return _r(_lib.Rspell_get_language())
+
+
+_lib.Rspell_check.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rspell_check.restype = ctypes.c_int
+
+
+def Rspell_check(text, language):
+    """Checks a text. `language` NULL: the default.
+    Returns: The number of misspelled words, read with Rspell_get_misspelling."""
+    return _lib.Rspell_check(_s(text), _s(language))
+
+
+_lib.Rspell_get_misspelling.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rspell_get_misspelling.restype = ctypes.c_int
+
+
+def Rspell_get_misspelling(index):
+    """A misspelled word found by the last Rspell_check: bytes [start, end) of its text."""
+    start_ = ctypes.c_int()
+    end_ = ctypes.c_int()
+    result = _lib.Rspell_get_misspelling(index, ctypes.byref(start_), ctypes.byref(end_))
+    return (result, start_.value, end_.value)
+
+
+_lib.Rspell_suggest.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rspell_suggest.restype = ctypes.c_int
+
+
+def Rspell_suggest(word, language):
+    """Returns: The number of corrections for a word (best first), read with Rspell_get_suggestion."""
+    return _lib.Rspell_suggest(_s(word), _s(language))
+
+
+_lib.Rspell_get_suggestion.argtypes = [ctypes.c_int]
+_lib.Rspell_get_suggestion.restype = ctypes.c_char_p
+
+
+def Rspell_get_suggestion(index):
+    """A correction found by the last Rspell_suggest; valid until the next call."""
+    return _r(_lib.Rspell_get_suggestion(index))
+
+
+_lib.Rspell_learn.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rspell_learn.restype = None
+
+
+def Rspell_learn(word, language):
+    """Adds a word to the dictionary of the user, which the system keeps (with Hunspell alone: for the session)."""
+    _lib.Rspell_learn(_s(word), _s(language))
+
+
+_lib.Rspell_ignore.argtypes = [ctypes.c_char_p]
+_lib.Rspell_ignore.restype = None
+
+
+def Rspell_ignore(word):
+    """The word is no longer a misspelling, in every language, until the application quits."""
+    _lib.Rspell_ignore(_s(word))
 
 
 _lib.Rspin_box_set_range.argtypes = [ctypes.c_uint32, ctypes.c_double, ctypes.c_double]
@@ -7365,6 +8746,91 @@ _lib.Rcombo_box_set_changed_callback.restype = None
 
 def Rcombo_box_set_changed_callback(combo_box, callback, user_data=None):
     _lib.Rcombo_box_set_changed_callback(combo_box, _callback(RComboBoxChangedCallback, _adapt_RComboBoxChangedCallback, callback), user_data)
+
+
+_lib.Rcombo_box_set_editable.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rcombo_box_set_editable.restype = None
+
+
+def Rcombo_box_set_editable(combo_box, editable):
+    """R_TRUE: the combo box is a text field with its list: the user
+    may type a text that is not one of the items (Editable="true"). The text
+    is Rcombo_box_get_text; choosing an item puts its text there. A typed
+    text equal to an item selects it, any other selects nothing (-1)."""
+    _lib.Rcombo_box_set_editable(combo_box, editable)
+
+
+_lib.Rcombo_box_is_editable.argtypes = [ctypes.c_uint32]
+_lib.Rcombo_box_is_editable.restype = ctypes.c_int
+
+
+def Rcombo_box_is_editable(combo_box):
+    return _lib.Rcombo_box_is_editable(combo_box)
+
+
+_lib.Rcombo_box_set_searchable.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rcombo_box_set_searchable.restype = None
+
+
+def Rcombo_box_set_searchable(combo_box, searchable):
+    """R_TRUE: typing in the combo box filters its list (Searchable="true"):
+    the items that contain what was typed, without regard to case or
+    accents ("zoe" finds "Zoë", "sao" finds "São Paulo"), or a row saying that nothing
+    matches. Up and Down move in the list, Enter chooses, Escape closes it.
+    A searchable combo box that is not editable comes back to the item
+    chosen when nothing is."""
+    _lib.Rcombo_box_set_searchable(combo_box, searchable)
+
+
+_lib.Rcombo_box_is_searchable.argtypes = [ctypes.c_uint32]
+_lib.Rcombo_box_is_searchable.restype = ctypes.c_int
+
+
+def Rcombo_box_is_searchable(combo_box):
+    return _lib.Rcombo_box_is_searchable(combo_box)
+
+
+_lib.Rcombo_box_get_text.argtypes = [ctypes.c_uint32]
+_lib.Rcombo_box_get_text.restype = ctypes.c_char_p
+
+
+def Rcombo_box_get_text(combo_box):
+    """The text shown: what was typed in an editable combo box, else the text of the selected item ("" for none)."""
+    return _r(_lib.Rcombo_box_get_text(combo_box))
+
+
+_lib.Rcombo_box_set_text.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rcombo_box_set_text.restype = None
+
+
+def Rcombo_box_set_text(combo_box, text):
+    """Editable combo box: sets the text of the field (the item equal to it is selected); otherwise selects the item with this text."""
+    _lib.Rcombo_box_set_text(combo_box, _s(text))
+
+
+_lib.Rcombo_box_set_text_changed_callback.argtypes = [ctypes.c_uint32, RComboBoxTextCallback, ctypes.c_void_p]
+_lib.Rcombo_box_set_text_changed_callback.restype = None
+
+
+def Rcombo_box_set_text_changed_callback(combo_box, callback, user_data=None):
+    _lib.Rcombo_box_set_text_changed_callback(combo_box, _callback(RComboBoxTextCallback, _adapt_RComboBoxTextCallback, callback), user_data)
+
+
+_lib.Rcombo_box_set_open.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rcombo_box_set_open.restype = None
+
+
+def Rcombo_box_set_open(combo_box, open):
+    """Opens (R_TRUE) or closes the list."""
+    _lib.Rcombo_box_set_open(combo_box, open)
+
+
+_lib.Rcombo_box_is_open.argtypes = [ctypes.c_uint32]
+_lib.Rcombo_box_is_open.restype = ctypes.c_int
+
+
+def Rcombo_box_is_open(combo_box):
+    return _lib.Rcombo_box_is_open(combo_box)
 
 
 _lib.Rseparator_set_orientation.argtypes = [ctypes.c_uint32, ctypes.c_int]
@@ -7648,7 +9114,8 @@ _lib.Rtree_item_set_icon.restype = None
 
 
 def Rtree_item_set_icon(item, texture, u0, v0, u1, v1):
-    """Icon drawn before the text of the item (a region u0,v0,u1,v1 of the texture). R_INVALID_ID removes it."""
+    """Icon drawn before the text of the item (a region u0,v0,u1,v1 of the texture). R_INVALID_ID removes it.
+    An SVG in currentColor (Ricon_get) takes the color of the text. XML: Icon on an Item."""
     _lib.Rtree_item_set_icon(item, texture, u0, v0, u1, v1)
 
 
@@ -7902,7 +9369,8 @@ _lib.Rmenu_item_set_icon.restype = None
 def Rmenu_item_set_icon(item, texture, u0, v0, u1, v1, tint):
     """Icon drawn before the text of a menu item (after the check mark column).
     texture R_INVALID_ID removes it. u0, v0, u1, v1 : region of the texture.
-    tint    R_TRUE: the texture is a mask drawn in the text color (monochrome icons)."""
+    tint    R_TRUE: the texture is a mask drawn in the text color (monochrome icons).
+                   An SVG in currentColor (Ricon_get) always is. XML: Icon."""
     _lib.Rmenu_item_set_icon(item, texture, u0, v0, u1, v1, tint)
 
 
@@ -8156,6 +9624,21 @@ def Rtile_view_set_drag_data_callback(tile_view, callback, user_data=None):
     _lib.Rtile_view_set_drag_data_callback(tile_view, _callback(RTileDragDataCallback, _adapt_RTileDragDataCallback, callback), user_data)
 
 
+_lib.Rtile_view_set_drag_out_callback.argtypes = [ctypes.c_uint32, RTileEventCallback, ctypes.c_void_p]
+_lib.Rtile_view_set_drag_out_callback.restype = None
+
+
+def Rtile_view_set_drag_out_callback(tile_view, callback, user_data=None):
+    """Tiles can be dragged out of the window, to other applications:
+    when the user starts dragging the selected tiles (`index` is the one
+    under the pointer), the callback gives their data by calling
+    Rdrag_begin_external (the pictures, the files they stand for...), and
+    Rdrag_set_image. With a drag type too (Rtile_view_set_drag_type), the
+    drag first goes to the drop targets of the window and only leaves it
+    with the pointer. NULL: the tiles stay in the application (default)."""
+    _lib.Rtile_view_set_drag_out_callback(tile_view, _callback(RTileEventCallback, _adapt_RTileEventCallback, callback), user_data)
+
+
 _lib.Rtile_view_set_selection_changed_callback.argtypes = [ctypes.c_uint32, RTileEventCallback, ctypes.c_void_p]
 _lib.Rtile_view_set_selection_changed_callback.restype = None
 
@@ -8351,8 +9834,26 @@ _lib.Rtable_set_multi_select.restype = None
 
 
 def Rtable_set_multi_select(table, enabled):
-    """Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default."""
+    """Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default. Same as Rtable_set_selection_mode(MULTIPLE or SINGLE)."""
     _lib.Rtable_set_multi_select(table, enabled)
+
+
+_lib.Rtable_set_selection_mode.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtable_set_selection_mode.restype = None
+
+
+def Rtable_set_selection_mode(table, mode):
+    """Single (default), multiple or no selection (SelectionMode="Multiple" in XML).
+    Going to single keeps the selected row, going to none clears the selection."""
+    _lib.Rtable_set_selection_mode(table, int(mode))
+
+
+_lib.Rtable_get_selection_mode.argtypes = [ctypes.c_uint32]
+_lib.Rtable_get_selection_mode.restype = ctypes.c_int
+
+
+def Rtable_get_selection_mode(table):
+    return _e(RTableSelectionMode, _lib.Rtable_get_selection_mode(table))
 
 
 _lib.Rtable_set_row_selected.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
@@ -8369,6 +9870,26 @@ _lib.Rtable_is_row_selected.restype = ctypes.c_int
 
 def Rtable_is_row_selected(table, row):
     return _lib.Rtable_is_row_selected(table, row)
+
+
+_lib.Rtable_select_range.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rtable_select_range.restype = None
+
+
+def Rtable_select_range(table, first, last, selected):
+    """Selects (`selected` R_TRUE) or deselects the rows first..last, both
+    included, keeping the others: multiple selection only (in single
+    selection, selecting a range selects `last`)."""
+    _lib.Rtable_select_range(table, first, last, selected)
+
+
+_lib.Rtable_select_all.argtypes = [ctypes.c_uint32]
+_lib.Rtable_select_all.restype = None
+
+
+def Rtable_select_all(table):
+    """Multiple selection: selects every row (Ctrl/Cmd+A). Nothing in the other modes."""
+    _lib.Rtable_select_all(table)
 
 
 _lib.Rtable_clear_selection.argtypes = [ctypes.c_uint32]
@@ -8396,6 +9917,29 @@ def Rtable_get_selection(table, index):
     return _lib.Rtable_get_selection(table, index)
 
 
+_lib.Rtable_get_selection_range_count.argtypes = [ctypes.c_uint32]
+_lib.Rtable_get_selection_range_count.restype = ctypes.c_int
+
+
+def Rtable_get_selection_range_count(table):
+    """The selection as runs of consecutive rows, top to bottom: the
+    fast way to go through a large selection (select all of a million rows
+    is one range)."""
+    return _lib.Rtable_get_selection_range_count(table)
+
+
+_lib.Rtable_get_selection_range.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rtable_get_selection_range.restype = ctypes.c_int
+
+
+def Rtable_get_selection_range(table, index):
+    """The rows first..last (both included) of a range of the selection. Returns: R_FALSE outside the ranges."""
+    first_ = ctypes.c_int()
+    last_ = ctypes.c_int()
+    result = _lib.Rtable_get_selection_range(table, index, ctypes.byref(first_), ctypes.byref(last_))
+    return (result, first_.value, last_.value)
+
+
 _lib.Rtable_set_selected.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rtable_set_selected.restype = None
 
@@ -8410,7 +9954,21 @@ _lib.Rtable_get_selected.restype = ctypes.c_int
 
 
 def Rtable_get_selected(table):
+    """The selected row (-1: none). In multiple selection, the one
+    selected last, or else the first one; the selection changed callback
+    receives it."""
     return _lib.Rtable_get_selected(table)
+
+
+_lib.Rtable_get_current_row.argtypes = [ctypes.c_uint32]
+_lib.Rtable_get_current_row.restype = ctypes.c_int
+
+
+def Rtable_get_current_row(table):
+    """The row the keyboard is on: the selected row in single
+    selection; in multiple selection the row last clicked or reached with
+    the arrows, which Space toggles (it may be unselected). -1: none."""
+    return _lib.Rtable_get_current_row(table)
 
 
 _lib.Rtable_scroll_to_row.argtypes = [ctypes.c_uint32, ctypes.c_int]
@@ -8494,6 +10052,405 @@ _lib.Rtable_set_sort_callback.restype = None
 
 def Rtable_set_sort_callback(table, callback, user_data=None):
     _lib.Rtable_set_sort_callback(table, _callback(RTableSortCallback, _adapt_RTableSortCallback, callback), user_data)
+
+
+_lib.Rtable_set_column_editable.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtable_set_column_editable.restype = None
+
+
+def Rtable_set_column_editable(table, column, editable):
+    """R_TRUE: the cells of the column are edited in place by the user (default R_FALSE)."""
+    _lib.Rtable_set_column_editable(table, column, editable)
+
+
+_lib.Rtable_is_column_editable.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtable_is_column_editable.restype = ctypes.c_int
+
+
+def Rtable_is_column_editable(table, column):
+    return _lib.Rtable_is_column_editable(table, column)
+
+
+_lib.Rtable_set_cell_edited_callback.argtypes = [ctypes.c_uint32, RTableCellEditedCallback, ctypes.c_void_p]
+_lib.Rtable_set_cell_edited_callback.restype = None
+
+
+def Rtable_set_cell_edited_callback(table, callback, user_data=None):
+    _lib.Rtable_set_cell_edited_callback(table, _callback(RTableCellEditedCallback, _adapt_RTableCellEditedCallback, callback), user_data)
+
+
+_lib.Rtable_edit_cell.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtable_edit_cell.restype = ctypes.c_int
+
+
+def Rtable_edit_cell(table, row, column):
+    """Opens the editor on a cell, its text selected, as F2 does (the
+    row is selected and scrolled into view). Any column can be edited this
+    way, editable or not. Returns: R_TRUE when the editor is open."""
+    return _lib.Rtable_edit_cell(table, row, column)
+
+
+_lib.Rtable_is_editing.argtypes = [ctypes.c_uint32]
+_lib.Rtable_is_editing.restype = ctypes.c_int
+
+
+def Rtable_is_editing(table):
+    return _lib.Rtable_is_editing(table)
+
+
+_lib.Rtable_end_edit.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtable_end_edit.restype = ctypes.c_int
+
+
+def Rtable_end_edit(table, commit):
+    """Closes the editor: `commit` R_TRUE keeps the text (through the
+    cell edited callback), R_FALSE forgets it. Returns: R_FALSE when the text
+    was refused (the editor then stays open), R_TRUE otherwise."""
+    return _lib.Rtable_end_edit(table, commit)
+
+
+_lib.Rtable_set_frozen_columns.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtable_set_frozen_columns.restype = None
+
+
+def Rtable_set_frozen_columns(table, count):
+    """The first `count` columns stay in place when the table scrolls
+    sideways; a thin shadow marks where the others pass under them. 0 (the
+    default): every column scrolls."""
+    _lib.Rtable_set_frozen_columns(table, count)
+
+
+_lib.Rtable_get_frozen_columns.argtypes = [ctypes.c_uint32]
+_lib.Rtable_get_frozen_columns.restype = ctypes.c_int
+
+
+def Rtable_get_frozen_columns(table):
+    return _lib.Rtable_get_frozen_columns(table)
+
+
+_lib.Rtable_set_column_kind.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtable_set_column_kind.restype = None
+
+
+def Rtable_set_column_kind(table, column, kind):
+    """Text (default), check box or progress bar: how the cells of the
+    column are drawn from their texts. A check column is made editable (the
+    user toggles it; Rtable_set_column_editable(R_FALSE) after this shows it
+    only) and centered. For anything else, a cell color callback and the
+    texts are what the table offers: it draws no other widget in its cells."""
+    _lib.Rtable_set_column_kind(table, column, int(kind))
+
+
+_lib.Rtable_get_column_kind.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtable_get_column_kind.restype = ctypes.c_int
+
+
+def Rtable_get_column_kind(table, column):
+    return _e(RTableColumnKind, _lib.Rtable_get_column_kind(table, column))
+
+
+_lib.Rtable_is_cell_checked.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtable_is_cell_checked.restype = ctypes.c_int
+
+
+def Rtable_is_cell_checked(table, row, column):
+    """A cell of a check column: R_TRUE when its text is "1", "true" or "yes". Any cell can be asked."""
+    return _lib.Rtable_is_cell_checked(table, row, column)
+
+
+_lib.Rtable_set_cell_checked.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rtable_set_cell_checked.restype = None
+
+
+def Rtable_set_cell_checked(table, row, column, checked):
+    """Stored rows: writes "1" or "0" in the cell (no callback is called)."""
+    _lib.Rtable_set_cell_checked(table, row, column, checked)
+
+
+_lib.Rtree_table_add_node.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_char_p]
+_lib.Rtree_table_add_node.restype = ctypes.c_int
+
+
+def Rtree_table_add_node(tree_table, parent, cells):
+    """Adds a node at the end of the children of `parent` (0: the top
+    level), with its cells separated by '|' as in Rtable_add_row (NULL:
+    empty). Returns: The number naming the node (> 0), or 0 on error."""
+    return _lib.Rtree_table_add_node(tree_table, parent, _s(cells))
+
+
+_lib.Rtree_table_insert_node.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
+_lib.Rtree_table_insert_node.restype = ctypes.c_int
+
+
+def Rtree_table_insert_node(tree_table, parent, index, cells):
+    """Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last)."""
+    return _lib.Rtree_table_insert_node(tree_table, parent, index, _s(cells))
+
+
+_lib.Rtree_table_remove_node.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_remove_node.restype = None
+
+
+def Rtree_table_remove_node(tree_table, node):
+    """Removes a node and every node under it."""
+    _lib.Rtree_table_remove_node(tree_table, node)
+
+
+_lib.Rtree_table_move_node.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_move_node.restype = ctypes.c_int
+
+
+def Rtree_table_move_node(tree_table, node, parent, index):
+    """Moves a node, with its subtree, among the children of `parent` at
+    `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved."""
+    return _lib.Rtree_table_move_node(tree_table, node, parent, index)
+
+
+_lib.Rtree_table_is_node_valid.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_is_node_valid.restype = ctypes.c_int
+
+
+def Rtree_table_is_node_valid(tree_table, node):
+    """R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown."""
+    return _lib.Rtree_table_is_node_valid(tree_table, node)
+
+
+_lib.Rtree_table_get_node_count.argtypes = [ctypes.c_uint32]
+_lib.Rtree_table_get_node_count.restype = ctypes.c_int
+
+
+def Rtree_table_get_node_count(tree_table):
+    """Stored nodes, shown or not (the root not counted)."""
+    return _lib.Rtree_table_get_node_count(tree_table)
+
+
+_lib.Rtree_table_get_parent.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_parent.restype = ctypes.c_int
+
+
+def Rtree_table_get_parent(tree_table, node):
+    """The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown."""
+    return _lib.Rtree_table_get_parent(tree_table, node)
+
+
+_lib.Rtree_table_get_child_count.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_child_count.restype = ctypes.c_int
+
+
+def Rtree_table_get_child_count(tree_table, node):
+    """Children of a node (0: the top-level nodes). Virtual: asks the application."""
+    return _lib.Rtree_table_get_child_count(tree_table, node)
+
+
+_lib.Rtree_table_get_child.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_get_child.restype = ctypes.c_int
+
+
+def Rtree_table_get_child(tree_table, node, index):
+    """The child of a node at `index`, or 0. Virtual: asks the application."""
+    return _lib.Rtree_table_get_child(tree_table, node, index)
+
+
+_lib.Rtree_table_get_depth.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_depth.restype = ctypes.c_int
+
+
+def Rtree_table_get_depth(tree_table, node):
+    """Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown."""
+    return _lib.Rtree_table_get_depth(tree_table, node)
+
+
+_lib.Rtree_table_set_node_cell.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
+_lib.Rtree_table_set_node_cell.restype = None
+
+
+def Rtree_table_set_node_cell(tree_table, node, column, text):
+    """The text of a cell of a stored node, shown or not."""
+    _lib.Rtree_table_set_node_cell(tree_table, node, column, _s(text))
+
+
+_lib.Rtree_table_get_node_cell.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_get_node_cell.restype = ctypes.c_char_p
+
+
+def Rtree_table_get_node_cell(tree_table, node, column):
+    """The text of a cell of a node (virtual: asks the application). "" for none."""
+    return _r(_lib.Rtree_table_get_node_cell(tree_table, node, column))
+
+
+_lib.Rtree_table_set_node_icon.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+_lib.Rtree_table_set_node_icon.restype = None
+
+
+def Rtree_table_set_node_icon(tree_table, node, texture):
+    """An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none."""
+    _lib.Rtree_table_set_node_icon(tree_table, node, texture)
+
+
+_lib.Rtree_table_get_node_icon.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_node_icon.restype = ctypes.c_uint32
+
+
+def Rtree_table_get_node_icon(tree_table, node):
+    return _lib.Rtree_table_get_node_icon(tree_table, node)
+
+
+_lib.Rtree_table_set_node_has_children.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_set_node_has_children.restype = None
+
+
+def Rtree_table_set_node_has_children(tree_table, node, has_children):
+    """A stored node shows a chevron before it has children
+    (HasChildren="true"): opening it calls the expanded callback, where the
+    application adds them (now, or later when they are loaded)."""
+    _lib.Rtree_table_set_node_has_children(tree_table, node, has_children)
+
+
+_lib.Rtree_table_set_expanded.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_set_expanded.restype = None
+
+
+def Rtree_table_set_expanded(tree_table, node, expanded):
+    """Opens or closes a node (a node inside a closed one keeps the state it is given)."""
+    _lib.Rtree_table_set_expanded(tree_table, node, expanded)
+
+
+_lib.Rtree_table_is_expanded.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_is_expanded.restype = ctypes.c_int
+
+
+def Rtree_table_is_expanded(tree_table, node):
+    return _lib.Rtree_table_is_expanded(tree_table, node)
+
+
+_lib.Rtree_table_expand_all.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_expand_all.restype = None
+
+
+def Rtree_table_expand_all(tree_table, node):
+    """Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it."""
+    _lib.Rtree_table_expand_all(tree_table, node)
+
+
+_lib.Rtree_table_collapse_all.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_collapse_all.restype = None
+
+
+def Rtree_table_collapse_all(tree_table, node):
+    """Closes a node and every node under it (0: the whole tree)."""
+    _lib.Rtree_table_collapse_all(tree_table, node)
+
+
+_lib.Rtree_table_get_row_node.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_row_node.restype = ctypes.c_int
+
+
+def Rtree_table_get_row_node(tree_table, row):
+    """The node shown at a row, 0 for none."""
+    return _lib.Rtree_table_get_row_node(tree_table, row)
+
+
+_lib.Rtree_table_get_node_row.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_node_row.restype = ctypes.c_int
+
+
+def Rtree_table_get_node_row(tree_table, node):
+    """The row a node is shown at, -1 when it is inside a closed node (or does not exist)."""
+    return _lib.Rtree_table_get_node_row(tree_table, node)
+
+
+_lib.Rtree_table_reveal_node.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_reveal_node.restype = None
+
+
+def Rtree_table_reveal_node(tree_table, node):
+    """Opens the parents of a stored node and scrolls to it."""
+    _lib.Rtree_table_reveal_node(tree_table, node)
+
+
+_lib.Rtree_table_select_node.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_select_node.restype = None
+
+
+def Rtree_table_select_node(tree_table, node):
+    """Reveals a node and makes it the selection (0: none); the selection callback is not called."""
+    _lib.Rtree_table_select_node(tree_table, node)
+
+
+_lib.Rtree_table_get_selected_node.argtypes = [ctypes.c_uint32]
+_lib.Rtree_table_get_selected_node.restype = ctypes.c_int
+
+
+def Rtree_table_get_selected_node(tree_table):
+    """The node of the selected row (the last one clicked in multiple selection), 0 for none."""
+    return _lib.Rtree_table_get_selected_node(tree_table)
+
+
+_lib.Rtree_table_set_expanded_callback.argtypes = [ctypes.c_uint32, RTreeTableExpandCallback, ctypes.c_void_p]
+_lib.Rtree_table_set_expanded_callback.restype = None
+
+
+def Rtree_table_set_expanded_callback(tree_table, callback, user_data=None):
+    """Called when the user or the application opens or closes a node (lazy loading)."""
+    _lib.Rtree_table_set_expanded_callback(tree_table, _callback(RTreeTableExpandCallback, _adapt_RTreeTableExpandCallback, callback), user_data)
+
+
+_lib.Rtree_table_set_virtual.argtypes = [ctypes.c_uint32, RTreeTableChildCountCallback, RTreeTableChildCallback, RTreeTableHasChildrenCallback, RTreeTableNodeTextCallback, ctypes.c_void_p]
+_lib.Rtree_table_set_virtual.restype = None
+
+
+def Rtree_table_set_virtual(tree_table, child_count, child, has_children, cell_text, user_data=None):
+    """Makes the tree virtual: the stored nodes are removed and the
+    application gives the tree with the callbacks, asked for the rows
+    drawn only. `has_children` may be NULL (the count is asked then).
+    `child_count` NULL makes the tree stored again, empty."""
+    _lib.Rtree_table_set_virtual(tree_table, _callback(RTreeTableChildCountCallback, _adapt_RTreeTableChildCountCallback, child_count), _callback(RTreeTableChildCallback, _adapt_RTreeTableChildCallback, child), _callback(RTreeTableHasChildrenCallback, _adapt_RTreeTableHasChildrenCallback, has_children), _callback(RTreeTableNodeTextCallback, _adapt_RTreeTableNodeTextCallback, cell_text), user_data)
+
+
+_lib.Rtree_table_set_icon_callback.argtypes = [ctypes.c_uint32, RTreeTableNodeIconCallback, ctypes.c_void_p]
+_lib.Rtree_table_set_icon_callback.restype = None
+
+
+def Rtree_table_set_icon_callback(tree_table, callback, user_data=None):
+    """Virtual tree: the icons of the nodes."""
+    _lib.Rtree_table_set_icon_callback(tree_table, _callback(RTreeTableNodeIconCallback, _adapt_RTreeTableNodeIconCallback, callback), user_data)
+
+
+_lib.Rtree_table_refresh.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_refresh.restype = None
+
+
+def Rtree_table_refresh(tree_table, node):
+    """Virtual tree: the children of `node` changed (0: anything, after a
+    sort for instance). Their counts are asked again; the nodes that were
+    open stay open, found again by their numbers."""
+    _lib.Rtree_table_refresh(tree_table, node)
+
+
+_lib.Rtree_table_set_guide_lines.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_set_guide_lines.restype = None
+
+
+def Rtree_table_set_guide_lines(tree_table, visible):
+    """Vertical lines that join the children of a node (GuideLines="true")."""
+    _lib.Rtree_table_set_guide_lines(tree_table, visible)
+
+
+_lib.Rtree_table_get_guide_lines.argtypes = [ctypes.c_uint32]
+_lib.Rtree_table_get_guide_lines.restype = ctypes.c_int
+
+
+def Rtree_table_get_guide_lines(tree_table):
+    return _lib.Rtree_table_get_guide_lines(tree_table)
+
+
+_lib.Rtree_table_set_type_search.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_set_type_search.restype = None
+
+
+def Rtree_table_set_type_search(tree_table, enabled):
+    """Typing the first letters of a name goes to it (TypeSearch, on by default)."""
+    _lib.Rtree_table_set_type_search(tree_table, enabled)
 
 
 _lib.Rdate_picker_set_date.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]
@@ -8580,6 +10537,185 @@ def Rdate_picker_set_changed_callback(date_picker, callback, user_data=None):
     _lib.Rdate_picker_set_changed_callback(date_picker, _callback(RDateChangedCallback, _adapt_RDateChangedCallback, callback), user_data)
 
 
+_lib.Rdate_picker_set_time_zone.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rdate_picker_set_time_zone.restype = None
+
+
+def Rdate_picker_set_time_zone(date_picker, zone):
+    """The time zone of the date, for the instants below; NULL or "" (default): the zone of the system. TimeZone="..." in XML."""
+    _lib.Rdate_picker_set_time_zone(date_picker, _s(zone))
+
+
+_lib.Rdate_picker_get_time_zone.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_get_time_zone.restype = ctypes.c_char_p
+
+
+def Rdate_picker_get_time_zone(date_picker):
+    return _r(_lib.Rdate_picker_get_time_zone(date_picker))
+
+
+_lib.Rdate_picker_set_instant.argtypes = [ctypes.c_uint32, ctypes.c_double]
+_lib.Rdate_picker_set_instant.restype = None
+
+
+def Rdate_picker_set_instant(date_picker, utc):
+    """Shows the date an instant (seconds since 1970, UTC) has in the zone of the picker."""
+    _lib.Rdate_picker_set_instant(date_picker, utc)
+
+
+_lib.Rdate_picker_get_instant.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_get_instant.restype = ctypes.c_double
+
+
+def Rdate_picker_get_instant(date_picker):
+    """The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to)."""
+    return _lib.Rdate_picker_get_instant(date_picker)
+
+
+_lib.Rdate_picker_set_selection_mode.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdate_picker_set_selection_mode.restype = None
+
+
+def Rdate_picker_set_selection_mode(date_picker, mode):
+    """One date (default) or a range of two. In the range mode the field
+    shows "first – last" in the Format of the picker (the placeholder while
+    there is no range) and the calendar shows two months unless
+    Rdate_picker_set_month_count says another number."""
+    _lib.Rdate_picker_set_selection_mode(date_picker, int(mode))
+
+
+_lib.Rdate_picker_get_selection_mode.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_get_selection_mode.restype = ctypes.c_int
+
+
+def Rdate_picker_get_selection_mode(date_picker):
+    return _e(RDateSelectionMode, _lib.Rdate_picker_get_selection_mode(date_picker))
+
+
+_lib.Rdate_picker_set_selection.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rdate_picker_set_selection.restype = None
+
+
+def Rdate_picker_set_selection(date_picker, start_year, start_month, start_day, end_year, end_month, end_day):
+    """Sets the range (no callback is called): the ends are swapped if the
+    first is the later, and kept inside the bounds of Rdate_picker_set_range.
+    The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML."""
+    _lib.Rdate_picker_set_selection(date_picker, start_year, start_month, start_day, end_year, end_month, end_day)
+
+
+_lib.Rdate_picker_get_selection.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rdate_picker_get_selection.restype = ctypes.c_int
+
+
+def Rdate_picker_get_selection(date_picker):
+    """The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL."""
+    start_year_ = ctypes.c_int()
+    start_month_ = ctypes.c_int()
+    start_day_ = ctypes.c_int()
+    end_year_ = ctypes.c_int()
+    end_month_ = ctypes.c_int()
+    end_day_ = ctypes.c_int()
+    result = _lib.Rdate_picker_get_selection(date_picker, ctypes.byref(start_year_), ctypes.byref(start_month_), ctypes.byref(start_day_), ctypes.byref(end_year_), ctypes.byref(end_month_), ctypes.byref(end_day_))
+    return (result, start_year_.value, start_month_.value, start_day_.value, end_year_.value, end_month_.value, end_day_.value)
+
+
+_lib.Rdate_picker_clear_selection.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_clear_selection.restype = None
+
+
+def Rdate_picker_clear_selection(date_picker):
+    """No range any more: the field shows its placeholder."""
+    _lib.Rdate_picker_clear_selection(date_picker)
+
+
+_lib.Rdate_picker_get_selection_instants.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double)]
+_lib.Rdate_picker_get_selection_instants.restype = ctypes.c_int
+
+
+def Rdate_picker_get_selection_instants(date_picker):
+    """The range as instants of the time zone of the picker: the first
+    instant of the first day, and the first instant of the day after the
+    last one (an end excluded, so that the range holds its last day whole).
+    R_FALSE (and zeros) when there is no range."""
+    start_utc_ = ctypes.c_double()
+    end_utc_ = ctypes.c_double()
+    result = _lib.Rdate_picker_get_selection_instants(date_picker, ctypes.byref(start_utc_), ctypes.byref(end_utc_))
+    return (result, start_utc_.value, end_utc_.value)
+
+
+_lib.Rdate_picker_set_selection_callback.argtypes = [ctypes.c_uint32, RDateSelectionCallback, ctypes.c_void_p]
+_lib.Rdate_picker_set_selection_callback.restype = None
+
+
+def Rdate_picker_set_selection_callback(date_picker, callback, user_data=None):
+    _lib.Rdate_picker_set_selection_callback(date_picker, _callback(RDateSelectionCallback, _adapt_RDateSelectionCallback, callback), user_data)
+
+
+_lib.Rdate_picker_set_month_count.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdate_picker_set_month_count.restype = None
+
+
+def Rdate_picker_set_month_count(date_picker, months):
+    """The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML."""
+    _lib.Rdate_picker_set_month_count(date_picker, months)
+
+
+_lib.Rdate_picker_get_month_count.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_get_month_count.restype = ctypes.c_int
+
+
+def Rdate_picker_get_month_count(date_picker):
+    """The months the calendar shows (the default resolved)."""
+    return _lib.Rdate_picker_get_month_count(date_picker)
+
+
+_lib.Rdate_picker_set_selection_limits.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rdate_picker_set_selection_limits.restype = None
+
+
+def Rdate_picker_set_selection_limits(date_picker, min_days, max_days):
+    """The fewest and the most days a range chosen by the user can have,
+    both ends counted (2 days = 1 night); 0: no limit. The days that would
+    break them cannot be clicked as the second end. MinDays, MaxDays in XML."""
+    _lib.Rdate_picker_set_selection_limits(date_picker, min_days, max_days)
+
+
+_lib.Rdate_picker_set_placeholder.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rdate_picker_set_placeholder.restype = None
+
+
+def Rdate_picker_set_placeholder(date_picker, text):
+    """Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder)."""
+    _lib.Rdate_picker_set_placeholder(date_picker, _s(text))
+
+
+_lib.Rdate_picker_add_preset.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rdate_picker_add_preset.restype = None
+
+
+def Rdate_picker_add_preset(date_picker, label, start_year, start_month, start_day, end_year, end_month, end_day):
+    """Adds a preset to the column at the left of the calendar: a click
+    chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+    in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...)."""
+    _lib.Rdate_picker_add_preset(date_picker, _s(label), start_year, start_month, start_day, end_year, end_month, end_day)
+
+
+_lib.Rdate_picker_clear_presets.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_clear_presets.restype = None
+
+
+def Rdate_picker_clear_presets(date_picker):
+    _lib.Rdate_picker_clear_presets(date_picker)
+
+
+_lib.Rdate_picker_get_preset_count.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_get_preset_count.restype = ctypes.c_int
+
+
+def Rdate_picker_get_preset_count(date_picker):
+    return _lib.Rdate_picker_get_preset_count(date_picker)
+
+
 _lib.Rtime_picker_set_time.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]
 _lib.Rtime_picker_set_time.restype = None
 
@@ -8623,6 +10759,102 @@ _lib.Rtime_picker_set_changed_callback.restype = None
 
 def Rtime_picker_set_changed_callback(time_picker, callback, user_data=None):
     _lib.Rtime_picker_set_changed_callback(time_picker, _callback(RTimeChangedCallback, _adapt_RTimeChangedCallback, callback), user_data)
+
+
+_lib.Rtime_picker_set_clock.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtime_picker_set_clock.restype = None
+
+
+def Rtime_picker_set_clock(time_picker, clock):
+    """12 or 24 hours for this picker; R_CLOCK_AUTO (default): the clock of the locale. Clock="Auto|12|24" in XML."""
+    _lib.Rtime_picker_set_clock(time_picker, int(clock))
+
+
+_lib.Rtime_picker_get_clock.argtypes = [ctypes.c_uint32]
+_lib.Rtime_picker_get_clock.restype = ctypes.c_int
+
+
+def Rtime_picker_get_clock(time_picker):
+    return _e(RClock, _lib.Rtime_picker_get_clock(time_picker))
+
+
+_lib.Rtime_picker_get_text.argtypes = [ctypes.c_uint32]
+_lib.Rtime_picker_get_text.restype = ctypes.c_char_p
+
+
+def Rtime_picker_get_text(time_picker):
+    """The time as the field shows it: "3:05 PM", "15:05", with the zone when it is shown (valid until the next call)."""
+    return _r(_lib.Rtime_picker_get_text(time_picker))
+
+
+_lib.Rtime_picker_set_time_zone.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rtime_picker_set_time_zone.restype = None
+
+
+def Rtime_picker_set_time_zone(time_picker, zone):
+    """The time zone of the time ("America/New_York", see
+    Rtimezone_is_valid); NULL or "" (default): the zone of the system. An
+    unknown zone is refused. TimeZone="..." in XML."""
+    _lib.Rtime_picker_set_time_zone(time_picker, _s(zone))
+
+
+_lib.Rtime_picker_get_time_zone.argtypes = [ctypes.c_uint32]
+_lib.Rtime_picker_get_time_zone.restype = ctypes.c_char_p
+
+
+def Rtime_picker_get_time_zone(time_picker):
+    """The zone set, "" for none."""
+    return _r(_lib.Rtime_picker_get_time_zone(time_picker))
+
+
+_lib.Rtime_picker_set_time_zone_visible.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtime_picker_set_time_zone_visible.restype = None
+
+
+def Rtime_picker_set_time_zone_visible(time_picker, visible):
+    """Writes the zone after the time ("EST", "CET", "UTC+3"). ShowTimeZone="true" in XML."""
+    _lib.Rtime_picker_set_time_zone_visible(time_picker, visible)
+
+
+_lib.Rtime_picker_set_date.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rtime_picker_set_date.restype = None
+
+
+def Rtime_picker_set_date(time_picker, year, month, day):
+    """The day of the time, for its zone (month 1 to 12); year 0: today (default). Date="YYYY-MM-DD" in XML."""
+    _lib.Rtime_picker_set_date(time_picker, year, month, day)
+
+
+_lib.Rtime_picker_get_date.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rtime_picker_get_date.restype = None
+
+
+def Rtime_picker_get_date(time_picker):
+    year_ = ctypes.c_int()
+    month_ = ctypes.c_int()
+    day_ = ctypes.c_int()
+    _lib.Rtime_picker_get_date(time_picker, ctypes.byref(year_), ctypes.byref(month_), ctypes.byref(day_))
+    return (year_.value, month_.value, day_.value)
+
+
+_lib.Rtime_picker_set_instant.argtypes = [ctypes.c_uint32, ctypes.c_double]
+_lib.Rtime_picker_set_instant.restype = None
+
+
+def Rtime_picker_set_instant(time_picker, utc):
+    """Shows an instant (seconds since 1970, UTC) in the zone of the picker: its day and its time."""
+    _lib.Rtime_picker_set_instant(time_picker, utc)
+
+
+_lib.Rtime_picker_get_instant.argtypes = [ctypes.c_uint32]
+_lib.Rtime_picker_get_instant.restype = ctypes.c_double
+
+
+def Rtime_picker_get_instant(time_picker):
+    """The instant the day and the time are in the zone. A time the
+    clocks skipped is moved forward, a time they repeated is the first
+    (see Rtimezone_from_local)."""
+    return _lib.Rtime_picker_get_instant(time_picker)
 
 
 _lib.Rtoast_show.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_double]
@@ -10443,6 +12675,608 @@ def Rmap_view_get_attribution(map):
     return _r(_lib.Rmap_view_get_attribution(map))
 
 
+_lib.Rsystem_web_view_is_supported.argtypes = []
+_lib.Rsystem_web_view_is_supported.restype = ctypes.c_int
+
+
+def Rsystem_web_view_is_supported():
+    """Returns: R_TRUE when web views show pages here (the system has an engine Raven can embed, and Raven runs with a window system)."""
+    return _lib.Rsystem_web_view_is_supported()
+
+
+_lib.Rsystem_web_view_create.argtypes = []
+_lib.Rsystem_web_view_create.restype = ctypes.c_uint32
+
+
+def Rsystem_web_view_create():
+    return _lib.Rsystem_web_view_create()
+
+
+_lib.Rsystem_web_view_load_url.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rsystem_web_view_load_url.restype = None
+
+
+def Rsystem_web_view_load_url(view, url):
+    """Goes to an address ("https://...", "file:///...", "about:blank"). A file: address may read the files of its folder."""
+    _lib.Rsystem_web_view_load_url(view, _s(url))
+
+
+_lib.Rsystem_web_view_load_file.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rsystem_web_view_load_file.restype = None
+
+
+def Rsystem_web_view_load_file(view, path):
+    """Shows a file of the computer (an .html file, and what it refers to in its folder)."""
+    _lib.Rsystem_web_view_load_file(view, _s(path))
+
+
+_lib.Rsystem_web_view_load_html.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rsystem_web_view_load_html.restype = None
+
+
+def Rsystem_web_view_load_html(view, html, base_url):
+    """Shows HTML given as text.
+    base_url Where the relative addresses of the text are looked
+    for ("file:///Users/me/app/pages/", "https://example.org/"), or NULL."""
+    _lib.Rsystem_web_view_load_html(view, _s(html), _s(base_url))
+
+
+_lib.Rsystem_web_view_reload.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_reload.restype = None
+
+
+def Rsystem_web_view_reload(view):
+    _lib.Rsystem_web_view_reload(view)
+
+
+_lib.Rsystem_web_view_stop.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_stop.restype = None
+
+
+def Rsystem_web_view_stop(view):
+    _lib.Rsystem_web_view_stop(view)
+
+
+_lib.Rsystem_web_view_go_back.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_go_back.restype = None
+
+
+def Rsystem_web_view_go_back(view):
+    _lib.Rsystem_web_view_go_back(view)
+
+
+_lib.Rsystem_web_view_go_forward.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_go_forward.restype = None
+
+
+def Rsystem_web_view_go_forward(view):
+    _lib.Rsystem_web_view_go_forward(view)
+
+
+_lib.Rsystem_web_view_can_go_back.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_can_go_back.restype = ctypes.c_int
+
+
+def Rsystem_web_view_can_go_back(view):
+    return _lib.Rsystem_web_view_can_go_back(view)
+
+
+_lib.Rsystem_web_view_can_go_forward.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_can_go_forward.restype = ctypes.c_int
+
+
+def Rsystem_web_view_can_go_forward(view):
+    return _lib.Rsystem_web_view_can_go_forward(view)
+
+
+_lib.Rsystem_web_view_get_url.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_get_url.restype = ctypes.c_char_p
+
+
+def Rsystem_web_view_get_url(view):
+    """Returns: The address of the page shown (the one asked for, where unsupported). Valid until it changes."""
+    return _r(_lib.Rsystem_web_view_get_url(view))
+
+
+_lib.Rsystem_web_view_get_title.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_get_title.restype = ctypes.c_char_p
+
+
+def Rsystem_web_view_get_title(view):
+    """Returns: The title of the page, "" when it has none. Valid until it changes."""
+    return _r(_lib.Rsystem_web_view_get_title(view))
+
+
+_lib.Rsystem_web_view_is_loading.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_is_loading.restype = ctypes.c_int
+
+
+def Rsystem_web_view_is_loading(view):
+    return _lib.Rsystem_web_view_is_loading(view)
+
+
+_lib.Rsystem_web_view_get_error.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_get_error.restype = ctypes.c_char_p
+
+
+def Rsystem_web_view_get_error(view):
+    """Returns: Why the last page could not be shown, or "" when all is well."""
+    return _r(_lib.Rsystem_web_view_get_error(view))
+
+
+_lib.Rsystem_web_view_run_javascript.argtypes = [ctypes.c_uint32, ctypes.c_char_p, RSystemWebViewResultCallback, ctypes.c_void_p]
+_lib.Rsystem_web_view_run_javascript.restype = None
+
+
+def Rsystem_web_view_run_javascript(view, script, callback, user_data=None):
+    """Runs JavaScript in the page; the value of its last statement is
+    the result. If it is a promise, the result is what the promise
+    resolves to. The callback (may be NULL) always comes later, never
+    during this call."""
+    _lib.Rsystem_web_view_run_javascript(view, _s(script), _callback(RSystemWebViewResultCallback, _adapt_RSystemWebViewResultCallback, callback), user_data)
+
+
+_lib.Rsystem_web_view_set_message_callback.argtypes = [ctypes.c_uint32, RSystemWebViewMessageCallback, ctypes.c_void_p]
+_lib.Rsystem_web_view_set_message_callback.restype = None
+
+
+def Rsystem_web_view_set_message_callback(view, callback, user_data=None):
+    _lib.Rsystem_web_view_set_message_callback(view, _callback(RSystemWebViewMessageCallback, _adapt_RSystemWebViewMessageCallback, callback), user_data)
+
+
+_lib.Rsystem_web_view_set_event_callback.argtypes = [ctypes.c_uint32, RSystemWebViewEventCallback, ctypes.c_void_p]
+_lib.Rsystem_web_view_set_event_callback.restype = None
+
+
+def Rsystem_web_view_set_event_callback(view, callback, user_data=None):
+    """Called when something happens in the page. The action of the
+    widget (Rwidget_set_action, OnChanged in XML) is fired as well each
+    time the address changes."""
+    _lib.Rsystem_web_view_set_event_callback(view, _callback(RSystemWebViewEventCallback, _adapt_RSystemWebViewEventCallback, callback), user_data)
+
+
+_lib.Rsystem_web_view_get_native_handle.argtypes = [ctypes.c_uint32]
+_lib.Rsystem_web_view_get_native_handle.restype = ctypes.c_void_p
+
+
+def Rsystem_web_view_get_native_handle(view):
+    """The view of the system, to go further than these functions:
+    a WKWebView* on macOS and iOS, an ICoreWebView2* on Windows (NULL
+    until WebView2 has made the view, a moment after it is created). NULL
+    where unsupported."""
+    return _lib.Rsystem_web_view_get_native_handle(view)
+
+
+_lib.Rmedia_is_supported.argtypes = []
+_lib.Rmedia_is_supported.restype = ctypes.c_int
+
+
+def Rmedia_is_supported():
+    """Returns: R_TRUE when the system can play media here (the framework is there)."""
+    return _lib.Rmedia_is_supported()
+
+
+_lib.Rmedia_get_backend_name.argtypes = []
+_lib.Rmedia_get_backend_name.restype = ctypes.c_char_p
+
+
+def Rmedia_get_backend_name():
+    """Returns: The framework that plays: "AVFoundation", "Media Foundation", "GStreamer"; "" where none."""
+    return _r(_lib.Rmedia_get_backend_name())
+
+
+_lib.Rmedia_player_create.argtypes = []
+_lib.Rmedia_player_create.restype = ctypes.c_uint32
+
+
+def Rmedia_player_create():
+    """A player with nothing loaded, for sound or for pictures drawn by the application."""
+    return _lib.Rmedia_player_create()
+
+
+_lib.Rmedia_player_destroy.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_destroy.restype = None
+
+
+def Rmedia_player_destroy(player):
+    """Stops and deletes a player made by Rmedia_player_create (the one of a VideoView goes with it)."""
+    _lib.Rmedia_player_destroy(player)
+
+
+_lib.Rmedia_player_is_valid.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_is_valid.restype = ctypes.c_int
+
+
+def Rmedia_player_is_valid(player):
+    """Returns: R_TRUE while the player exists (a sound of Rsound_play is gone once it ended)."""
+    return _lib.Rmedia_player_is_valid(player)
+
+
+_lib.Rmedia_player_load_file.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rmedia_player_load_file.restype = ctypes.c_int
+
+
+def Rmedia_player_load_file(player, path):
+    """Opens a file; it is then paused at its start (R_MEDIA_LOADING,
+    then R_MEDIA_PAUSED). What was loaded before is stopped.
+    Returns: R_FALSE when it cannot even be opened (the state is then R_MEDIA_ERROR)."""
+    return _lib.Rmedia_player_load_file(player, _s(path))
+
+
+_lib.Rmedia_player_load_url.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rmedia_player_load_url.restype = ctypes.c_int
+
+
+def Rmedia_player_load_url(player, url):
+    """Opens an address ("https://...", "file:///..."), where the system streams it."""
+    return _lib.Rmedia_player_load_url(player, _s(url))
+
+
+_lib.Rmedia_player_close.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_close.restype = None
+
+
+def Rmedia_player_close(player):
+    """Stops and lets go of what is loaded (R_MEDIA_EMPTY)."""
+    _lib.Rmedia_player_close(player)
+
+
+_lib.Rmedia_player_get_source.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_source.restype = ctypes.c_char_p
+
+
+def Rmedia_player_get_source(player):
+    """Returns: The file or address loaded, "" when none."""
+    return _r(_lib.Rmedia_player_get_source(player))
+
+
+_lib.Rmedia_player_play.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_play.restype = None
+
+
+def Rmedia_player_play(player):
+    """Plays. While it loads, it plays as soon as it can; at its end, it starts again."""
+    _lib.Rmedia_player_play(player)
+
+
+_lib.Rmedia_player_pause.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_pause.restype = None
+
+
+def Rmedia_player_pause(player):
+    _lib.Rmedia_player_pause(player)
+
+
+_lib.Rmedia_player_stop.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_stop.restype = None
+
+
+def Rmedia_player_stop(player):
+    """Pauses and goes back to the start."""
+    _lib.Rmedia_player_stop(player)
+
+
+_lib.Rmedia_player_seek.argtypes = [ctypes.c_uint32, ctypes.c_double]
+_lib.Rmedia_player_seek.restype = None
+
+
+def Rmedia_player_seek(player, seconds):
+    """Goes to a time, in seconds from the start (playing or paused, it stays so)."""
+    _lib.Rmedia_player_seek(player, seconds)
+
+
+_lib.Rmedia_player_get_state.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_state.restype = ctypes.c_int
+
+
+def Rmedia_player_get_state(player):
+    return _e(RMediaState, _lib.Rmedia_player_get_state(player))
+
+
+_lib.Rmedia_player_get_position.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_position.restype = ctypes.c_double
+
+
+def Rmedia_player_get_position(player):
+    """Returns: Seconds from the start."""
+    return _lib.Rmedia_player_get_position(player)
+
+
+_lib.Rmedia_player_get_duration.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_duration.restype = ctypes.c_double
+
+
+def Rmedia_player_get_duration(player):
+    """Returns: Seconds; 0 while it loads, and for a live stream."""
+    return _lib.Rmedia_player_get_duration(player)
+
+
+_lib.Rmedia_player_get_video_size.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rmedia_player_get_video_size.restype = ctypes.c_int
+
+
+def Rmedia_player_get_video_size(player):
+    """Returns: R_TRUE when it has a picture; `width` and `height` (may be NULL) receive its size in pixels."""
+    width_ = ctypes.c_int()
+    height_ = ctypes.c_int()
+    result = _lib.Rmedia_player_get_video_size(player, ctypes.byref(width_), ctypes.byref(height_))
+    return (result, width_.value, height_.value)
+
+
+_lib.Rmedia_player_has_audio.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_has_audio.restype = ctypes.c_int
+
+
+def Rmedia_player_has_audio(player):
+    return _lib.Rmedia_player_has_audio(player)
+
+
+_lib.Rmedia_player_get_error.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_error.restype = ctypes.c_char_p
+
+
+def Rmedia_player_get_error(player):
+    """Returns: Why it cannot be played, "" when all is well."""
+    return _r(_lib.Rmedia_player_get_error(player))
+
+
+_lib.Rmedia_player_set_volume.argtypes = [ctypes.c_uint32, ctypes.c_float]
+_lib.Rmedia_player_set_volume.restype = None
+
+
+def Rmedia_player_set_volume(player, volume):
+    """The loudness, 0 (silent) to 1 (as recorded, the default)."""
+    _lib.Rmedia_player_set_volume(player, volume)
+
+
+_lib.Rmedia_player_get_volume.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_volume.restype = ctypes.c_float
+
+
+def Rmedia_player_get_volume(player):
+    return _lib.Rmedia_player_get_volume(player)
+
+
+_lib.Rmedia_player_set_muted.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rmedia_player_set_muted.restype = None
+
+
+def Rmedia_player_set_muted(player, muted):
+    _lib.Rmedia_player_set_muted(player, muted)
+
+
+_lib.Rmedia_player_is_muted.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_is_muted.restype = ctypes.c_int
+
+
+def Rmedia_player_is_muted(player):
+    return _lib.Rmedia_player_is_muted(player)
+
+
+_lib.Rmedia_player_set_loop.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rmedia_player_set_loop.restype = None
+
+
+def Rmedia_player_set_loop(player, loop):
+    """R_TRUE: at its end it starts again (R_MEDIA_EVENT_ENDED is not sent)."""
+    _lib.Rmedia_player_set_loop(player, loop)
+
+
+_lib.Rmedia_player_get_loop.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_loop.restype = ctypes.c_int
+
+
+def Rmedia_player_get_loop(player):
+    return _lib.Rmedia_player_get_loop(player)
+
+
+_lib.Rmedia_player_set_rate.argtypes = [ctypes.c_uint32, ctypes.c_float]
+_lib.Rmedia_player_set_rate.restype = None
+
+
+def Rmedia_player_set_rate(player, rate):
+    """The speed: 1 normal, 0.5 half, 2 twice (0.25 to 4; the sound follows where the system can)."""
+    _lib.Rmedia_player_set_rate(player, rate)
+
+
+_lib.Rmedia_player_get_rate.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_rate.restype = ctypes.c_float
+
+
+def Rmedia_player_get_rate(player):
+    return _lib.Rmedia_player_get_rate(player)
+
+
+_lib.Rmedia_player_get_texture.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_texture.restype = ctypes.c_uint32
+
+
+def Rmedia_player_get_texture(player):
+    """The picture of now, as a texture to draw (Rdraw_image, an
+    Image): brought up to date by this call, so call it each time you
+    draw, from the UI thread. The same texture all along, while the size of
+    the picture stays the same. R_INVALID_ID before the first picture."""
+    return _lib.Rmedia_player_get_texture(player)
+
+
+_lib.Rmedia_player_get_frame_count.argtypes = [ctypes.c_uint32]
+_lib.Rmedia_player_get_frame_count.restype = ctypes.c_int
+
+
+def Rmedia_player_get_frame_count(player):
+    """Returns: The pictures taken from the stream since it was loaded (a measure of the frame rate, a test)."""
+    return _lib.Rmedia_player_get_frame_count(player)
+
+
+_lib.Rmedia_player_set_event_callback.argtypes = [ctypes.c_uint32, RMediaEventCallback, ctypes.c_void_p]
+_lib.Rmedia_player_set_event_callback.restype = None
+
+
+def Rmedia_player_set_event_callback(player, callback, user_data=None):
+    """Called when the player changes; `player` is the player itself, even for the player of a VideoView."""
+    _lib.Rmedia_player_set_event_callback(player, _callback(RMediaEventCallback, _adapt_RMediaEventCallback, callback), user_data)
+
+
+_lib.Rsound_play.argtypes = [ctypes.c_char_p, ctypes.c_float]
+_lib.Rsound_play.restype = ctypes.c_uint32
+
+
+def Rsound_play(path, volume):
+    """Plays a sound once, for the interface (a click, a chime), and
+    forgets it: the player it makes deletes itself at the end, or on an
+    error. Several play at once.
+    volume 0 to 1.
+    Returns: That player, valid until the sound ends (to stop it sooner);
+    R_INVALID_ID when it cannot be played."""
+    return _lib.Rsound_play(_s(path), volume)
+
+
+_lib.Rsound_stop_all.argtypes = []
+_lib.Rsound_stop_all.restype = None
+
+
+def Rsound_stop_all():
+    """Stops every sound of Rsound_play."""
+    _lib.Rsound_stop_all()
+
+
+_lib.Rvideo_view_create.argtypes = []
+_lib.Rvideo_view_create.restype = ctypes.c_uint32
+
+
+def Rvideo_view_create():
+    """VideoView: the picture of a media player, fitted in the widget as an
+    Image (Rvideo_view_set_stretch), with controls over it when asked:
+    play / pause, the time, a bar to go anywhere in it, the sound and its
+    loudness, and full screen when the application handles it. The
+    keyboard: Space or K plays and pauses, Left / Right go 5 seconds back
+    and forth, Home / End to the start and the end, Up / Down change the
+    loudness, M turns the sound off and on. A sound without picture shows
+    its name. Where media cannot be played (Rmedia_is_supported) it shows
+    why.
+    
+    The action of the widget (Rwidget_set_action, OnChanged in XML) is
+    fired each time its state changes."""
+    return _lib.Rvideo_view_create()
+
+
+_lib.Rvideo_view_get_player.argtypes = [ctypes.c_uint32]
+_lib.Rvideo_view_get_player.restype = ctypes.c_uint32
+
+
+def Rvideo_view_get_player(view):
+    """Returns: Its player, for every Rmedia_player_* function (they also take the VideoView itself)."""
+    return _lib.Rvideo_view_get_player(view)
+
+
+_lib.Rvideo_view_load_file.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rvideo_view_load_file.restype = ctypes.c_int
+
+
+def Rvideo_view_load_file(view, path):
+    """Shortcuts for Rmedia_player_load_file / _load_url on its player; with AutoPlay, it plays."""
+    return _lib.Rvideo_view_load_file(view, _s(path))
+
+
+_lib.Rvideo_view_load_url.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rvideo_view_load_url.restype = ctypes.c_int
+
+
+def Rvideo_view_load_url(view, url):
+    return _lib.Rvideo_view_load_url(view, _s(url))
+
+
+_lib.Rvideo_view_set_autoplay.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rvideo_view_set_autoplay.restype = None
+
+
+def Rvideo_view_set_autoplay(view, autoplay):
+    """R_TRUE: what is loaded plays at once (XML AutoPlay). Default R_FALSE."""
+    _lib.Rvideo_view_set_autoplay(view, autoplay)
+
+
+_lib.Rvideo_view_get_autoplay.argtypes = [ctypes.c_uint32]
+_lib.Rvideo_view_get_autoplay.restype = ctypes.c_int
+
+
+def Rvideo_view_get_autoplay(view):
+    return _lib.Rvideo_view_get_autoplay(view)
+
+
+_lib.Rvideo_view_set_stretch.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rvideo_view_set_stretch.restype = None
+
+
+def Rvideo_view_set_stretch(view, stretch):
+    """How the picture fills the widget, as an Image: R_STRETCH_FIT (the default) keeps all of it."""
+    _lib.Rvideo_view_set_stretch(view, int(stretch))
+
+
+_lib.Rvideo_view_get_stretch.argtypes = [ctypes.c_uint32]
+_lib.Rvideo_view_get_stretch.restype = ctypes.c_int
+
+
+def Rvideo_view_get_stretch(view):
+    return _e(RStretch, _lib.Rvideo_view_get_stretch(view))
+
+
+_lib.Rvideo_view_set_controls.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rvideo_view_set_controls.restype = None
+
+
+def Rvideo_view_set_controls(view, shown):
+    """R_TRUE shows the controls over the bottom of the picture (XML
+    Controls): always while it does not play, while the pointer moves
+    over it or the keyboard uses them; they hide 3 seconds after. Default R_FALSE."""
+    _lib.Rvideo_view_set_controls(view, shown)
+
+
+_lib.Rvideo_view_get_controls.argtypes = [ctypes.c_uint32]
+_lib.Rvideo_view_get_controls.restype = ctypes.c_int
+
+
+def Rvideo_view_get_controls(view):
+    return _lib.Rvideo_view_get_controls(view)
+
+
+_lib.Rvideo_view_are_controls_visible.argtypes = [ctypes.c_uint32]
+_lib.Rvideo_view_are_controls_visible.restype = ctypes.c_int
+
+
+def Rvideo_view_are_controls_visible(view):
+    """Returns: R_TRUE while the controls are shown (they hide while it plays)."""
+    return _lib.Rvideo_view_are_controls_visible(view)
+
+
+_lib.Rvideo_view_set_fullscreen_callback.argtypes = [ctypes.c_uint32, RVideoViewFullscreenCallback, ctypes.c_void_p]
+_lib.Rvideo_view_set_fullscreen_callback.restype = None
+
+
+def Rvideo_view_set_fullscreen_callback(view, callback, user_data=None):
+    """The controls get a full screen button, which calls this with
+    the state asked for: the application gives the view the room (hides
+    what is around it, makes its window fill the screen) and the button
+    shows the way back. NULL removes the button."""
+    _lib.Rvideo_view_set_fullscreen_callback(view, _callback(RVideoViewFullscreenCallback, _adapt_RVideoViewFullscreenCallback, callback), user_data)
+
+
+_lib.Rvideo_view_set_fullscreen.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rvideo_view_set_fullscreen.restype = None
+
+
+def Rvideo_view_set_fullscreen(view, fullscreen):
+    """The state the button shows (also set by its clicks)."""
+    _lib.Rvideo_view_set_fullscreen(view, fullscreen)
+
+
+_lib.Rvideo_view_is_fullscreen.argtypes = [ctypes.c_uint32]
+_lib.Rvideo_view_is_fullscreen.restype = ctypes.c_int
+
+
+def Rvideo_view_is_fullscreen(view):
+    return _lib.Rvideo_view_is_fullscreen(view)
+
+
 _lib.Rpdf_document_create.argtypes = []
 _lib.Rpdf_document_create.restype = ctypes.c_uint32
 
@@ -10757,7 +13591,8 @@ _lib.Rtext_editor_insert_text.restype = None
 
 def Rtext_editor_insert_text(editor, text):
     """Types a text at the cursor, replacing the selection, as the user
-    would: it can be undone and the changed callback is called."""
+    would (at every cursor when there are several): it can be undone and
+    the changed callback is called."""
     _lib.Rtext_editor_insert_text(editor, _s(text))
 
 
@@ -10827,6 +13662,181 @@ _lib.Rtext_editor_scroll_to_line.restype = None
 def Rtext_editor_scroll_to_line(editor, line):
     """Scrolls so that a line is visible."""
     _lib.Rtext_editor_scroll_to_line(editor, line)
+
+
+_lib.Rtext_editor_add_cursor.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtext_editor_add_cursor.restype = None
+
+
+def Rtext_editor_add_cursor(editor, line, column):
+    """Adds a cursor (a caret) to the editor; the main cursor stays
+    the main one. A cursor over another one, or at the place of another
+    caret, becomes one with it. Rtext_editor_set_cursor,
+    Rtext_editor_select and Rtext_editor_set_text go back to one cursor."""
+    _lib.Rtext_editor_add_cursor(editor, line, column)
+
+
+_lib.Rtext_editor_add_selection.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rtext_editor_add_selection.restype = None
+
+
+def Rtext_editor_add_selection(editor, from_line, from_column, to_line, to_column):
+    """Adds a cursor that selects from one position to another (its caret on the second)."""
+    _lib.Rtext_editor_add_selection(editor, from_line, from_column, to_line, to_column)
+
+
+_lib.Rtext_editor_get_cursor_count.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_cursor_count.restype = ctypes.c_int
+
+
+def Rtext_editor_get_cursor_count(editor):
+    """Returns: The number of cursors, the main one included (1 at least)."""
+    return _lib.Rtext_editor_get_cursor_count(editor)
+
+
+_lib.Rtext_editor_get_cursor_at.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rtext_editor_get_cursor_at.restype = ctypes.c_int
+
+
+def Rtext_editor_get_cursor_at(editor, index):
+    """A cursor by its index, in the order of the text (0 for the
+    first): its caret and the anchor of its selection (the same position
+    when nothing is selected). Returns R_FALSE when `index` is out of range."""
+    line_ = ctypes.c_int()
+    column_ = ctypes.c_int()
+    anchor_line_ = ctypes.c_int()
+    anchor_column_ = ctypes.c_int()
+    result = _lib.Rtext_editor_get_cursor_at(editor, index, ctypes.byref(line_), ctypes.byref(column_), ctypes.byref(anchor_line_), ctypes.byref(anchor_column_))
+    return (result, line_.value, column_.value, anchor_line_.value, anchor_column_.value)
+
+
+_lib.Rtext_editor_get_main_cursor.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_main_cursor.restype = ctypes.c_int
+
+
+def Rtext_editor_get_main_cursor(editor):
+    """Returns: The index of the main cursor, in the order of Rtext_editor_get_cursor_at."""
+    return _lib.Rtext_editor_get_main_cursor(editor)
+
+
+_lib.Rtext_editor_clear_cursors.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_clear_cursors.restype = None
+
+
+def Rtext_editor_clear_cursors(editor):
+    """Back to the main cursor alone, as Escape does."""
+    _lib.Rtext_editor_clear_cursors(editor)
+
+
+_lib.Rtext_editor_add_next_occurrence.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_add_next_occurrence.restype = ctypes.c_int
+
+
+def Rtext_editor_add_next_occurrence(editor):
+    """What Ctrl+D does: with nothing selected, selects the word at
+    each caret; else adds a cursor on the next occurrence of the main
+    selection (with its case, a whole word when it was selected so) that no
+    cursor selects, going on from the start of the text. Returns R_FALSE
+    when there is none."""
+    return _lib.Rtext_editor_add_next_occurrence(editor)
+
+
+_lib.Rtext_editor_select_all_occurrences.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_select_all_occurrences.restype = ctypes.c_int
+
+
+def Rtext_editor_select_all_occurrences(editor):
+    """What Ctrl+Shift+L does: a cursor on every occurrence of the main selection (or of the word at the caret). Returns their number."""
+    return _lib.Rtext_editor_select_all_occurrences(editor)
+
+
+_lib.Rtext_editor_fold.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_fold.restype = ctypes.c_int
+
+
+def Rtext_editor_fold(editor, line):
+    """Folds the region that starts at a line: the lines after it, up
+    to the one before the bracket that closes it (or to the last one more
+    indented), are hidden. When the line starts none, or it is folded
+    already, the nearest region around the line is folded. Cursors in it
+    go to the end of its first line. Returns R_FALSE when there is none.
+    Line numbers stay those of the text. Folds follow the lines when text
+    is added or removed elsewhere; editing a hidden line (or the line break
+    of the first line) unfolds its region, and so does a match of the
+    search or a cursor that goes into it."""
+    return _lib.Rtext_editor_fold(editor, line)
+
+
+_lib.Rtext_editor_unfold.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_unfold.restype = ctypes.c_int
+
+
+def Rtext_editor_unfold(editor, line):
+    """Unfolds the region that starts at a line, or what hides it. Returns R_FALSE when nothing was folded there."""
+    return _lib.Rtext_editor_unfold(editor, line)
+
+
+_lib.Rtext_editor_fold_all.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_fold_all.restype = None
+
+
+def Rtext_editor_fold_all(editor):
+    """Folds every region, those inside others too."""
+    _lib.Rtext_editor_fold_all(editor)
+
+
+_lib.Rtext_editor_unfold_all.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_unfold_all.restype = None
+
+
+def Rtext_editor_unfold_all(editor):
+    _lib.Rtext_editor_unfold_all(editor)
+
+
+_lib.Rtext_editor_is_folded.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_is_folded.restype = ctypes.c_int
+
+
+def Rtext_editor_is_folded(editor, line):
+    """Returns: R_TRUE when a folded region starts at this line."""
+    return _lib.Rtext_editor_is_folded(editor, line)
+
+
+_lib.Rtext_editor_is_line_hidden.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_is_line_hidden.restype = ctypes.c_int
+
+
+def Rtext_editor_is_line_hidden(editor, line):
+    """Returns: R_TRUE when the line is hidden in a folded region."""
+    return _lib.Rtext_editor_is_line_hidden(editor, line)
+
+
+_lib.Rtext_editor_get_fold_end.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_get_fold_end.restype = ctypes.c_int
+
+
+def Rtext_editor_get_fold_end(editor, line):
+    """Returns: The last line of the region that starts at a line (folded or not), -1 when it starts none."""
+    return _lib.Rtext_editor_get_fold_end(editor, line)
+
+
+_lib.Rtext_editor_set_folding.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_set_folding.restype = None
+
+
+def Rtext_editor_set_folding(editor, enabled):
+    """R_FALSE unfolds everything and stops folding: no markers, and
+    Ctrl+Shift+[ / ] go to the shortcuts of the window. On by default.
+    XML: Folding="false"."""
+    _lib.Rtext_editor_set_folding(editor, enabled)
+
+
+_lib.Rtext_editor_get_folding.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_folding.restype = ctypes.c_int
+
+
+def Rtext_editor_get_folding(editor):
+    return _lib.Rtext_editor_get_folding(editor)
 
 
 _lib.Rtext_editor_undo.argtypes = [ctypes.c_uint32]
@@ -11061,6 +14071,35 @@ def Rtext_editor_get_markdown(editor):
     return _lib.Rtext_editor_get_markdown(editor)
 
 
+_lib.Rtext_editor_set_spell_check.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_set_spell_check.restype = None
+
+
+def Rtext_editor_set_spell_check(editor, enabled):
+    """Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+    a right click on one offers corrections (see SPELL CHECKING in
+    raven_controls.h). Only the lines shown are checked, again when they
+    change. Off by default: it is meant for prose, not for code."""
+    _lib.Rtext_editor_set_spell_check(editor, enabled)
+
+
+_lib.Rtext_editor_get_spell_check.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_spell_check.restype = ctypes.c_int
+
+
+def Rtext_editor_get_spell_check(editor):
+    return _lib.Rtext_editor_get_spell_check(editor)
+
+
+_lib.Rtext_editor_set_spell_language.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rtext_editor_set_spell_language.restype = None
+
+
+def Rtext_editor_set_spell_language(editor, language):
+    """Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language)."""
+    _lib.Rtext_editor_set_spell_language(editor, _s(language))
+
+
 _lib.Rtext_editor_get_token.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
 _lib.Rtext_editor_get_token.restype = ctypes.c_int
 
@@ -11187,6 +14226,167 @@ def Rtext_editor_set_hover_callback(editor, callback, user_data=None):
     _lib.Rtext_editor_set_hover_callback(editor, _callback(RTextEditorHoverCallback, _adapt_RTextEditorHoverCallback, callback), user_data)
 
 
+_lib.Rtext_editor_set_search.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_uint32]
+_lib.Rtext_editor_set_search.restype = None
+
+
+def Rtext_editor_set_search(editor, query, flags):
+    """Sets what is searched for, with RSearchFlags, and shows every
+    match of the visible text (theme colors R_COLOR_SEARCH_MATCH and
+    R_COLOR_SEARCH_CURRENT). A match lies on one line: a query with a line
+    break finds nothing. NULL or "" clears the search. The selection does
+    not move; Rtext_editor_find_next goes to a match."""
+    _lib.Rtext_editor_set_search(editor, _s(query), flags)
+
+
+_lib.Rtext_editor_get_search.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_search.restype = ctypes.c_char_p
+
+
+def Rtext_editor_get_search(editor):
+    """Returns: The text searched for, "" when there is none."""
+    return _r(_lib.Rtext_editor_get_search(editor))
+
+
+_lib.Rtext_editor_get_search_flags.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_search_flags.restype = ctypes.c_uint32
+
+
+def Rtext_editor_get_search_flags(editor):
+    """Returns: The RSearchFlags of the search."""
+    return _lib.Rtext_editor_get_search_flags(editor)
+
+
+_lib.Rtext_editor_find_next.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_find_next.restype = ctypes.c_int
+
+
+def Rtext_editor_find_next(editor):
+    """Selects the next match after the selection (or the cursor),
+    going on from the start of the text after its end, and scrolls to it.
+    Returns R_FALSE when the text has no match."""
+    return _lib.Rtext_editor_find_next(editor)
+
+
+_lib.Rtext_editor_find_previous.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_find_previous.restype = ctypes.c_int
+
+
+def Rtext_editor_find_previous(editor):
+    """The same, toward the start: the match before the selection, from the end of the text after its start."""
+    return _lib.Rtext_editor_find_previous(editor)
+
+
+_lib.Rtext_editor_get_match_count.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_match_count.restype = ctypes.c_int
+
+
+def Rtext_editor_get_match_count(editor):
+    """Returns: The number of matches in the whole text. Counted once per change of the text or of the search."""
+    return _lib.Rtext_editor_get_match_count(editor)
+
+
+_lib.Rtext_editor_get_match_index.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_match_index.restype = ctypes.c_int
+
+
+def Rtext_editor_get_match_index(editor):
+    """Returns: The index of the selected match (0 for the first in the text), -1 when the selection is not a match."""
+    return _lib.Rtext_editor_get_match_index(editor)
+
+
+_lib.Rtext_editor_get_match.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rtext_editor_get_match.restype = ctypes.c_int
+
+
+def Rtext_editor_get_match(editor, index):
+    """Where a match is: its line and the columns of its first byte and
+    of the byte after it. Returns R_FALSE when `index` is out of range."""
+    line_ = ctypes.c_int()
+    from_column_ = ctypes.c_int()
+    to_column_ = ctypes.c_int()
+    result = _lib.Rtext_editor_get_match(editor, index, ctypes.byref(line_), ctypes.byref(from_column_), ctypes.byref(to_column_))
+    return (result, line_.value, from_column_.value, to_column_.value)
+
+
+_lib.Rtext_editor_select_match.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_select_match.restype = ctypes.c_int
+
+
+def Rtext_editor_select_match(editor, index):
+    """Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range."""
+    return _lib.Rtext_editor_select_match(editor, index)
+
+
+_lib.Rtext_editor_replace.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rtext_editor_replace.restype = ctypes.c_int
+
+
+def Rtext_editor_replace(editor, replacement):
+    """Replaces the selected match by `replacement`, as one step of
+    the history, then selects the next match. When the selection is not a
+    match, only selects the next one (the user sees what will be replaced).
+    Returns R_TRUE when something was replaced. As with
+    Rtext_editor_insert_text, the changed callback is called."""
+    return _lib.Rtext_editor_replace(editor, _s(replacement))
+
+
+_lib.Rtext_editor_replace_all.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rtext_editor_replace_all.restype = ctypes.c_int
+
+
+def Rtext_editor_replace_all(editor, replacement):
+    """Replaces every match by `replacement`, as a single step of the
+    history (one undo puts them all back). Returns the number of matches
+    replaced."""
+    return _lib.Rtext_editor_replace_all(editor, _s(replacement))
+
+
+_lib.Rtext_editor_show_find.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_show_find.restype = None
+
+
+def Rtext_editor_show_find(editor, replace):
+    """Opens the find bar of the editor (Ctrl+F), with the row to
+    replace when `replace` is R_TRUE (Ctrl+H), and gives it the keyboard.
+    Text selected on one line becomes the text searched for.
+    Its texts are English unless the locale has the keys Raven.Find,
+    Raven.Replace, Raven.ReplaceAll, Raven.FindNoResults, Raven.FindCount
+    ("{0} of {1}"), Raven.FindMatchCase, Raven.FindWholeWord,
+    Raven.FindPrevious, Raven.FindNext, Raven.FindClose and
+    Raven.FindToggleReplace."""
+    _lib.Rtext_editor_show_find(editor, replace)
+
+
+_lib.Rtext_editor_hide_find.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_hide_find.restype = None
+
+
+def Rtext_editor_hide_find(editor):
+    """Closes the find bar; the matches are no longer shown, F3 still goes to the next one."""
+    _lib.Rtext_editor_hide_find(editor)
+
+
+_lib.Rtext_editor_is_find_shown.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_is_find_shown.restype = ctypes.c_int
+
+
+def Rtext_editor_is_find_shown(editor):
+    return _lib.Rtext_editor_is_find_shown(editor)
+
+
+_lib.Rtext_editor_set_find_bar.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_set_find_bar.restype = None
+
+
+def Rtext_editor_set_find_bar(editor, enabled):
+    """R_FALSE removes the find bar and its keys (Ctrl+F, Ctrl+H, F3,
+    Cmd+G), which then go to the shortcuts of the window: for an
+    application with its own search, built on Rtext_editor_set_search. On
+    by default. XML: FindBar="false"."""
+    _lib.Rtext_editor_set_find_bar(editor, enabled)
+
+
 _lib.Rtheme_set_token_color.argtypes = [ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
 _lib.Rtheme_set_token_color.restype = None
 
@@ -11226,6 +14426,415 @@ _lib.Rtext_editor_set_changed_callback.restype = None
 
 def Rtext_editor_set_changed_callback(editor, callback, user_data=None):
     _lib.Rtext_editor_set_changed_callback(editor, _callback(RTextEditorChangedCallback, _adapt_RTextEditorChangedCallback, callback), user_data)
+
+
+_lib.Rrich_text_editor_create.argtypes = []
+_lib.Rrich_text_editor_create.restype = ctypes.c_uint32
+
+
+def Rrich_text_editor_create():
+    return _lib.Rrich_text_editor_create()
+
+
+_lib.Rrich_text_editor_set_markdown.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_markdown.restype = None
+
+
+def Rrich_text_editor_set_markdown(editor, markdown):
+    """Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown."""
+    _lib.Rrich_text_editor_set_markdown(editor, _s(markdown))
+
+
+_lib.Rrich_text_editor_get_markdown.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_markdown.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_markdown(editor):
+    """The document as Markdown; set_markdown gives the same document back. Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_markdown(editor))
+
+
+_lib.Rrich_text_editor_set_html.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_html.restype = None
+
+
+def Rrich_text_editor_set_html(editor, html):
+    """Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html."""
+    _lib.Rrich_text_editor_set_html(editor, _s(html))
+
+
+_lib.Rrich_text_editor_get_html.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_html.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_html(editor):
+    """The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_html(editor))
+
+
+_lib.Rrich_text_editor_set_text.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_text.restype = None
+
+
+def Rrich_text_editor_set_text(editor, text):
+    """Replaces the document with plain text: a paragraph per line. Clears the history."""
+    _lib.Rrich_text_editor_set_text(editor, _s(text))
+
+
+_lib.Rrich_text_editor_get_text.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_text.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_text(editor):
+    """The text without its looks, a line per paragraph. Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_text(editor))
+
+
+_lib.Rrich_text_editor_insert_text.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_insert_text.restype = None
+
+
+def Rrich_text_editor_insert_text(editor, text):
+    """Types plain text in place of the selection, as one step of the history (the changed callback is called)."""
+    _lib.Rrich_text_editor_insert_text(editor, _s(text))
+
+
+_lib.Rrich_text_editor_insert_html.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_insert_html.restype = None
+
+
+def Rrich_text_editor_insert_html(editor, html):
+    """Puts HTML in place of the selection, as pasting it would (one step of the history)."""
+    _lib.Rrich_text_editor_insert_html(editor, _s(html))
+
+
+_lib.Rrich_text_editor_insert_markdown.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_insert_markdown.restype = None
+
+
+def Rrich_text_editor_insert_markdown(editor, markdown):
+    """Puts Markdown in place of the selection (one step of the history)."""
+    _lib.Rrich_text_editor_insert_markdown(editor, _s(markdown))
+
+
+_lib.Rrich_text_editor_get_paragraph_count.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_paragraph_count.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_paragraph_count(editor):
+    return _lib.Rrich_text_editor_get_paragraph_count(editor)
+
+
+_lib.Rrich_text_editor_get_paragraph_text.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_get_paragraph_text.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_paragraph_text(editor, paragraph):
+    """The text of a paragraph, without its looks. Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_paragraph_text(editor, paragraph))
+
+
+_lib.Rrich_text_editor_get_paragraph_block.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_get_paragraph_block.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_paragraph_block(editor, paragraph):
+    return _e(RRichTextBlock, _lib.Rrich_text_editor_get_paragraph_block(editor, paragraph))
+
+
+_lib.Rrich_text_editor_get_paragraph_indent.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_get_paragraph_indent.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_paragraph_indent(editor, paragraph):
+    """How deep an item of a list is (0: not in another list)."""
+    return _lib.Rrich_text_editor_get_paragraph_indent(editor, paragraph)
+
+
+_lib.Rrich_text_editor_get_style_at.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rrich_text_editor_get_style_at.restype = ctypes.c_uint32
+
+
+def Rrich_text_editor_get_style_at(editor, paragraph, offset):
+    """The looks (RRichTextStyle) of the character at `offset` of a paragraph."""
+    return _lib.Rrich_text_editor_get_style_at(editor, paragraph, offset)
+
+
+_lib.Rrich_text_editor_set_selection.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rrich_text_editor_set_selection.restype = None
+
+
+def Rrich_text_editor_set_selection(editor, anchor_paragraph, anchor_offset, caret_paragraph, caret_offset):
+    """Selects from the anchor to the caret (equal: no selection, the caret there)."""
+    _lib.Rrich_text_editor_set_selection(editor, anchor_paragraph, anchor_offset, caret_paragraph, caret_offset)
+
+
+_lib.Rrich_text_editor_get_selection.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rrich_text_editor_get_selection.restype = None
+
+
+def Rrich_text_editor_get_selection(editor):
+    anchor_paragraph_ = ctypes.c_int()
+    anchor_offset_ = ctypes.c_int()
+    caret_paragraph_ = ctypes.c_int()
+    caret_offset_ = ctypes.c_int()
+    _lib.Rrich_text_editor_get_selection(editor, ctypes.byref(anchor_paragraph_), ctypes.byref(anchor_offset_), ctypes.byref(caret_paragraph_), ctypes.byref(caret_offset_))
+    return (anchor_paragraph_.value, anchor_offset_.value, caret_paragraph_.value, caret_offset_.value)
+
+
+_lib.Rrich_text_editor_select_all.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_select_all.restype = None
+
+
+def Rrich_text_editor_select_all(editor):
+    _lib.Rrich_text_editor_select_all(editor)
+
+
+_lib.Rrich_text_editor_get_selected_text.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_selected_text.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_selected_text(editor):
+    """The selected text, without its looks. Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_selected_text(editor))
+
+
+_lib.Rrich_text_editor_set_style.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_style.restype = None
+
+
+def Rrich_text_editor_set_style(editor, style, enabled):
+    """Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+    over the selection; with no selection, for what is typed next at the
+    caret."""
+    _lib.Rrich_text_editor_set_style(editor, style, enabled)
+
+
+_lib.Rrich_text_editor_toggle_style.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+_lib.Rrich_text_editor_toggle_style.restype = None
+
+
+def Rrich_text_editor_toggle_style(editor, style):
+    """Turns a look off where all the selection has it, else on (Ctrl+B...)."""
+    _lib.Rrich_text_editor_toggle_style(editor, style)
+
+
+_lib.Rrich_text_editor_get_style.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_style.restype = ctypes.c_uint32
+
+
+def Rrich_text_editor_get_style(editor):
+    """The looks the whole selection has (with no selection: those
+    that what is typed will have), R_RICH_TEXT_LINK when some of it is a link."""
+    return _lib.Rrich_text_editor_get_style(editor)
+
+
+_lib.Rrich_text_editor_set_block.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_block.restype = None
+
+
+def Rrich_text_editor_set_block(editor, block):
+    """Makes the paragraphs of the selection of a kind. Lines of code lose their looks."""
+    _lib.Rrich_text_editor_set_block(editor, int(block))
+
+
+_lib.Rrich_text_editor_get_block.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_block.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_block(editor):
+    """The kind of the paragraph of the caret."""
+    return _e(RRichTextBlock, _lib.Rrich_text_editor_get_block(editor))
+
+
+_lib.Rrich_text_editor_indent.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_indent.restype = None
+
+
+def Rrich_text_editor_indent(editor, levels):
+    """Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab)."""
+    _lib.Rrich_text_editor_indent(editor, levels)
+
+
+_lib.Rrich_text_editor_set_link.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_link.restype = None
+
+
+def Rrich_text_editor_set_link(editor, url):
+    """Makes the selection a link to `url` (NULL or "": no link any
+    more). With no selection: the link the caret is in; outside of any, the
+    address is typed as a link."""
+    _lib.Rrich_text_editor_set_link(editor, _s(url))
+
+
+_lib.Rrich_text_editor_get_link.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_link.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_link(editor):
+    """The address of the link at the caret (or at the start of the selection), NULL when there is none."""
+    return _r(_lib.Rrich_text_editor_get_link(editor))
+
+
+_lib.Rrich_text_editor_edit_link.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_edit_link.restype = None
+
+
+def Rrich_text_editor_edit_link(editor):
+    """Opens the bar where the address of the link of the selection is typed (Ctrl+K)."""
+    _lib.Rrich_text_editor_edit_link(editor)
+
+
+_lib.Rrich_text_editor_undo.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_undo.restype = ctypes.c_int
+
+
+def Rrich_text_editor_undo(editor):
+    return _lib.Rrich_text_editor_undo(editor)
+
+
+_lib.Rrich_text_editor_redo.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_redo.restype = ctypes.c_int
+
+
+def Rrich_text_editor_redo(editor):
+    return _lib.Rrich_text_editor_redo(editor)
+
+
+_lib.Rrich_text_editor_can_undo.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_can_undo.restype = ctypes.c_int
+
+
+def Rrich_text_editor_can_undo(editor):
+    return _lib.Rrich_text_editor_can_undo(editor)
+
+
+_lib.Rrich_text_editor_can_redo.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_can_redo.restype = ctypes.c_int
+
+
+def Rrich_text_editor_can_redo(editor):
+    return _lib.Rrich_text_editor_can_redo(editor)
+
+
+_lib.Rrich_text_editor_clear_history.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_clear_history.restype = None
+
+
+def Rrich_text_editor_clear_history(editor):
+    _lib.Rrich_text_editor_clear_history(editor)
+
+
+_lib.Rrich_text_editor_set_read_only.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_read_only.restype = None
+
+
+def Rrich_text_editor_set_read_only(editor, read_only):
+    """The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly."""
+    _lib.Rrich_text_editor_set_read_only(editor, read_only)
+
+
+_lib.Rrich_text_editor_is_read_only.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_is_read_only.restype = ctypes.c_int
+
+
+def Rrich_text_editor_is_read_only(editor):
+    return _lib.Rrich_text_editor_is_read_only(editor)
+
+
+_lib.Rrich_text_editor_set_placeholder.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_placeholder.restype = None
+
+
+def Rrich_text_editor_set_placeholder(editor, text):
+    """Text shown while the document is empty. XML: Placeholder."""
+    _lib.Rrich_text_editor_set_placeholder(editor, _s(text))
+
+
+_lib.Rrich_text_editor_set_toolbar.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_toolbar.restype = None
+
+
+def Rrich_text_editor_set_toolbar(editor, visible):
+    """Shows or hides the toolbar (shown by default). XML: Toolbar."""
+    _lib.Rrich_text_editor_set_toolbar(editor, visible)
+
+
+_lib.Rrich_text_editor_get_toolbar.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_toolbar.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_toolbar(editor):
+    return _lib.Rrich_text_editor_get_toolbar(editor)
+
+
+_lib.Rrich_text_editor_set_markdown_shortcuts.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_markdown_shortcuts.restype = None
+
+
+def Rrich_text_editor_set_markdown_shortcuts(editor, enabled):
+    """Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts."""
+    _lib.Rrich_text_editor_set_markdown_shortcuts(editor, enabled)
+
+
+_lib.Rrich_text_editor_set_spell_check.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_spell_check.restype = None
+
+
+def Rrich_text_editor_set_spell_check(editor, enabled):
+    """Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage."""
+    _lib.Rrich_text_editor_set_spell_check(editor, enabled)
+
+
+_lib.Rrich_text_editor_set_spell_language.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_spell_language.restype = None
+
+
+def Rrich_text_editor_set_spell_language(editor, language):
+    _lib.Rrich_text_editor_set_spell_language(editor, _s(language))
+
+
+_lib.Rrich_text_editor_set_font.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float]
+_lib.Rrich_text_editor_set_font.restype = None
+
+
+def Rrich_text_editor_set_font(editor, font, size):
+    """The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize."""
+    _lib.Rrich_text_editor_set_font(editor, font, size)
+
+
+_lib.Rrich_text_editor_scroll_to_caret.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_scroll_to_caret.restype = None
+
+
+def Rrich_text_editor_scroll_to_caret(editor):
+    """Scrolls so that the caret is seen."""
+    _lib.Rrich_text_editor_scroll_to_caret(editor)
+
+
+_lib.Rrich_text_editor_set_changed_callback.argtypes = [ctypes.c_uint32, RRichTextChangedCallback, ctypes.c_void_p]
+_lib.Rrich_text_editor_set_changed_callback.restype = None
+
+
+def Rrich_text_editor_set_changed_callback(editor, callback, user_data=None):
+    _lib.Rrich_text_editor_set_changed_callback(editor, _callback(RRichTextChangedCallback, _adapt_RRichTextChangedCallback, callback), user_data)
+
+
+_lib.Rrich_text_editor_set_selection_callback.argtypes = [ctypes.c_uint32, RRichTextChangedCallback, ctypes.c_void_p]
+_lib.Rrich_text_editor_set_selection_callback.restype = None
+
+
+def Rrich_text_editor_set_selection_callback(editor, callback, user_data=None):
+    """Called when the selection or the caret moved (to update a toolbar of the application)."""
+    _lib.Rrich_text_editor_set_selection_callback(editor, _callback(RRichTextChangedCallback, _adapt_RRichTextChangedCallback, callback), user_data)
+
+
+_lib.Rrich_text_editor_set_link_callback.argtypes = [ctypes.c_uint32, RRichTextLinkCallback, ctypes.c_void_p]
+_lib.Rrich_text_editor_set_link_callback.restype = None
+
+
+def Rrich_text_editor_set_link_callback(editor, callback, user_data=None):
+    _lib.Rrich_text_editor_set_link_callback(editor, _callback(RRichTextLinkCallback, _adapt_RRichTextLinkCallback, callback), user_data)
 
 
 _lib.Rheader_bar_create.argtypes = [ctypes.c_char_p]
@@ -13670,6 +17279,565 @@ def Rblock_editor_set_view(editor, x, y, zoom):
     _lib.Rblock_editor_set_view(editor, x, y, zoom)
 
 
+_lib.Rdiff_unified.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_uint32, ctypes.POINTER(ctypes.c_size_t)]
+_lib.Rdiff_unified.restype = ctypes.c_void_p
+
+
+def Rdiff_unified(left, right, left_name, right_name, context, flags):
+    """The differences between two texts as a unified diff (the format
+    of `diff -u` and `git diff`), with `context` unchanged lines around each
+    change (3 is usual). `left_name` and `right_name` follow `---` and `+++`
+    (NULL: "a" and "b"). `flags`: RDiffFlags. It touches nothing else of
+    the library: it may be called from any thread.
+    Returns: The patch followed by a '\\0' (an empty text when the texts are
+    the same), to release with Rmemory_free; NULL when a text is NULL.
+    `size` receives its length in bytes, and may be NULL."""
+    size_ = ctypes.c_size_t()
+    address = _lib.Rdiff_unified(_s(left), _s(right), _s(left_name), _s(right_name), context, flags, ctypes.byref(size_))
+    if not address:
+        return None
+    data = ctypes.string_at(address, size_.value)
+    _lib.Rmemory_free(address)
+    return data
+
+
+_lib.Rdiff_count_changes.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
+_lib.Rdiff_count_changes.restype = ctypes.c_int
+
+
+def Rdiff_count_changes(left, right, flags):
+    """The number of changes (runs of lines removed and / or added) between two texts. Any thread."""
+    return _lib.Rdiff_count_changes(_s(left), _s(right), flags)
+
+
+_lib.Rdiff_view_create.argtypes = []
+_lib.Rdiff_view_create.restype = ctypes.c_uint32
+
+
+def Rdiff_view_create():
+    return _lib.Rdiff_view_create()
+
+
+_lib.Rdiff_view_set_texts.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rdiff_view_set_texts.restype = None
+
+
+def Rdiff_view_set_texts(diff_view, left, right):
+    """The two texts to compare (NULL: empty). Lines end with "\\n" or "\\r\\n"."""
+    _lib.Rdiff_view_set_texts(diff_view, _s(left), _s(right))
+
+
+_lib.Rdiff_view_set_names.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rdiff_view_set_names.restype = None
+
+
+def Rdiff_view_set_names(diff_view, left_name, right_name):
+    """Names shown over the two sides (file names, "Before" / "After"); NULL: none. Their extension chooses the colors of the code."""
+    _lib.Rdiff_view_set_names(diff_view, _s(left_name), _s(right_name))
+
+
+_lib.Rdiff_view_load_files.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rdiff_view_load_files.restype = ctypes.c_int
+
+
+def Rdiff_view_load_files(diff_view, left_path, right_path):
+    """Compares two files. Their paths become the names unless names
+    were given. Returns: R_FALSE when a file cannot be read (it is compared
+    as empty)."""
+    return _lib.Rdiff_view_load_files(diff_view, _s(left_path), _s(right_path))
+
+
+_lib.Rdiff_view_set_patch.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rdiff_view_set_patch.restype = ctypes.c_int
+
+
+def Rdiff_view_set_patch(diff_view, patch):
+    """Shows a patch (unified diff: the output of `git diff`, `diff -u`)
+    instead of two texts: each file with its name, each hunk with its header.
+    Returns: R_FALSE when the text holds no hunk (nothing is shown)."""
+    return _lib.Rdiff_view_set_patch(diff_view, _s(patch))
+
+
+_lib.Rdiff_view_set_mode.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdiff_view_set_mode.restype = None
+
+
+def Rdiff_view_set_mode(diff_view, mode):
+    _lib.Rdiff_view_set_mode(diff_view, int(mode))
+
+
+_lib.Rdiff_view_get_mode.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_get_mode.restype = ctypes.c_int
+
+
+def Rdiff_view_get_mode(diff_view):
+    return _e(RDiffViewMode, _lib.Rdiff_view_get_mode(diff_view))
+
+
+_lib.Rdiff_view_set_context.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdiff_view_set_context.restype = None
+
+
+def Rdiff_view_set_context(diff_view, lines):
+    """Unchanged lines shown around each change (3 by default); the
+    others are folded. A negative number shows every line."""
+    _lib.Rdiff_view_set_context(diff_view, lines)
+
+
+_lib.Rdiff_view_get_context.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_get_context.restype = ctypes.c_int
+
+
+def Rdiff_view_get_context(diff_view):
+    return _lib.Rdiff_view_get_context(diff_view)
+
+
+_lib.Rdiff_view_set_flags.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+_lib.Rdiff_view_set_flags.restype = None
+
+
+def Rdiff_view_set_flags(diff_view, flags):
+    """How lines are compared: RDiffFlags (0 by default). Not used by a patch."""
+    _lib.Rdiff_view_set_flags(diff_view, flags)
+
+
+_lib.Rdiff_view_get_flags.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_get_flags.restype = ctypes.c_uint32
+
+
+def Rdiff_view_get_flags(diff_view):
+    return _lib.Rdiff_view_get_flags(diff_view)
+
+
+_lib.Rdiff_view_set_word_diff.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdiff_view_set_word_diff.restype = None
+
+
+def Rdiff_view_set_word_diff(diff_view, enabled):
+    """Marks the words that changed inside a changed line (default R_TRUE)."""
+    _lib.Rdiff_view_set_word_diff(diff_view, enabled)
+
+
+_lib.Rdiff_view_set_line_numbers.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdiff_view_set_line_numbers.restype = None
+
+
+def Rdiff_view_set_line_numbers(diff_view, visible):
+    """Shows the numbers of the lines (default R_TRUE)."""
+    _lib.Rdiff_view_set_line_numbers(diff_view, visible)
+
+
+_lib.Rdiff_view_set_language.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rdiff_view_set_language.restype = None
+
+
+def Rdiff_view_set_language(diff_view, language):
+    """Colors the code as the text editor does: a language name of
+    Rlanguage_register ("C", "Python", "JSON"...), "None" for plain text,
+    NULL (default) to guess it from the extension of the names."""
+    _lib.Rdiff_view_set_language(diff_view, _s(language))
+
+
+_lib.Rdiff_view_get_change_count.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_get_change_count.restype = ctypes.c_int
+
+
+def Rdiff_view_get_change_count(diff_view):
+    """The number of changes: runs of lines removed and / or added."""
+    return _lib.Rdiff_view_get_change_count(diff_view)
+
+
+_lib.Rdiff_view_get_change.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rdiff_view_get_change.restype = ctypes.c_int
+
+
+def Rdiff_view_get_change(diff_view, change):
+    """Where a change is: its first line and its number of lines on
+    each side (a count of 0: nothing on that side; the line is then the one
+    after which the other side's lines go). Returns: R_FALSE when there is
+    no such change."""
+    left_line_ = ctypes.c_int()
+    left_count_ = ctypes.c_int()
+    right_line_ = ctypes.c_int()
+    right_count_ = ctypes.c_int()
+    result = _lib.Rdiff_view_get_change(diff_view, change, ctypes.byref(left_line_), ctypes.byref(left_count_), ctypes.byref(right_line_), ctypes.byref(right_count_))
+    return (result, left_line_.value, left_count_.value, right_line_.value, right_count_.value)
+
+
+_lib.Rdiff_view_go_to_change.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdiff_view_go_to_change.restype = None
+
+
+def Rdiff_view_go_to_change(diff_view, change):
+    """Scrolls to a change (from 0) and marks it as the current one."""
+    _lib.Rdiff_view_go_to_change(diff_view, change)
+
+
+_lib.Rdiff_view_get_current_change.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_get_current_change.restype = ctypes.c_int
+
+
+def Rdiff_view_get_current_change(diff_view):
+    """The current change, -1 before the first one is gone to."""
+    return _lib.Rdiff_view_get_current_change(diff_view)
+
+
+_lib.Rdiff_view_next_change.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_next_change.restype = ctypes.c_int
+
+
+def Rdiff_view_next_change(diff_view):
+    """Goes to the next / previous change. Returns: Its index, -1 when there is none."""
+    return _lib.Rdiff_view_next_change(diff_view)
+
+
+_lib.Rdiff_view_prev_change.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_prev_change.restype = ctypes.c_int
+
+
+def Rdiff_view_prev_change(diff_view):
+    return _lib.Rdiff_view_prev_change(diff_view)
+
+
+_lib.Rdiff_view_get_row_count.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_get_row_count.restype = ctypes.c_int
+
+
+def Rdiff_view_get_row_count(diff_view):
+    """The rows shown, folds, hunk headers and notes included."""
+    return _lib.Rdiff_view_get_row_count(diff_view)
+
+
+_lib.Rdiff_view_get_row.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rdiff_view_get_row.restype = ctypes.c_int
+
+
+def Rdiff_view_get_row(diff_view, row):
+    """What a row shows, and the numbers of its lines (0 for a side it
+    has no line of). A fold gives the first line it hides on each side."""
+    left_line_ = ctypes.c_int()
+    right_line_ = ctypes.c_int()
+    result = _e(RDiffRowKind, _lib.Rdiff_view_get_row(diff_view, row, ctypes.byref(left_line_), ctypes.byref(right_line_)))
+    return (result, left_line_.value, right_line_.value)
+
+
+_lib.Rdiff_view_get_row_text.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rdiff_view_get_row_text.restype = ctypes.c_char_p
+
+
+def Rdiff_view_get_row_text(diff_view, row, side):
+    """The text of a row on one side (in unified mode the side does not
+    matter for a line); a fold, a hunk, a file or a note give their label.
+    Valid until the next call. "" when there is none."""
+    return _r(_lib.Rdiff_view_get_row_text(diff_view, row, int(side)))
+
+
+_lib.Rdiff_view_expand.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdiff_view_expand.restype = ctypes.c_int
+
+
+def Rdiff_view_expand(diff_view, row):
+    """Shows the lines of a fold. Returns: R_FALSE when the row is not a fold."""
+    return _lib.Rdiff_view_expand(diff_view, row)
+
+
+_lib.Rdiff_view_get_first_visible_row.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_get_first_visible_row.restype = ctypes.c_int
+
+
+def Rdiff_view_get_first_visible_row(diff_view):
+    """The first row at the top of the view; Rdiff_view_scroll_to_row brings one there."""
+    return _lib.Rdiff_view_get_first_visible_row(diff_view)
+
+
+_lib.Rdiff_view_scroll_to_row.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdiff_view_scroll_to_row.restype = None
+
+
+def Rdiff_view_scroll_to_row(diff_view, row):
+    _lib.Rdiff_view_scroll_to_row(diff_view, row)
+
+
+_lib.Rdiff_view_add_annotation.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
+_lib.Rdiff_view_add_annotation.restype = None
+
+
+def Rdiff_view_add_annotation(diff_view, side, line, text):
+    """Attaches a short note to a line (a review comment, an error): a
+    mark in the gutter and the text in a row under the line, which is never
+    folded away. Several notes may go to one line."""
+    _lib.Rdiff_view_add_annotation(diff_view, int(side), line, _s(text))
+
+
+_lib.Rdiff_view_clear_annotations.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_clear_annotations.restype = None
+
+
+def Rdiff_view_clear_annotations(diff_view):
+    _lib.Rdiff_view_clear_annotations(diff_view)
+
+
+_lib.Rdiff_view_get_selected_text.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_get_selected_text.restype = ctypes.c_char_p
+
+
+def Rdiff_view_get_selected_text(diff_view):
+    """The text selected by the user ("" when none), one line after another."""
+    return _r(_lib.Rdiff_view_get_selected_text(diff_view))
+
+
+_lib.Rdiff_view_set_line_clicked_callback.argtypes = [ctypes.c_uint32, RDiffViewLineCallback, ctypes.c_void_p]
+_lib.Rdiff_view_set_line_clicked_callback.restype = None
+
+
+def Rdiff_view_set_line_clicked_callback(diff_view, callback, user_data=None):
+    """Called when a line or its number is clicked (the action of the widget is fired too)."""
+    _lib.Rdiff_view_set_line_clicked_callback(diff_view, _callback(RDiffViewLineCallback, _adapt_RDiffViewLineCallback, callback), user_data)
+
+
+_lib.Rmermaid_view_create.argtypes = [ctypes.c_char_p]
+_lib.Rmermaid_view_create.restype = ctypes.c_uint32
+
+
+def Rmermaid_view_create(source):
+    return _lib.Rmermaid_view_create(_s(source))
+
+
+_lib.Rmermaid_view_set_source.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rmermaid_view_set_source.restype = None
+
+
+def Rmermaid_view_set_source(view, source):
+    """The text of the diagram (NULL: none). It is read and laid out again."""
+    _lib.Rmermaid_view_set_source(view, _s(source))
+
+
+_lib.Rmermaid_view_get_source.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_source.restype = ctypes.c_char_p
+
+
+def Rmermaid_view_get_source(view):
+    return _r(_lib.Rmermaid_view_get_source(view))
+
+
+_lib.Rmermaid_view_load_file.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rmermaid_view_load_file.restype = ctypes.c_int
+
+
+def Rmermaid_view_load_file(view, path):
+    """Reads the text of a file (a .mmd) as the diagram. Returns: R_FALSE when it cannot be read."""
+    return _lib.Rmermaid_view_load_file(view, _s(path))
+
+
+_lib.Rmermaid_view_get_kind.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_kind.restype = ctypes.c_int
+
+
+def Rmermaid_view_get_kind(view):
+    """The kind of diagram read; R_MERMAID_NONE for an empty text or an error."""
+    return _e(RMermaidKind, _lib.Rmermaid_view_get_kind(view))
+
+
+_lib.Rmermaid_view_get_error_line.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_error_line.restype = ctypes.c_int
+
+
+def Rmermaid_view_get_error_line(view):
+    """The line (from 1) of the first error of the text; 0 when it was read."""
+    return _lib.Rmermaid_view_get_error_line(view)
+
+
+_lib.Rmermaid_view_get_error.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_error.restype = ctypes.c_char_p
+
+
+def Rmermaid_view_get_error(view):
+    """What the error is ("unknown statement \\"foo\\""); "" when none."""
+    return _r(_lib.Rmermaid_view_get_error(view))
+
+
+_lib.Rmermaid_view_get_summary.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_summary.restype = ctypes.c_char_p
+
+
+def Rmermaid_view_get_summary(view):
+    """"flowchart with 12 nodes and 11 links": the accessible name of the view."""
+    return _r(_lib.Rmermaid_view_get_summary(view))
+
+
+_lib.Rmermaid_view_get_node_count.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_node_count.restype = ctypes.c_int
+
+
+def Rmermaid_view_get_node_count(view):
+    """The nodes of a flowchart or a state diagram (states, the start
+    and end points), the participants of a sequence diagram, the slices of
+    a pie."""
+    return _lib.Rmermaid_view_get_node_count(view)
+
+
+_lib.Rmermaid_view_get_node.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rmermaid_view_get_node.restype = ctypes.c_int
+
+
+def Rmermaid_view_get_node(view, index):
+    """A node: its name in the text, its label, and its rectangle in the
+    units of the diagram (Rmermaid_view_get_scale gives the size on screen).
+    Any pointer may be NULL. The texts are valid until the source changes.
+    Returns: R_FALSE when `index` is out of range."""
+    id__ = ctypes.c_char_p()
+    label_ = ctypes.c_char_p()
+    x_ = ctypes.c_float()
+    y_ = ctypes.c_float()
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    result = _lib.Rmermaid_view_get_node(view, index, ctypes.byref(id__), ctypes.byref(label_), ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(width_), ctypes.byref(height_))
+    return (result, _r(id__.value), _r(label_.value), x_.value, y_.value, width_.value, height_.value)
+
+
+_lib.Rmermaid_view_get_edge_count.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_edge_count.restype = ctypes.c_int
+
+
+def Rmermaid_view_get_edge_count(view):
+    """Links of a graph, transitions of a state diagram, messages of a sequence diagram."""
+    return _lib.Rmermaid_view_get_edge_count(view)
+
+
+_lib.Rmermaid_view_get_edge.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_char_p)]
+_lib.Rmermaid_view_get_edge.restype = ctypes.c_int
+
+
+def Rmermaid_view_get_edge(view, index):
+    """The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label."""
+    from__ = ctypes.c_int()
+    to_ = ctypes.c_int()
+    label_ = ctypes.c_char_p()
+    result = _lib.Rmermaid_view_get_edge(view, index, ctypes.byref(from__), ctypes.byref(to_), ctypes.byref(label_))
+    return (result, from__.value, to_.value, _r(label_.value))
+
+
+_lib.Rmermaid_view_get_diagram_size.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rmermaid_view_get_diagram_size.restype = None
+
+
+def Rmermaid_view_get_diagram_size(view):
+    """The size of the diagram in its own units (at the font size of the widget)."""
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    _lib.Rmermaid_view_get_diagram_size(view, ctypes.byref(width_), ctypes.byref(height_))
+    return (width_.value, height_.value)
+
+
+_lib.Rmermaid_view_set_fit.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rmermaid_view_set_fit.restype = None
+
+
+def Rmermaid_view_set_fit(view, fit):
+    _lib.Rmermaid_view_set_fit(view, int(fit))
+
+
+_lib.Rmermaid_view_get_fit.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_fit.restype = ctypes.c_int
+
+
+def Rmermaid_view_get_fit(view):
+    return _e(RMermaidFit, _lib.Rmermaid_view_get_fit(view))
+
+
+_lib.Rmermaid_view_set_zoom.argtypes = [ctypes.c_uint32, ctypes.c_float]
+_lib.Rmermaid_view_set_zoom.restype = None
+
+
+def Rmermaid_view_set_zoom(view, zoom):
+    """A factor applied to the size of the diagram (1 by default; 0.25 to 8)."""
+    _lib.Rmermaid_view_set_zoom(view, zoom)
+
+
+_lib.Rmermaid_view_get_zoom.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_zoom.restype = ctypes.c_float
+
+
+def Rmermaid_view_get_zoom(view):
+    return _lib.Rmermaid_view_get_zoom(view)
+
+
+_lib.Rmermaid_view_get_scale.argtypes = [ctypes.c_uint32]
+_lib.Rmermaid_view_get_scale.restype = ctypes.c_float
+
+
+def Rmermaid_view_get_scale(view):
+    """The scale the diagram is drawn at: the zoom, and what the fit made of it."""
+    return _lib.Rmermaid_view_get_scale(view)
+
+
+_lib.Rmermaid_view_save_png.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rmermaid_view_save_png.restype = ctypes.c_int
+
+
+def Rmermaid_view_save_png(view, path):
+    """Writes the view as shown as a PNG file (the window is captured,
+    Rwindow_capture). Returns: R_FALSE when the view is not in a shown
+    window, the backend cannot capture, or the file cannot be written."""
+    return _lib.Rmermaid_view_save_png(view, _s(path))
+
+
+_lib.Rmermaid_view_save_svg.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rmermaid_view_save_svg.restype = ctypes.c_int
+
+
+def Rmermaid_view_save_svg(view, path):
+    """Writes the diagram as an SVG file, in the colors of the theme."""
+    return _lib.Rmermaid_view_save_svg(view, _s(path))
+
+
+_lib.Rmermaid_view_to_svg.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_size_t)]
+_lib.Rmermaid_view_to_svg.restype = ctypes.c_void_p
+
+
+def Rmermaid_view_to_svg(view):
+    """The diagram as an SVG document, to release with Rmemory_free.
+    `size` receives its length in bytes, and may be NULL."""
+    size_ = ctypes.c_size_t()
+    address = _lib.Rmermaid_view_to_svg(view, ctypes.byref(size_))
+    if not address:
+        return None
+    data = ctypes.string_at(address, size_.value)
+    _lib.Rmemory_free(address)
+    return data
+
+
+_lib.Rmermaid_check.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
+_lib.Rmermaid_check.restype = ctypes.c_int
+
+
+def Rmermaid_check(source):
+    """Reads a text without drawing it: what an editor checks as the
+    user types. Callable from any thread.
+    error_line Receives the line of the first error (from 1), 0 when none; may be NULL.
+    Returns: The kind of diagram; R_MERMAID_NONE when the text is empty or has an error."""
+    error_line_ = ctypes.c_int()
+    result = _e(RMermaidKind, _lib.Rmermaid_check(_s(source), ctypes.byref(error_line_)))
+    return (result, error_line_.value)
+
+
+_lib.Rmermaid_check_message.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_size_t)]
+_lib.Rmermaid_check_message.restype = ctypes.c_void_p
+
+
+def Rmermaid_check_message(source):
+    """What the first error of a text is ("unknown statement \\"foo\\""),
+    to release with Rmemory_free; NULL when the text has none. `size`
+    receives its length in bytes, and may be NULL. Callable from any thread."""
+    size_ = ctypes.c_size_t()
+    address = _lib.Rmermaid_check_message(_s(source), ctypes.byref(size_))
+    if not address:
+        return None
+    data = ctypes.string_at(address, size_.value)
+    _lib.Rmemory_free(address)
+    return data
+
+
 _lib.Rdialog_open.argtypes = [ctypes.c_uint32, ctypes.c_uint32, RDialogClosedCallback, ctypes.c_void_p]
 _lib.Rdialog_open.restype = None
 
@@ -14037,7 +18205,9 @@ _lib.Rnotification_is_supported.restype = ctypes.c_int
 
 
 def Rnotification_is_supported():
-    """R_FALSE when the platform has no notifications (Rnotification_show then always uses the fallback)."""
+    """R_FALSE when the system shows no notifications here (Rnotification_show then always uses
+    the fallback): the null platform, no notification server on Linux, an executable outside of a
+    bundle on macOS."""
     return _lib.Rnotification_is_supported()
 
 
@@ -14056,11 +18226,227 @@ _lib.Rnotification_set_clicked_callback.restype = None
 
 def Rnotification_set_clicked_callback(callback, user_data=None):
     """Called when the user clicks a notification of Rnotification_show
-    (on the UI thread; the application may then bring its window to the
-    front: the system lets it). It is the last one shown that was clicked:
-    the application remembers what it was about. NULL: none.
-    Windows and macOS (elsewhere it is never called)."""
+    (on the UI thread), as R_NOTIFICATION_ACTIVATED of
+    Rnotification_set_callback, which also tells which one. NULL: none."""
     _lib.Rnotification_set_clicked_callback(_callback(RNotificationClickedCallback, _adapt_RNotificationClickedCallback, callback), user_data)
+
+
+_lib.Rnotification_show_desc.argtypes = [ctypes.POINTER(RNotificationDesc)]
+_lib.Rnotification_show_desc.restype = ctypes.c_int
+
+
+def Rnotification_show_desc(desc):
+    """Shows a notification described by `desc` (see RNotificationDesc).
+    Returns: R_TRUE when the system took it; R_FALSE when it went to the fallback (or nowhere)."""
+    return _lib.Rnotification_show_desc(_p(desc))
+
+
+_lib.Rnotification_close.argtypes = [ctypes.c_char_p]
+_lib.Rnotification_close.restype = None
+
+
+def Rnotification_close(tag):
+    """Takes away the notification of that tag, shown by the system or by the fallback toast. The callback is not called."""
+    _lib.Rnotification_close(_s(tag))
+
+
+_lib.Rnotification_set_callback.argtypes = [RNotificationCallback, ctypes.c_void_p]
+_lib.Rnotification_set_callback.restype = None
+
+
+def Rnotification_set_callback(callback, user_data=None):
+    _lib.Rnotification_set_callback(_callback(RNotificationCallback, _adapt_RNotificationCallback, callback), user_data)
+
+
+_lib.Rnotification_set_bring_to_front.argtypes = [ctypes.c_int]
+_lib.Rnotification_set_bring_to_front.restype = None
+
+
+def Rnotification_set_bring_to_front(enabled):
+    """R_TRUE (the default): a click on a notification (not on one of
+    its buttons) brings its window back before the callback is called:
+    shown again if it was hidden or minimized, in front, with the keyboard.
+    R_FALSE: the application does what it wants in the callback."""
+    _lib.Rnotification_set_bring_to_front(enabled)
+
+
+_lib.Rnotification_set_fallback_toast.argtypes = [ctypes.c_uint32]
+_lib.Rnotification_set_fallback_toast.restype = None
+
+
+def Rnotification_set_fallback_toast(toast):
+    """A Toast that shows the notifications the system could not show,
+    with their title, icon and buttons; a click on one, or on a button, is
+    reported to Rnotification_set_callback as for the system's. Put it in
+    an Overlay (Queue="Stack" shows several at once). It takes the place
+    of the fallback callback (Rnotification_set_fallback). R_INVALID_ID: none."""
+    _lib.Rnotification_set_fallback_toast(toast)
+
+
+_lib.Rnotification_supports.argtypes = [ctypes.c_int]
+_lib.Rnotification_supports.restype = ctypes.c_int
+
+
+def Rnotification_supports(feature):
+    """Whether the notifications of the system have that feature here (R_FALSE where there are none)."""
+    return _lib.Rnotification_supports(int(feature))
+
+
+_lib.Rpermission_get_status.argtypes = [ctypes.c_int]
+_lib.Rpermission_get_status.restype = ctypes.c_int
+
+
+def Rpermission_get_status(permission):
+    """What the user answered, without asking. Cheap: the platform
+    remembers it. On iOS the status of notifications is known shortly after
+    the start (R_PERMISSION_NOT_ASKED until then)."""
+    return _e(RPermissionStatus, _lib.Rpermission_get_status(int(permission)))
+
+
+_lib.Rpermission_request.argtypes = [ctypes.c_int, RPermissionCallback, ctypes.c_void_p]
+_lib.Rpermission_request.restype = None
+
+
+def Rpermission_request(permission, callback, user_data=None):
+    """Asks the user, with the question of the system, when the status
+    is R_PERMISSION_NOT_ASKED or R_PERMISSION_DENIED; otherwise only answers
+    with the status. Several requests for the same permission share one
+    question. `callback` may be NULL."""
+    _lib.Rpermission_request(int(permission), _callback(RPermissionCallback, _adapt_RPermissionCallback, callback), user_data)
+
+
+_lib.Rpermission_open_settings.argtypes = []
+_lib.Rpermission_open_settings.restype = ctypes.c_int
+
+
+def Rpermission_open_settings():
+    """Opens the page of the application in the Settings of the system,
+    where the user changes what was refused for good (R_PERMISSION_BLOCKED).
+    Returns: R_FALSE when the platform has no such page."""
+    return _lib.Rpermission_open_settings()
+
+
+_lib.Rpermission_to_string.argtypes = [ctypes.c_int]
+_lib.Rpermission_to_string.restype = ctypes.c_char_p
+
+
+def Rpermission_to_string(permission):
+    """Returns: The name of a permission or a status ("camera", "granted"...), for logs."""
+    return _r(_lib.Rpermission_to_string(int(permission)))
+
+
+_lib.Rpermission_status_to_string.argtypes = [ctypes.c_int]
+_lib.Rpermission_status_to_string.restype = ctypes.c_char_p
+
+
+def Rpermission_status_to_string(status):
+    return _r(_lib.Rpermission_status_to_string(int(status)))
+
+
+_lib.Rfile_open_async.argtypes = [ctypes.POINTER(RFileDialogDesc), RDeviceCallback, ctypes.c_void_p]
+_lib.Rfile_open_async.restype = None
+
+
+def Rfile_open_async(desc, callback, user_data=None):
+    """Asks for one file to read (several with R_FILE_DIALOG_MULTIPLE). `desc` may be NULL."""
+    _lib.Rfile_open_async(_p(desc), _callback(RDeviceCallback, _adapt_RDeviceCallback, callback), user_data)
+
+
+_lib.Rfile_save_async.argtypes = [ctypes.POINTER(RFileDialogDesc), ctypes.c_void_p, ctypes.c_size_t, RDeviceCallback, ctypes.c_void_p]
+_lib.Rfile_save_async.restype = None
+
+
+def Rfile_save_async(desc, data, callback, user_data=None):
+    """Saves `size` bytes (copied: `data` may be freed at once) as a
+    file where the user chooses, proposed under `desc->file_name`. The
+    callback gives the file as saved: its name, and its path on desktops."""
+    data = bytes(data) if data is not None else None
+    _lib.Rfile_save_async(_p(desc), data, len(data) if data is not None else 0, _callback(RDeviceCallback, _adapt_RDeviceCallback, callback), user_data)
+
+
+_lib.Rfile_export_async.argtypes = [ctypes.POINTER(RFileDialogDesc), ctypes.c_char_p, RDeviceCallback, ctypes.c_void_p]
+_lib.Rfile_export_async.restype = None
+
+
+def Rfile_export_async(desc, path, callback, user_data=None):
+    """Same as Rfile_save_async, for a file that already exists (a path Raven can read), copied where the user chooses."""
+    _lib.Rfile_export_async(_p(desc), _s(path), _callback(RDeviceCallback, _adapt_RDeviceCallback, callback), user_data)
+
+
+_lib.Rfile_select_folder_async.argtypes = [ctypes.POINTER(RFileDialogDesc), RDeviceCallback, ctypes.c_void_p]
+_lib.Rfile_select_folder_async.restype = None
+
+
+def Rfile_select_folder_async(desc, callback, user_data=None):
+    """Asks for a folder: desktops only for now (R_DEVICE_UNSUPPORTED on iOS and Android)."""
+    _lib.Rfile_select_folder_async(_p(desc), _callback(RDeviceCallback, _adapt_RDeviceCallback, callback), user_data)
+
+
+_lib.Rcamera_is_available.argtypes = []
+_lib.Rcamera_is_available.restype = ctypes.c_int
+
+
+def Rcamera_is_available():
+    """Returns: R_TRUE when Rcamera_take_photo can show a camera (none on desktops, nor in the iOS Simulator)."""
+    return _lib.Rcamera_is_available()
+
+
+_lib.Rcamera_take_photo.argtypes = [RDeviceCallback, ctypes.c_void_p]
+_lib.Rcamera_take_photo.restype = None
+
+
+def Rcamera_take_photo(callback, user_data=None):
+    """Shows the camera of the system to take one photo. It asks for
+    R_PERMISSION_CAMERA first when needed (R_DEVICE_DENIED when refused).
+    The photo is a JPEG file in the cache of the application, with its
+    size in pixels, upright."""
+    _lib.Rcamera_take_photo(_callback(RDeviceCallback, _adapt_RDeviceCallback, callback), user_data)
+
+
+_lib.Rphoto_pick.argtypes = [ctypes.c_int, RDeviceCallback, ctypes.c_void_p]
+_lib.Rphoto_pick.restype = None
+
+
+def Rphoto_pick(max_count, callback, user_data=None):
+    """Shows the photo picker of the system (desktops: a file dialog for
+    images). No permission is needed: the application only sees what the
+    user picks. Each photo is a file Raven can load (iOS: converted to JPEG
+    when it is HEIC).
+    max_count How many photos may be picked; 0: no limit."""
+    _lib.Rphoto_pick(max_count, _callback(RDeviceCallback, _adapt_RDeviceCallback, callback), user_data)
+
+
+_lib.Rhaptic_is_supported.argtypes = []
+_lib.Rhaptic_is_supported.restype = ctypes.c_int
+
+
+def Rhaptic_is_supported():
+    """Returns: R_TRUE when the device can play haptics (a phone; never a desktop)."""
+    return _lib.Rhaptic_is_supported()
+
+
+_lib.Rhaptic_play.argtypes = [ctypes.c_int]
+_lib.Rhaptic_play.restype = ctypes.c_int
+
+
+def Rhaptic_play(haptic):
+    """A short vibration, as the controls of the system play when
+    touched. Nothing happens where there are none, or when the user turned
+    them off. Returns: R_TRUE when it was handed to the system."""
+    return _lib.Rhaptic_play(int(haptic))
+
+
+_lib.Rshare_show.argtypes = [ctypes.POINTER(RShareDesc), RDeviceCallback, ctypes.c_void_p]
+_lib.Rshare_show.restype = None
+
+
+def Rshare_show(desc, callback, user_data=None):
+    """Shows the share sheet of the system with a text and / or a file,
+    to send them to another application (mail, chat, Files...). The
+    callback says R_DEVICE_DONE once something was chosen (Android: once the
+    sheet was shown; it does not tell more), R_DEVICE_CANCELLED when it was
+    closed. R_DEVICE_UNSUPPORTED on desktops."""
+    _lib.Rshare_show(_p(desc), _callback(RDeviceCallback, _adapt_RDeviceCallback, callback), user_data)
 
 
 _lib.Rviewport_set_texture.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
@@ -14517,9 +18903,10 @@ _lib.Rxml_set_live_reload.restype = None
 
 
 def Rxml_set_live_reload(enabled):
-    """Turns live reload on or off. It is on by default; the
-    environment variable RAVEN_LIVE_RELOAD=0 turns it off without
-    rebuilding. When off, files are never looked at again."""
+    """Turns live reload on or off. It is on by default, except in
+    the browser (Emscripten), where watching files would keep the page
+    drawing; the environment variable RAVEN_LIVE_RELOAD=0 or 1 changes the
+    default without rebuilding. When off, files are never looked at again."""
     _lib.Rxml_set_live_reload(enabled)
 
 
@@ -15341,6 +19728,166 @@ def Rlocale_format_number(value, decimals):
     return _r(_lib.Rlocale_format_number(value, decimals))
 
 
+_lib.Rlocale_set_clock.argtypes = [ctypes.c_int]
+_lib.Rlocale_set_clock.restype = None
+
+
+def Rlocale_set_clock(clock):
+    """Forces the clock of every time shown (a setting of the
+    application): R_CLOCK_12_HOUR, R_CLOCK_24_HOUR, or R_CLOCK_AUTO (default)
+    to follow the locale. A TimePicker can still choose its own (Clock="24")."""
+    _lib.Rlocale_set_clock(int(clock))
+
+
+_lib.Rlocale_get_clock.argtypes = []
+_lib.Rlocale_get_clock.restype = ctypes.c_int
+
+
+def Rlocale_get_clock():
+    return _e(RClock, _lib.Rlocale_get_clock())
+
+
+_lib.Rlocale_uses_12_hour_clock.argtypes = []
+_lib.Rlocale_uses_12_hour_clock.restype = ctypes.c_int
+
+
+def Rlocale_uses_12_hour_clock():
+    """R_TRUE when times are shown on 12 hours with AM and PM. With
+    Rlocale_set_clock, what it forces; else, when the application chose a
+    language (Rlocale_set_language), the usage of that language (from CLDR:
+    en-US, en-CA, en-AU, en-IN, hi, ar, ko, zh-TW, fil... use 12 hours, most
+    others 24); else the setting of the user on the system (Windows, macOS,
+    the LC_TIME of Linux), or the usage of the language of the system."""
+    return _lib.Rlocale_uses_12_hour_clock()
+
+
+_lib.Rlocale_get_day_period.argtypes = [ctypes.c_int]
+_lib.Rlocale_get_day_period.restype = ctypes.c_char_p
+
+
+def Rlocale_get_day_period(pm):
+    """"AM" (pm = R_FALSE) or "PM" in the language: the keys Raven.AM / Raven.PM when the tables have them. Never NULL."""
+    return _r(_lib.Rlocale_get_day_period(pm))
+
+
+_lib.Rlocale_format_time.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rlocale_format_time.restype = ctypes.c_char_p
+
+
+def Rlocale_format_time(hour, minute, second, show_seconds):
+    """A time of the day (hour 0 to 23) as the locale writes it: "3:05 PM", "15:05", "오후 3:05"."""
+    return _r(_lib.Rlocale_format_time(hour, minute, second, show_seconds))
+
+
+_lib.Rtimezone_get_system.argtypes = []
+_lib.Rtimezone_get_system.restype = ctypes.c_char_p
+
+
+def Rtimezone_get_system():
+    """The zone of the system ("Europe/Paris"): the TZ variable, the
+    link /etc/localtime, else what the system says; "UTC" when it says
+    nothing. Valid until the next call."""
+    return _r(_lib.Rtimezone_get_system())
+
+
+_lib.Rtimezone_set_directory.argtypes = [ctypes.c_char_p]
+_lib.Rtimezone_set_directory.restype = None
+
+
+def Rtimezone_set_directory(path):
+    """The folder of the tz database (the files "Europe/Paris"...), or
+    the packed tzdata file of Android, to read instead of the system's: for
+    a database shipped with the application, or tests. It is then the only
+    one read. NULL: the system's (or the TZDIR variable). Forgets the zones
+    read so far."""
+    _lib.Rtimezone_set_directory(_s(path))
+
+
+_lib.Rtimezone_is_valid.argtypes = [ctypes.c_char_p]
+_lib.Rtimezone_is_valid.restype = ctypes.c_int
+
+
+def Rtimezone_is_valid(zone):
+    """R_TRUE when the zone is known. Every function takes a name of
+    the tz database, "UTC", a POSIX TZ rule ("EST5EDT,M3.2.0,M11.1.0"), or
+    NULL / "" for the zone of the system."""
+    return _lib.Rtimezone_is_valid(_s(zone))
+
+
+_lib.Rtimezone_to_local.argtypes = [ctypes.c_char_p, ctypes.c_double, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rtimezone_to_local.restype = ctypes.c_int
+
+
+def Rtimezone_to_local(zone, utc):
+    """The date and time an instant shows in a zone (month 1 to 12). R_FALSE for an unknown zone."""
+    year_ = ctypes.c_int()
+    month_ = ctypes.c_int()
+    day_ = ctypes.c_int()
+    hour_ = ctypes.c_int()
+    minute_ = ctypes.c_int()
+    second_ = ctypes.c_int()
+    result = _lib.Rtimezone_to_local(_s(zone), utc, ctypes.byref(year_), ctypes.byref(month_), ctypes.byref(day_), ctypes.byref(hour_), ctypes.byref(minute_), ctypes.byref(second_))
+    return (result, year_.value, month_.value, day_.value, hour_.value, minute_.value, second_.value)
+
+
+_lib.Rtimezone_from_local.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rtimezone_from_local.restype = ctypes.c_double
+
+
+def Rtimezone_from_local(zone, year, month, day, hour, minute, second):
+    """The instant a date and time of a zone is. When the clocks go
+    forward, the times they skip do not exist: such a time is moved forward
+    by the length of the gap (02:30 becomes 03:30). When they go back, the
+    times of the hour repeated happen twice: the first is taken (still in
+    summer time). Rtimezone_count_local tells these cases apart."""
+    return _lib.Rtimezone_from_local(_s(zone), year, month, day, hour, minute, second)
+
+
+_lib.Rtimezone_count_local.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rtimezone_count_local.restype = ctypes.c_int
+
+
+def Rtimezone_count_local(zone, year, month, day, hour, minute, second):
+    """How many instants show this date and time in the zone: 1, 0 (skipped when the clocks went forward) or 2 (repeated when they went back)."""
+    return _lib.Rtimezone_count_local(_s(zone), year, month, day, hour, minute, second)
+
+
+_lib.Rtimezone_get_offset.argtypes = [ctypes.c_char_p, ctypes.c_double]
+_lib.Rtimezone_get_offset.restype = ctypes.c_int
+
+
+def Rtimezone_get_offset(zone, utc):
+    """Seconds the zone is ahead of UTC at an instant (3600 in Paris in winter, -14400 in New York in summer)."""
+    return _lib.Rtimezone_get_offset(_s(zone), utc)
+
+
+_lib.Rtimezone_is_daylight_saving.argtypes = [ctypes.c_char_p, ctypes.c_double]
+_lib.Rtimezone_is_daylight_saving.restype = ctypes.c_int
+
+
+def Rtimezone_is_daylight_saving(zone, utc):
+    """R_TRUE when the zone is on summer (daylight saving) time at the instant."""
+    return _lib.Rtimezone_is_daylight_saving(_s(zone), utc)
+
+
+_lib.Rtimezone_get_abbreviation.argtypes = [ctypes.c_char_p, ctypes.c_double]
+_lib.Rtimezone_get_abbreviation.restype = ctypes.c_char_p
+
+
+def Rtimezone_get_abbreviation(zone, utc):
+    """The abbreviation of the zone at an instant ("CET", "EDT"; "+03" where the database has no name)."""
+    return _r(_lib.Rtimezone_get_abbreviation(_s(zone), utc))
+
+
+_lib.Rtimezone_get_label.argtypes = [ctypes.c_char_p, ctypes.c_double]
+_lib.Rtimezone_get_label.restype = ctypes.c_char_p
+
+
+def Rtimezone_get_label(zone, utc):
+    """The zone at an instant, to show: "CET, UTC+1", "EDT, UTC-4", "IST, UTC+5:30", "UTC+3" when it has no name."""
+    return _r(_lib.Rtimezone_get_label(_s(zone), utc))
+
+
 _lib.Raccessibility_set_text_scale.argtypes = [ctypes.c_float]
 _lib.Raccessibility_set_text_scale.restype = None
 
@@ -15682,6 +20229,28 @@ def Rhost_inject_close(window):
     _lib.Rhost_inject_close(window)
 
 
+_lib.Rhost_permission_answer.argtypes = [ctypes.c_int, ctypes.c_int]
+_lib.Rhost_permission_answer.restype = None
+
+
+def Rhost_permission_answer(permission, status):
+    """The user answered a permission_request (or the status changed
+    by itself). The waiting Rpermission_request callbacks get it at the
+    next frame. Any thread."""
+    _lib.Rhost_permission_answer(int(permission), int(status))
+
+
+_lib.Rhost_service_complete.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(RPickedFile), ctypes.c_int]
+_lib.Rhost_service_complete.restype = None
+
+
+def Rhost_service_complete(request, result, files, count):
+    """The end of a service_request: the files it gave (copied; paths
+    Raven can read; size 0 is read from the file), at the next frame. Once
+    per request. Any thread."""
+    _lib.Rhost_service_complete(request, int(result), _p(files), count)
+
+
 _lib.Rtest_set_deterministic.argtypes = [ctypes.c_int]
 _lib.Rtest_set_deterministic.restype = None
 
@@ -15700,6 +20269,24 @@ _lib.Rtest_is_deterministic.restype = ctypes.c_int
 
 def Rtest_is_deterministic():
     return _lib.Rtest_is_deterministic()
+
+
+_lib.Rtest_set_fake_media.argtypes = [ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_double]
+_lib.Rtest_set_fake_media.restype = None
+
+
+def Rtest_set_fake_media(duration, width, height, fps):
+    """Media players (raven_controls.h, VIDEO AND SOUND) made from now
+    on play a fake clip instead of their file: `duration` seconds of
+    `width` x `height` pictures, `fps` per second, computed from the time
+    (the red channel of the top-left pixel is the number of the picture,
+    modulo 256), with a sound track. It plays on the clock of the
+    animations, so with Rtest_set_deterministic each frame is 1/60 s of
+    it. It opens at the first frame after the load; a source whose name
+    contains "invalid" fails then, one that ends in .wav, .mp3, .m4a, .aac,
+    .ogg or .flac has no picture. Rmedia_is_supported is then R_TRUE.
+    A duration of 0 or less gives the media of the system back."""
+    _lib.Rtest_set_fake_media(duration, width, height, fps)
 
 
 _lib.Rtest_get_platform_tag.argtypes = []
@@ -15950,3 +20537,75 @@ def Rtest_compare_pixels(actual, expected, width, height, channel_tolerance, dif
     max_channel_difference_ = ctypes.c_int()
     result = _lib.Rtest_compare_pixels(actual, expected, width, height, channel_tolerance, ctypes.byref(max_channel_difference_), diff_rgba)
     return (result, max_channel_difference_.value)
+
+
+_lib.Rtest_dump_tree.argtypes = [ctypes.c_uint32]
+_lib.Rtest_dump_tree.restype = ctypes.c_char_p
+
+
+def Rtest_dump_tree(target):
+    """The widgets as JSON, what a test, a script or an agent reads of
+    the interface. Each widget gives its "type" (its XML tag), "name" and
+    "path" (for Rtest_find) when it has a name, its accessibility "role",
+    its "text" (Rtest_get_text), "label" and "value" when they differ,
+    "bounds" [x, y, width, height] in logical units of its window,
+    "shown", "enabled", and when they apply "focused", "checked",
+    "selected", "expanded", "number"/"minimum"/"maximum", the rows of a
+    list ("items") and its "children", in the order of the layout.
+    target A window or a widget; R_INVALID_ID for every window of
+    the application: {"raven": version, "backend": tag, "windows": [...]},
+    each with its "title", "size", "scale", "content", "popups".
+    Returns: The JSON text, valid until the next call. "" on error."""
+    return _r(_lib.Rtest_dump_tree(target))
+
+
+_lib.Rtest_save_tree.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rtest_save_tree.restype = ctypes.c_int
+
+
+def Rtest_save_tree(target, path):
+    """Rtest_dump_tree written to a file ("-": the standard output)."""
+    return _lib.Rtest_save_tree(target, _s(path))
+
+
+_lib.Rtest_save_png.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rtest_save_png.restype = ctypes.c_int
+
+
+def Rtest_save_png(target, path):
+    """Captures a window, or the rectangle of a widget, into a PNG
+    file. The null backend draws nothing: its picture is the clear color."""
+    return _lib.Rtest_save_png(target, _s(path))
+
+
+_lib.Rtest_run_script.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rtest_run_script.restype = ctypes.c_int
+
+
+def Rtest_run_script(script, source_name):
+    """Runs a script of steps, one per line, as RAVEN_SCRIPT does (see
+    "Driving any application headlessly" in README.md):
+    
+        click form/user
+        type "ada"
+        key Enter
+        expect status text "Welcome, ada"
+        snap after-login
+    
+    The frames are produced by the function (Rdraw_frame) until the script
+    ends. A widget is named by its name or path, by "text:Sign in" (the
+    first one shown that reads it), or a point of the window by "@x,y".
+    script The text of the script.
+    source_name The name its messages give it ("login.script"); may be NULL.
+    Returns: R_TRUE when every step was done and every check was true;
+    R_FALSE otherwise, with the reason in Rtest_get_script_error."""
+    return _lib.Rtest_run_script(_s(script), _s(source_name))
+
+
+_lib.Rtest_get_script_error.argtypes = []
+_lib.Rtest_get_script_error.restype = ctypes.c_char_p
+
+
+def Rtest_get_script_error():
+    """Returns: Why the last Rtest_run_script failed ("login.script:4: expect: ..."), "" when it passed."""
+    return _r(_lib.Rtest_get_script_error())

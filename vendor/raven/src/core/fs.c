@@ -5,11 +5,18 @@
 
 #include "fs.h"
 
+/* iOS forbids fork, Android has neither xdg-open nor curl: their platforms open URLs and download (platform/services.c).
+ * A fuzzing build (RAVEN_BUILD_FUZZERS) neither: a document made up by the fuzzer must not reach the network. */
+#if defined(__ANDROID__) || defined(RAVEN_PLATFORM_UIKIT) || defined(RAVEN_FUZZING)
+#define RVN_FS_NO_PROCESSES 1
+#endif
+
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <io.h>
 #include <shellapi.h>
 #include <winhttp.h>
 #else
@@ -82,6 +89,19 @@ char* rvn_path_parent(const char* path) {
 	while (length > root && rvn_path_is_separator(path[length - 1])) length--;
 	if (length == 0) return NULL;
 	return rvn_strndup(path, length);
+}
+
+int rvn_make_dirs(const char* path) {
+	char* parent;
+	int ok;
+	if (!path || !path[0]) return R_FALSE;
+	if (rvn_path_is_dir(path)) return R_TRUE;
+	parent = rvn_path_parent(path);
+	/* (up to a root, or a folder that exists) */
+	ok = !parent || strcmp(parent, path) == 0 || rvn_make_dirs(parent);
+	rvn_free(parent);
+	if (ok) rvn_make_dir(path);
+	return rvn_path_is_dir(path);
 }
 
 /* Removes "." and ".." and doubled or trailing separators from an absolute path, in place. */
@@ -332,7 +352,55 @@ int rvn_write_file(const char* path, const void* data, size_t size) {
 	return ok;
 }
 
-int Ropen_url(const char* url) {
+/* The new content in a file beside it, flushed to the disk, then put in its place in one step. */
+int rvn_write_file_atomic(const char* path, const void* data, size_t size) {
+	char* temporary = (char*)rvn_alloc(strlen(path) + 5);
+	WCHAR* wide_temporary;
+	WCHAR* wide_path;
+	FILE* file;
+	int ok;
+	memcpy(temporary, path, strlen(path));
+	memcpy(temporary + strlen(path), ".tmp", 5);
+	wide_temporary = rvn_fs_wide(temporary);
+	wide_path = rvn_fs_wide(path);
+	rvn_free(temporary);
+	if (!wide_temporary || !wide_path) {
+		rvn_free(wide_temporary);
+		rvn_free(wide_path);
+		return R_FALSE;
+	}
+	file = _wfopen(wide_temporary, L"wb");
+	ok = file != NULL;
+	if (file) {
+		ok = size == 0 || fwrite(data, 1, size, file) == size;
+		if (fflush(file) != 0) ok = R_FALSE;
+		if (ok && !FlushFileBuffers((HANDLE)_get_osfhandle(_fileno(file)))) ok = R_FALSE;
+		if (fclose(file) != 0) ok = R_FALSE;
+	}
+	if (ok) ok = MoveFileExW(wide_temporary, wide_path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+	if (!ok) DeleteFileW(wide_temporary);
+	rvn_free(wide_temporary);
+	rvn_free(wide_path);
+	return ok;
+}
+
+int rvn_replace_file(const char* from, const char* to) {
+	WCHAR* wide_from = rvn_fs_wide(from);
+	WCHAR* wide_to = rvn_fs_wide(to);
+	int ok = wide_from && wide_to && MoveFileExW(wide_from, wide_to, MOVEFILE_REPLACE_EXISTING) != 0;
+	rvn_free(wide_from);
+	rvn_free(wide_to);
+	return ok;
+}
+
+int rvn_remove_file(const char* path) {
+	WCHAR* wide = rvn_fs_wide(path);
+	int ok = wide && DeleteFileW(wide) != 0;
+	rvn_free(wide);
+	return ok;
+}
+
+int rvn_os_open_url(const char* url) {
 	WCHAR* wide;
 	HINSTANCE result;
 	if (!url || !url[0]) return R_FALSE;
@@ -470,9 +538,39 @@ int rvn_write_file(const char* path, const void* data, size_t size) {
 	return ok;
 }
 
+/* The new content in a file beside it, flushed to the disk, then put in its place in one step (rename). */
+int rvn_write_file_atomic(const char* path, const void* data, size_t size) {
+	size_t length = strlen(path);
+	char* temporary = (char*)rvn_alloc(length + 5);
+	FILE* file;
+	int ok;
+	memcpy(temporary, path, length);
+	memcpy(temporary + length, ".tmp", 5);
+	file = fopen(temporary, "wb");
+	ok = file != NULL;
+	if (file) {
+		ok = size == 0 || fwrite(data, 1, size, file) == size;
+		if (fflush(file) != 0) ok = R_FALSE;
+		if (ok && fsync(fileno(file)) != 0) ok = R_FALSE;
+		if (fclose(file) != 0) ok = R_FALSE;
+	}
+	if (ok) ok = rename(temporary, path) == 0;
+	if (!ok) remove(temporary);
+	rvn_free(temporary);
+	return ok;
+}
+
+int rvn_replace_file(const char* from, const char* to) {
+	return rename(from, to) == 0;
+}
+
+int rvn_remove_file(const char* path) {
+	return remove(path) == 0;
+}
+
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
-int Ropen_url(const char* url) {
+int rvn_os_open_url(const char* url) {
     if (!url || !url[0]) return R_FALSE;
     return EM_ASM_INT({
         try {
@@ -483,9 +581,12 @@ int Ropen_url(const char* url) {
     }, url);
 }
 #else
-int Ropen_url(const char* url) {
+int rvn_os_open_url(const char* url) {
 	pid_t child;
 	if (!url || !url[0]) return R_FALSE;
+#if defined(RVN_FS_NO_PROCESSES)
+	return R_FALSE;
+#endif
 	child = fork();
 	if (child < 0) return R_FALSE;
 	if (child == 0) {
@@ -631,6 +732,9 @@ int rvn_fs_download_url(const char* url, uint8_t** data, size_t* size) {
 	if (data) *data = NULL;
 	if (size) *size = 0;
 	if (!url || !data || !size || !rvn_is_http_url(url)) return R_FALSE;
+#if defined(RVN_FS_NO_PROCESSES)
+	return R_FALSE;
+#endif
 	if (pipe(pipes) != 0) return R_FALSE;
 	child = fork();
 	if (child < 0) { close(pipes[0]); close(pipes[1]); return R_FALSE; }

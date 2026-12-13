@@ -145,6 +145,17 @@ Window_System :: enum i32 {
 	Uikit = 0x0097,
 }
 
+// Whether the state of a widget is remembered with the window it is in
+// (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+Remember :: enum i32 {
+	// Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+	Default = 0x0D10,
+	// Remembered when it has a name, a ScrollBox (its scroll offset) too.
+	Always = 0x0D11,
+	// Neither the widget nor what it contains is remembered.
+	Never = 0x0D12,
+}
+
 // What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
 Text_Input_Type :: enum i32 {
 	Text = 0x0B60,
@@ -345,6 +356,18 @@ Drop_Phase :: enum i32 {
 	// The user dropped: `paths` and `text` hold what was dropped.
 	Dropped = 0x00E3,
 }
+
+// What the application that takes a drag does with it (Rdrag_begin_external): a bitmask of what is allowed, or the one done.
+Drag_Operation :: enum u32 {
+	// The target made a copy: the source keeps its data.
+	Copy = 0,
+	// The target took the data: the source removes it (a file the file manager moved...).
+	Move = 1,
+	// The target made a link, an alias or a shortcut to it.
+	Link = 2,
+}
+Drag_Operations :: bit_set[Drag_Operation; u32]
+// R_DRAG_OPERATION_NONE (0 in C) is {}
 
 // What a finger does on a widget (Rwidget_set_touch_mode).
 Touch_Mode :: enum i32 {
@@ -567,6 +590,18 @@ Color_Role :: enum i32 {
 	Link = 0x0122,
 	// Background of code in formatted text.
 	Code = 0x0123,
+	// The matches of a search in a text editor (usually see-through).
+	Search_Match = 0x0124,
+	// The selected match of a search in a text editor.
+	Search_Current = 0x0125,
+	// Wavy underline of the misspelled words of a TextInput or a TextEditor (spell checking).
+	Spelling = 0x0126,
+	// Diff view: the background of an added line and of a removed line (see-through: the background shows).
+	Diff_Added = 0x0127,
+	Diff_Removed = 0x0128,
+	// Diff view: the words that changed inside an added line and inside a removed line, over the color of the line.
+	Diff_Added_Word = 0x0129,
+	Diff_Removed_Word = 0x012A,
 }
 
 // Sizes, in logical units.
@@ -719,6 +754,18 @@ Widget_Type :: enum i32 {
 	Map_View = 0x0235,
 	// Pages shown one at a time and swiped (a page view), with dots and arrows.
 	Carousel = 0x0236,
+	// A web page shown by the engine of the system (WKWebView, WebView2) in a view kept over the widget.
+	System_Web_View = 0x0237,
+	// The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
+	Diff_View = 0x0238,
+	// A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
+	Mermaid_View = 0x0239,
+	// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+	Tree_Table = 0x023A,
+	// Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
+	Rich_Text_Editor = 0x023B,
+	// The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
+	Video_View = 0x023C,
 }
 
 H_Align :: enum i32 {
@@ -996,6 +1043,79 @@ Chart_Kind :: enum i32 {
 	Sparkline = 0x0594,
 }
 
+// What happens in a SystemWebView (Rsystem_web_view_set_event_callback).
+System_Web_View_Event :: enum i32 {
+	// The view shows another address (Rsystem_web_view_get_url).
+	Navigated = 0x0B90,
+	// The title of the page changed (Rsystem_web_view_get_title).
+	Title = 0x0B91,
+	// A page starts loading.
+	Loading = 0x0B92,
+	// The page and what it refers to are loaded.
+	Loaded = 0x0B93,
+	// The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
+	Failed = 0x0B94,
+}
+
+// Where a media player is (Rmedia_player_get_state).
+Media_State :: enum i32 {
+	// Nothing is loaded.
+	Empty = 0x0CD0,
+	// A file or an address is being opened: its duration and its size are not known yet.
+	Loading = 0x0CD1,
+	// Loaded and still: paused, stopped, or loaded without being played.
+	Paused = 0x0CD2,
+	Playing = 0x0CD3,
+	// It played to its end (without Loop); Rmedia_player_play starts it again.
+	Ended = 0x0CD4,
+	// It cannot be played (Rmedia_player_get_error).
+	Error = 0x0CD5,
+}
+
+// What a media player tells (Rmedia_player_set_event_callback).
+Media_Event :: enum i32 {
+	// The state changed (Rmedia_player_get_state).
+	State = 0x0CD8,
+	// It is opened: its duration, the size of its picture and its tracks are known.
+	Loaded = 0x0CD9,
+	// The position moved: about four times a second while it plays, and after a seek.
+	Time = 0x0CDA,
+	// It played to its end. With Loop it starts again instead, and this is not sent.
+	Ended = 0x0CDB,
+	// It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
+	Error = 0x0CDC,
+}
+
+// How the rows of a Table are selected (Rtable_set_selection_mode).
+Table_Selection_Mode :: enum i32 {
+	// One row at a time (the default).
+	Single = 0x0BC0,
+	// Any number of rows: Ctrl/Cmd+click, Shift+click, Shift+arrows, Space, Ctrl/Cmd+A.
+	Multiple = 0x0BC1,
+	// The user selects nothing (the rows are only shown; cells may still be edited and checked).
+	None = 0x0BC2,
+}
+
+// What the cells of a column show (Rtable_set_column_kind).
+Table_Column_Kind :: enum i32 {
+	// Their text (the default).
+	Text = 0x0BD0,
+	// A check box, checked when the text is "1", "true" or "yes". The user
+	// toggles it with a click or Space unless the column is made not
+	// editable; the cell edited callback is then called with "1" or "0".
+	Check = 0x0BD1,
+	// A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing.
+	Progress = 0x0BD2,
+}
+
+// What a DatePicker chooses (SelectionMode="Single|Range" in XML).
+Date_Selection_Mode :: enum i32 {
+	// One date (the default): Rdate_picker_get_date.
+	Single = 0x0D00,
+	// A first and a last day: Rdate_picker_get_selection.
+	Range = 0x0D01,
+}
+
 // Shorthands of Rtext_editor_set_language for two languages.
 Syntax :: enum i32 {
 	None = 0x0340,
@@ -1051,11 +1171,50 @@ Token :: enum i32 {
 	Link = 0x03AE,
 }
 
+// Options of a search (Rtext_editor_set_search), a bitmask.
+Search_Flag :: enum u32 {
+	// Upper and lower case differ. Without it the case is ignored, for the
+	// letters of ASCII, Latin-1, the Latin letters of Unicode, Greek,
+	// Cyrillic and Armenian.
+	Match_Case = 0,
+	// A match is a whole word: "for" does not find the start of "format".
+	Whole_Word = 1,
+}
+Search_Flags :: bit_set[Search_Flag; u32]
+
 // What a marker says about the text it underlines.
 Marker_Kind :: enum i32 {
 	Error = 0x0350,
 	Warning = 0x0351,
 	Info = 0x0352,
+}
+
+// Looks of text: a bitmask.
+Rich_Text_Style :: enum u32 {
+	Bold = 0,
+	Italic = 1,
+	Underline = 2,
+	Strikethrough = 3,
+	// Inline code: a monospace font on a tile.
+	Code = 4,
+	// Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it).
+	Link = 5,
+}
+Rich_Text_Styles :: bit_set[Rich_Text_Style; u32]
+
+// Kinds of paragraphs.
+Rich_Text_Block :: enum i32 {
+	Paragraph = 0x0CC0,
+	Heading_1 = 0x0CC1,
+	Heading_2 = 0x0CC2,
+	Heading_3 = 0x0CC3,
+	// An item of a bulleted list.
+	Bullet_List = 0x0CC4,
+	// An item of a numbered list: numbered 1, 2, 3... in its list and its level.
+	Numbered_List = 0x0CC5,
+	Quote = 0x0CC6,
+	// A line of a block of code: monospace, kept as typed, no looks.
+	Code_Block = 0x0CC7,
 }
 
 // Buttons of a header bar.
@@ -1137,6 +1296,68 @@ Block_Place :: enum i32 {
 	Input = 0x0712,
 }
 
+Diff_View_Mode :: enum i32 {
+	// One column: the removed lines, then the added lines, between the lines kept.
+	Unified = 0x0C50,
+	// Two columns: the left text and the right text side by side, aligned.
+	Split = 0x0C51,
+}
+
+Diff_Side :: enum i32 {
+	// The text before (the old one, "a/", the lines removed).
+	Left = 0x0C54,
+	// The text after (the new one, "b/", the lines added).
+	Right = 0x0C55,
+}
+
+Diff_Row_Kind :: enum i32 {
+	// A line that is on both sides.
+	Same = 0x0C58,
+	// A line of the left text only.
+	Removed = 0x0C59,
+	// A line of the right text only.
+	Added = 0x0C5A,
+	// Split mode: a removed line facing the added line that replaces it.
+	Changed = 0x0C5B,
+	// Unchanged lines folded away ("12 unchanged lines"); Rdiff_view_expand shows them.
+	Fold = 0x0C5C,
+	// A patch: the header of a hunk ("@@ -12,7 +12,8 @@ main").
+	Hunk = 0x0C5D,
+	// A patch: the names of a file.
+	File = 0x0C5E,
+	// A note attached to the line above it (Rdiff_view_add_annotation).
+	Note = 0x0C5F,
+}
+
+// How lines are compared (Rdiff_view_set_flags, Rdiff_unified).
+Diff_Flag :: enum u32 {
+	// Spaces and tabs at the end of a line (and a carriage return) do not count.
+	Trailing_Space = 0,
+	// No space or tab counts, wherever it is.
+	Space = 1,
+	// Upper and lower case letters are the same (A to Z).
+	Case = 2,
+}
+Diff_Flags :: bit_set[Diff_Flag; u32]
+
+Mermaid_Kind :: enum i32 {
+	// No diagram: the text is empty, or could not be read (Rmermaid_view_get_error).
+	None = 0x0CF0,
+	Flowchart = 0x0CF1,
+	Sequence = 0x0CF2,
+	State = 0x0CF3,
+	Pie = 0x0CF4,
+}
+
+Mermaid_Fit :: enum i32 {
+	// Scaled down to the width of the widget, never up (the default).
+	Width = 0x0CF8,
+	// Its own size (times the zoom); put it in a ScrollBox to scroll.
+	None = 0x0CF9,
+	// Scaled up or down to fill the widget, its proportions kept.
+	Contain = 0x0CFA,
+}
+
 // How much a notification of the system asks for attention (Rnotification_show).
 Notification_Urgency :: enum i32 {
 	// No sound; may only go to the list of notifications.
@@ -1144,6 +1365,32 @@ Notification_Urgency :: enum i32 {
 	Normal = 0x04F1,
 	// Stays until the user dismisses it, where the system allows it.
 	Critical = 0x04F2,
+}
+
+// What happened to a notification (Rnotification_set_callback).
+Notification_Event :: enum i32 {
+	// The user clicked the notification itself (not one of its buttons).
+	Activated = 0x0C20,
+	// The user clicked one of its buttons: `action` is the id of that button.
+	Action_Invoked = 0x0C21,
+	// It went away without being clicked: closed by the user, or its time ran out (where the system tells).
+	Dismissed = 0x0C22,
+}
+
+// What the notifications of the system can do here (Rnotification_supports).
+Notification_Feature :: enum i32 {
+	// Buttons (RNotificationDesc::actions).
+	Actions = 1,
+	// A notification shown again with the same tag replaces the first one.
+	Replace = 2,
+	// Rnotification_close takes a notification away.
+	Close = 4,
+	// An image beside the text (RNotificationDesc::icon).
+	Icon = 8,
+	// A click on the notification is reported (R_NOTIFICATION_ACTIVATED).
+	Activated = 0x0010,
+	// Its dismissal is reported (R_NOTIFICATION_DISMISSED).
+	Dismissed = 0x0020,
 }
 
 File_Dialog_Flag :: enum u32 {
@@ -1177,6 +1424,69 @@ Message_Result :: enum i32 {
 	Ok = 1,
 	Yes = 2,
 	No = 3,
+}
+
+// What the application may be allowed to use (Rpermission_request).
+Permission :: enum i32 {
+	Camera = 0x0C00,
+	// Notifications of the system (Rnotification_show).
+	Notifications = 0x0C01,
+	// Reading the whole photo library. Rphoto_pick needs none: the system's picker gives only what the user chose.
+	Photos = 0x0C02,
+	Microphone = 0x0C03,
+	// The location of the device while the application is in use.
+	Location = 0x0C04,
+}
+
+// What the user answered, or would be asked (Rpermission_get_status).
+Permission_Status :: enum i32 {
+	// There is nothing to ask for here: the platform has no such permission,
+	// or Raven cannot ask for it on this platform. Whether the service itself
+	// exists is told by its own function (Rcamera_is_available,
+	// Rnotification_is_supported).
+	Unsupported = 0x0C10,
+	// Not asked yet: Rpermission_request shows the question of the system.
+	Not_Asked = 0x0C11,
+	// Allowed (also where the system asks nothing: notifications on Windows and Linux).
+	Granted = 0x0C12,
+	// Allowed in part: some photos only (iOS, Android 14), quiet notifications (iOS provisional), the approximate location only.
+	Limited = 0x0C13,
+	// Refused, and the system may ask again (Android, after a first refusal).
+	Denied = 0x0C14,
+	// Refused for good, or not the user's to give (parental controls, a
+	// profile of the company): the system shows no question any more, only
+	// its Settings can change it (Rpermission_open_settings).
+	Blocked = 0x0C15,
+}
+
+// How a request of a picker, the camera or a share sheet ended.
+Device_Result :: enum i32 {
+	// Done: the files were chosen, the photo taken, the file saved, the sheet shown.
+	Done = 0x0C20,
+	// The user closed the screen of the system without choosing.
+	Cancelled = 0x0C21,
+	// A permission it needs was refused (Rcamera_take_photo: the camera).
+	Denied = 0x0C22,
+	// The platform does not have this service.
+	Unsupported = 0x0C23,
+	// Another screen of the system is still open: one at a time.
+	Busy = 0x0C24,
+	// The system reported an error (also reported as an R_ERROR_PLATFORM warning).
+	Failed = 0x0C25,
+}
+
+// A short vibration that answers a touch (Rhaptic_play).
+Haptic :: enum i32 {
+	// Impacts: something touched, snapped, landed.
+	Light = 0x0C30,
+	Medium = 0x0C31,
+	Heavy = 0x0C32,
+	// The selection moved (a picker wheel, a switch, a segmented control).
+	Selection = 0x0C33,
+	// The outcome of an action.
+	Success = 0x0C34,
+	Warning = 0x0C35,
+	Error = 0x0C36,
 }
 
 // How a spring moves. Animations in Raven are springs, as on iOS: a value is
@@ -1242,6 +1552,16 @@ Xml_Value_Type :: enum i32 {
 	List = 0x03C8,
 }
 
+// How the hours of a time are shown.
+Clock :: enum i32 {
+	// As the locale does (Rlocale_uses_12_hour_clock).
+	Auto = 0x0C30,
+	// 1 to 12, with AM and PM.
+	_12_Hour = 0x0C31,
+	// 0 to 23.
+	_24_Hour = 0x0C32,
+}
+
 Color_Filter :: enum i32 {
 	None = 0x0740,
 	// Corrections: the colors that cannot be told apart are moved to colors that can.
@@ -1297,6 +1617,22 @@ Accessible_Role :: enum i32 {
 	Separator = 0x0781,
 	Scroll_Bar = 0x0782,
 	Pane = 0x0783,
+}
+
+// What a request of a service of the device asks the application for (RHostServiceRequest).
+Host_Service :: enum i32 {
+	// Files to read (Rfile_open_async): `filters`, `flags` (R_FILE_DIALOG_MULTIPLE).
+	Open_Files = 0x0C40,
+	// Save `data` / `size`, or the file `path` when data is NULL, as `file_name` (Rfile_save_async, Rfile_export_async).
+	Save_File = 0x0C41,
+	// A folder (Rfile_select_folder_async).
+	Select_Folder = 0x0C42,
+	// A photo from the camera (Rcamera_take_photo); camera permission already asked.
+	Take_Photo = 0x0C43,
+	// Up to `max_count` photos (0: no limit) from the library (Rphoto_pick).
+	Pick_Photos = 0x0C44,
+	// The share sheet: `text` and / or the file `path` (`mime_type`), pointing at `anchor_*` (Rshare_show).
+	Share = 0x0C45,
 }
 
 Golden_Status :: enum i32 {

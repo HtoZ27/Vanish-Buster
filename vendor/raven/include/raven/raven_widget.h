@@ -139,6 +139,18 @@ typedef enum RWidgetType{
 	R_WIDGET_MAP_VIEW,
 	/** Pages shown one at a time and swiped (a page view), with dots and arrows. */
 	R_WIDGET_CAROUSEL,
+	/** A web page shown by the engine of the system (WKWebView, WebView2) in a view kept over the widget. */
+	R_WIDGET_SYSTEM_WEB_VIEW,
+	/** The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h). */
+	R_WIDGET_DIFF_VIEW,
+	/** A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h). */
+	R_WIDGET_MERMAID_VIEW,
+	/** A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). */
+	R_WIDGET_TREE_TABLE,
+	/** Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h). */
+	R_WIDGET_RICH_TEXT_EDITOR,
+	/** The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND). */
+	R_WIDGET_VIDEO_VIEW,
 
 	R_WIDGET_LAST_
 }RWidgetType;

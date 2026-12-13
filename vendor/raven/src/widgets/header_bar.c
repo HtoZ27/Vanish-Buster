@@ -589,11 +589,7 @@ const rvn_widget_class_t rvn_class_header_bar = {
 	.type = R_WIDGET_HEADER_BAR,
 	.name = "HeaderBar",
 	.size = sizeof(rvn_header_bar_t),
-	/* The bar keeps its children where it put them: the window buttons stay
-	 * at the side of the platform, and the box inside mirrors its own
-	 * content. Without this the generic mirror of a right-to-left layout
-	 * moves the children once more, under the buttons. */
-	.flags = RVN_CF_SURFACE | RVN_CF_NO_MIRROR,
+	.flags = RVN_CF_SURFACE,
 	.init = rvn_header_bar_init,
 	.destroy = rvn_header_bar_destroy,
 	.measure = rvn_header_bar_measure,

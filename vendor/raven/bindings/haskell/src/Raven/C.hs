@@ -35,7 +35,7 @@ pattern RAVEN_VERSION_MAJOR = 0
 pattern RAVEN_VERSION_MINOR :: CInt
 pattern RAVEN_VERSION_MINOR = 3
 pattern RAVEN_VERSION_PATCH :: CInt
-pattern RAVEN_VERSION_PATCH = 0
+pattern RAVEN_VERSION_PATCH = 1
 rAVEN_API_VERSION :: String
 rAVEN_API_VERSION = "0.3"
 pattern R_FALSE :: CInt
@@ -249,6 +249,21 @@ pattern R_WINDOW_SYSTEM_ANDROID :: RWindowSystem
 pattern R_WINDOW_SYSTEM_ANDROID = RWindowSystem 150
 pattern R_WINDOW_SYSTEM_UIKIT :: RWindowSystem
 pattern R_WINDOW_SYSTEM_UIKIT = RWindowSystem 151
+
+-- | Whether the state of a widget is remembered with the window it is in
+-- (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+newtype RRemember = RRemember CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+pattern R_REMEMBER_DEFAULT :: RRemember
+pattern R_REMEMBER_DEFAULT = RRemember 3344
+-- | Remembered when it has a name, a ScrollBox (its scroll offset) too.
+pattern R_REMEMBER_ALWAYS :: RRemember
+pattern R_REMEMBER_ALWAYS = RRemember 3345
+-- | Neither the widget nor what it contains is remembered.
+pattern R_REMEMBER_NEVER :: RRemember
+pattern R_REMEMBER_NEVER = RRemember 3346
 
 -- | What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
 newtype RTextInputType = RTextInputType CInt
@@ -620,6 +635,23 @@ pattern R_DROP_LEAVE = RDropPhase 226
 pattern R_DROP_DROPPED :: RDropPhase
 pattern R_DROP_DROPPED = RDropPhase 227
 
+-- | What the application that takes a drag does with it (Rdrag_begin_external): a bitmask of what is allowed, or the one done.
+newtype RDragOperation = RDragOperation CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Nothing was taken: dropped where nothing accepted it, or cancelled.
+pattern R_DRAG_OPERATION_NONE :: RDragOperation
+pattern R_DRAG_OPERATION_NONE = RDragOperation 0
+-- | The target made a copy: the source keeps its data.
+pattern R_DRAG_OPERATION_COPY :: RDragOperation
+pattern R_DRAG_OPERATION_COPY = RDragOperation 1
+-- | The target took the data: the source removes it (a file the file manager moved...).
+pattern R_DRAG_OPERATION_MOVE :: RDragOperation
+pattern R_DRAG_OPERATION_MOVE = RDragOperation 2
+-- | The target made a link, an alias or a shortcut to it.
+pattern R_DRAG_OPERATION_LINK :: RDragOperation
+pattern R_DRAG_OPERATION_LINK = RDragOperation 4
+
 -- | What a finger does on a widget (Rwidget_set_touch_mode).
 newtype RTouchMode = RTouchMode CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -937,6 +969,25 @@ pattern R_COLOR_LINK = RColorRole 290
 -- | Background of code in formatted text.
 pattern R_COLOR_CODE :: RColorRole
 pattern R_COLOR_CODE = RColorRole 291
+-- | The matches of a search in a text editor (usually see-through).
+pattern R_COLOR_SEARCH_MATCH :: RColorRole
+pattern R_COLOR_SEARCH_MATCH = RColorRole 292
+-- | The selected match of a search in a text editor.
+pattern R_COLOR_SEARCH_CURRENT :: RColorRole
+pattern R_COLOR_SEARCH_CURRENT = RColorRole 293
+-- | Wavy underline of the misspelled words of a TextInput or a TextEditor (spell checking).
+pattern R_COLOR_SPELLING :: RColorRole
+pattern R_COLOR_SPELLING = RColorRole 294
+-- | Diff view: the background of an added line and of a removed line (see-through: the background shows).
+pattern R_COLOR_DIFF_ADDED :: RColorRole
+pattern R_COLOR_DIFF_ADDED = RColorRole 295
+pattern R_COLOR_DIFF_REMOVED :: RColorRole
+pattern R_COLOR_DIFF_REMOVED = RColorRole 296
+-- | Diff view: the words that changed inside an added line and inside a removed line, over the color of the line.
+pattern R_COLOR_DIFF_ADDED_WORD :: RColorRole
+pattern R_COLOR_DIFF_ADDED_WORD = RColorRole 297
+pattern R_COLOR_DIFF_REMOVED_WORD :: RColorRole
+pattern R_COLOR_DIFF_REMOVED_WORD = RColorRole 298
 
 -- | Sizes, in logical units.
 newtype RMetric = RMetric CInt
@@ -1175,6 +1226,24 @@ pattern R_WIDGET_MAP_VIEW = RWidgetType 565
 -- | Pages shown one at a time and swiped (a page view), with dots and arrows.
 pattern R_WIDGET_CAROUSEL :: RWidgetType
 pattern R_WIDGET_CAROUSEL = RWidgetType 566
+-- | A web page shown by the engine of the system (WKWebView, WebView2) in a view kept over the widget.
+pattern R_WIDGET_SYSTEM_WEB_VIEW :: RWidgetType
+pattern R_WIDGET_SYSTEM_WEB_VIEW = RWidgetType 567
+-- | The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
+pattern R_WIDGET_DIFF_VIEW :: RWidgetType
+pattern R_WIDGET_DIFF_VIEW = RWidgetType 568
+-- | A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
+pattern R_WIDGET_MERMAID_VIEW :: RWidgetType
+pattern R_WIDGET_MERMAID_VIEW = RWidgetType 569
+-- | A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+pattern R_WIDGET_TREE_TABLE :: RWidgetType
+pattern R_WIDGET_TREE_TABLE = RWidgetType 570
+-- | Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
+pattern R_WIDGET_RICH_TEXT_EDITOR :: RWidgetType
+pattern R_WIDGET_RICH_TEXT_EDITOR = RWidgetType 571
+-- | The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
+pattern R_WIDGET_VIDEO_VIEW :: RWidgetType
+pattern R_WIDGET_VIDEO_VIEW = RWidgetType 572
 
 newtype RHAlign = RHAlign CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -1582,6 +1651,109 @@ pattern R_CHART_HEATMAP = RChartKind 1427
 pattern R_CHART_SPARKLINE :: RChartKind
 pattern R_CHART_SPARKLINE = RChartKind 1428
 
+-- | What happens in a SystemWebView (Rsystem_web_view_set_event_callback).
+newtype RSystemWebViewEvent = RSystemWebViewEvent CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | The view shows another address (Rsystem_web_view_get_url).
+pattern R_SYSTEM_WEB_VIEW_NAVIGATED :: RSystemWebViewEvent
+pattern R_SYSTEM_WEB_VIEW_NAVIGATED = RSystemWebViewEvent 2960
+-- | The title of the page changed (Rsystem_web_view_get_title).
+pattern R_SYSTEM_WEB_VIEW_TITLE :: RSystemWebViewEvent
+pattern R_SYSTEM_WEB_VIEW_TITLE = RSystemWebViewEvent 2961
+-- | A page starts loading.
+pattern R_SYSTEM_WEB_VIEW_LOADING :: RSystemWebViewEvent
+pattern R_SYSTEM_WEB_VIEW_LOADING = RSystemWebViewEvent 2962
+-- | The page and what it refers to are loaded.
+pattern R_SYSTEM_WEB_VIEW_LOADED :: RSystemWebViewEvent
+pattern R_SYSTEM_WEB_VIEW_LOADED = RSystemWebViewEvent 2963
+-- | The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
+pattern R_SYSTEM_WEB_VIEW_FAILED :: RSystemWebViewEvent
+pattern R_SYSTEM_WEB_VIEW_FAILED = RSystemWebViewEvent 2964
+
+-- | Where a media player is (Rmedia_player_get_state).
+newtype RMediaState = RMediaState CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Nothing is loaded.
+pattern R_MEDIA_EMPTY :: RMediaState
+pattern R_MEDIA_EMPTY = RMediaState 3280
+-- | A file or an address is being opened: its duration and its size are not known yet.
+pattern R_MEDIA_LOADING :: RMediaState
+pattern R_MEDIA_LOADING = RMediaState 3281
+-- | Loaded and still: paused, stopped, or loaded without being played.
+pattern R_MEDIA_PAUSED :: RMediaState
+pattern R_MEDIA_PAUSED = RMediaState 3282
+pattern R_MEDIA_PLAYING :: RMediaState
+pattern R_MEDIA_PLAYING = RMediaState 3283
+-- | It played to its end (without Loop); Rmedia_player_play starts it again.
+pattern R_MEDIA_ENDED :: RMediaState
+pattern R_MEDIA_ENDED = RMediaState 3284
+-- | It cannot be played (Rmedia_player_get_error).
+pattern R_MEDIA_ERROR :: RMediaState
+pattern R_MEDIA_ERROR = RMediaState 3285
+
+-- | What a media player tells (Rmedia_player_set_event_callback).
+newtype RMediaEvent = RMediaEvent CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | The state changed (Rmedia_player_get_state).
+pattern R_MEDIA_EVENT_STATE :: RMediaEvent
+pattern R_MEDIA_EVENT_STATE = RMediaEvent 3288
+-- | It is opened: its duration, the size of its picture and its tracks are known.
+pattern R_MEDIA_EVENT_LOADED :: RMediaEvent
+pattern R_MEDIA_EVENT_LOADED = RMediaEvent 3289
+-- | The position moved: about four times a second while it plays, and after a seek.
+pattern R_MEDIA_EVENT_TIME :: RMediaEvent
+pattern R_MEDIA_EVENT_TIME = RMediaEvent 3290
+-- | It played to its end. With Loop it starts again instead, and this is not sent.
+pattern R_MEDIA_EVENT_ENDED :: RMediaEvent
+pattern R_MEDIA_EVENT_ENDED = RMediaEvent 3291
+-- | It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
+pattern R_MEDIA_EVENT_ERROR :: RMediaEvent
+pattern R_MEDIA_EVENT_ERROR = RMediaEvent 3292
+
+-- | How the rows of a Table are selected (Rtable_set_selection_mode).
+newtype RTableSelectionMode = RTableSelectionMode CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | One row at a time (the default).
+pattern R_TABLE_SELECTION_SINGLE :: RTableSelectionMode
+pattern R_TABLE_SELECTION_SINGLE = RTableSelectionMode 3008
+-- | Any number of rows: Ctrl/Cmd+click, Shift+click, Shift+arrows, Space, Ctrl/Cmd+A.
+pattern R_TABLE_SELECTION_MULTIPLE :: RTableSelectionMode
+pattern R_TABLE_SELECTION_MULTIPLE = RTableSelectionMode 3009
+-- | The user selects nothing (the rows are only shown; cells may still be edited and checked).
+pattern R_TABLE_SELECTION_NONE :: RTableSelectionMode
+pattern R_TABLE_SELECTION_NONE = RTableSelectionMode 3010
+
+-- | What the cells of a column show (Rtable_set_column_kind).
+newtype RTableColumnKind = RTableColumnKind CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Their text (the default).
+pattern R_TABLE_COLUMN_TEXT :: RTableColumnKind
+pattern R_TABLE_COLUMN_TEXT = RTableColumnKind 3024
+-- | A check box, checked when the text is "1", "true" or "yes". The user
+-- toggles it with a click or Space unless the column is made not
+-- editable; the cell edited callback is then called with "1" or "0".
+pattern R_TABLE_COLUMN_CHECK :: RTableColumnKind
+pattern R_TABLE_COLUMN_CHECK = RTableColumnKind 3025
+-- | A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing.
+pattern R_TABLE_COLUMN_PROGRESS :: RTableColumnKind
+pattern R_TABLE_COLUMN_PROGRESS = RTableColumnKind 3026
+
+-- | What a DatePicker chooses (SelectionMode="Single|Range" in XML).
+newtype RDateSelectionMode = RDateSelectionMode CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | One date (the default): Rdate_picker_get_date.
+pattern R_DATE_SELECTION_SINGLE :: RDateSelectionMode
+pattern R_DATE_SELECTION_SINGLE = RDateSelectionMode 3328
+-- | A first and a last day: Rdate_picker_get_selection.
+pattern R_DATE_SELECTION_RANGE :: RDateSelectionMode
+pattern R_DATE_SELECTION_RANGE = RDateSelectionMode 3329
+
 -- | Shorthands of Rtext_editor_set_language for two languages.
 newtype RSyntax = RSyntax CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -1665,6 +1837,19 @@ pattern R_TOKEN_EMPHASIS = RToken 941
 pattern R_TOKEN_LINK :: RToken
 pattern R_TOKEN_LINK = RToken 942
 
+-- | Options of a search (Rtext_editor_set_search), a bitmask.
+newtype RSearchFlags = RSearchFlags CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Upper and lower case differ. Without it the case is ignored, for the
+-- letters of ASCII, Latin-1, the Latin letters of Unicode, Greek,
+-- Cyrillic and Armenian.
+pattern R_SEARCH_MATCH_CASE :: RSearchFlags
+pattern R_SEARCH_MATCH_CASE = RSearchFlags 1
+-- | A match is a whole word: "for" does not find the start of "format".
+pattern R_SEARCH_WHOLE_WORD :: RSearchFlags
+pattern R_SEARCH_WHOLE_WORD = RSearchFlags 2
+
 -- | What a marker says about the text it underlines.
 newtype RMarkerKind = RMarkerKind CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -1675,6 +1860,49 @@ pattern R_MARKER_WARNING :: RMarkerKind
 pattern R_MARKER_WARNING = RMarkerKind 849
 pattern R_MARKER_INFO :: RMarkerKind
 pattern R_MARKER_INFO = RMarkerKind 850
+
+-- | Looks of text: a bitmask.
+newtype RRichTextStyle = RRichTextStyle CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+pattern R_RICH_TEXT_BOLD :: RRichTextStyle
+pattern R_RICH_TEXT_BOLD = RRichTextStyle 1
+pattern R_RICH_TEXT_ITALIC :: RRichTextStyle
+pattern R_RICH_TEXT_ITALIC = RRichTextStyle 2
+pattern R_RICH_TEXT_UNDERLINE :: RRichTextStyle
+pattern R_RICH_TEXT_UNDERLINE = RRichTextStyle 4
+pattern R_RICH_TEXT_STRIKETHROUGH :: RRichTextStyle
+pattern R_RICH_TEXT_STRIKETHROUGH = RRichTextStyle 8
+-- | Inline code: a monospace font on a tile.
+pattern R_RICH_TEXT_CODE :: RRichTextStyle
+pattern R_RICH_TEXT_CODE = RRichTextStyle 16
+-- | Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it).
+pattern R_RICH_TEXT_LINK :: RRichTextStyle
+pattern R_RICH_TEXT_LINK = RRichTextStyle 32
+
+-- | Kinds of paragraphs.
+newtype RRichTextBlock = RRichTextBlock CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+pattern R_RICH_TEXT_PARAGRAPH :: RRichTextBlock
+pattern R_RICH_TEXT_PARAGRAPH = RRichTextBlock 3264
+pattern R_RICH_TEXT_HEADING_1 :: RRichTextBlock
+pattern R_RICH_TEXT_HEADING_1 = RRichTextBlock 3265
+pattern R_RICH_TEXT_HEADING_2 :: RRichTextBlock
+pattern R_RICH_TEXT_HEADING_2 = RRichTextBlock 3266
+pattern R_RICH_TEXT_HEADING_3 :: RRichTextBlock
+pattern R_RICH_TEXT_HEADING_3 = RRichTextBlock 3267
+-- | An item of a bulleted list.
+pattern R_RICH_TEXT_BULLET_LIST :: RRichTextBlock
+pattern R_RICH_TEXT_BULLET_LIST = RRichTextBlock 3268
+-- | An item of a numbered list: numbered 1, 2, 3... in its list and its level.
+pattern R_RICH_TEXT_NUMBERED_LIST :: RRichTextBlock
+pattern R_RICH_TEXT_NUMBERED_LIST = RRichTextBlock 3269
+pattern R_RICH_TEXT_QUOTE :: RRichTextBlock
+pattern R_RICH_TEXT_QUOTE = RRichTextBlock 3270
+-- | A line of a block of code: monospace, kept as typed, no looks.
+pattern R_RICH_TEXT_CODE_BLOCK :: RRichTextBlock
+pattern R_RICH_TEXT_CODE_BLOCK = RRichTextBlock 3271
 
 -- | Buttons of a header bar.
 newtype RHeaderButtons = RHeaderButtons CInt
@@ -1797,6 +2025,96 @@ pattern R_BLOCK_BODY = RBlockPlace 1809
 pattern R_BLOCK_INPUT :: RBlockPlace
 pattern R_BLOCK_INPUT = RBlockPlace 1810
 
+newtype RDiffViewMode = RDiffViewMode CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | One column: the removed lines, then the added lines, between the lines kept.
+pattern R_DIFF_VIEW_UNIFIED :: RDiffViewMode
+pattern R_DIFF_VIEW_UNIFIED = RDiffViewMode 3152
+-- | Two columns: the left text and the right text side by side, aligned.
+pattern R_DIFF_VIEW_SPLIT :: RDiffViewMode
+pattern R_DIFF_VIEW_SPLIT = RDiffViewMode 3153
+
+newtype RDiffSide = RDiffSide CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | The text before (the old one, "a/", the lines removed).
+pattern R_DIFF_LEFT :: RDiffSide
+pattern R_DIFF_LEFT = RDiffSide 3156
+-- | The text after (the new one, "b/", the lines added).
+pattern R_DIFF_RIGHT :: RDiffSide
+pattern R_DIFF_RIGHT = RDiffSide 3157
+
+newtype RDiffRowKind = RDiffRowKind CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | A line that is on both sides.
+pattern R_DIFF_ROW_SAME :: RDiffRowKind
+pattern R_DIFF_ROW_SAME = RDiffRowKind 3160
+-- | A line of the left text only.
+pattern R_DIFF_ROW_REMOVED :: RDiffRowKind
+pattern R_DIFF_ROW_REMOVED = RDiffRowKind 3161
+-- | A line of the right text only.
+pattern R_DIFF_ROW_ADDED :: RDiffRowKind
+pattern R_DIFF_ROW_ADDED = RDiffRowKind 3162
+-- | Split mode: a removed line facing the added line that replaces it.
+pattern R_DIFF_ROW_CHANGED :: RDiffRowKind
+pattern R_DIFF_ROW_CHANGED = RDiffRowKind 3163
+-- | Unchanged lines folded away ("12 unchanged lines"); Rdiff_view_expand shows them.
+pattern R_DIFF_ROW_FOLD :: RDiffRowKind
+pattern R_DIFF_ROW_FOLD = RDiffRowKind 3164
+-- | A patch: the header of a hunk ("@@ -12,7 +12,8 @@ main").
+pattern R_DIFF_ROW_HUNK :: RDiffRowKind
+pattern R_DIFF_ROW_HUNK = RDiffRowKind 3165
+-- | A patch: the names of a file.
+pattern R_DIFF_ROW_FILE :: RDiffRowKind
+pattern R_DIFF_ROW_FILE = RDiffRowKind 3166
+-- | A note attached to the line above it (Rdiff_view_add_annotation).
+pattern R_DIFF_ROW_NOTE :: RDiffRowKind
+pattern R_DIFF_ROW_NOTE = RDiffRowKind 3167
+
+-- | How lines are compared (Rdiff_view_set_flags, Rdiff_unified).
+newtype RDiffFlags = RDiffFlags CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Spaces and tabs at the end of a line (and a carriage return) do not count.
+pattern R_DIFF_IGNORE_TRAILING_SPACE :: RDiffFlags
+pattern R_DIFF_IGNORE_TRAILING_SPACE = RDiffFlags 1
+-- | No space or tab counts, wherever it is.
+pattern R_DIFF_IGNORE_SPACE :: RDiffFlags
+pattern R_DIFF_IGNORE_SPACE = RDiffFlags 2
+-- | Upper and lower case letters are the same (A to Z).
+pattern R_DIFF_IGNORE_CASE :: RDiffFlags
+pattern R_DIFF_IGNORE_CASE = RDiffFlags 4
+
+newtype RMermaidKind = RMermaidKind CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | No diagram: the text is empty, or could not be read (Rmermaid_view_get_error).
+pattern R_MERMAID_NONE :: RMermaidKind
+pattern R_MERMAID_NONE = RMermaidKind 3312
+pattern R_MERMAID_FLOWCHART :: RMermaidKind
+pattern R_MERMAID_FLOWCHART = RMermaidKind 3313
+pattern R_MERMAID_SEQUENCE :: RMermaidKind
+pattern R_MERMAID_SEQUENCE = RMermaidKind 3314
+pattern R_MERMAID_STATE :: RMermaidKind
+pattern R_MERMAID_STATE = RMermaidKind 3315
+pattern R_MERMAID_PIE :: RMermaidKind
+pattern R_MERMAID_PIE = RMermaidKind 3316
+
+newtype RMermaidFit = RMermaidFit CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Scaled down to the width of the widget, never up (the default).
+pattern R_MERMAID_FIT_WIDTH :: RMermaidFit
+pattern R_MERMAID_FIT_WIDTH = RMermaidFit 3320
+-- | Its own size (times the zoom); put it in a ScrollBox to scroll.
+pattern R_MERMAID_FIT_NONE :: RMermaidFit
+pattern R_MERMAID_FIT_NONE = RMermaidFit 3321
+-- | Scaled up or down to fill the widget, its proportions kept.
+pattern R_MERMAID_FIT_CONTAIN :: RMermaidFit
+pattern R_MERMAID_FIT_CONTAIN = RMermaidFit 3322
+
 -- | How much a notification of the system asks for attention (Rnotification_show).
 newtype RNotificationUrgency = RNotificationUrgency CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -1809,6 +2127,43 @@ pattern R_NOTIFICATION_NORMAL = RNotificationUrgency 1265
 -- | Stays until the user dismisses it, where the system allows it.
 pattern R_NOTIFICATION_CRITICAL :: RNotificationUrgency
 pattern R_NOTIFICATION_CRITICAL = RNotificationUrgency 1266
+
+-- | What happened to a notification (Rnotification_set_callback).
+newtype RNotificationEvent = RNotificationEvent CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | The user clicked the notification itself (not one of its buttons).
+pattern R_NOTIFICATION_ACTIVATED :: RNotificationEvent
+pattern R_NOTIFICATION_ACTIVATED = RNotificationEvent 3104
+-- | The user clicked one of its buttons: `action` is the id of that button.
+pattern R_NOTIFICATION_ACTION_INVOKED :: RNotificationEvent
+pattern R_NOTIFICATION_ACTION_INVOKED = RNotificationEvent 3105
+-- | It went away without being clicked: closed by the user, or its time ran out (where the system tells).
+pattern R_NOTIFICATION_DISMISSED :: RNotificationEvent
+pattern R_NOTIFICATION_DISMISSED = RNotificationEvent 3106
+
+-- | What the notifications of the system can do here (Rnotification_supports).
+newtype RNotificationFeature = RNotificationFeature CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Buttons (RNotificationDesc::actions).
+pattern R_NOTIFICATION_FEATURE_ACTIONS :: RNotificationFeature
+pattern R_NOTIFICATION_FEATURE_ACTIONS = RNotificationFeature 1
+-- | A notification shown again with the same tag replaces the first one.
+pattern R_NOTIFICATION_FEATURE_REPLACE :: RNotificationFeature
+pattern R_NOTIFICATION_FEATURE_REPLACE = RNotificationFeature 2
+-- | Rnotification_close takes a notification away.
+pattern R_NOTIFICATION_FEATURE_CLOSE :: RNotificationFeature
+pattern R_NOTIFICATION_FEATURE_CLOSE = RNotificationFeature 4
+-- | An image beside the text (RNotificationDesc::icon).
+pattern R_NOTIFICATION_FEATURE_ICON :: RNotificationFeature
+pattern R_NOTIFICATION_FEATURE_ICON = RNotificationFeature 8
+-- | A click on the notification is reported (R_NOTIFICATION_ACTIVATED).
+pattern R_NOTIFICATION_FEATURE_ACTIVATED :: RNotificationFeature
+pattern R_NOTIFICATION_FEATURE_ACTIVATED = RNotificationFeature 16
+-- | Its dismissal is reported (R_NOTIFICATION_DISMISSED).
+pattern R_NOTIFICATION_FEATURE_DISMISSED :: RNotificationFeature
+pattern R_NOTIFICATION_FEATURE_DISMISSED = RNotificationFeature 32
 
 newtype RFileDialogFlags = RFileDialogFlags CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -1859,6 +2214,97 @@ pattern R_MESSAGE_RESULT_YES :: RMessageResult
 pattern R_MESSAGE_RESULT_YES = RMessageResult 2
 pattern R_MESSAGE_RESULT_NO :: RMessageResult
 pattern R_MESSAGE_RESULT_NO = RMessageResult 3
+
+-- | What the application may be allowed to use (Rpermission_request).
+newtype RPermission = RPermission CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+pattern R_PERMISSION_CAMERA :: RPermission
+pattern R_PERMISSION_CAMERA = RPermission 3072
+-- | Notifications of the system (Rnotification_show).
+pattern R_PERMISSION_NOTIFICATIONS :: RPermission
+pattern R_PERMISSION_NOTIFICATIONS = RPermission 3073
+-- | Reading the whole photo library. Rphoto_pick needs none: the system's picker gives only what the user chose.
+pattern R_PERMISSION_PHOTOS :: RPermission
+pattern R_PERMISSION_PHOTOS = RPermission 3074
+pattern R_PERMISSION_MICROPHONE :: RPermission
+pattern R_PERMISSION_MICROPHONE = RPermission 3075
+-- | The location of the device while the application is in use.
+pattern R_PERMISSION_LOCATION :: RPermission
+pattern R_PERMISSION_LOCATION = RPermission 3076
+
+-- | What the user answered, or would be asked (Rpermission_get_status).
+newtype RPermissionStatus = RPermissionStatus CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | There is nothing to ask for here: the platform has no such permission,
+-- or Raven cannot ask for it on this platform. Whether the service itself
+-- exists is told by its own function (Rcamera_is_available,
+-- Rnotification_is_supported).
+pattern R_PERMISSION_UNSUPPORTED :: RPermissionStatus
+pattern R_PERMISSION_UNSUPPORTED = RPermissionStatus 3088
+-- | Not asked yet: Rpermission_request shows the question of the system.
+pattern R_PERMISSION_NOT_ASKED :: RPermissionStatus
+pattern R_PERMISSION_NOT_ASKED = RPermissionStatus 3089
+-- | Allowed (also where the system asks nothing: notifications on Windows and Linux).
+pattern R_PERMISSION_GRANTED :: RPermissionStatus
+pattern R_PERMISSION_GRANTED = RPermissionStatus 3090
+-- | Allowed in part: some photos only (iOS, Android 14), quiet notifications (iOS provisional), the approximate location only.
+pattern R_PERMISSION_LIMITED :: RPermissionStatus
+pattern R_PERMISSION_LIMITED = RPermissionStatus 3091
+-- | Refused, and the system may ask again (Android, after a first refusal).
+pattern R_PERMISSION_DENIED :: RPermissionStatus
+pattern R_PERMISSION_DENIED = RPermissionStatus 3092
+-- | Refused for good, or not the user's to give (parental controls, a
+-- profile of the company): the system shows no question any more, only
+-- its Settings can change it (Rpermission_open_settings).
+pattern R_PERMISSION_BLOCKED :: RPermissionStatus
+pattern R_PERMISSION_BLOCKED = RPermissionStatus 3093
+
+-- | How a request of a picker, the camera or a share sheet ended.
+newtype RDeviceResult = RDeviceResult CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Done: the files were chosen, the photo taken, the file saved, the sheet shown.
+pattern R_DEVICE_DONE :: RDeviceResult
+pattern R_DEVICE_DONE = RDeviceResult 3104
+-- | The user closed the screen of the system without choosing.
+pattern R_DEVICE_CANCELLED :: RDeviceResult
+pattern R_DEVICE_CANCELLED = RDeviceResult 3105
+-- | A permission it needs was refused (Rcamera_take_photo: the camera).
+pattern R_DEVICE_DENIED :: RDeviceResult
+pattern R_DEVICE_DENIED = RDeviceResult 3106
+-- | The platform does not have this service.
+pattern R_DEVICE_UNSUPPORTED :: RDeviceResult
+pattern R_DEVICE_UNSUPPORTED = RDeviceResult 3107
+-- | Another screen of the system is still open: one at a time.
+pattern R_DEVICE_BUSY :: RDeviceResult
+pattern R_DEVICE_BUSY = RDeviceResult 3108
+-- | The system reported an error (also reported as an R_ERROR_PLATFORM warning).
+pattern R_DEVICE_FAILED :: RDeviceResult
+pattern R_DEVICE_FAILED = RDeviceResult 3109
+
+-- | A short vibration that answers a touch (Rhaptic_play).
+newtype RHaptic = RHaptic CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Impacts: something touched, snapped, landed.
+pattern R_HAPTIC_LIGHT :: RHaptic
+pattern R_HAPTIC_LIGHT = RHaptic 3120
+pattern R_HAPTIC_MEDIUM :: RHaptic
+pattern R_HAPTIC_MEDIUM = RHaptic 3121
+pattern R_HAPTIC_HEAVY :: RHaptic
+pattern R_HAPTIC_HEAVY = RHaptic 3122
+-- | The selection moved (a picker wheel, a switch, a segmented control).
+pattern R_HAPTIC_SELECTION :: RHaptic
+pattern R_HAPTIC_SELECTION = RHaptic 3123
+-- | The outcome of an action.
+pattern R_HAPTIC_SUCCESS :: RHaptic
+pattern R_HAPTIC_SUCCESS = RHaptic 3124
+pattern R_HAPTIC_WARNING :: RHaptic
+pattern R_HAPTIC_WARNING = RHaptic 3125
+pattern R_HAPTIC_ERROR :: RHaptic
+pattern R_HAPTIC_ERROR = RHaptic 3126
 
 -- | How a spring moves. Animations in Raven are springs, as on iOS: a value is
 -- pulled toward its target and may run past it before settling, which is what
@@ -1948,6 +2394,20 @@ pattern R_XML_NUMBERS = RXmlValueType 967
 -- | Texts separated by '|': "One|Two|Three".
 pattern R_XML_LIST :: RXmlValueType
 pattern R_XML_LIST = RXmlValueType 968
+
+-- | How the hours of a time are shown.
+newtype RClock = RClock CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | As the locale does (Rlocale_uses_12_hour_clock).
+pattern R_CLOCK_AUTO :: RClock
+pattern R_CLOCK_AUTO = RClock 3120
+-- | 1 to 12, with AM and PM.
+pattern R_CLOCK_12_HOUR :: RClock
+pattern R_CLOCK_12_HOUR = RClock 3121
+-- | 0 to 23.
+pattern R_CLOCK_24_HOUR :: RClock
+pattern R_CLOCK_24_HOUR = RClock 3122
 
 newtype RColorFilter = RColorFilter CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -2055,6 +2515,51 @@ pattern R_ROLE_SCROLL_BAR = RAccessibleRole 1922
 pattern R_ROLE_PANE :: RAccessibleRole
 pattern R_ROLE_PANE = RAccessibleRole 1923
 
+-- | What a request of a service of the device asks the application for (RHostServiceRequest).
+newtype RHostService = RHostService CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Files to read (Rfile_open_async): `filters`, `flags` (R_FILE_DIALOG_MULTIPLE).
+pattern R_HOST_SERVICE_OPEN_FILES :: RHostService
+pattern R_HOST_SERVICE_OPEN_FILES = RHostService 3136
+-- | Save `data` / `size`, or the file `path` when data is NULL, as `file_name` (Rfile_save_async, Rfile_export_async).
+pattern R_HOST_SERVICE_SAVE_FILE :: RHostService
+pattern R_HOST_SERVICE_SAVE_FILE = RHostService 3137
+-- | A folder (Rfile_select_folder_async).
+pattern R_HOST_SERVICE_SELECT_FOLDER :: RHostService
+pattern R_HOST_SERVICE_SELECT_FOLDER = RHostService 3138
+-- | A photo from the camera (Rcamera_take_photo); camera permission already asked.
+pattern R_HOST_SERVICE_TAKE_PHOTO :: RHostService
+pattern R_HOST_SERVICE_TAKE_PHOTO = RHostService 3139
+-- | Up to `max_count` photos (0: no limit) from the library (Rphoto_pick).
+pattern R_HOST_SERVICE_PICK_PHOTOS :: RHostService
+pattern R_HOST_SERVICE_PICK_PHOTOS = RHostService 3140
+-- | The share sheet: `text` and / or the file `path` (`mime_type`), pointing at `anchor_*` (Rshare_show).
+pattern R_HOST_SERVICE_SHARE :: RHostService
+pattern R_HOST_SERVICE_SHARE = RHostService 3141
+
+newtype RGoldenStatus = RGoldenStatus CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | The capture matches the golden.
+pattern R_GOLDEN_MATCH :: RGoldenStatus
+pattern R_GOLDEN_MATCH = RGoldenStatus 2976
+-- | RAVEN_UPDATE_GOLDENS=1: the capture was written as the golden.
+pattern R_GOLDEN_UPDATED :: RGoldenStatus
+pattern R_GOLDEN_UPDATED = RGoldenStatus 2977
+-- | Too many pixels differ: NAME.actual.png and NAME.diff.png were written.
+pattern R_GOLDEN_MISMATCH :: RGoldenStatus
+pattern R_GOLDEN_MISMATCH = RGoldenStatus 2978
+-- | The capture and the golden do not have the same size: NAME.actual.png was written.
+pattern R_GOLDEN_SIZE_MISMATCH :: RGoldenStatus
+pattern R_GOLDEN_SIZE_MISMATCH = RGoldenStatus 2979
+-- | There is no golden yet: NAME.actual.png was written (run with RAVEN_UPDATE_GOLDENS=1 to keep it).
+pattern R_GOLDEN_MISSING :: RGoldenStatus
+pattern R_GOLDEN_MISSING = RGoldenStatus 2980
+-- | The window could not be captured, or a file could not be read or written.
+pattern R_GOLDEN_FAILED :: RGoldenStatus
+pattern R_GOLDEN_FAILED = RGoldenStatus 2981
+
 -- | Registers a function called once per frame, before the layout.
 -- The body of your loop does the same job; the callback is also called
 -- while the OS keeps the thread in a loop of its own (on Windows, while
@@ -2159,6 +2664,15 @@ type RDropCallback = FunPtr (Rid -> Ptr RDropEvent -> Ptr () -> IO CInt)
 -- | Makes a 'RDropCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
 -- no longer calls it.
 foreign import ccall "wrapper" mkRDropCallback :: (Rid -> Ptr RDropEvent -> Ptr () -> IO CInt) -> IO RDropCallback
+
+-- | The end of a drag out of the window (Rdrag_begin_external):
+-- `operation` is what the target did, R_DRAG_OPERATION_NONE when nothing
+-- took it. Called once per drag, whatever ended it.
+type RDragFinishedCallback = FunPtr (Rid -> RDragOperation -> Ptr () -> IO ())
+
+-- | Makes a 'RDragFinishedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRDragFinishedCallback :: (Rid -> RDragOperation -> Ptr () -> IO ()) -> IO RDragFinishedCallback
 
 -- | Called on Back when no popup or dialog of Raven is open. Return
 -- R_TRUE when the application went back, R_FALSE when it had nowhere to
@@ -2285,6 +2799,13 @@ type RSliderChangedCallback = FunPtr (Rid -> CFloat -> Ptr () -> IO ())
 -- no longer calls it.
 foreign import ccall "wrapper" mkRSliderChangedCallback :: (Rid -> CFloat -> Ptr () -> IO ()) -> IO RSliderChangedCallback
 
+-- | Called when the animation stops after its last play (at the next frame), before the action of the image.
+type RImageFinishedCallback = FunPtr (Rid -> Ptr () -> IO ())
+
+-- | Makes a 'RImageFinishedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRImageFinishedCallback :: (Rid -> Ptr () -> IO ()) -> IO RImageFinishedCallback
+
 type RTextChangedCallback = FunPtr (Rid -> CString -> Ptr () -> IO ())
 
 -- | Makes a 'RTextChangedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
@@ -2302,6 +2823,13 @@ type RComboBoxChangedCallback = FunPtr (Rid -> CInt -> Ptr () -> IO ())
 -- | Makes a 'RComboBoxChangedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
 -- no longer calls it.
 foreign import ccall "wrapper" mkRComboBoxChangedCallback :: (Rid -> CInt -> Ptr () -> IO ()) -> IO RComboBoxChangedCallback
+
+-- | Called each time the user changes the text of an editable or searchable combo box.
+type RComboBoxTextCallback = FunPtr (Rid -> CString -> Ptr () -> IO ())
+
+-- | Makes a 'RComboBoxTextCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRComboBoxTextCallback :: (Rid -> CString -> Ptr () -> IO ()) -> IO RComboBoxTextCallback
 
 -- | Virtual mode, for large or computed data: the list stores nothing and
 -- asks for the text of the rows it draws. The returned string must stay
@@ -2420,12 +2948,77 @@ type RTableSortCallback = FunPtr (Rid -> CInt -> CInt -> Ptr () -> IO ())
 -- no longer calls it.
 foreign import ccall "wrapper" mkRTableSortCallback :: (Rid -> CInt -> CInt -> Ptr () -> IO ()) -> IO RTableSortCallback
 
+-- | Called when the user keeps the text typed in a cell (Enter, Tab,
+-- a click elsewhere). Return R_TRUE to accept it: a stored table then
+-- keeps the text in the cell, unless the callback set the cell itself
+-- (Rtable_set_cell, to keep "12.50" for "12.5"). A virtual table stores
+-- nothing: the application keeps the text in its data. Return R_FALSE to
+-- refuse it: after Enter or Tab the field stays open on the text, so the
+-- user can correct it; after a click elsewhere the edit is dropped.
+-- Without a callback, a stored table keeps every text.
+type RTableCellEditedCallback = FunPtr (Rid -> CInt -> CInt -> CString -> Ptr () -> IO CInt)
+
+-- | Makes a 'RTableCellEditedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRTableCellEditedCallback :: (Rid -> CInt -> CInt -> CString -> Ptr () -> IO CInt) -> IO RTableCellEditedCallback
+
+-- | Called when a node opens (before its children are asked: they can be added or loaded then) or closes.
+type RTreeTableExpandCallback = FunPtr (Rid -> CInt -> CInt -> Ptr () -> IO ())
+
+-- | Makes a 'RTreeTableExpandCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRTreeTableExpandCallback :: (Rid -> CInt -> CInt -> Ptr () -> IO ()) -> IO RTreeTableExpandCallback
+
+-- | Virtual tree: how many children `node` has (0: the top-level nodes).
+type RTreeTableChildCountCallback = FunPtr (Rid -> CInt -> Ptr () -> IO CInt)
+
+-- | Makes a 'RTreeTableChildCountCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRTreeTableChildCountCallback :: (Rid -> CInt -> Ptr () -> IO CInt) -> IO RTreeTableChildCountCallback
+
+-- | Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it.
+type RTreeTableChildCallback = FunPtr (Rid -> CInt -> CInt -> Ptr () -> IO CInt)
+
+-- | Makes a 'RTreeTableChildCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRTreeTableChildCallback :: (Rid -> CInt -> CInt -> Ptr () -> IO CInt) -> IO RTreeTableChildCallback
+
+-- | Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron.
+type RTreeTableHasChildrenCallback = FunPtr (Rid -> CInt -> Ptr () -> IO CInt)
+
+-- | Makes a 'RTreeTableHasChildrenCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRTreeTableHasChildrenCallback :: (Rid -> CInt -> Ptr () -> IO CInt) -> IO RTreeTableHasChildrenCallback
+
+-- | Virtual tree: the text of a cell of `node`. NULL is "".
+type RTreeTableNodeTextCallback = FunPtr (Rid -> CInt -> CInt -> Ptr () -> IO CString)
+
+-- | Makes a 'RTreeTableNodeTextCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRTreeTableNodeTextCallback :: (Rid -> CInt -> CInt -> Ptr () -> IO CString) -> IO RTreeTableNodeTextCallback
+
+-- | Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID.
+type RTreeTableNodeIconCallback = FunPtr (Rid -> CInt -> Ptr () -> IO Rid)
+
+-- | Makes a 'RTreeTableNodeIconCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRTreeTableNodeIconCallback :: (Rid -> CInt -> Ptr () -> IO Rid) -> IO RTreeTableNodeIconCallback
+
 -- | Called when the user chooses a date. This also fires the action of the widget.
 type RDateChangedCallback = FunPtr (Rid -> CInt -> CInt -> CInt -> Ptr () -> IO ())
 
 -- | Makes a 'RDateChangedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
 -- no longer calls it.
 foreign import ccall "wrapper" mkRDateChangedCallback :: (Rid -> CInt -> CInt -> CInt -> Ptr () -> IO ()) -> IO RDateChangedCallback
+
+-- | Called once per range the user chooses (in the calendar or with a
+-- preset), not on the first click. The changed callback is called then too,
+-- with the first day, and the action of the widget is fired.
+type RDateSelectionCallback = FunPtr (Rid -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> Ptr () -> IO ())
+
+-- | Makes a 'RDateSelectionCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRDateSelectionCallback :: (Rid -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> Ptr () -> IO ()) -> IO RDateSelectionCallback
 
 -- | Called when the user changes the time. This also fires the action of the widget.
 type RTimeChangedCallback = FunPtr (Rid -> CInt -> CInt -> CInt -> Ptr () -> IO ())
@@ -2536,6 +3129,40 @@ type RMapViewCallback = FunPtr (Rid -> CDouble -> CDouble -> CDouble -> Ptr () -
 -- no longer calls it.
 foreign import ccall "wrapper" mkRMapViewCallback :: (Rid -> CDouble -> CDouble -> CDouble -> Ptr () -> IO ()) -> IO RMapViewCallback
 
+-- | Receives the result of a script: `result` is its value written
+-- as JSON ("42", "\"text\"", "{\"a\":1}", "null"), or NULL when the
+-- script failed, `error` then telling why.
+type RSystemWebViewResultCallback = FunPtr (Rid -> CString -> CString -> Ptr () -> IO ())
+
+-- | Makes a 'RSystemWebViewResultCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRSystemWebViewResultCallback :: (Rid -> CString -> CString -> Ptr () -> IO ()) -> IO RSystemWebViewResultCallback
+
+-- | Receives what the page sends with `window.raven.postMessage(value)`.
+type RSystemWebViewMessageCallback = FunPtr (Rid -> CString -> Ptr () -> IO ())
+
+-- | Makes a 'RSystemWebViewMessageCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRSystemWebViewMessageCallback :: (Rid -> CString -> Ptr () -> IO ()) -> IO RSystemWebViewMessageCallback
+
+type RSystemWebViewEventCallback = FunPtr (Rid -> RSystemWebViewEvent -> Ptr () -> IO ())
+
+-- | Makes a 'RSystemWebViewEventCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRSystemWebViewEventCallback :: (Rid -> RSystemWebViewEvent -> Ptr () -> IO ()) -> IO RSystemWebViewEventCallback
+
+type RMediaEventCallback = FunPtr (Rid -> RMediaEvent -> Ptr () -> IO ())
+
+-- | Makes a 'RMediaEventCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRMediaEventCallback :: (Rid -> RMediaEvent -> Ptr () -> IO ()) -> IO RMediaEventCallback
+
+type RVideoViewFullscreenCallback = FunPtr (Rid -> CInt -> Ptr () -> IO ())
+
+-- | Makes a 'RVideoViewFullscreenCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRVideoViewFullscreenCallback :: (Rid -> CInt -> Ptr () -> IO ()) -> IO RVideoViewFullscreenCallback
+
 -- | Called when the user zoomed (to zoom other editors the same, or to keep it for the next time).
 type RTextEditorZoomCallback = FunPtr (Rid -> CFloat -> Ptr () -> IO ())
 
@@ -2572,6 +3199,23 @@ type RTextEditorChangedCallback = FunPtr (Rid -> Ptr () -> IO ())
 -- | Makes a 'RTextEditorChangedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
 -- no longer calls it.
 foreign import ccall "wrapper" mkRTextEditorChangedCallback :: (Rid -> Ptr () -> IO ()) -> IO RTextEditorChangedCallback
+
+-- | Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too.
+type RRichTextChangedCallback = FunPtr (Rid -> Ptr () -> IO ())
+
+-- | Makes a 'RRichTextChangedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRRichTextChangedCallback :: (Rid -> Ptr () -> IO ()) -> IO RRichTextChangedCallback
+
+-- | Called when a link is followed: Ctrl+click (Cmd+click), or a
+-- click when the editor is read-only. Without a callback, a link
+-- written action:name fires the action "name" and http, https and mailto
+-- links open in the browser (Ropen_url).
+type RRichTextLinkCallback = FunPtr (Rid -> CString -> Ptr () -> IO ())
+
+-- | Makes a 'RRichTextLinkCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRRichTextLinkCallback :: (Rid -> CString -> Ptr () -> IO ()) -> IO RRichTextLinkCallback
 
 -- | Called when the tray icon is clicked (Rtray_set_clicked_callback).
 type RTrayClickedCallback = FunPtr (Rid -> RMouseButton -> Ptr () -> IO ())
@@ -2687,6 +3331,16 @@ type RBlockEditorContextCallback = FunPtr (Rid -> CInt -> CFloat -> CFloat -> Pt
 -- no longer calls it.
 foreign import ccall "wrapper" mkRBlockEditorContextCallback :: (Rid -> CInt -> CFloat -> CFloat -> Ptr () -> IO ()) -> IO RBlockEditorContextCallback
 
+-- | A line, or its number in the gutter, was clicked. `side` is the side
+-- of the line clicked (in unified mode: the left side for a removed line
+-- and for the left column of numbers, else the right side), `line` its
+-- number on that side, from 1.
+type RDiffViewLineCallback = FunPtr (Rid -> RDiffSide -> CInt -> CInt -> Ptr () -> IO ())
+
+-- | Makes a 'RDiffViewLineCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRDiffViewLineCallback :: (Rid -> RDiffSide -> CInt -> CInt -> Ptr () -> IO ()) -> IO RDiffViewLineCallback
+
 -- | Called when a dialog closes. `result` is the value given to Rdialog_close, 0 when dismissed.
 type RDialogClosedCallback = FunPtr (Rid -> CInt -> Ptr () -> IO ())
 
@@ -2715,6 +3369,32 @@ type RNotificationClickedCallback = FunPtr (Ptr () -> IO ())
 -- | Makes a 'RNotificationClickedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
 -- no longer calls it.
 foreign import ccall "wrapper" mkRNotificationClickedCallback :: (Ptr () -> IO ()) -> IO RNotificationClickedCallback
+
+-- | Called on the UI thread when the user clicks a notification or
+-- one of its buttons, or dismisses it. `tag` names the notification,
+-- `action` is the id of the button for R_NOTIFICATION_ACTION_INVOKED, else NULL.
+-- NULL: none.
+type RNotificationCallback = FunPtr (CString -> RNotificationEvent -> CString -> Ptr () -> IO ())
+
+-- | Makes a 'RNotificationCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRNotificationCallback :: (CString -> RNotificationEvent -> CString -> Ptr () -> IO ()) -> IO RNotificationCallback
+
+-- | The answer to Rpermission_request.
+type RPermissionCallback = FunPtr (RPermission -> RPermissionStatus -> Ptr () -> IO ())
+
+-- | Makes a 'RPermissionCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRPermissionCallback :: (RPermission -> RPermissionStatus -> Ptr () -> IO ()) -> IO RPermissionCallback
+
+-- | The end of a request of a picker, the camera, a save or a share
+-- sheet. `files` (count of them) are what it gave: none unless `result` is
+-- R_DEVICE_DONE. Called on the UI thread, once.
+type RDeviceCallback = FunPtr (RDeviceResult -> Ptr RPickedFile -> CInt -> Ptr () -> IO ())
+
+-- | Makes a 'RDeviceCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRDeviceCallback :: (RDeviceResult -> Ptr RPickedFile -> CInt -> Ptr () -> IO ()) -> IO RDeviceCallback
 
 -- | Called on the render thread each time the window is rendered.
 -- State you bind (pipeline, descriptor sets, viewport, scissor) does not
@@ -2955,6 +3635,51 @@ instance Storable RFrameStats where
         pokeByteOff p 36 (rFrameStats_backdrop_count v)
         pokeByteOff p 40 (rFrameStats_paint_job_count v)
         pokeByteOff p 48 (rFrameStats_frame_index v)
+
+-- | One format of something given to the other applications: put on
+-- the clipboard (Rclipboard_set_data) or dragged out of a window
+-- (Rdrag_begin_external). The program that receives it takes the format
+-- it prefers.
+--
+-- `mime` names the format. Raven gives these their native names on each
+-- system (and converts them), so that every program understands them:
+--
+--   text/plain      UTF-8 text
+--   text/html       HTML (UTF-8)
+--   image/png       a PNG file (Rimage_encode_png); on Windows it is also
+--                   given as a bitmap (CF_DIBV5), on macOS also as TIFF
+--   text/uri-list   files, as file:// URLs, one per line: the file
+--                   manager copies or moves them, the other programs
+--                   open them
+--   text/rtf, image/jpeg, image/tiff, image/gif, application/pdf,
+--   application/json, text/csv, image/svg+xml
+--
+-- Any other name is a format of the application ("application/x-myapp-node"):
+-- passed as it is, and read back by the programs that know it (other
+-- instances of the application).
+data RDataItem = RDataItem
+    { rDataItem_mime :: CString
+      -- ^ The format: a MIME type.
+    , rDataItem_data :: Ptr ()
+      -- ^ The bytes (copied by the function they are given to). Text is not followed by a '\0'.
+    , rDataItem_size :: CSize
+    } deriving (Eq, Show)
+
+-- | The zeroed structure (what @RDataItem x = {0};@ is in C).
+rDataItem :: RDataItem
+rDataItem = RDataItem (nullPtr) (nullPtr) (0)
+
+instance Storable RDataItem where
+    sizeOf _ = 24
+    alignment _ = 8
+    peek p = RDataItem
+        <$> peekByteOff p 0
+        <*> peekByteOff p 8
+        <*> peekByteOff p 16
+    poke p v = do
+        pokeByteOff p 0 (rDataItem_mime v)
+        pokeByteOff p 8 (rDataItem_data v)
+        pokeByteOff p 16 (rDataItem_size v)
 
 -- | Distances from the edges of a window, in logical units.
 data RInsets = RInsets
@@ -3534,7 +4259,7 @@ data RTileItem = RTileItem
     , rTileItem_badge :: CString
       -- ^ Small text at the top right of the tile, or NULL.
     , rTileItem_icon :: Rid
-      -- ^ Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default).
+      -- ^ Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default; an SVG in currentColor is also tinted with the color of the name).
     , rTileItem_uv :: [CFloat]
     , rTileItem_tint :: [CFloat]
     , rTileItem_icon_radius :: CFloat
@@ -3702,6 +4427,81 @@ instance Storable RJumpTask where
         pokeByteOff p 8 (rJumpTask_arguments v)
         pokeByteOff p 16 (rJumpTask_description v)
 
+-- | A button of a notification.
+data RNotificationAction = RNotificationAction
+    { rNotificationAction_id :: CString
+      -- ^ Given back to the callback ("reply", "snooze"); not empty, and not "default".
+    , rNotificationAction_label :: CString
+      -- ^ Shown to the user ("Reply").
+    } deriving (Eq, Show)
+
+-- | The zeroed structure (what @RNotificationAction x = {0};@ is in C).
+rNotificationAction :: RNotificationAction
+rNotificationAction = RNotificationAction (nullPtr) (nullPtr)
+
+instance Storable RNotificationAction where
+    sizeOf _ = 16
+    alignment _ = 8
+    peek p = RNotificationAction
+        <$> peekByteOff p 0
+        <*> peekByteOff p 8
+    poke p v = do
+        pokeByteOff p 0 (rNotificationAction_id v)
+        pokeByteOff p 8 (rNotificationAction_label v)
+
+-- | A notification for Rnotification_show_desc. `size` must be
+-- sizeof(RNotificationDesc): the fields that later versions of Raven add
+-- come after the others, and a smaller size tells Raven they were not
+-- given. The other fields may be left to zero.
+data RNotificationDesc = RNotificationDesc
+    { rNotificationDesc_size :: Word32
+      -- ^ sizeof(RNotificationDesc).
+    , rNotificationDesc_tag :: CString
+      -- ^ Names the notification: shown again with the same tag, it replaces the
+      -- one still shown instead of adding another; Rnotification_close takes it
+      -- away; the callback is given it. NULL or "": a tag of its own
+      -- ("raven.1", "raven.2"...).
+    , rNotificationDesc_title :: CString
+    , rNotificationDesc_body :: CString
+    , rNotificationDesc_urgency :: RNotificationUrgency
+      -- ^ 0: R_NOTIFICATION_NORMAL.
+    , rNotificationDesc_icon :: CString
+      -- ^ An image file shown beside the text (PNG, JPEG, SVG...: what Raven reads), or NULL.
+    , rNotificationDesc_actions :: Ptr RNotificationAction
+      -- ^ Up to 3 buttons, or NULL.
+    , rNotificationDesc_action_count :: CInt
+    , rNotificationDesc_window :: Rid
+      -- ^ The window brought back when the notification is clicked. R_INVALID_ID: the main window (the first one opened).
+    } deriving (Eq, Show)
+
+-- | The zeroed structure (what @RNotificationDesc x = {0};@ is in C).
+rNotificationDesc :: RNotificationDesc
+rNotificationDesc = RNotificationDesc (0) (nullPtr) (nullPtr) (nullPtr) (0) (nullPtr) (nullPtr) (0) (0)
+
+instance Storable RNotificationDesc where
+    sizeOf _ = 64
+    alignment _ = 8
+    peek p = RNotificationDesc
+        <$> peekByteOff p 0
+        <*> peekByteOff p 8
+        <*> peekByteOff p 16
+        <*> peekByteOff p 24
+        <*> peekByteOff p 32
+        <*> peekByteOff p 40
+        <*> peekByteOff p 48
+        <*> peekByteOff p 56
+        <*> peekByteOff p 60
+    poke p v = do
+        pokeByteOff p 0 (rNotificationDesc_size v)
+        pokeByteOff p 8 (rNotificationDesc_tag v)
+        pokeByteOff p 16 (rNotificationDesc_title v)
+        pokeByteOff p 24 (rNotificationDesc_body v)
+        pokeByteOff p 32 (rNotificationDesc_urgency v)
+        pokeByteOff p 40 (rNotificationDesc_icon v)
+        pokeByteOff p 48 (rNotificationDesc_actions v)
+        pokeByteOff p 56 (rNotificationDesc_action_count v)
+        pokeByteOff p 60 (rNotificationDesc_window v)
+
 -- | A kind of file in a file dialog.
 data RFileFilter = RFileFilter
     { rFileFilter_name :: CString
@@ -3767,6 +4567,81 @@ instance Storable RFileDialogDesc where
         pokeByteOff p 40 (rFileDialogDesc_filter_count v)
         pokeByteOff p 48 (rFileDialogDesc_default_extension v)
         pokeByteOff p 56 (rFileDialogDesc_flags v)
+
+-- | A file given by a service of the device. Valid during the callback only: copy what you keep.
+data RPickedFile = RPickedFile
+    { rPickedFile_path :: CString
+      -- ^ A path Raven and the C library can read (Rfile_read, textures, fonts,
+      -- fopen). On iOS and Android a copy in the cache of the application.
+      -- NULL for Rfile_save_async on iOS and Android: the file went where the
+      -- user chose, which the application cannot write to again.
+    , rPickedFile_name :: CString
+      -- ^ The name the user saw ("IMG_0042.JPG"), to show.
+    , rPickedFile_mime_type :: CString
+      -- ^ The MIME type when the system tells ("image/jpeg"), or NULL.
+    , rPickedFile_size :: Word64
+      -- ^ Bytes.
+    , rPickedFile_width :: CInt
+      -- ^ Pixels of a photo (Rcamera_take_photo, Rphoto_pick) when known, else 0.
+    , rPickedFile_height :: CInt
+      -- ^ Pixels of a photo (Rcamera_take_photo, Rphoto_pick) when known, else 0.
+    } deriving (Eq, Show)
+
+-- | The zeroed structure (what @RPickedFile x = {0};@ is in C).
+rPickedFile :: RPickedFile
+rPickedFile = RPickedFile (nullPtr) (nullPtr) (nullPtr) (0) (0) (0)
+
+instance Storable RPickedFile where
+    sizeOf _ = 40
+    alignment _ = 8
+    peek p = RPickedFile
+        <$> peekByteOff p 0
+        <*> peekByteOff p 8
+        <*> peekByteOff p 16
+        <*> peekByteOff p 24
+        <*> peekByteOff p 32
+        <*> peekByteOff p 36
+    poke p v = do
+        pokeByteOff p 0 (rPickedFile_path v)
+        pokeByteOff p 8 (rPickedFile_name v)
+        pokeByteOff p 16 (rPickedFile_mime_type v)
+        pokeByteOff p 24 (rPickedFile_size v)
+        pokeByteOff p 32 (rPickedFile_width v)
+        pokeByteOff p 36 (rPickedFile_height v)
+
+-- | What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them.
+data RShareDesc = RShareDesc
+    { rShareDesc_text :: CString
+      -- ^ Text, or a link ("https://..."). May be NULL.
+    , rShareDesc_path :: CString
+      -- ^ A file to send (a path Raven can read), or NULL.
+    , rShareDesc_mime_type :: CString
+      -- ^ Its MIME type ("image/png"); NULL: guessed from its extension.
+    , rShareDesc_title :: CString
+      -- ^ The title of the sheet, where the system shows one (Android's chooser). May be NULL.
+    , rShareDesc_anchor :: Rid
+      -- ^ The widget the sheet points at on a tablet (the button that shares). 0 or R_INVALID_ID: the middle of the window.
+    } deriving (Eq, Show)
+
+-- | The zeroed structure (what @RShareDesc x = {0};@ is in C).
+rShareDesc :: RShareDesc
+rShareDesc = RShareDesc (nullPtr) (nullPtr) (nullPtr) (nullPtr) (0)
+
+instance Storable RShareDesc where
+    sizeOf _ = 40
+    alignment _ = 8
+    peek p = RShareDesc
+        <$> peekByteOff p 0
+        <*> peekByteOff p 8
+        <*> peekByteOff p 16
+        <*> peekByteOff p 24
+        <*> peekByteOff p 32
+    poke p v = do
+        pokeByteOff p 0 (rShareDesc_text v)
+        pokeByteOff p 8 (rShareDesc_path v)
+        pokeByteOff p 16 (rShareDesc_mime_type v)
+        pokeByteOff p 24 (rShareDesc_title v)
+        pokeByteOff p 32 (rShareDesc_anchor v)
 
 -- | Passed to the draw callback of a viewport. Sizes are in pixels.
 data RViewportDrawInfo = RViewportDrawInfo
@@ -4015,6 +4890,87 @@ instance Storable RAccessibilitySettings where
         pokeByteOff p 8 (rAccessibilitySettings_reduce_motion v)
         pokeByteOff p 12 (rAccessibilitySettings_screen_reader v)
 
+-- | A request of a service of the device, valid during the call only. Fields that do not concern the service are zero.
+data RHostServiceRequest = RHostServiceRequest
+    { rHostServiceRequest_id :: Word32
+      -- ^ Given back to Rhost_service_complete.
+    , rHostServiceRequest_service :: RHostService
+    , rHostServiceRequest_window :: Rid
+      -- ^ The window it is for (R_INVALID_ID: none).
+    , rHostServiceRequest_anchor_x :: CFloat
+      -- ^ What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    , rHostServiceRequest_anchor_y :: CFloat
+      -- ^ What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    , rHostServiceRequest_anchor_width :: CFloat
+      -- ^ What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    , rHostServiceRequest_anchor_height :: CFloat
+      -- ^ What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    , rHostServiceRequest_title :: CString
+    , rHostServiceRequest_filters :: Ptr RFileFilter
+    , rHostServiceRequest_filter_count :: CInt
+    , rHostServiceRequest_flags :: Word32
+      -- ^ Bitmask of RFileDialogFlags.
+    , rHostServiceRequest_file_name :: CString
+    , rHostServiceRequest_default_extension :: CString
+    , rHostServiceRequest_data :: Ptr ()
+    , rHostServiceRequest_size :: CSize
+    , rHostServiceRequest_path :: CString
+    , rHostServiceRequest_max_count :: CInt
+    , rHostServiceRequest_text :: CString
+    , rHostServiceRequest_mime_type :: CString
+    , rHostServiceRequest_share_title :: CString
+    } deriving (Eq, Show)
+
+-- | The zeroed structure (what @RHostServiceRequest x = {0};@ is in C).
+rHostServiceRequest :: RHostServiceRequest
+rHostServiceRequest = RHostServiceRequest (0) (0) (0) (0) (0) (0) (0) (nullPtr) (nullPtr) (0) (0) (nullPtr) (nullPtr) (nullPtr) (0) (nullPtr) (0) (nullPtr) (nullPtr) (nullPtr)
+
+instance Storable RHostServiceRequest where
+    sizeOf _ = 128
+    alignment _ = 8
+    peek p = RHostServiceRequest
+        <$> peekByteOff p 0
+        <*> peekByteOff p 4
+        <*> peekByteOff p 8
+        <*> peekByteOff p 12
+        <*> peekByteOff p 16
+        <*> peekByteOff p 20
+        <*> peekByteOff p 24
+        <*> peekByteOff p 32
+        <*> peekByteOff p 40
+        <*> peekByteOff p 48
+        <*> peekByteOff p 52
+        <*> peekByteOff p 56
+        <*> peekByteOff p 64
+        <*> peekByteOff p 72
+        <*> peekByteOff p 80
+        <*> peekByteOff p 88
+        <*> peekByteOff p 96
+        <*> peekByteOff p 104
+        <*> peekByteOff p 112
+        <*> peekByteOff p 120
+    poke p v = do
+        pokeByteOff p 0 (rHostServiceRequest_id v)
+        pokeByteOff p 4 (rHostServiceRequest_service v)
+        pokeByteOff p 8 (rHostServiceRequest_window v)
+        pokeByteOff p 12 (rHostServiceRequest_anchor_x v)
+        pokeByteOff p 16 (rHostServiceRequest_anchor_y v)
+        pokeByteOff p 20 (rHostServiceRequest_anchor_width v)
+        pokeByteOff p 24 (rHostServiceRequest_anchor_height v)
+        pokeByteOff p 32 (rHostServiceRequest_title v)
+        pokeByteOff p 40 (rHostServiceRequest_filters v)
+        pokeByteOff p 48 (rHostServiceRequest_filter_count v)
+        pokeByteOff p 52 (rHostServiceRequest_flags v)
+        pokeByteOff p 56 (rHostServiceRequest_file_name v)
+        pokeByteOff p 64 (rHostServiceRequest_default_extension v)
+        pokeByteOff p 72 (rHostServiceRequest_data v)
+        pokeByteOff p 80 (rHostServiceRequest_size v)
+        pokeByteOff p 88 (rHostServiceRequest_path v)
+        pokeByteOff p 96 (rHostServiceRequest_max_count v)
+        pokeByteOff p 104 (rHostServiceRequest_text v)
+        pokeByteOff p 112 (rHostServiceRequest_mime_type v)
+        pokeByteOff p 120 (rHostServiceRequest_share_title v)
+
 data RHostPlatformDesc = RHostPlatformDesc
     { rHostPlatformDesc_set_cursor :: FunPtr ()
       -- ^ The pointer over `window` should look like `cursor`. May be NULL.
@@ -4025,14 +4981,30 @@ data RHostPlatformDesc = RHostPlatformDesc
     , rHostPlatformDesc_wake :: FunPtr ()
       -- ^ Raven has work to do (a timer, a posted task, a redraw): produce a frame soon. Thread-safe. May be NULL.
     , rHostPlatformDesc_user_data :: Ptr ()
+    , rHostPlatformDesc_permission_status :: FunPtr ()
+      -- ^ An RPermissionStatus, without asking. NULL: as on desktops (notifications granted, the rest unsupported).
+    , rHostPlatformDesc_permission_request :: FunPtr ()
+      -- ^ Ask the user (the status is not asked or denied); answer with Rhost_permission_answer.
+    , rHostPlatformDesc_service_request :: FunPtr ()
+      -- ^ A picker, the camera, a save or a share sheet; answer with Rhost_service_complete. NULL: the file dialogs of Raven, nothing else.
+    , rHostPlatformDesc_has_camera :: CInt
+      -- ^ R_TRUE: there is a camera (Rcamera_is_available) for R_HOST_SERVICE_TAKE_PHOTO.
+    , rHostPlatformDesc_open_url :: FunPtr ()
+      -- ^ Ropen_url. Returns R_FALSE when it could not. NULL: as on desktops (`open`, `xdg-open`...).
+    , rHostPlatformDesc_haptic :: FunPtr ()
+      -- ^ Rhaptic_play: an RHaptic. Returns R_TRUE when played.
+    , rHostPlatformDesc_download :: FunPtr ()
+      -- ^ Downloads an http(s) URL (images from a URL): returns its content in a
+      -- buffer from Rmemory_alloc and its size, or NULL. Called on worker
+      -- threads, several at a time, and may block. NULL: as on desktops.
     } deriving (Eq, Show)
 
 -- | The zeroed structure (what @RHostPlatformDesc x = {0};@ is in C).
 rHostPlatformDesc :: RHostPlatformDesc
-rHostPlatformDesc = RHostPlatformDesc (nullFunPtr) (nullFunPtr) (nullFunPtr) (nullFunPtr) (nullPtr)
+rHostPlatformDesc = RHostPlatformDesc (nullFunPtr) (nullFunPtr) (nullFunPtr) (nullFunPtr) (nullPtr) (nullFunPtr) (nullFunPtr) (nullFunPtr) (0) (nullFunPtr) (nullFunPtr) (nullFunPtr)
 
 instance Storable RHostPlatformDesc where
-    sizeOf _ = 40
+    sizeOf _ = 96
     alignment _ = 8
     peek p = RHostPlatformDesc
         <$> peekByteOff p 0
@@ -4040,12 +5012,97 @@ instance Storable RHostPlatformDesc where
         <*> peekByteOff p 16
         <*> peekByteOff p 24
         <*> peekByteOff p 32
+        <*> peekByteOff p 40
+        <*> peekByteOff p 48
+        <*> peekByteOff p 56
+        <*> peekByteOff p 64
+        <*> peekByteOff p 72
+        <*> peekByteOff p 80
+        <*> peekByteOff p 88
     poke p v = do
         pokeByteOff p 0 (rHostPlatformDesc_set_cursor v)
         pokeByteOff p 8 (rHostPlatformDesc_clipboard_set v)
         pokeByteOff p 16 (rHostPlatformDesc_clipboard_get v)
         pokeByteOff p 24 (rHostPlatformDesc_wake v)
         pokeByteOff p 32 (rHostPlatformDesc_user_data v)
+        pokeByteOff p 40 (rHostPlatformDesc_permission_status v)
+        pokeByteOff p 48 (rHostPlatformDesc_permission_request v)
+        pokeByteOff p 56 (rHostPlatformDesc_service_request v)
+        pokeByteOff p 64 (rHostPlatformDesc_has_camera v)
+        pokeByteOff p 72 (rHostPlatformDesc_open_url v)
+        pokeByteOff p 80 (rHostPlatformDesc_haptic v)
+        pokeByteOff p 88 (rHostPlatformDesc_download v)
+
+-- | How Rtest_expect_golden compares. NULL options: a tolerance of 2 per channel and no different pixel.
+data RGoldenOptions = RGoldenOptions
+    { rGoldenOptions_channel_tolerance :: CInt
+      -- ^ Largest difference on one channel (0..255) for which two pixels are still the same.
+    , rGoldenOptions_max_diff_ratio :: CFloat
+      -- ^ Share of the pixels (0..1) that may differ while the images still match.
+    , rGoldenOptions_per_platform :: CInt
+      -- ^ R_TRUE: the golden of this OS and backend, "button.png" read as "button.macos-metal.png" (Rtest_get_platform_tag).
+    , rGoldenOptions_output_directory :: CString
+      -- ^ Folder of the .actual.png and .diff.png written on a mismatch. NULL: beside the golden.
+    } deriving (Eq, Show)
+
+-- | The zeroed structure (what @RGoldenOptions x = {0};@ is in C).
+rGoldenOptions :: RGoldenOptions
+rGoldenOptions = RGoldenOptions (0) (0) (0) (nullPtr)
+
+instance Storable RGoldenOptions where
+    sizeOf _ = 24
+    alignment _ = 8
+    peek p = RGoldenOptions
+        <$> peekByteOff p 0
+        <*> peekByteOff p 4
+        <*> peekByteOff p 8
+        <*> peekByteOff p 16
+    poke p v = do
+        pokeByteOff p 0 (rGoldenOptions_channel_tolerance v)
+        pokeByteOff p 4 (rGoldenOptions_max_diff_ratio v)
+        pokeByteOff p 8 (rGoldenOptions_per_platform v)
+        pokeByteOff p 16 (rGoldenOptions_output_directory v)
+
+-- | What Rtest_expect_golden found.
+data RGoldenResult = RGoldenResult
+    { rGoldenResult_status :: RGoldenStatus
+    , rGoldenResult_width :: CInt
+      -- ^ Size of the capture, in pixels.
+    , rGoldenResult_height :: CInt
+      -- ^ Size of the capture, in pixels.
+    , rGoldenResult_differing_pixels :: CInt
+      -- ^ Pixels farther from the golden than the tolerance.
+    , rGoldenResult_max_channel_difference :: CInt
+      -- ^ Largest difference found on one channel (0..255).
+    , rGoldenResult_golden_path :: CString
+      -- ^ The golden that was read or written (with the platform tag). Valid until the next call.
+    , rGoldenResult_message :: CString
+      -- ^ One line that says what happened, for the log of the test. Valid until the next call.
+    } deriving (Eq, Show)
+
+-- | The zeroed structure (what @RGoldenResult x = {0};@ is in C).
+rGoldenResult :: RGoldenResult
+rGoldenResult = RGoldenResult (0) (0) (0) (0) (0) (nullPtr) (nullPtr)
+
+instance Storable RGoldenResult where
+    sizeOf _ = 40
+    alignment _ = 8
+    peek p = RGoldenResult
+        <$> peekByteOff p 0
+        <*> peekByteOff p 4
+        <*> peekByteOff p 8
+        <*> peekByteOff p 12
+        <*> peekByteOff p 16
+        <*> peekByteOff p 24
+        <*> peekByteOff p 32
+    poke p v = do
+        pokeByteOff p 0 (rGoldenResult_status v)
+        pokeByteOff p 4 (rGoldenResult_width v)
+        pokeByteOff p 8 (rGoldenResult_height v)
+        pokeByteOff p 12 (rGoldenResult_differing_pixels v)
+        pokeByteOff p 16 (rGoldenResult_max_channel_difference v)
+        pokeByteOff p 24 (rGoldenResult_golden_path v)
+        pokeByteOff p 32 (rGoldenResult_message v)
 
 -- | Starts the library with default settings on the given backend.
 -- The calling thread becomes the UI thread.
@@ -4282,7 +5339,9 @@ foreign import ccall safe "Raction_is_builtin" raction_is_builtin :: CString -> 
 
 -- | Opens an address with the program the user has for it: a web
 -- page in the browser, a mailto: in the mail program, a file in its
--- application. Returns at once.
+-- application. Returns at once. On iOS and Android the system opens it
+-- (a web page, a tel:, a mailto:; not a file: share it with Rshare_show),
+-- and Raven must be initialized and this be called on the UI thread.
 -- Returns: R_FALSE when the OS could not be asked (nothing tells whether
 -- a program then really opened it).
 foreign import ccall safe "Ropen_url" ropen_url :: CString -> IO CInt
@@ -4292,12 +5351,53 @@ foreign import ccall safe "Rclipboard_set_text" rclipboard_set_text :: CString -
 -- | Copies one content in two formats: `html` for the programs that
 -- paste formatting (word processors, chat, mail) and `text` for the
 -- others (editors, terminals). Each program takes the format it prefers.
--- Where the window system has no clipboard formats (Win32 and macOS for
--- now), or `html` is NULL, it is Rclipboard_set_text(text).
+-- Where the window system has no clipboard formats, or `html` is NULL,
+-- it is Rclipboard_set_text(text).
 foreign import ccall safe "Rclipboard_set_html" rclipboard_set_html :: CString -> CString -> IO ()
 
 -- | Returns: The clipboard text, or "" when empty. Valid until the next call.
+-- On iOS a read that does not follow a paste of the user (the Paste of a
+-- menu, a button, Command-V) shows the system's question "Allow Paste?",
+-- and on Android 12+ the system says that the application pasted: read it
+-- when the user pastes, not to look at it. Android lets only the
+-- application in front read it.
 foreign import ccall safe "Rclipboard_get_text" rclipboard_get_text :: IO CString
+
+-- | Returns: R_TRUE when the clipboard holds text, without reading it (no
+-- question of the system on iOS): to enable a Paste button.
+foreign import ccall safe "Rclipboard_has_text" rclipboard_has_text :: IO CInt
+
+-- | Replaces what the clipboard holds with one content in several
+-- formats (RDataItem): each program pastes the one it prefers.
+-- Returns: R_TRUE when every format was put on the clipboard; R_FALSE when
+-- some could not be (a window system that only takes text: X11 and
+-- Wayland for now, where the text/plain item, if any, still is).
+foreign import ccall safe "Rclipboard_set_data" rclipboard_set_data :: Ptr RDataItem -> CInt -> IO CInt
+
+-- | Returns: R_TRUE when the clipboard holds this format (Rclipboard_set_data), or one Raven converts to it.
+foreign import ccall safe "Rclipboard_has_data" rclipboard_has_data :: CString -> IO CInt
+
+-- | What the clipboard holds in one format, converted from the
+-- native one when needed (a bitmap given as image/png...).
+-- Returns: The bytes, followed by a '\0' that `size` does not count, to
+-- release with Rmemory_free; NULL when the clipboard does not hold it.
+foreign import ccall safe "Rclipboard_get_data" rclipboard_get_data :: CString -> Ptr CSize -> IO CString
+
+-- | Copies a picture: RGBA8 pixels, straight alpha, rows `stride`
+-- bytes apart (0: width * 4). It goes on the clipboard as image/png
+-- (and as the bitmaps of the system), so that image editors, documents
+-- and mail paste it.
+-- Returns: R_FALSE when it could not be put there.
+foreign import ccall safe "Rclipboard_set_image" rclipboard_set_image :: Ptr Word8 -> CInt -> CInt -> CInt -> IO CInt
+
+-- | Returns: R_TRUE when the clipboard holds a picture Rclipboard_get_image can read.
+foreign import ccall safe "Rclipboard_has_image" rclipboard_has_image :: IO CInt
+
+-- | The picture on the clipboard (copied from any program: PNG,
+-- TIFF, a bitmap...), as tightly packed RGBA8 pixels, straight alpha.
+-- Returns: The pixels, to release with Rpixels_free; NULL when there is
+-- none (or no decoder: RAVEN_WITH_STB_IMAGE off).
+foreign import ccall safe "Rclipboard_get_image" rclipboard_get_image :: Ptr CInt -> Ptr CInt -> IO (Ptr Word8)
 
 -- | Retrieves and clears the last recorded error.
 -- detail   Optional output: human-readable description.
@@ -4324,6 +5424,25 @@ foreign import ccall safe "Rwindow_create" rwindow_create :: CString -> CInt -> 
 foreign import ccall safe "Rwindow_destroy" rwindow_destroy :: Rid -> IO ()
 
 foreign import ccall safe "Rwindow_is_valid" rwindow_is_valid :: Rid -> IO CInt
+
+-- | Number of windows of the application: every window made with
+-- Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+-- the splash screen, owned windows (Rwindow_set_owner), the floating
+-- windows of dock areas and a window Raven opened to show a dialog
+-- included. The window of an inspector (Rwindow_get_inspector) and the
+-- one that shows an island in the camera housing are not counted: they
+-- belong to their window. A window is no longer counted from the moment
+-- it starts to be destroyed (Rwindow_destroy, closed, or with its
+-- owner). Menus, lists and popups are inside their window
+-- (Rwindow_get_popup_count).
+foreign import ccall safe "Rwindow_get_count" rwindow_get_count :: IO CInt
+
+-- | Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+-- order they were created; R_INVALID_ID out of range. Destroying a window
+-- moves the ones after it down, and takes the windows it owns with it:
+-- to destroy several, read the handles first, then destroy the ones that
+-- are still valid (Rwindow_is_valid).
+foreign import ccall safe "Rwindow_get_at" rwindow_get_at :: CInt -> IO Rid
 
 -- | Sets the root widget of the window. The window takes ownership of
 -- the widget; the previous content is deleted.
@@ -4584,6 +5703,18 @@ foreign import ccall safe "Rwindow_inject_key" rwindow_inject_key :: Rid -> RKey
 
 foreign import ccall safe "Rwindow_inject_text" rwindow_inject_text :: Rid -> CString -> IO ()
 
+-- | The text an input method is composing (preedit: Chinese,
+-- Japanese, Korean, dead keys), as the platforms send it. The focused
+-- TextInput, SpinBox or TextEditor shows it at its caret, underlined, in
+-- place of its selection, but it is not in its text and no changed
+-- callback runs. [selection_start, selection_end) are bytes of `text`:
+-- the part the input method works on (underlined thicker), or the caret
+-- when they are equal; -1 is the end of `text`. NULL or "" ends the
+-- composition without typing anything (cancel). The committed text comes
+-- through Rwindow_inject_text, which ends the composition too, and so
+-- does a change of focus. Ignored when the focus takes no text.
+foreign import ccall safe "Rwindow_inject_composition" rwindow_inject_composition :: Rid -> CString -> CInt -> CInt -> IO ()
+
 -- | A drag from another application moves over the window
 -- (`inside` R_TRUE) or leaves it.
 -- Returns: R_TRUE when a drop at this position would be accepted.
@@ -4591,6 +5722,12 @@ foreign import ccall safe "Rwindow_inject_drag" rwindow_inject_drag :: Rid -> CF
 
 -- | Drops files and / or text at a position. Returns R_TRUE when a target took them.
 foreign import ccall safe "Rwindow_inject_drop" rwindow_inject_drop :: Rid -> CFloat -> CFloat -> Ptr CString -> CInt -> CString -> IO CInt
+
+-- | The end of the drag out of the window that the window system
+-- holds (Rdrag_begin_external), as it reports it: `operation` is what the
+-- target did (an RDragOperation). Returns R_FALSE when no such drag is in
+-- progress.
+foreign import ccall safe "Rwindow_inject_drag_end" rwindow_inject_drag_end :: Rid -> RDragOperation -> IO CInt
 
 -- | Back, as the system sends it (Rwindow_set_back_callback). Returns R_TRUE when something took it.
 foreign import ccall safe "Rwindow_inject_back" rwindow_inject_back :: Rid -> IO CInt
@@ -4627,13 +5764,20 @@ foreign import ccall safe "Rwindow_set_text_input_selection" rwindow_set_text_in
 -- applies). R_FALSE when there is none or it is read-only.
 foreign import ccall safe "Rwindow_replace_text_input" rwindow_replace_text_input :: Rid -> CInt -> CInt -> CString -> IO CInt
 
+-- | The composition of the input method in progress (UTF-8, valid
+-- until it changes) and its selection in bytes; NULL when there is none.
+-- Any output pointer may be NULL.
+foreign import ccall safe "Rwindow_get_text_composition" rwindow_get_text_composition :: Rid -> Ptr CInt -> Ptr CInt -> IO CString
+
 -- | R_TRUE while a menu, list or dialog is open over the window.
 foreign import ccall safe "Rwindow_has_popup" rwindow_has_popup :: Rid -> IO CInt
 
 -- | Last painted caret in window pixels (x, y, width, height), including scrolling and scale.
 -- Call after Rdraw_frame. Independent of the blink phase. Returns R_FALSE and zeros the
 -- outputs when there is no visible editable caret, the window is inactive, or focus changed
--- since painting. Any output pointer may be NULL.
+-- since painting. Any output pointer may be NULL. While an input method
+-- composes, it is the caret inside the composition: where its candidate
+-- window goes.
 foreign import ccall safe "Rwindow_get_text_input_rect" rwindow_get_text_input_rect :: Rid -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO CInt
 
 -- | Returns: Number of open in-window popups (menus, combo lists, pickers), bottom to top.
@@ -4669,9 +5813,121 @@ foreign import ccall safe "Rdrag_get_data" rdrag_get_data :: Rid -> IO CString
 -- | Ends the drag in progress without dropping (the target receives R_DROP_LEAVE).
 foreign import ccall safe "Rdrag_cancel" rdrag_cancel :: Rid -> IO ()
 
+-- | Lets the user drag data out of the window, to another
+-- application: a picture into a document, files into the file manager,
+-- text into an editor. `items` is one content in several formats
+-- (RDataItem, copied): the target takes the one it prefers.
+-- `operations` is a bitmask of RDragOperation the target may do (0:
+-- R_DRAG_OPERATION_COPY).
+--
+-- Call it as Rdrag_begin, while the mouse button is held (from a mouse
+-- move once the pointer has moved a few units). The window system then
+-- takes the drag at the next move of the pointer: it shows the picture
+-- that follows the pointer (Rdrag_set_image) and the cursor that tells
+-- what a drop there does; the button released, `callback` (may be NULL)
+-- is told what the target did.
+--
+-- Called while a drag inside the application (Rdrag_begin) is in progress
+-- in the window of `source`, it gives that drag the data for outside:
+-- the drag stays inside the window, to its drop targets, and becomes a
+-- drag of the window system only when the pointer leaves the window.
+-- Brought back over a window of the application, it still comes to the
+-- drop targets with the type and data given to Rdrag_begin.
+--
+-- Implemented on macOS and Windows; elsewhere it returns R_FALSE
+-- (Rdrag_external_supported).
+-- Returns: R_FALSE when the widget is not in a window or the window
+-- system cannot drag out of its windows.
+foreign import ccall safe "Rdrag_begin_external" rdrag_begin_external :: Rid -> Ptr RDataItem -> CInt -> Word32 -> RDragFinishedCallback -> Ptr () -> IO CInt
+
+-- | The picture that follows the pointer during the drag given by
+-- Rdrag_begin_external (RGBA8 pixels, straight alpha, tightly packed,
+-- copied), held by the pointer at its center. Call it right after
+-- Rdrag_begin_external. Without it the system chooses: the picture
+-- dragged, the icons of the files, or a generic one.
+foreign import ccall safe "Rdrag_set_image" rdrag_set_image :: Ptr Word8 -> CInt -> CInt -> IO ()
+
+-- | R_TRUE when the window system lets Raven drag data out of its windows (Rdrag_begin_external).
+foreign import ccall safe "Rdrag_external_supported" rdrag_external_supported :: IO CInt
+
+-- | R_TRUE from Rdrag_begin_external until its callback was called.
+foreign import ccall safe "Rdrag_external_is_active" rdrag_external_is_active :: IO CInt
+
 foreign import ccall safe "Rwindow_register_shortcut" rwindow_register_shortcut :: Rid -> RKey -> Word32 -> CString -> IO ()
 
 foreign import ccall safe "Rwindow_unregister_shortcut" rwindow_unregister_shortcut :: Rid -> RKey -> Word32 -> IO ()
+
+-- | The name of the application, as a reverse domain name
+-- ("com.example.notes"): the folder of its remembered state. May be
+-- called before Rinit. Without it, RInitDesc::app_name is used, else
+-- "raven". Characters other than letters, digits, '.', '-' and '_'
+-- become '_'.
+foreign import ccall safe "Rapp_set_id" rapp_set_id :: CString -> IO ()
+
+-- | Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+foreign import ccall safe "Rapp_get_id" rapp_get_id :: IO CString
+
+-- | Remembers the window under `key` (several windows take
+-- different keys): what was saved under that key is put back now, the
+-- size and place at once and the state of the widgets at the next
+-- layout, then the window is saved as it changes. NULL stops remembering
+-- it (what was saved stays). To see no jump from the default size,
+-- create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+-- (XML does that for Remember="key").
+foreign import ccall safe "Rwindow_set_remember" rwindow_set_remember :: Rid -> CString -> IO ()
+
+-- | Returns: The key given to Rwindow_set_remember, or NULL.
+foreign import ccall safe "Rwindow_get_remember" rwindow_get_remember :: Rid -> IO CString
+
+-- | Saves the window and its widgets now and writes the file.
+-- Returns: R_FALSE when the window is not remembered or the file cannot be written.
+foreign import ccall safe "Rwindow_save_state" rwindow_save_state :: Rid -> IO CInt
+
+-- | Puts back what was saved for the window now (its widgets
+-- included): after the application has built content that was not there
+-- at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+foreign import ccall safe "Rwindow_restore_state" rwindow_restore_state :: Rid -> IO CInt
+
+-- | Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+foreign import ccall safe "Rwidget_set_remember" rwidget_set_remember :: Rid -> RRemember -> IO ()
+
+foreign import ccall safe "Rwidget_get_remember" rwidget_get_remember :: Rid -> IO RRemember
+
+-- | Keeps a value of the application in the same file (the last
+-- file opened, a choice of the user): it is there at the next launch.
+-- NULL removes it. Written with the rest (Rstate_save to write now).
+foreign import ccall safe "Rstate_set_string" rstate_set_string :: CString -> CString -> IO ()
+
+-- | Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+foreign import ccall safe "Rstate_get_string" rstate_get_string :: CString -> CString -> IO CString
+
+-- | Forgets everything remembered (windows, widgets and values); the
+-- file is emptied at the next save. A window still remembered is saved
+-- again when it changes or closes: Rwindow_set_remember(window, NULL)
+-- first for a next launch that starts from the defaults.
+foreign import ccall safe "Rstate_clear" rstate_clear :: IO ()
+
+-- | Writes what changed now. Returns: R_FALSE when the file cannot be written.
+foreign import ccall safe "Rstate_save" rstate_save :: IO CInt
+
+-- | The file of the remembered state. NULL (the default): state.ini
+-- in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+-- variable is set, else in
+--   Windows   %APPDATA%
+--   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+--   Linux     $XDG_STATE_HOME, else ~/.local/state
+--   Android   the internal storage of the application
+--   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+-- A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+-- file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+-- memory only, and Rstate_get_path gives "".
+foreign import ccall safe "Rstate_set_path" rstate_set_path :: CString -> IO ()
+
+-- | Returns: The file of the remembered state (it may not exist yet).
+foreign import ccall safe "Rstate_get_path" rstate_get_path :: IO CString
+
+-- | Seconds a change has to settle before it is written. Default: 1.
+foreign import ccall safe "Rstate_set_save_delay" rstate_set_save_delay :: CDouble -> IO ()
 
 -- | The settings every window follows, unless it has its own.
 foreign import ccall safe "Rtouch_get_settings" rtouch_get_settings :: Ptr RTouchSettings -> IO ()
@@ -4915,7 +6171,8 @@ foreign import ccall safe "Rfont_get_variant" rfont_get_variant :: Rid -> RFontS
 foreign import ccall safe "Rfont_measure_text" rfont_measure_text :: Rid -> CFloat -> CString -> Ptr CFloat -> Ptr CFloat -> IO ()
 
 -- | Creates a texture from the content of an image file (PNG, JPEG,
--- BMP, TGA, GIF, PSD, SVG). Decoding happens on the calling thread.
+-- BMP, TGA, GIF, PSD, SVG). Decoding happens on the calling thread. An
+-- animated GIF or APNG keeps its frames: an Image showing it plays them.
 -- Returns: R_INVALID_ID on failure.
 foreign import ccall safe "Rtexture_create" rtexture_create :: CString -> CSize -> IO Rid
 
@@ -4938,7 +6195,21 @@ foreign import ccall safe "Rtexture_create_async" rtexture_create_async :: CStri
 -- does not. Rtexture_create, Rtexture_create_from_file and the asynchronous
 -- ones read SVG files this way. Paths, fills, strokes and gradients are
 -- drawn; text, filters and masks are not.
+--
+-- currentColor: an SVG painted only in currentColor (fill="currentColor",
+-- stroke="currentColor") is drawn in white, keeping its shape and its
+-- opacity, and the widgets that show it (Image, the icons of menu items,
+-- tabs, tree items, dock panels, tiles, nodes) tint it with the color of
+-- their text at draw time: it follows the theme, hover, pressed and
+-- disabled without being drawn again. Rdraw_image draws it in its tint
+-- color. In an SVG that also uses other colors, currentColor is black.
+-- See Rtexture_uses_current_color.
 foreign import ccall safe "Rtexture_create_from_svg" rtexture_create_from_svg :: CString -> CSize -> CFloat -> IO Rid
+
+-- | R_TRUE when the texture is an SVG painted only in currentColor:
+-- white where it is painted, tinted with the color of the text by the
+-- widgets that show it (see Rtexture_create_from_svg).
+foreign import ccall safe "Rtexture_uses_current_color" rtexture_uses_current_color :: Rid -> IO CInt
 
 -- | Pixels of the texture per logical unit: the scale of an SVG, 1 otherwise.
 foreign import ccall safe "Rtexture_get_density" rtexture_get_density :: Rid -> IO CFloat
@@ -4947,6 +6218,16 @@ foreign import ccall safe "Rtexture_create_from_file" rtexture_create_from_file 
 
 -- | Reads and decodes the file on a worker thread.
 foreign import ccall safe "Rtexture_create_from_file_async" rtexture_create_from_file_async :: CString -> IO Rid
+
+-- | Downloads an http:// or https:// image and decodes it on a worker
+-- thread, as an Image whose Source is a URL does. The handle is usable at
+-- once: widgets showing it draw nothing until it is ready (Rtexture_is_ready;
+-- a texture that could not be downloaded is ready with a size of 0, and the
+-- failure is reported as a warning). Desktops download with WinHTTP or
+-- `curl`; iOS and Android through their platform. Android needs the INTERNET
+-- permission in the manifest; iOS refuses http:// unless Info.plist allows
+-- it (App Transport Security). Up to 32 MiB.
+foreign import ccall safe "Rtexture_create_from_url_async" rtexture_create_from_url_async :: CString -> IO Rid
 
 -- | Creates a texture from tightly packed RGBA8 pixels (straight alpha). Its filter is R_FILTER_LINEAR.
 foreign import ccall safe "Rtexture_create_from_pixels" rtexture_create_from_pixels :: Ptr Word8 -> CInt -> CInt -> IO Rid
@@ -4963,8 +6244,34 @@ foreign import ccall safe "Rtexture_update" rtexture_update :: Rid -> Ptr Word8 
 -- is not an image Raven can read.
 foreign import ccall safe "Rimage_decode" rimage_decode :: Ptr () -> CSize -> Ptr CInt -> Ptr CInt -> IO (Ptr Word8)
 
+-- | Reads what an image file in memory holds without keeping its
+-- pixels: its size, its frames (1 for a still image, more for an animated
+-- GIF or APNG) and how many times it plays (0: forever). Thread-safe.
+-- Each pointer may be NULL.
+-- Returns: R_FALSE when the data is not an image Raven can read.
+foreign import ccall safe "Rimage_decode_info" rimage_decode_info :: Ptr () -> CSize -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO CInt
+
+-- | Decodes one frame of an animated GIF or APNG into tightly packed
+-- RGBA8 pixels, composed as it is shown (the frames before it drawn and
+-- disposed of). Frame 0 of a still image is the image. Thread-safe.
+-- delay Receives the seconds the frame is shown (0 for a still image); may be NULL.
+-- Returns: The pixels, to release with Rpixels_free; NULL when the frame does not exist.
+foreign import ccall safe "Rimage_decode_frame" rimage_decode_frame :: Ptr () -> CSize -> CInt -> Ptr CInt -> Ptr CInt -> Ptr CDouble -> IO (Ptr Word8)
+
 -- | Releases pixels returned by Raven (Rimage_decode, Rwindow_capture). Thread-safe.
 foreign import ccall safe "Rpixels_free" rpixels_free :: Ptr Word8 -> IO ()
+
+-- | Encodes tightly packed RGBA8 pixels (what Rwindow_capture
+-- returns) as a PNG file in memory. Thread-safe.
+-- size Receives the number of bytes.
+-- Returns: The bytes of the file, to release with Rpixels_free; NULL when
+-- there are no pixels.
+foreign import ccall safe "Rimage_encode_png" rimage_encode_png :: Ptr Word8 -> CInt -> CInt -> Ptr CSize -> IO (Ptr Word8)
+
+-- | Writes tightly packed RGBA8 pixels to a PNG file: a screenshot
+-- of Rwindow_capture, a picture made by the application. Thread-safe.
+-- Returns: R_FALSE when the file cannot be written.
+foreign import ccall safe "Rimage_save_png" rimage_save_png :: CString -> Ptr Word8 -> CInt -> CInt -> IO CInt
 
 -- | Returns: R_TRUE once an asynchronous texture is decoded (or failed).
 foreign import ccall safe "Rtexture_is_ready" rtexture_is_ready :: Rid -> IO CInt
@@ -4982,6 +6289,24 @@ foreign import ccall safe "Rtexture_get_size" rtexture_get_size :: Rid -> Ptr CI
 -- from image files start with R_FILTER_MIPMAP, the others with
 -- R_FILTER_LINEAR.
 foreign import ccall safe "Rtexture_set_filter" rtexture_set_filter :: Rid -> RFilterType -> IO ()
+
+-- | An icon shipped with Raven, by its name: "search", "settings",
+-- "close"... (Ricon_get_name lists them; "raven:search" works too, as in
+-- XML: Source="raven:search"). The icons are the ones of Lucide (ISC
+-- License), 24 x 24 logical units, drawn with lines in currentColor: the
+-- widgets that show them tint them with the color of their text, so they
+-- follow the theme and the states (Rtexture_create_from_svg). Drawn at
+-- the density they are shown with, sharp on every screen.
+-- Returns: A texture owned by Raven, made on first use and then shared
+-- (do not destroy it; if it was, the next call makes it again);
+-- R_INVALID_ID, with an error, when there is no icon of that name.
+foreign import ccall safe "Ricon_get" ricon_get :: CString -> IO Rid
+
+-- | Returns: The number of icons shipped with Raven.
+foreign import ccall safe "Ricon_get_count" ricon_get_count :: IO CInt
+
+-- | Returns: The name of an icon, from 0 to Ricon_get_count() - 1, in alphabetical order; NULL out of range.
+foreign import ccall safe "Ricon_get_name" ricon_get_name :: CInt -> IO CString
 
 -- | Creates a widget. It is not shown until it is added to a parent
 -- that belongs to a window (Rwidget_add_child, Rwindow_set_content).
@@ -5383,7 +6708,7 @@ foreign import ccall safe "Rtab_view_find_tab" rtab_view_find_tab :: Rid -> Rid 
 
 foreign import ccall safe "Rtab_view_set_tab_title" rtab_view_set_tab_title :: Rid -> Rid -> CString -> IO ()
 
--- | Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color.
+-- | Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color (always, for an SVG in currentColor). XML: Slot.Icon.
 foreign import ccall safe "Rtab_view_set_tab_icon" rtab_view_set_tab_icon :: Rid -> Rid -> Rid -> CFloat -> CFloat -> CFloat -> CFloat -> CInt -> IO ()
 
 -- | R_FALSE: no close button (documents ; the level tab). Tabs can be closed by default.
@@ -5456,6 +6781,13 @@ foreign import ccall safe "Rlabel_set_color" rlabel_set_color :: Rid -> CFloat -
 foreign import ccall safe "Rlabel_set_markdown" rlabel_set_markdown :: Rid -> CInt -> IO ()
 
 foreign import ccall safe "Rlabel_get_markdown" rlabel_get_markdown :: Rid -> IO CInt
+
+-- | Markdown: draws the blocks of code whose language is "mermaid"
+-- as diagrams (on by default; see MERMAID VIEW in raven_tools.h). Off,
+-- they are shown as code. A diagram wider than the label is scaled down.
+foreign import ccall safe "Rlabel_set_mermaid" rlabel_set_mermaid :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rlabel_get_mermaid" rlabel_get_mermaid :: Rid -> IO CInt
 
 foreign import ccall safe "Rlabel_set_link_callback" rlabel_set_link_callback :: Rid -> RLabelLinkCallback -> Ptr () -> IO ()
 
@@ -5531,6 +6863,9 @@ foreign import ccall safe "Rprogress_bar_get_value" rprogress_bar_get_value :: R
 
 foreign import ccall safe "Rimage_set_texture" rimage_set_texture :: Rid -> Rid -> IO ()
 
+-- | Color the image is multiplied by (white by default). An SVG in
+-- currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
+-- the text around it until a tint is given; then in the tint. XML: Tint.
 foreign import ccall safe "Rimage_set_tint_color" rimage_set_tint_color :: Rid -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
 
 -- | R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.
@@ -5542,6 +6877,46 @@ foreign import ccall safe "Rimage_set_stretch" rimage_set_stretch :: Rid -> RStr
 foreign import ccall safe "Rimage_set_region" rimage_set_region :: Rid -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
 
 foreign import ccall safe "Rimage_set_corner_radius" rimage_set_corner_radius :: Rid -> CFloat -> IO ()
+
+-- | R_TRUE when the texture of the image is an animated GIF or APNG (two frames or more).
+foreign import ccall safe "Rimage_is_animated" rimage_is_animated :: Rid -> IO CInt
+
+-- | Returns: The frames of its animation; 1 for a still image, 0 without a texture.
+foreign import ccall safe "Rimage_get_frame_count" rimage_get_frame_count :: Rid -> IO CInt
+
+-- | Returns: The seconds one play of its animation lasts (0 for a still image).
+foreign import ccall safe "Rimage_get_duration" rimage_get_duration :: Rid -> IO CDouble
+
+-- | Returns: The seconds a frame of its animation is shown (0 for a frame that does not exist).
+foreign import ccall safe "Rimage_get_frame_delay" rimage_get_frame_delay :: Rid -> CInt -> IO CDouble
+
+-- | Plays the animation from the frame it is on (from the first
+-- again when it had finished). An Image plays as soon as it is given an
+-- animated texture, unless XML says Animate="false".
+foreign import ccall safe "Rimage_play" rimage_play :: Rid -> IO ()
+
+-- | Stops the animation on the frame it is on.
+foreign import ccall safe "Rimage_pause" rimage_pause :: Rid -> IO ()
+
+-- | Stops the animation and shows its first frame.
+foreign import ccall safe "Rimage_stop" rimage_stop :: Rid -> IO ()
+
+foreign import ccall safe "Rimage_is_playing" rimage_is_playing :: Rid -> IO CInt
+
+-- | Shows a frame (from 0), playing on from it if it plays.
+foreign import ccall safe "Rimage_set_frame" rimage_set_frame :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rimage_get_frame" rimage_get_frame :: Rid -> IO CInt
+
+-- | How many times the animation plays before it stops on its last
+-- frame: 0 forever, -1 what the file says (the default). XML: Loop
+-- (a number; also Forever, Once).
+foreign import ccall safe "Rimage_set_loop_count" rimage_set_loop_count :: Rid -> CInt -> IO ()
+
+-- | Returns: The plays of the animation (0: forever), the file's unless it was set.
+foreign import ccall safe "Rimage_get_loop_count" rimage_get_loop_count :: Rid -> IO CInt
+
+foreign import ccall safe "Rimage_set_finished_callback" rimage_set_finished_callback :: Rid -> RImageFinishedCallback -> Ptr () -> IO ()
 
 foreign import ccall safe "Rtext_input_set_text" rtext_input_set_text :: Rid -> CString -> IO ()
 
@@ -5578,6 +6953,52 @@ foreign import ccall safe "Rtext_input_set_changed_callback" rtext_input_set_cha
 
 -- | Called when Enter is pressed. This also fires the action of the widget.
 foreign import ccall safe "Rtext_input_set_committed_callback" rtext_input_set_committed_callback :: Rid -> RTextChangedCallback -> Ptr () -> IO ()
+
+-- | Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+-- a right click on one offers corrections (see SPELL CHECKING). Off by
+-- default. A password is never checked.
+foreign import ccall safe "Rtext_input_set_spell_check" rtext_input_set_spell_check :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rtext_input_get_spell_check" rtext_input_get_spell_check :: Rid -> IO CInt
+
+-- | Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language).
+foreign import ccall safe "Rtext_input_set_spell_language" rtext_input_set_spell_language :: Rid -> CString -> IO ()
+
+-- | R_TRUE when the system has a spell checker that Raven can use.
+foreign import ccall safe "Rspell_is_supported" rspell_is_supported :: IO CInt
+
+-- | The languages the checker has dictionaries for.
+foreign import ccall safe "Rspell_get_language_count" rspell_get_language_count :: IO CInt
+
+foreign import ccall safe "Rspell_get_language_at" rspell_get_language_at :: CInt -> IO CString
+
+-- | The language used when a widget or a call gives none. NULL
+-- follows the locale again.
+-- Returns: R_FALSE when the checker has no dictionary for it (the default
+-- of the system is then used).
+foreign import ccall safe "Rspell_set_language" rspell_set_language :: CString -> IO CInt
+
+-- | The code of the language used by default, as the checker names it; "" when there is no checker.
+foreign import ccall safe "Rspell_get_language" rspell_get_language :: IO CString
+
+-- | Checks a text. `language` NULL: the default.
+-- Returns: The number of misspelled words, read with Rspell_get_misspelling.
+foreign import ccall safe "Rspell_check" rspell_check :: CString -> CString -> IO CInt
+
+-- | A misspelled word found by the last Rspell_check: bytes [start, end) of its text.
+foreign import ccall safe "Rspell_get_misspelling" rspell_get_misspelling :: CInt -> Ptr CInt -> Ptr CInt -> IO CInt
+
+-- | Returns: The number of corrections for a word (best first), read with Rspell_get_suggestion.
+foreign import ccall safe "Rspell_suggest" rspell_suggest :: CString -> CString -> IO CInt
+
+-- | A correction found by the last Rspell_suggest; valid until the next call.
+foreign import ccall safe "Rspell_get_suggestion" rspell_get_suggestion :: CInt -> IO CString
+
+-- | Adds a word to the dictionary of the user, which the system keeps (with Hunspell alone: for the session).
+foreign import ccall safe "Rspell_learn" rspell_learn :: CString -> CString -> IO ()
+
+-- | The word is no longer a misspelling, in every language, until the application quits.
+foreign import ccall safe "Rspell_ignore" rspell_ignore :: CString -> IO ()
 
 foreign import ccall safe "Rspin_box_set_range" rspin_box_set_range :: Rid -> CDouble -> CDouble -> IO ()
 
@@ -5619,6 +7040,37 @@ foreign import ccall safe "Rcombo_box_set_selected" rcombo_box_set_selected :: R
 foreign import ccall safe "Rcombo_box_get_selected" rcombo_box_get_selected :: Rid -> IO CInt
 
 foreign import ccall safe "Rcombo_box_set_changed_callback" rcombo_box_set_changed_callback :: Rid -> RComboBoxChangedCallback -> Ptr () -> IO ()
+
+-- | R_TRUE: the combo box is a text field with its list: the user
+-- may type a text that is not one of the items (Editable="true"). The text
+-- is Rcombo_box_get_text; choosing an item puts its text there. A typed
+-- text equal to an item selects it, any other selects nothing (-1).
+foreign import ccall safe "Rcombo_box_set_editable" rcombo_box_set_editable :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rcombo_box_is_editable" rcombo_box_is_editable :: Rid -> IO CInt
+
+-- | R_TRUE: typing in the combo box filters its list (Searchable="true"):
+-- the items that contain what was typed, without regard to case or
+-- accents ("zoe" finds "Zoë", "sao" finds "São Paulo"), or a row saying that nothing
+-- matches. Up and Down move in the list, Enter chooses, Escape closes it.
+-- A searchable combo box that is not editable comes back to the item
+-- chosen when nothing is.
+foreign import ccall safe "Rcombo_box_set_searchable" rcombo_box_set_searchable :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rcombo_box_is_searchable" rcombo_box_is_searchable :: Rid -> IO CInt
+
+-- | The text shown: what was typed in an editable combo box, else the text of the selected item ("" for none).
+foreign import ccall safe "Rcombo_box_get_text" rcombo_box_get_text :: Rid -> IO CString
+
+-- | Editable combo box: sets the text of the field (the item equal to it is selected); otherwise selects the item with this text.
+foreign import ccall safe "Rcombo_box_set_text" rcombo_box_set_text :: Rid -> CString -> IO ()
+
+foreign import ccall safe "Rcombo_box_set_text_changed_callback" rcombo_box_set_text_changed_callback :: Rid -> RComboBoxTextCallback -> Ptr () -> IO ()
+
+-- | Opens (R_TRUE) or closes the list.
+foreign import ccall safe "Rcombo_box_set_open" rcombo_box_set_open :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rcombo_box_is_open" rcombo_box_is_open :: Rid -> IO CInt
 
 -- | R_HORIZONTAL draws a horizontal line (default).
 foreign import ccall safe "Rseparator_set_orientation" rseparator_set_orientation :: Rid -> ROrientation -> IO ()
@@ -5699,6 +7151,7 @@ foreign import ccall safe "Rtree_view_set_selection_changed_callback" rtree_view
 foreign import ccall safe "Rtree_view_set_activated_callback" rtree_view_set_activated_callback :: Rid -> RTreeEventCallback -> Ptr () -> IO ()
 
 -- | Icon drawn before the text of the item (a region u0,v0,u1,v1 of the texture). R_INVALID_ID removes it.
+-- An SVG in currentColor (Ricon_get) takes the color of the text. XML: Icon on an Item.
 foreign import ccall safe "Rtree_item_set_icon" rtree_item_set_icon :: Rid -> Rid -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
 
 -- | Color of the text of the item; alpha 0 goes back to the theme.
@@ -5785,6 +7238,7 @@ foreign import ccall safe "Rmenu_item_set_checked" rmenu_item_set_checked :: Rid
 -- | Icon drawn before the text of a menu item (after the check mark column).
 -- texture R_INVALID_ID removes it. u0, v0, u1, v1 : region of the texture.
 -- tint    R_TRUE: the texture is a mask drawn in the text color (monochrome icons).
+--                An SVG in currentColor (Ricon_get) always is. XML: Icon.
 foreign import ccall safe "Rmenu_item_set_icon" rmenu_item_set_icon :: Rid -> Rid -> CFloat -> CFloat -> CFloat -> CFloat -> CInt -> IO ()
 
 foreign import ccall safe "Rmenu_item_is_checked" rmenu_item_is_checked :: Rid -> IO CInt
@@ -5863,6 +7317,15 @@ foreign import ccall safe "Rtile_view_set_drag_type" rtile_view_set_drag_type ::
 
 foreign import ccall safe "Rtile_view_set_drag_data_callback" rtile_view_set_drag_data_callback :: Rid -> RTileDragDataCallback -> Ptr () -> IO ()
 
+-- | Tiles can be dragged out of the window, to other applications:
+-- when the user starts dragging the selected tiles (`index` is the one
+-- under the pointer), the callback gives their data by calling
+-- Rdrag_begin_external (the pictures, the files they stand for...), and
+-- Rdrag_set_image. With a drag type too (Rtile_view_set_drag_type), the
+-- drag first goes to the drop targets of the window and only leaves it
+-- with the pointer. NULL: the tiles stay in the application (default).
+foreign import ccall safe "Rtile_view_set_drag_out_callback" rtile_view_set_drag_out_callback :: Rid -> RTileEventCallback -> Ptr () -> IO ()
+
 foreign import ccall safe "Rtile_view_set_selection_changed_callback" rtile_view_set_selection_changed_callback :: Rid -> RTileEventCallback -> Ptr () -> IO ()
 
 foreign import ccall safe "Rtile_view_set_activated_callback" rtile_view_set_activated_callback :: Rid -> RTileEventCallback -> Ptr () -> IO ()
@@ -5921,12 +7384,26 @@ foreign import ccall safe "Rtable_set_cell_color_callback" rtable_set_cell_color
 -- Alpha 0 restores the inherited/theme color. A color from the cell color callback wins over it.
 foreign import ccall safe "Rtable_set_cell_text_color" rtable_set_cell_text_color :: Rid -> CInt -> CInt -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
 
--- | Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default.
+-- | Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default. Same as Rtable_set_selection_mode(MULTIPLE or SINGLE).
 foreign import ccall safe "Rtable_set_multi_select" rtable_set_multi_select :: Rid -> CInt -> IO ()
+
+-- | Single (default), multiple or no selection (SelectionMode="Multiple" in XML).
+-- Going to single keeps the selected row, going to none clears the selection.
+foreign import ccall safe "Rtable_set_selection_mode" rtable_set_selection_mode :: Rid -> RTableSelectionMode -> IO ()
+
+foreign import ccall safe "Rtable_get_selection_mode" rtable_get_selection_mode :: Rid -> IO RTableSelectionMode
 
 foreign import ccall safe "Rtable_set_row_selected" rtable_set_row_selected :: Rid -> CInt -> CInt -> IO ()
 
 foreign import ccall safe "Rtable_is_row_selected" rtable_is_row_selected :: Rid -> CInt -> IO CInt
+
+-- | Selects (`selected` R_TRUE) or deselects the rows first..last, both
+-- included, keeping the others: multiple selection only (in single
+-- selection, selecting a range selects `last`).
+foreign import ccall safe "Rtable_select_range" rtable_select_range :: Rid -> CInt -> CInt -> CInt -> IO ()
+
+-- | Multiple selection: selects every row (Ctrl/Cmd+A). Nothing in the other modes.
+foreign import ccall safe "Rtable_select_all" rtable_select_all :: Rid -> IO ()
 
 foreign import ccall safe "Rtable_clear_selection" rtable_clear_selection :: Rid -> IO ()
 
@@ -5935,10 +7412,26 @@ foreign import ccall safe "Rtable_get_selection_count" rtable_get_selection_coun
 -- | Selected row at index, top to bottom; -1 outside the selection.
 foreign import ccall safe "Rtable_get_selection" rtable_get_selection :: Rid -> CInt -> IO CInt
 
+-- | The selection as runs of consecutive rows, top to bottom: the
+-- fast way to go through a large selection (select all of a million rows
+-- is one range).
+foreign import ccall safe "Rtable_get_selection_range_count" rtable_get_selection_range_count :: Rid -> IO CInt
+
+-- | The rows first..last (both included) of a range of the selection. Returns: R_FALSE outside the ranges.
+foreign import ccall safe "Rtable_get_selection_range" rtable_get_selection_range :: Rid -> CInt -> Ptr CInt -> Ptr CInt -> IO CInt
+
 -- | Replaces the selection with one row. -1 selects nothing, including in multi-select mode.
 foreign import ccall safe "Rtable_set_selected" rtable_set_selected :: Rid -> CInt -> IO ()
 
+-- | The selected row (-1: none). In multiple selection, the one
+-- selected last, or else the first one; the selection changed callback
+-- receives it.
 foreign import ccall safe "Rtable_get_selected" rtable_get_selected :: Rid -> IO CInt
+
+-- | The row the keyboard is on: the selected row in single
+-- selection; in multiple selection the row last clicked or reached with
+-- the arrows, which Space toggles (it may be unselected). -1: none.
+foreign import ccall safe "Rtable_get_current_row" rtable_get_current_row :: Rid -> IO CInt
 
 foreign import ccall safe "Rtable_scroll_to_row" rtable_scroll_to_row :: Rid -> CInt -> IO ()
 
@@ -5962,6 +7455,147 @@ foreign import ccall safe "Rtable_set_selection_changed_callback" rtable_set_sel
 foreign import ccall safe "Rtable_set_activated_callback" rtable_set_activated_callback :: Rid -> RTableEventCallback -> Ptr () -> IO ()
 
 foreign import ccall safe "Rtable_set_sort_callback" rtable_set_sort_callback :: Rid -> RTableSortCallback -> Ptr () -> IO ()
+
+-- | R_TRUE: the cells of the column are edited in place by the user (default R_FALSE).
+foreign import ccall safe "Rtable_set_column_editable" rtable_set_column_editable :: Rid -> CInt -> CInt -> IO ()
+
+foreign import ccall safe "Rtable_is_column_editable" rtable_is_column_editable :: Rid -> CInt -> IO CInt
+
+foreign import ccall safe "Rtable_set_cell_edited_callback" rtable_set_cell_edited_callback :: Rid -> RTableCellEditedCallback -> Ptr () -> IO ()
+
+-- | Opens the editor on a cell, its text selected, as F2 does (the
+-- row is selected and scrolled into view). Any column can be edited this
+-- way, editable or not. Returns: R_TRUE when the editor is open.
+foreign import ccall safe "Rtable_edit_cell" rtable_edit_cell :: Rid -> CInt -> CInt -> IO CInt
+
+foreign import ccall safe "Rtable_is_editing" rtable_is_editing :: Rid -> IO CInt
+
+-- | Closes the editor: `commit` R_TRUE keeps the text (through the
+-- cell edited callback), R_FALSE forgets it. Returns: R_FALSE when the text
+-- was refused (the editor then stays open), R_TRUE otherwise.
+foreign import ccall safe "Rtable_end_edit" rtable_end_edit :: Rid -> CInt -> IO CInt
+
+-- | The first `count` columns stay in place when the table scrolls
+-- sideways; a thin shadow marks where the others pass under them. 0 (the
+-- default): every column scrolls.
+foreign import ccall safe "Rtable_set_frozen_columns" rtable_set_frozen_columns :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rtable_get_frozen_columns" rtable_get_frozen_columns :: Rid -> IO CInt
+
+-- | Text (default), check box or progress bar: how the cells of the
+-- column are drawn from their texts. A check column is made editable (the
+-- user toggles it; Rtable_set_column_editable(R_FALSE) after this shows it
+-- only) and centered. For anything else, a cell color callback and the
+-- texts are what the table offers: it draws no other widget in its cells.
+foreign import ccall safe "Rtable_set_column_kind" rtable_set_column_kind :: Rid -> CInt -> RTableColumnKind -> IO ()
+
+foreign import ccall safe "Rtable_get_column_kind" rtable_get_column_kind :: Rid -> CInt -> IO RTableColumnKind
+
+-- | A cell of a check column: R_TRUE when its text is "1", "true" or "yes". Any cell can be asked.
+foreign import ccall safe "Rtable_is_cell_checked" rtable_is_cell_checked :: Rid -> CInt -> CInt -> IO CInt
+
+-- | Stored rows: writes "1" or "0" in the cell (no callback is called).
+foreign import ccall safe "Rtable_set_cell_checked" rtable_set_cell_checked :: Rid -> CInt -> CInt -> CInt -> IO ()
+
+-- | Adds a node at the end of the children of `parent` (0: the top
+-- level), with its cells separated by '|' as in Rtable_add_row (NULL:
+-- empty). Returns: The number naming the node (> 0), or 0 on error.
+foreign import ccall safe "Rtree_table_add_node" rtree_table_add_node :: Rid -> CInt -> CString -> IO CInt
+
+-- | Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last).
+foreign import ccall safe "Rtree_table_insert_node" rtree_table_insert_node :: Rid -> CInt -> CInt -> CString -> IO CInt
+
+-- | Removes a node and every node under it.
+foreign import ccall safe "Rtree_table_remove_node" rtree_table_remove_node :: Rid -> CInt -> IO ()
+
+-- | Moves a node, with its subtree, among the children of `parent` at
+-- `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+foreign import ccall safe "Rtree_table_move_node" rtree_table_move_node :: Rid -> CInt -> CInt -> CInt -> IO CInt
+
+-- | R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown.
+foreign import ccall safe "Rtree_table_is_node_valid" rtree_table_is_node_valid :: Rid -> CInt -> IO CInt
+
+-- | Stored nodes, shown or not (the root not counted).
+foreign import ccall safe "Rtree_table_get_node_count" rtree_table_get_node_count :: Rid -> IO CInt
+
+-- | The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown.
+foreign import ccall safe "Rtree_table_get_parent" rtree_table_get_parent :: Rid -> CInt -> IO CInt
+
+-- | Children of a node (0: the top-level nodes). Virtual: asks the application.
+foreign import ccall safe "Rtree_table_get_child_count" rtree_table_get_child_count :: Rid -> CInt -> IO CInt
+
+-- | The child of a node at `index`, or 0. Virtual: asks the application.
+foreign import ccall safe "Rtree_table_get_child" rtree_table_get_child :: Rid -> CInt -> CInt -> IO CInt
+
+-- | Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+foreign import ccall safe "Rtree_table_get_depth" rtree_table_get_depth :: Rid -> CInt -> IO CInt
+
+-- | The text of a cell of a stored node, shown or not.
+foreign import ccall safe "Rtree_table_set_node_cell" rtree_table_set_node_cell :: Rid -> CInt -> CInt -> CString -> IO ()
+
+-- | The text of a cell of a node (virtual: asks the application). "" for none.
+foreign import ccall safe "Rtree_table_get_node_cell" rtree_table_get_node_cell :: Rid -> CInt -> CInt -> IO CString
+
+-- | An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none.
+foreign import ccall safe "Rtree_table_set_node_icon" rtree_table_set_node_icon :: Rid -> CInt -> Rid -> IO ()
+
+foreign import ccall safe "Rtree_table_get_node_icon" rtree_table_get_node_icon :: Rid -> CInt -> IO Rid
+
+-- | A stored node shows a chevron before it has children
+-- (HasChildren="true"): opening it calls the expanded callback, where the
+-- application adds them (now, or later when they are loaded).
+foreign import ccall safe "Rtree_table_set_node_has_children" rtree_table_set_node_has_children :: Rid -> CInt -> CInt -> IO ()
+
+-- | Opens or closes a node (a node inside a closed one keeps the state it is given).
+foreign import ccall safe "Rtree_table_set_expanded" rtree_table_set_expanded :: Rid -> CInt -> CInt -> IO ()
+
+foreign import ccall safe "Rtree_table_is_expanded" rtree_table_is_expanded :: Rid -> CInt -> IO CInt
+
+-- | Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it.
+foreign import ccall safe "Rtree_table_expand_all" rtree_table_expand_all :: Rid -> CInt -> IO ()
+
+-- | Closes a node and every node under it (0: the whole tree).
+foreign import ccall safe "Rtree_table_collapse_all" rtree_table_collapse_all :: Rid -> CInt -> IO ()
+
+-- | The node shown at a row, 0 for none.
+foreign import ccall safe "Rtree_table_get_row_node" rtree_table_get_row_node :: Rid -> CInt -> IO CInt
+
+-- | The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+foreign import ccall safe "Rtree_table_get_node_row" rtree_table_get_node_row :: Rid -> CInt -> IO CInt
+
+-- | Opens the parents of a stored node and scrolls to it.
+foreign import ccall safe "Rtree_table_reveal_node" rtree_table_reveal_node :: Rid -> CInt -> IO ()
+
+-- | Reveals a node and makes it the selection (0: none); the selection callback is not called.
+foreign import ccall safe "Rtree_table_select_node" rtree_table_select_node :: Rid -> CInt -> IO ()
+
+-- | The node of the selected row (the last one clicked in multiple selection), 0 for none.
+foreign import ccall safe "Rtree_table_get_selected_node" rtree_table_get_selected_node :: Rid -> IO CInt
+
+-- | Called when the user or the application opens or closes a node (lazy loading).
+foreign import ccall safe "Rtree_table_set_expanded_callback" rtree_table_set_expanded_callback :: Rid -> RTreeTableExpandCallback -> Ptr () -> IO ()
+
+-- | Makes the tree virtual: the stored nodes are removed and the
+-- application gives the tree with the callbacks, asked for the rows
+-- drawn only. `has_children` may be NULL (the count is asked then).
+-- `child_count` NULL makes the tree stored again, empty.
+foreign import ccall safe "Rtree_table_set_virtual" rtree_table_set_virtual :: Rid -> RTreeTableChildCountCallback -> RTreeTableChildCallback -> RTreeTableHasChildrenCallback -> RTreeTableNodeTextCallback -> Ptr () -> IO ()
+
+-- | Virtual tree: the icons of the nodes.
+foreign import ccall safe "Rtree_table_set_icon_callback" rtree_table_set_icon_callback :: Rid -> RTreeTableNodeIconCallback -> Ptr () -> IO ()
+
+-- | Virtual tree: the children of `node` changed (0: anything, after a
+-- sort for instance). Their counts are asked again; the nodes that were
+-- open stay open, found again by their numbers.
+foreign import ccall safe "Rtree_table_refresh" rtree_table_refresh :: Rid -> CInt -> IO ()
+
+-- | Vertical lines that join the children of a node (GuideLines="true").
+foreign import ccall safe "Rtree_table_set_guide_lines" rtree_table_set_guide_lines :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rtree_table_get_guide_lines" rtree_table_get_guide_lines :: Rid -> IO CInt
+
+-- | Typing the first letters of a name goes to it (TypeSearch, on by default).
+foreign import ccall safe "Rtree_table_set_type_search" rtree_table_set_type_search :: Rid -> CInt -> IO ()
 
 -- | Sets the date (today when the picker is created). An invalid date is refused.
 foreign import ccall safe "Rdate_picker_set_date" rdate_picker_set_date :: Rid -> CInt -> CInt -> CInt -> IO ()
@@ -5989,6 +7623,67 @@ foreign import ccall safe "Rdate_picker_is_open" rdate_picker_is_open :: Rid -> 
 
 foreign import ccall safe "Rdate_picker_set_changed_callback" rdate_picker_set_changed_callback :: Rid -> RDateChangedCallback -> Ptr () -> IO ()
 
+-- | The time zone of the date, for the instants below; NULL or "" (default): the zone of the system. TimeZone="..." in XML.
+foreign import ccall safe "Rdate_picker_set_time_zone" rdate_picker_set_time_zone :: Rid -> CString -> IO ()
+
+foreign import ccall safe "Rdate_picker_get_time_zone" rdate_picker_get_time_zone :: Rid -> IO CString
+
+-- | Shows the date an instant (seconds since 1970, UTC) has in the zone of the picker.
+foreign import ccall safe "Rdate_picker_set_instant" rdate_picker_set_instant :: Rid -> CDouble -> IO ()
+
+-- | The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to).
+foreign import ccall safe "Rdate_picker_get_instant" rdate_picker_get_instant :: Rid -> IO CDouble
+
+-- | One date (default) or a range of two. In the range mode the field
+-- shows "first – last" in the Format of the picker (the placeholder while
+-- there is no range) and the calendar shows two months unless
+-- Rdate_picker_set_month_count says another number.
+foreign import ccall safe "Rdate_picker_set_selection_mode" rdate_picker_set_selection_mode :: Rid -> RDateSelectionMode -> IO ()
+
+foreign import ccall safe "Rdate_picker_get_selection_mode" rdate_picker_get_selection_mode :: Rid -> IO RDateSelectionMode
+
+-- | Sets the range (no callback is called): the ends are swapped if the
+-- first is the later, and kept inside the bounds of Rdate_picker_set_range.
+-- The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+foreign import ccall safe "Rdate_picker_set_selection" rdate_picker_set_selection :: Rid -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> IO ()
+
+-- | The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL.
+foreign import ccall safe "Rdate_picker_get_selection" rdate_picker_get_selection :: Rid -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO CInt
+
+-- | No range any more: the field shows its placeholder.
+foreign import ccall safe "Rdate_picker_clear_selection" rdate_picker_clear_selection :: Rid -> IO ()
+
+-- | The range as instants of the time zone of the picker: the first
+-- instant of the first day, and the first instant of the day after the
+-- last one (an end excluded, so that the range holds its last day whole).
+-- R_FALSE (and zeros) when there is no range.
+foreign import ccall safe "Rdate_picker_get_selection_instants" rdate_picker_get_selection_instants :: Rid -> Ptr CDouble -> Ptr CDouble -> IO CInt
+
+foreign import ccall safe "Rdate_picker_set_selection_callback" rdate_picker_set_selection_callback :: Rid -> RDateSelectionCallback -> Ptr () -> IO ()
+
+-- | The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML.
+foreign import ccall safe "Rdate_picker_set_month_count" rdate_picker_set_month_count :: Rid -> CInt -> IO ()
+
+-- | The months the calendar shows (the default resolved).
+foreign import ccall safe "Rdate_picker_get_month_count" rdate_picker_get_month_count :: Rid -> IO CInt
+
+-- | The fewest and the most days a range chosen by the user can have,
+-- both ends counted (2 days = 1 night); 0: no limit. The days that would
+-- break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+foreign import ccall safe "Rdate_picker_set_selection_limits" rdate_picker_set_selection_limits :: Rid -> CInt -> CInt -> IO ()
+
+-- | Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder).
+foreign import ccall safe "Rdate_picker_set_placeholder" rdate_picker_set_placeholder :: Rid -> CString -> IO ()
+
+-- | Adds a preset to the column at the left of the calendar: a click
+-- chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+-- in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+foreign import ccall safe "Rdate_picker_add_preset" rdate_picker_add_preset :: Rid -> CString -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> IO ()
+
+foreign import ccall safe "Rdate_picker_clear_presets" rdate_picker_clear_presets :: Rid -> IO ()
+
+foreign import ccall safe "Rdate_picker_get_preset_count" rdate_picker_get_preset_count :: Rid -> IO CInt
+
 foreign import ccall safe "Rtime_picker_set_time" rtime_picker_set_time :: Rid -> CInt -> CInt -> CInt -> IO ()
 
 foreign import ccall safe "Rtime_picker_get_time" rtime_picker_get_time :: Rid -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO ()
@@ -5999,6 +7694,38 @@ foreign import ccall safe "Rtime_picker_set_seconds_visible" rtime_picker_set_se
 foreign import ccall safe "Rtime_picker_set_minute_step" rtime_picker_set_minute_step :: Rid -> CInt -> IO ()
 
 foreign import ccall safe "Rtime_picker_set_changed_callback" rtime_picker_set_changed_callback :: Rid -> RTimeChangedCallback -> Ptr () -> IO ()
+
+-- | 12 or 24 hours for this picker; R_CLOCK_AUTO (default): the clock of the locale. Clock="Auto|12|24" in XML.
+foreign import ccall safe "Rtime_picker_set_clock" rtime_picker_set_clock :: Rid -> RClock -> IO ()
+
+foreign import ccall safe "Rtime_picker_get_clock" rtime_picker_get_clock :: Rid -> IO RClock
+
+-- | The time as the field shows it: "3:05 PM", "15:05", with the zone when it is shown (valid until the next call).
+foreign import ccall safe "Rtime_picker_get_text" rtime_picker_get_text :: Rid -> IO CString
+
+-- | The time zone of the time ("America/New_York", see
+-- Rtimezone_is_valid); NULL or "" (default): the zone of the system. An
+-- unknown zone is refused. TimeZone="..." in XML.
+foreign import ccall safe "Rtime_picker_set_time_zone" rtime_picker_set_time_zone :: Rid -> CString -> IO ()
+
+-- | The zone set, "" for none.
+foreign import ccall safe "Rtime_picker_get_time_zone" rtime_picker_get_time_zone :: Rid -> IO CString
+
+-- | Writes the zone after the time ("EST", "CET", "UTC+3"). ShowTimeZone="true" in XML.
+foreign import ccall safe "Rtime_picker_set_time_zone_visible" rtime_picker_set_time_zone_visible :: Rid -> CInt -> IO ()
+
+-- | The day of the time, for its zone (month 1 to 12); year 0: today (default). Date="YYYY-MM-DD" in XML.
+foreign import ccall safe "Rtime_picker_set_date" rtime_picker_set_date :: Rid -> CInt -> CInt -> CInt -> IO ()
+
+foreign import ccall safe "Rtime_picker_get_date" rtime_picker_get_date :: Rid -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO ()
+
+-- | Shows an instant (seconds since 1970, UTC) in the zone of the picker: its day and its time.
+foreign import ccall safe "Rtime_picker_set_instant" rtime_picker_set_instant :: Rid -> CDouble -> IO ()
+
+-- | The instant the day and the time are in the zone. A time the
+-- clocks skipped is moved forward, a time they repeated is the first
+-- (see Rtimezone_from_local).
+foreign import ccall safe "Rtime_picker_get_instant" rtime_picker_get_instant :: Rid -> IO CDouble
 
 -- | Shows a message for `seconds` (0 or less: until Rtoast_hide), with the kind and button set now.
 foreign import ccall safe "Rtoast_show" rtoast_show :: Rid -> CString -> CDouble -> IO ()
@@ -6559,6 +8286,215 @@ foreign import ccall safe "Rmap_view_set_attribution" rmap_view_set_attribution 
 
 foreign import ccall safe "Rmap_view_get_attribution" rmap_view_get_attribution :: Rid -> IO CString
 
+-- | Returns: R_TRUE when web views show pages here (the system has an engine Raven can embed, and Raven runs with a window system).
+foreign import ccall safe "Rsystem_web_view_is_supported" rsystem_web_view_is_supported :: IO CInt
+
+foreign import ccall safe "Rsystem_web_view_create" rsystem_web_view_create :: IO Rid
+
+-- | Goes to an address ("https://...", "file:///...", "about:blank"). A file: address may read the files of its folder.
+foreign import ccall safe "Rsystem_web_view_load_url" rsystem_web_view_load_url :: Rid -> CString -> IO ()
+
+-- | Shows a file of the computer (an .html file, and what it refers to in its folder).
+foreign import ccall safe "Rsystem_web_view_load_file" rsystem_web_view_load_file :: Rid -> CString -> IO ()
+
+-- | Shows HTML given as text.
+-- base_url Where the relative addresses of the text are looked
+-- for ("file:///Users/me/app/pages/", "https://example.org/"), or NULL.
+foreign import ccall safe "Rsystem_web_view_load_html" rsystem_web_view_load_html :: Rid -> CString -> CString -> IO ()
+
+foreign import ccall safe "Rsystem_web_view_reload" rsystem_web_view_reload :: Rid -> IO ()
+
+foreign import ccall safe "Rsystem_web_view_stop" rsystem_web_view_stop :: Rid -> IO ()
+
+foreign import ccall safe "Rsystem_web_view_go_back" rsystem_web_view_go_back :: Rid -> IO ()
+
+foreign import ccall safe "Rsystem_web_view_go_forward" rsystem_web_view_go_forward :: Rid -> IO ()
+
+foreign import ccall safe "Rsystem_web_view_can_go_back" rsystem_web_view_can_go_back :: Rid -> IO CInt
+
+foreign import ccall safe "Rsystem_web_view_can_go_forward" rsystem_web_view_can_go_forward :: Rid -> IO CInt
+
+-- | Returns: The address of the page shown (the one asked for, where unsupported). Valid until it changes.
+foreign import ccall safe "Rsystem_web_view_get_url" rsystem_web_view_get_url :: Rid -> IO CString
+
+-- | Returns: The title of the page, "" when it has none. Valid until it changes.
+foreign import ccall safe "Rsystem_web_view_get_title" rsystem_web_view_get_title :: Rid -> IO CString
+
+foreign import ccall safe "Rsystem_web_view_is_loading" rsystem_web_view_is_loading :: Rid -> IO CInt
+
+-- | Returns: Why the last page could not be shown, or "" when all is well.
+foreign import ccall safe "Rsystem_web_view_get_error" rsystem_web_view_get_error :: Rid -> IO CString
+
+-- | Runs JavaScript in the page; the value of its last statement is
+-- the result. If it is a promise, the result is what the promise
+-- resolves to. The callback (may be NULL) always comes later, never
+-- during this call.
+foreign import ccall safe "Rsystem_web_view_run_javascript" rsystem_web_view_run_javascript :: Rid -> CString -> RSystemWebViewResultCallback -> Ptr () -> IO ()
+
+foreign import ccall safe "Rsystem_web_view_set_message_callback" rsystem_web_view_set_message_callback :: Rid -> RSystemWebViewMessageCallback -> Ptr () -> IO ()
+
+-- | Called when something happens in the page. The action of the
+-- widget (Rwidget_set_action, OnChanged in XML) is fired as well each
+-- time the address changes.
+foreign import ccall safe "Rsystem_web_view_set_event_callback" rsystem_web_view_set_event_callback :: Rid -> RSystemWebViewEventCallback -> Ptr () -> IO ()
+
+-- | The view of the system, to go further than these functions:
+-- a WKWebView* on macOS and iOS, an ICoreWebView2* on Windows (NULL
+-- until WebView2 has made the view, a moment after it is created). NULL
+-- where unsupported.
+foreign import ccall safe "Rsystem_web_view_get_native_handle" rsystem_web_view_get_native_handle :: Rid -> IO (Ptr ())
+
+-- | Returns: R_TRUE when the system can play media here (the framework is there).
+foreign import ccall safe "Rmedia_is_supported" rmedia_is_supported :: IO CInt
+
+-- | Returns: The framework that plays: "AVFoundation", "Media Foundation", "GStreamer"; "" where none.
+foreign import ccall safe "Rmedia_get_backend_name" rmedia_get_backend_name :: IO CString
+
+-- | A player with nothing loaded, for sound or for pictures drawn by the application.
+foreign import ccall safe "Rmedia_player_create" rmedia_player_create :: IO Rid
+
+-- | Stops and deletes a player made by Rmedia_player_create (the one of a VideoView goes with it).
+foreign import ccall safe "Rmedia_player_destroy" rmedia_player_destroy :: Rid -> IO ()
+
+-- | Returns: R_TRUE while the player exists (a sound of Rsound_play is gone once it ended).
+foreign import ccall safe "Rmedia_player_is_valid" rmedia_player_is_valid :: Rid -> IO CInt
+
+-- | Opens a file; it is then paused at its start (R_MEDIA_LOADING,
+-- then R_MEDIA_PAUSED). What was loaded before is stopped.
+-- Returns: R_FALSE when it cannot even be opened (the state is then R_MEDIA_ERROR).
+foreign import ccall safe "Rmedia_player_load_file" rmedia_player_load_file :: Rid -> CString -> IO CInt
+
+-- | Opens an address ("https://...", "file:///..."), where the system streams it.
+foreign import ccall safe "Rmedia_player_load_url" rmedia_player_load_url :: Rid -> CString -> IO CInt
+
+-- | Stops and lets go of what is loaded (R_MEDIA_EMPTY).
+foreign import ccall safe "Rmedia_player_close" rmedia_player_close :: Rid -> IO ()
+
+-- | Returns: The file or address loaded, "" when none.
+foreign import ccall safe "Rmedia_player_get_source" rmedia_player_get_source :: Rid -> IO CString
+
+-- | Plays. While it loads, it plays as soon as it can; at its end, it starts again.
+foreign import ccall safe "Rmedia_player_play" rmedia_player_play :: Rid -> IO ()
+
+foreign import ccall safe "Rmedia_player_pause" rmedia_player_pause :: Rid -> IO ()
+
+-- | Pauses and goes back to the start.
+foreign import ccall safe "Rmedia_player_stop" rmedia_player_stop :: Rid -> IO ()
+
+-- | Goes to a time, in seconds from the start (playing or paused, it stays so).
+foreign import ccall safe "Rmedia_player_seek" rmedia_player_seek :: Rid -> CDouble -> IO ()
+
+foreign import ccall safe "Rmedia_player_get_state" rmedia_player_get_state :: Rid -> IO RMediaState
+
+-- | Returns: Seconds from the start.
+foreign import ccall safe "Rmedia_player_get_position" rmedia_player_get_position :: Rid -> IO CDouble
+
+-- | Returns: Seconds; 0 while it loads, and for a live stream.
+foreign import ccall safe "Rmedia_player_get_duration" rmedia_player_get_duration :: Rid -> IO CDouble
+
+-- | Returns: R_TRUE when it has a picture; `width` and `height` (may be NULL) receive its size in pixels.
+foreign import ccall safe "Rmedia_player_get_video_size" rmedia_player_get_video_size :: Rid -> Ptr CInt -> Ptr CInt -> IO CInt
+
+foreign import ccall safe "Rmedia_player_has_audio" rmedia_player_has_audio :: Rid -> IO CInt
+
+-- | Returns: Why it cannot be played, "" when all is well.
+foreign import ccall safe "Rmedia_player_get_error" rmedia_player_get_error :: Rid -> IO CString
+
+-- | The loudness, 0 (silent) to 1 (as recorded, the default).
+foreign import ccall safe "Rmedia_player_set_volume" rmedia_player_set_volume :: Rid -> CFloat -> IO ()
+
+foreign import ccall safe "Rmedia_player_get_volume" rmedia_player_get_volume :: Rid -> IO CFloat
+
+foreign import ccall safe "Rmedia_player_set_muted" rmedia_player_set_muted :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rmedia_player_is_muted" rmedia_player_is_muted :: Rid -> IO CInt
+
+-- | R_TRUE: at its end it starts again (R_MEDIA_EVENT_ENDED is not sent).
+foreign import ccall safe "Rmedia_player_set_loop" rmedia_player_set_loop :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rmedia_player_get_loop" rmedia_player_get_loop :: Rid -> IO CInt
+
+-- | The speed: 1 normal, 0.5 half, 2 twice (0.25 to 4; the sound follows where the system can).
+foreign import ccall safe "Rmedia_player_set_rate" rmedia_player_set_rate :: Rid -> CFloat -> IO ()
+
+foreign import ccall safe "Rmedia_player_get_rate" rmedia_player_get_rate :: Rid -> IO CFloat
+
+-- | The picture of now, as a texture to draw (Rdraw_image, an
+-- Image): brought up to date by this call, so call it each time you
+-- draw, from the UI thread. The same texture all along, while the size of
+-- the picture stays the same. R_INVALID_ID before the first picture.
+foreign import ccall safe "Rmedia_player_get_texture" rmedia_player_get_texture :: Rid -> IO Rid
+
+-- | Returns: The pictures taken from the stream since it was loaded (a measure of the frame rate, a test).
+foreign import ccall safe "Rmedia_player_get_frame_count" rmedia_player_get_frame_count :: Rid -> IO CInt
+
+-- | Called when the player changes; `player` is the player itself, even for the player of a VideoView.
+foreign import ccall safe "Rmedia_player_set_event_callback" rmedia_player_set_event_callback :: Rid -> RMediaEventCallback -> Ptr () -> IO ()
+
+-- | Plays a sound once, for the interface (a click, a chime), and
+-- forgets it: the player it makes deletes itself at the end, or on an
+-- error. Several play at once.
+-- volume 0 to 1.
+-- Returns: That player, valid until the sound ends (to stop it sooner);
+-- R_INVALID_ID when it cannot be played.
+foreign import ccall safe "Rsound_play" rsound_play :: CString -> CFloat -> IO Rid
+
+-- | Stops every sound of Rsound_play.
+foreign import ccall safe "Rsound_stop_all" rsound_stop_all :: IO ()
+
+-- | VideoView: the picture of a media player, fitted in the widget as an
+-- Image (Rvideo_view_set_stretch), with controls over it when asked:
+-- play / pause, the time, a bar to go anywhere in it, the sound and its
+-- loudness, and full screen when the application handles it. The
+-- keyboard: Space or K plays and pauses, Left / Right go 5 seconds back
+-- and forth, Home / End to the start and the end, Up / Down change the
+-- loudness, M turns the sound off and on. A sound without picture shows
+-- its name. Where media cannot be played (Rmedia_is_supported) it shows
+-- why.
+--
+-- The action of the widget (Rwidget_set_action, OnChanged in XML) is
+-- fired each time its state changes.
+foreign import ccall safe "Rvideo_view_create" rvideo_view_create :: IO Rid
+
+-- | Returns: Its player, for every Rmedia_player_* function (they also take the VideoView itself).
+foreign import ccall safe "Rvideo_view_get_player" rvideo_view_get_player :: Rid -> IO Rid
+
+-- | Shortcuts for Rmedia_player_load_file / _load_url on its player; with AutoPlay, it plays.
+foreign import ccall safe "Rvideo_view_load_file" rvideo_view_load_file :: Rid -> CString -> IO CInt
+
+foreign import ccall safe "Rvideo_view_load_url" rvideo_view_load_url :: Rid -> CString -> IO CInt
+
+-- | R_TRUE: what is loaded plays at once (XML AutoPlay). Default R_FALSE.
+foreign import ccall safe "Rvideo_view_set_autoplay" rvideo_view_set_autoplay :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rvideo_view_get_autoplay" rvideo_view_get_autoplay :: Rid -> IO CInt
+
+-- | How the picture fills the widget, as an Image: R_STRETCH_FIT (the default) keeps all of it.
+foreign import ccall safe "Rvideo_view_set_stretch" rvideo_view_set_stretch :: Rid -> RStretch -> IO ()
+
+foreign import ccall safe "Rvideo_view_get_stretch" rvideo_view_get_stretch :: Rid -> IO RStretch
+
+-- | R_TRUE shows the controls over the bottom of the picture (XML
+-- Controls): always while it does not play, while the pointer moves
+-- over it or the keyboard uses them; they hide 3 seconds after. Default R_FALSE.
+foreign import ccall safe "Rvideo_view_set_controls" rvideo_view_set_controls :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rvideo_view_get_controls" rvideo_view_get_controls :: Rid -> IO CInt
+
+-- | Returns: R_TRUE while the controls are shown (they hide while it plays).
+foreign import ccall safe "Rvideo_view_are_controls_visible" rvideo_view_are_controls_visible :: Rid -> IO CInt
+
+-- | The controls get a full screen button, which calls this with
+-- the state asked for: the application gives the view the room (hides
+-- what is around it, makes its window fill the screen) and the button
+-- shows the way back. NULL removes the button.
+foreign import ccall safe "Rvideo_view_set_fullscreen_callback" rvideo_view_set_fullscreen_callback :: Rid -> RVideoViewFullscreenCallback -> Ptr () -> IO ()
+
+-- | The state the button shows (also set by its clicks).
+foreign import ccall safe "Rvideo_view_set_fullscreen" rvideo_view_set_fullscreen :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rvideo_view_is_fullscreen" rvideo_view_is_fullscreen :: Rid -> IO CInt
+
 foreign import ccall safe "Rpdf_document_create" rpdf_document_create :: IO Rid
 
 foreign import ccall safe "Rpdf_document_delete" rpdf_document_delete :: Rid -> IO ()
@@ -6662,7 +8598,8 @@ foreign import ccall safe "Rtext_editor_get_line_count" rtext_editor_get_line_co
 foreign import ccall safe "Rtext_editor_get_line" rtext_editor_get_line :: Rid -> CInt -> IO CString
 
 -- | Types a text at the cursor, replacing the selection, as the user
--- would: it can be undone and the changed callback is called.
+-- would (at every cursor when there are several): it can be undone and
+-- the changed callback is called.
 foreign import ccall safe "Rtext_editor_insert_text" rtext_editor_insert_text :: Rid -> CString -> IO ()
 
 foreign import ccall safe "Rtext_editor_set_cursor" rtext_editor_set_cursor :: Rid -> CInt -> CInt -> IO ()
@@ -6682,6 +8619,74 @@ foreign import ccall safe "Rtext_editor_get_selected_text" rtext_editor_get_sele
 
 -- | Scrolls so that a line is visible.
 foreign import ccall safe "Rtext_editor_scroll_to_line" rtext_editor_scroll_to_line :: Rid -> CInt -> IO ()
+
+-- | Adds a cursor (a caret) to the editor; the main cursor stays
+-- the main one. A cursor over another one, or at the place of another
+-- caret, becomes one with it. Rtext_editor_set_cursor,
+-- Rtext_editor_select and Rtext_editor_set_text go back to one cursor.
+foreign import ccall safe "Rtext_editor_add_cursor" rtext_editor_add_cursor :: Rid -> CInt -> CInt -> IO ()
+
+-- | Adds a cursor that selects from one position to another (its caret on the second).
+foreign import ccall safe "Rtext_editor_add_selection" rtext_editor_add_selection :: Rid -> CInt -> CInt -> CInt -> CInt -> IO ()
+
+-- | Returns: The number of cursors, the main one included (1 at least).
+foreign import ccall safe "Rtext_editor_get_cursor_count" rtext_editor_get_cursor_count :: Rid -> IO CInt
+
+-- | A cursor by its index, in the order of the text (0 for the
+-- first): its caret and the anchor of its selection (the same position
+-- when nothing is selected). Returns R_FALSE when `index` is out of range.
+foreign import ccall safe "Rtext_editor_get_cursor_at" rtext_editor_get_cursor_at :: Rid -> CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO CInt
+
+-- | Returns: The index of the main cursor, in the order of Rtext_editor_get_cursor_at.
+foreign import ccall safe "Rtext_editor_get_main_cursor" rtext_editor_get_main_cursor :: Rid -> IO CInt
+
+-- | Back to the main cursor alone, as Escape does.
+foreign import ccall safe "Rtext_editor_clear_cursors" rtext_editor_clear_cursors :: Rid -> IO ()
+
+-- | What Ctrl+D does: with nothing selected, selects the word at
+-- each caret; else adds a cursor on the next occurrence of the main
+-- selection (with its case, a whole word when it was selected so) that no
+-- cursor selects, going on from the start of the text. Returns R_FALSE
+-- when there is none.
+foreign import ccall safe "Rtext_editor_add_next_occurrence" rtext_editor_add_next_occurrence :: Rid -> IO CInt
+
+-- | What Ctrl+Shift+L does: a cursor on every occurrence of the main selection (or of the word at the caret). Returns their number.
+foreign import ccall safe "Rtext_editor_select_all_occurrences" rtext_editor_select_all_occurrences :: Rid -> IO CInt
+
+-- | Folds the region that starts at a line: the lines after it, up
+-- to the one before the bracket that closes it (or to the last one more
+-- indented), are hidden. When the line starts none, or it is folded
+-- already, the nearest region around the line is folded. Cursors in it
+-- go to the end of its first line. Returns R_FALSE when there is none.
+-- Line numbers stay those of the text. Folds follow the lines when text
+-- is added or removed elsewhere; editing a hidden line (or the line break
+-- of the first line) unfolds its region, and so does a match of the
+-- search or a cursor that goes into it.
+foreign import ccall safe "Rtext_editor_fold" rtext_editor_fold :: Rid -> CInt -> IO CInt
+
+-- | Unfolds the region that starts at a line, or what hides it. Returns R_FALSE when nothing was folded there.
+foreign import ccall safe "Rtext_editor_unfold" rtext_editor_unfold :: Rid -> CInt -> IO CInt
+
+-- | Folds every region, those inside others too.
+foreign import ccall safe "Rtext_editor_fold_all" rtext_editor_fold_all :: Rid -> IO ()
+
+foreign import ccall safe "Rtext_editor_unfold_all" rtext_editor_unfold_all :: Rid -> IO ()
+
+-- | Returns: R_TRUE when a folded region starts at this line.
+foreign import ccall safe "Rtext_editor_is_folded" rtext_editor_is_folded :: Rid -> CInt -> IO CInt
+
+-- | Returns: R_TRUE when the line is hidden in a folded region.
+foreign import ccall safe "Rtext_editor_is_line_hidden" rtext_editor_is_line_hidden :: Rid -> CInt -> IO CInt
+
+-- | Returns: The last line of the region that starts at a line (folded or not), -1 when it starts none.
+foreign import ccall safe "Rtext_editor_get_fold_end" rtext_editor_get_fold_end :: Rid -> CInt -> IO CInt
+
+-- | R_FALSE unfolds everything and stops folding: no markers, and
+-- Ctrl+Shift+[ / ] go to the shortcuts of the window. On by default.
+-- XML: Folding="false".
+foreign import ccall safe "Rtext_editor_set_folding" rtext_editor_set_folding :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rtext_editor_get_folding" rtext_editor_get_folding :: Rid -> IO CInt
 
 foreign import ccall safe "Rtext_editor_undo" rtext_editor_undo :: Rid -> IO ()
 
@@ -6765,6 +8770,17 @@ foreign import ccall safe "Rtext_editor_set_markdown" rtext_editor_set_markdown 
 
 foreign import ccall safe "Rtext_editor_get_markdown" rtext_editor_get_markdown :: Rid -> IO CInt
 
+-- | Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+-- a right click on one offers corrections (see SPELL CHECKING in
+-- raven_controls.h). Only the lines shown are checked, again when they
+-- change. Off by default: it is meant for prose, not for code.
+foreign import ccall safe "Rtext_editor_set_spell_check" rtext_editor_set_spell_check :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rtext_editor_get_spell_check" rtext_editor_get_spell_check :: Rid -> IO CInt
+
+-- | Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language).
+foreign import ccall safe "Rtext_editor_set_spell_language" rtext_editor_set_spell_language :: Rid -> CString -> IO ()
+
 -- | What the language of the editor makes of the character at a
 -- position: the colors come from it. R_TOKEN_TEXT without a language.
 foreign import ccall safe "Rtext_editor_get_token" rtext_editor_get_token :: Rid -> CInt -> CInt -> IO RToken
@@ -6813,6 +8829,73 @@ foreign import ccall safe "Rtext_editor_get_marker_count" rtext_editor_get_marke
 
 foreign import ccall safe "Rtext_editor_set_hover_callback" rtext_editor_set_hover_callback :: Rid -> RTextEditorHoverCallback -> Ptr () -> IO ()
 
+-- | Sets what is searched for, with RSearchFlags, and shows every
+-- match of the visible text (theme colors R_COLOR_SEARCH_MATCH and
+-- R_COLOR_SEARCH_CURRENT). A match lies on one line: a query with a line
+-- break finds nothing. NULL or "" clears the search. The selection does
+-- not move; Rtext_editor_find_next goes to a match.
+foreign import ccall safe "Rtext_editor_set_search" rtext_editor_set_search :: Rid -> CString -> Word32 -> IO ()
+
+-- | Returns: The text searched for, "" when there is none.
+foreign import ccall safe "Rtext_editor_get_search" rtext_editor_get_search :: Rid -> IO CString
+
+-- | Returns: The RSearchFlags of the search.
+foreign import ccall safe "Rtext_editor_get_search_flags" rtext_editor_get_search_flags :: Rid -> IO Word32
+
+-- | Selects the next match after the selection (or the cursor),
+-- going on from the start of the text after its end, and scrolls to it.
+-- Returns R_FALSE when the text has no match.
+foreign import ccall safe "Rtext_editor_find_next" rtext_editor_find_next :: Rid -> IO CInt
+
+-- | The same, toward the start: the match before the selection, from the end of the text after its start.
+foreign import ccall safe "Rtext_editor_find_previous" rtext_editor_find_previous :: Rid -> IO CInt
+
+-- | Returns: The number of matches in the whole text. Counted once per change of the text or of the search.
+foreign import ccall safe "Rtext_editor_get_match_count" rtext_editor_get_match_count :: Rid -> IO CInt
+
+-- | Returns: The index of the selected match (0 for the first in the text), -1 when the selection is not a match.
+foreign import ccall safe "Rtext_editor_get_match_index" rtext_editor_get_match_index :: Rid -> IO CInt
+
+-- | Where a match is: its line and the columns of its first byte and
+-- of the byte after it. Returns R_FALSE when `index` is out of range.
+foreign import ccall safe "Rtext_editor_get_match" rtext_editor_get_match :: Rid -> CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO CInt
+
+-- | Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range.
+foreign import ccall safe "Rtext_editor_select_match" rtext_editor_select_match :: Rid -> CInt -> IO CInt
+
+-- | Replaces the selected match by `replacement`, as one step of
+-- the history, then selects the next match. When the selection is not a
+-- match, only selects the next one (the user sees what will be replaced).
+-- Returns R_TRUE when something was replaced. As with
+-- Rtext_editor_insert_text, the changed callback is called.
+foreign import ccall safe "Rtext_editor_replace" rtext_editor_replace :: Rid -> CString -> IO CInt
+
+-- | Replaces every match by `replacement`, as a single step of the
+-- history (one undo puts them all back). Returns the number of matches
+-- replaced.
+foreign import ccall safe "Rtext_editor_replace_all" rtext_editor_replace_all :: Rid -> CString -> IO CInt
+
+-- | Opens the find bar of the editor (Ctrl+F), with the row to
+-- replace when `replace` is R_TRUE (Ctrl+H), and gives it the keyboard.
+-- Text selected on one line becomes the text searched for.
+-- Its texts are English unless the locale has the keys Raven.Find,
+-- Raven.Replace, Raven.ReplaceAll, Raven.FindNoResults, Raven.FindCount
+-- ("{0} of {1}"), Raven.FindMatchCase, Raven.FindWholeWord,
+-- Raven.FindPrevious, Raven.FindNext, Raven.FindClose and
+-- Raven.FindToggleReplace.
+foreign import ccall safe "Rtext_editor_show_find" rtext_editor_show_find :: Rid -> CInt -> IO ()
+
+-- | Closes the find bar; the matches are no longer shown, F3 still goes to the next one.
+foreign import ccall safe "Rtext_editor_hide_find" rtext_editor_hide_find :: Rid -> IO ()
+
+foreign import ccall safe "Rtext_editor_is_find_shown" rtext_editor_is_find_shown :: Rid -> IO CInt
+
+-- | R_FALSE removes the find bar and its keys (Ctrl+F, Ctrl+H, F3,
+-- Cmd+G), which then go to the shortcuts of the window: for an
+-- application with its own search, built on Rtext_editor_set_search. On
+-- by default. XML: FindBar="false".
+foreign import ccall safe "Rtext_editor_set_find_bar" rtext_editor_set_find_bar :: Rid -> CInt -> IO ()
+
 -- | Color of a kind of token in the theme in use, instead of the
 -- one Raven picks for dark and for light themes. Theme files set them
 -- with <Syntax Keyword="#FF7AB2" String="..."/>.
@@ -6824,6 +8907,134 @@ foreign import ccall safe "Rtheme_get_token_color" rtheme_get_token_color :: RTo
 foreign import ccall safe "Rtheme_clear_token_colors" rtheme_clear_token_colors :: IO ()
 
 foreign import ccall safe "Rtext_editor_set_changed_callback" rtext_editor_set_changed_callback :: Rid -> RTextEditorChangedCallback -> Ptr () -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_create" rrich_text_editor_create :: IO Rid
+
+-- | Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown.
+foreign import ccall safe "Rrich_text_editor_set_markdown" rrich_text_editor_set_markdown :: Rid -> CString -> IO ()
+
+-- | The document as Markdown; set_markdown gives the same document back. Valid until the next call.
+foreign import ccall safe "Rrich_text_editor_get_markdown" rrich_text_editor_get_markdown :: Rid -> IO CString
+
+-- | Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html.
+foreign import ccall safe "Rrich_text_editor_set_html" rrich_text_editor_set_html :: Rid -> CString -> IO ()
+
+-- | The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call.
+foreign import ccall safe "Rrich_text_editor_get_html" rrich_text_editor_get_html :: Rid -> IO CString
+
+-- | Replaces the document with plain text: a paragraph per line. Clears the history.
+foreign import ccall safe "Rrich_text_editor_set_text" rrich_text_editor_set_text :: Rid -> CString -> IO ()
+
+-- | The text without its looks, a line per paragraph. Valid until the next call.
+foreign import ccall safe "Rrich_text_editor_get_text" rrich_text_editor_get_text :: Rid -> IO CString
+
+-- | Types plain text in place of the selection, as one step of the history (the changed callback is called).
+foreign import ccall safe "Rrich_text_editor_insert_text" rrich_text_editor_insert_text :: Rid -> CString -> IO ()
+
+-- | Puts HTML in place of the selection, as pasting it would (one step of the history).
+foreign import ccall safe "Rrich_text_editor_insert_html" rrich_text_editor_insert_html :: Rid -> CString -> IO ()
+
+-- | Puts Markdown in place of the selection (one step of the history).
+foreign import ccall safe "Rrich_text_editor_insert_markdown" rrich_text_editor_insert_markdown :: Rid -> CString -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_get_paragraph_count" rrich_text_editor_get_paragraph_count :: Rid -> IO CInt
+
+-- | The text of a paragraph, without its looks. Valid until the next call.
+foreign import ccall safe "Rrich_text_editor_get_paragraph_text" rrich_text_editor_get_paragraph_text :: Rid -> CInt -> IO CString
+
+foreign import ccall safe "Rrich_text_editor_get_paragraph_block" rrich_text_editor_get_paragraph_block :: Rid -> CInt -> IO RRichTextBlock
+
+-- | How deep an item of a list is (0: not in another list).
+foreign import ccall safe "Rrich_text_editor_get_paragraph_indent" rrich_text_editor_get_paragraph_indent :: Rid -> CInt -> IO CInt
+
+-- | The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+foreign import ccall safe "Rrich_text_editor_get_style_at" rrich_text_editor_get_style_at :: Rid -> CInt -> CInt -> IO Word32
+
+-- | Selects from the anchor to the caret (equal: no selection, the caret there).
+foreign import ccall safe "Rrich_text_editor_set_selection" rrich_text_editor_set_selection :: Rid -> CInt -> CInt -> CInt -> CInt -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_get_selection" rrich_text_editor_get_selection :: Rid -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_select_all" rrich_text_editor_select_all :: Rid -> IO ()
+
+-- | The selected text, without its looks. Valid until the next call.
+foreign import ccall safe "Rrich_text_editor_get_selected_text" rrich_text_editor_get_selected_text :: Rid -> IO CString
+
+-- | Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+-- over the selection; with no selection, for what is typed next at the
+-- caret.
+foreign import ccall safe "Rrich_text_editor_set_style" rrich_text_editor_set_style :: Rid -> Word32 -> CInt -> IO ()
+
+-- | Turns a look off where all the selection has it, else on (Ctrl+B...).
+foreign import ccall safe "Rrich_text_editor_toggle_style" rrich_text_editor_toggle_style :: Rid -> Word32 -> IO ()
+
+-- | The looks the whole selection has (with no selection: those
+-- that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+foreign import ccall safe "Rrich_text_editor_get_style" rrich_text_editor_get_style :: Rid -> IO Word32
+
+-- | Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+foreign import ccall safe "Rrich_text_editor_set_block" rrich_text_editor_set_block :: Rid -> RRichTextBlock -> IO ()
+
+-- | The kind of the paragraph of the caret.
+foreign import ccall safe "Rrich_text_editor_get_block" rrich_text_editor_get_block :: Rid -> IO RRichTextBlock
+
+-- | Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab).
+foreign import ccall safe "Rrich_text_editor_indent" rrich_text_editor_indent :: Rid -> CInt -> IO ()
+
+-- | Makes the selection a link to `url` (NULL or "": no link any
+-- more). With no selection: the link the caret is in; outside of any, the
+-- address is typed as a link.
+foreign import ccall safe "Rrich_text_editor_set_link" rrich_text_editor_set_link :: Rid -> CString -> IO ()
+
+-- | The address of the link at the caret (or at the start of the selection), NULL when there is none.
+foreign import ccall safe "Rrich_text_editor_get_link" rrich_text_editor_get_link :: Rid -> IO CString
+
+-- | Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+foreign import ccall safe "Rrich_text_editor_edit_link" rrich_text_editor_edit_link :: Rid -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_undo" rrich_text_editor_undo :: Rid -> IO CInt
+
+foreign import ccall safe "Rrich_text_editor_redo" rrich_text_editor_redo :: Rid -> IO CInt
+
+foreign import ccall safe "Rrich_text_editor_can_undo" rrich_text_editor_can_undo :: Rid -> IO CInt
+
+foreign import ccall safe "Rrich_text_editor_can_redo" rrich_text_editor_can_redo :: Rid -> IO CInt
+
+foreign import ccall safe "Rrich_text_editor_clear_history" rrich_text_editor_clear_history :: Rid -> IO ()
+
+-- | The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly.
+foreign import ccall safe "Rrich_text_editor_set_read_only" rrich_text_editor_set_read_only :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_is_read_only" rrich_text_editor_is_read_only :: Rid -> IO CInt
+
+-- | Text shown while the document is empty. XML: Placeholder.
+foreign import ccall safe "Rrich_text_editor_set_placeholder" rrich_text_editor_set_placeholder :: Rid -> CString -> IO ()
+
+-- | Shows or hides the toolbar (shown by default). XML: Toolbar.
+foreign import ccall safe "Rrich_text_editor_set_toolbar" rrich_text_editor_set_toolbar :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_get_toolbar" rrich_text_editor_get_toolbar :: Rid -> IO CInt
+
+-- | Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts.
+foreign import ccall safe "Rrich_text_editor_set_markdown_shortcuts" rrich_text_editor_set_markdown_shortcuts :: Rid -> CInt -> IO ()
+
+-- | Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage.
+foreign import ccall safe "Rrich_text_editor_set_spell_check" rrich_text_editor_set_spell_check :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_set_spell_language" rrich_text_editor_set_spell_language :: Rid -> CString -> IO ()
+
+-- | The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize.
+foreign import ccall safe "Rrich_text_editor_set_font" rrich_text_editor_set_font :: Rid -> Rid -> CFloat -> IO ()
+
+-- | Scrolls so that the caret is seen.
+foreign import ccall safe "Rrich_text_editor_scroll_to_caret" rrich_text_editor_scroll_to_caret :: Rid -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_set_changed_callback" rrich_text_editor_set_changed_callback :: Rid -> RRichTextChangedCallback -> Ptr () -> IO ()
+
+-- | Called when the selection or the caret moved (to update a toolbar of the application).
+foreign import ccall safe "Rrich_text_editor_set_selection_callback" rrich_text_editor_set_selection_callback :: Rid -> RRichTextChangedCallback -> Ptr () -> IO ()
+
+foreign import ccall safe "Rrich_text_editor_set_link_callback" rrich_text_editor_set_link_callback :: Rid -> RRichTextLinkCallback -> Ptr () -> IO ()
 
 -- | title Text shown in the bar; NULL shows the title of the window.
 foreign import ccall safe "Rheader_bar_create" rheader_bar_create :: CString -> IO Rid
@@ -7659,6 +9870,193 @@ foreign import ccall safe "Rblock_editor_get_view" rblock_editor_get_view :: Rid
 
 foreign import ccall safe "Rblock_editor_set_view" rblock_editor_set_view :: Rid -> CFloat -> CFloat -> CFloat -> IO ()
 
+-- | The differences between two texts as a unified diff (the format
+-- of `diff -u` and `git diff`), with `context` unchanged lines around each
+-- change (3 is usual). `left_name` and `right_name` follow `---` and `+++`
+-- (NULL: "a" and "b"). `flags`: RDiffFlags. It touches nothing else of
+-- the library: it may be called from any thread.
+-- Returns: The patch followed by a '\0' (an empty text when the texts are
+-- the same), to release with Rmemory_free; NULL when a text is NULL.
+-- `size` receives its length in bytes, and may be NULL.
+foreign import ccall safe "Rdiff_unified" rdiff_unified :: CString -> CString -> CString -> CString -> CInt -> Word32 -> Ptr CSize -> IO CString
+
+-- | The number of changes (runs of lines removed and / or added) between two texts. Any thread.
+foreign import ccall safe "Rdiff_count_changes" rdiff_count_changes :: CString -> CString -> Word32 -> IO CInt
+
+foreign import ccall safe "Rdiff_view_create" rdiff_view_create :: IO Rid
+
+-- | The two texts to compare (NULL: empty). Lines end with "\n" or "\r\n".
+foreign import ccall safe "Rdiff_view_set_texts" rdiff_view_set_texts :: Rid -> CString -> CString -> IO ()
+
+-- | Names shown over the two sides (file names, "Before" / "After"); NULL: none. Their extension chooses the colors of the code.
+foreign import ccall safe "Rdiff_view_set_names" rdiff_view_set_names :: Rid -> CString -> CString -> IO ()
+
+-- | Compares two files. Their paths become the names unless names
+-- were given. Returns: R_FALSE when a file cannot be read (it is compared
+-- as empty).
+foreign import ccall safe "Rdiff_view_load_files" rdiff_view_load_files :: Rid -> CString -> CString -> IO CInt
+
+-- | Shows a patch (unified diff: the output of `git diff`, `diff -u`)
+-- instead of two texts: each file with its name, each hunk with its header.
+-- Returns: R_FALSE when the text holds no hunk (nothing is shown).
+foreign import ccall safe "Rdiff_view_set_patch" rdiff_view_set_patch :: Rid -> CString -> IO CInt
+
+foreign import ccall safe "Rdiff_view_set_mode" rdiff_view_set_mode :: Rid -> RDiffViewMode -> IO ()
+
+foreign import ccall safe "Rdiff_view_get_mode" rdiff_view_get_mode :: Rid -> IO RDiffViewMode
+
+-- | Unchanged lines shown around each change (3 by default); the
+-- others are folded. A negative number shows every line.
+foreign import ccall safe "Rdiff_view_set_context" rdiff_view_set_context :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rdiff_view_get_context" rdiff_view_get_context :: Rid -> IO CInt
+
+-- | How lines are compared: RDiffFlags (0 by default). Not used by a patch.
+foreign import ccall safe "Rdiff_view_set_flags" rdiff_view_set_flags :: Rid -> Word32 -> IO ()
+
+foreign import ccall safe "Rdiff_view_get_flags" rdiff_view_get_flags :: Rid -> IO Word32
+
+-- | Marks the words that changed inside a changed line (default R_TRUE).
+foreign import ccall safe "Rdiff_view_set_word_diff" rdiff_view_set_word_diff :: Rid -> CInt -> IO ()
+
+-- | Shows the numbers of the lines (default R_TRUE).
+foreign import ccall safe "Rdiff_view_set_line_numbers" rdiff_view_set_line_numbers :: Rid -> CInt -> IO ()
+
+-- | Colors the code as the text editor does: a language name of
+-- Rlanguage_register ("C", "Python", "JSON"...), "None" for plain text,
+-- NULL (default) to guess it from the extension of the names.
+foreign import ccall safe "Rdiff_view_set_language" rdiff_view_set_language :: Rid -> CString -> IO ()
+
+-- | The number of changes: runs of lines removed and / or added.
+foreign import ccall safe "Rdiff_view_get_change_count" rdiff_view_get_change_count :: Rid -> IO CInt
+
+-- | Where a change is: its first line and its number of lines on
+-- each side (a count of 0: nothing on that side; the line is then the one
+-- after which the other side's lines go). Returns: R_FALSE when there is
+-- no such change.
+foreign import ccall safe "Rdiff_view_get_change" rdiff_view_get_change :: Rid -> CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO CInt
+
+-- | Scrolls to a change (from 0) and marks it as the current one.
+foreign import ccall safe "Rdiff_view_go_to_change" rdiff_view_go_to_change :: Rid -> CInt -> IO ()
+
+-- | The current change, -1 before the first one is gone to.
+foreign import ccall safe "Rdiff_view_get_current_change" rdiff_view_get_current_change :: Rid -> IO CInt
+
+-- | Goes to the next / previous change. Returns: Its index, -1 when there is none.
+foreign import ccall safe "Rdiff_view_next_change" rdiff_view_next_change :: Rid -> IO CInt
+
+foreign import ccall safe "Rdiff_view_prev_change" rdiff_view_prev_change :: Rid -> IO CInt
+
+-- | The rows shown, folds, hunk headers and notes included.
+foreign import ccall safe "Rdiff_view_get_row_count" rdiff_view_get_row_count :: Rid -> IO CInt
+
+-- | What a row shows, and the numbers of its lines (0 for a side it
+-- has no line of). A fold gives the first line it hides on each side.
+foreign import ccall safe "Rdiff_view_get_row" rdiff_view_get_row :: Rid -> CInt -> Ptr CInt -> Ptr CInt -> IO RDiffRowKind
+
+-- | The text of a row on one side (in unified mode the side does not
+-- matter for a line); a fold, a hunk, a file or a note give their label.
+-- Valid until the next call. "" when there is none.
+foreign import ccall safe "Rdiff_view_get_row_text" rdiff_view_get_row_text :: Rid -> CInt -> RDiffSide -> IO CString
+
+-- | Shows the lines of a fold. Returns: R_FALSE when the row is not a fold.
+foreign import ccall safe "Rdiff_view_expand" rdiff_view_expand :: Rid -> CInt -> IO CInt
+
+-- | The first row at the top of the view; Rdiff_view_scroll_to_row brings one there.
+foreign import ccall safe "Rdiff_view_get_first_visible_row" rdiff_view_get_first_visible_row :: Rid -> IO CInt
+
+foreign import ccall safe "Rdiff_view_scroll_to_row" rdiff_view_scroll_to_row :: Rid -> CInt -> IO ()
+
+-- | Attaches a short note to a line (a review comment, an error): a
+-- mark in the gutter and the text in a row under the line, which is never
+-- folded away. Several notes may go to one line.
+foreign import ccall safe "Rdiff_view_add_annotation" rdiff_view_add_annotation :: Rid -> RDiffSide -> CInt -> CString -> IO ()
+
+foreign import ccall safe "Rdiff_view_clear_annotations" rdiff_view_clear_annotations :: Rid -> IO ()
+
+-- | The text selected by the user ("" when none), one line after another.
+foreign import ccall safe "Rdiff_view_get_selected_text" rdiff_view_get_selected_text :: Rid -> IO CString
+
+-- | Called when a line or its number is clicked (the action of the widget is fired too).
+foreign import ccall safe "Rdiff_view_set_line_clicked_callback" rdiff_view_set_line_clicked_callback :: Rid -> RDiffViewLineCallback -> Ptr () -> IO ()
+
+foreign import ccall safe "Rmermaid_view_create" rmermaid_view_create :: CString -> IO Rid
+
+-- | The text of the diagram (NULL: none). It is read and laid out again.
+foreign import ccall safe "Rmermaid_view_set_source" rmermaid_view_set_source :: Rid -> CString -> IO ()
+
+foreign import ccall safe "Rmermaid_view_get_source" rmermaid_view_get_source :: Rid -> IO CString
+
+-- | Reads the text of a file (a .mmd) as the diagram. Returns: R_FALSE when it cannot be read.
+foreign import ccall safe "Rmermaid_view_load_file" rmermaid_view_load_file :: Rid -> CString -> IO CInt
+
+-- | The kind of diagram read; R_MERMAID_NONE for an empty text or an error.
+foreign import ccall safe "Rmermaid_view_get_kind" rmermaid_view_get_kind :: Rid -> IO RMermaidKind
+
+-- | The line (from 1) of the first error of the text; 0 when it was read.
+foreign import ccall safe "Rmermaid_view_get_error_line" rmermaid_view_get_error_line :: Rid -> IO CInt
+
+-- | What the error is ("unknown statement \"foo\""); "" when none.
+foreign import ccall safe "Rmermaid_view_get_error" rmermaid_view_get_error :: Rid -> IO CString
+
+-- | "flowchart with 12 nodes and 11 links": the accessible name of the view.
+foreign import ccall safe "Rmermaid_view_get_summary" rmermaid_view_get_summary :: Rid -> IO CString
+
+-- | The nodes of a flowchart or a state diagram (states, the start
+-- and end points), the participants of a sequence diagram, the slices of
+-- a pie.
+foreign import ccall safe "Rmermaid_view_get_node_count" rmermaid_view_get_node_count :: Rid -> IO CInt
+
+-- | A node: its name in the text, its label, and its rectangle in the
+-- units of the diagram (Rmermaid_view_get_scale gives the size on screen).
+-- Any pointer may be NULL. The texts are valid until the source changes.
+-- Returns: R_FALSE when `index` is out of range.
+foreign import ccall safe "Rmermaid_view_get_node" rmermaid_view_get_node :: Rid -> CInt -> Ptr CString -> Ptr CString -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO CInt
+
+-- | Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+foreign import ccall safe "Rmermaid_view_get_edge_count" rmermaid_view_get_edge_count :: Rid -> IO CInt
+
+-- | The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label.
+foreign import ccall safe "Rmermaid_view_get_edge" rmermaid_view_get_edge :: Rid -> CInt -> Ptr CInt -> Ptr CInt -> Ptr CString -> IO CInt
+
+-- | The size of the diagram in its own units (at the font size of the widget).
+foreign import ccall safe "Rmermaid_view_get_diagram_size" rmermaid_view_get_diagram_size :: Rid -> Ptr CFloat -> Ptr CFloat -> IO ()
+
+foreign import ccall safe "Rmermaid_view_set_fit" rmermaid_view_set_fit :: Rid -> RMermaidFit -> IO ()
+
+foreign import ccall safe "Rmermaid_view_get_fit" rmermaid_view_get_fit :: Rid -> IO RMermaidFit
+
+-- | A factor applied to the size of the diagram (1 by default; 0.25 to 8).
+foreign import ccall safe "Rmermaid_view_set_zoom" rmermaid_view_set_zoom :: Rid -> CFloat -> IO ()
+
+foreign import ccall safe "Rmermaid_view_get_zoom" rmermaid_view_get_zoom :: Rid -> IO CFloat
+
+-- | The scale the diagram is drawn at: the zoom, and what the fit made of it.
+foreign import ccall safe "Rmermaid_view_get_scale" rmermaid_view_get_scale :: Rid -> IO CFloat
+
+-- | Writes the view as shown as a PNG file (the window is captured,
+-- Rwindow_capture). Returns: R_FALSE when the view is not in a shown
+-- window, the backend cannot capture, or the file cannot be written.
+foreign import ccall safe "Rmermaid_view_save_png" rmermaid_view_save_png :: Rid -> CString -> IO CInt
+
+-- | Writes the diagram as an SVG file, in the colors of the theme.
+foreign import ccall safe "Rmermaid_view_save_svg" rmermaid_view_save_svg :: Rid -> CString -> IO CInt
+
+-- | The diagram as an SVG document, to release with Rmemory_free.
+-- `size` receives its length in bytes, and may be NULL.
+foreign import ccall safe "Rmermaid_view_to_svg" rmermaid_view_to_svg :: Rid -> Ptr CSize -> IO CString
+
+-- | Reads a text without drawing it: what an editor checks as the
+-- user types. Callable from any thread.
+-- error_line Receives the line of the first error (from 1), 0 when none; may be NULL.
+-- Returns: The kind of diagram; R_MERMAID_NONE when the text is empty or has an error.
+foreign import ccall safe "Rmermaid_check" rmermaid_check :: CString -> Ptr CInt -> IO RMermaidKind
+
+-- | What the first error of a text is ("unknown statement \"foo\""),
+-- to release with Rmemory_free; NULL when the text has none. `size`
+-- receives its length in bytes, and may be NULL. Callable from any thread.
+foreign import ccall safe "Rmermaid_check_message" rmermaid_check_message :: CString -> Ptr CSize -> IO CString
+
 -- | Shows a widget as a dialog of a window. The window takes
 -- ownership of `content`: it is deleted when the dialog closes, so read
 -- what you need from it before, or in `closed`.
@@ -7791,18 +10189,109 @@ foreign import ccall safe "Rfile_browser_set_selection_changed_callback" rfile_b
 -- | Returns: R_TRUE when the system took the notification.
 foreign import ccall safe "Rnotification_show" rnotification_show :: CString -> CString -> RNotificationUrgency -> IO CInt
 
--- | R_FALSE when the platform has no notifications (Rnotification_show then always uses the fallback).
+-- | R_FALSE when the system shows no notifications here (Rnotification_show then always uses
+-- the fallback): the null platform, no notification server on Linux, an executable outside of a
+-- bundle on macOS.
 foreign import ccall safe "Rnotification_is_supported" rnotification_is_supported :: IO CInt
 
 -- | Called with the notifications the system could not show; NULL: none.
 foreign import ccall safe "Rnotification_set_fallback" rnotification_set_fallback :: RNotificationFallback -> Ptr () -> IO ()
 
 -- | Called when the user clicks a notification of Rnotification_show
--- (on the UI thread; the application may then bring its window to the
--- front: the system lets it). It is the last one shown that was clicked:
--- the application remembers what it was about. NULL: none.
--- Windows and macOS (elsewhere it is never called).
+-- (on the UI thread), as R_NOTIFICATION_ACTIVATED of
+-- Rnotification_set_callback, which also tells which one. NULL: none.
 foreign import ccall safe "Rnotification_set_clicked_callback" rnotification_set_clicked_callback :: RNotificationClickedCallback -> Ptr () -> IO ()
+
+-- | Shows a notification described by `desc` (see RNotificationDesc).
+-- Returns: R_TRUE when the system took it; R_FALSE when it went to the fallback (or nowhere).
+foreign import ccall safe "Rnotification_show_desc" rnotification_show_desc :: Ptr RNotificationDesc -> IO CInt
+
+-- | Takes away the notification of that tag, shown by the system or by the fallback toast. The callback is not called.
+foreign import ccall safe "Rnotification_close" rnotification_close :: CString -> IO ()
+
+foreign import ccall safe "Rnotification_set_callback" rnotification_set_callback :: RNotificationCallback -> Ptr () -> IO ()
+
+-- | R_TRUE (the default): a click on a notification (not on one of
+-- its buttons) brings its window back before the callback is called:
+-- shown again if it was hidden or minimized, in front, with the keyboard.
+-- R_FALSE: the application does what it wants in the callback.
+foreign import ccall safe "Rnotification_set_bring_to_front" rnotification_set_bring_to_front :: CInt -> IO ()
+
+-- | A Toast that shows the notifications the system could not show,
+-- with their title, icon and buttons; a click on one, or on a button, is
+-- reported to Rnotification_set_callback as for the system's. Put it in
+-- an Overlay (Queue="Stack" shows several at once). It takes the place
+-- of the fallback callback (Rnotification_set_fallback). R_INVALID_ID: none.
+foreign import ccall safe "Rnotification_set_fallback_toast" rnotification_set_fallback_toast :: Rid -> IO ()
+
+-- | Whether the notifications of the system have that feature here (R_FALSE where there are none).
+foreign import ccall safe "Rnotification_supports" rnotification_supports :: RNotificationFeature -> IO CInt
+
+-- | What the user answered, without asking. Cheap: the platform
+-- remembers it. On iOS the status of notifications is known shortly after
+-- the start (R_PERMISSION_NOT_ASKED until then).
+foreign import ccall safe "Rpermission_get_status" rpermission_get_status :: RPermission -> IO RPermissionStatus
+
+-- | Asks the user, with the question of the system, when the status
+-- is R_PERMISSION_NOT_ASKED or R_PERMISSION_DENIED; otherwise only answers
+-- with the status. Several requests for the same permission share one
+-- question. `callback` may be NULL.
+foreign import ccall safe "Rpermission_request" rpermission_request :: RPermission -> RPermissionCallback -> Ptr () -> IO ()
+
+-- | Opens the page of the application in the Settings of the system,
+-- where the user changes what was refused for good (R_PERMISSION_BLOCKED).
+-- Returns: R_FALSE when the platform has no such page.
+foreign import ccall safe "Rpermission_open_settings" rpermission_open_settings :: IO CInt
+
+-- | Returns: The name of a permission or a status ("camera", "granted"...), for logs.
+foreign import ccall safe "Rpermission_to_string" rpermission_to_string :: RPermission -> IO CString
+
+foreign import ccall safe "Rpermission_status_to_string" rpermission_status_to_string :: RPermissionStatus -> IO CString
+
+-- | Asks for one file to read (several with R_FILE_DIALOG_MULTIPLE). `desc` may be NULL.
+foreign import ccall safe "Rfile_open_async" rfile_open_async :: Ptr RFileDialogDesc -> RDeviceCallback -> Ptr () -> IO ()
+
+-- | Saves `size` bytes (copied: `data` may be freed at once) as a
+-- file where the user chooses, proposed under `desc->file_name`. The
+-- callback gives the file as saved: its name, and its path on desktops.
+foreign import ccall safe "Rfile_save_async" rfile_save_async :: Ptr RFileDialogDesc -> Ptr () -> CSize -> RDeviceCallback -> Ptr () -> IO ()
+
+-- | Same as Rfile_save_async, for a file that already exists (a path Raven can read), copied where the user chooses.
+foreign import ccall safe "Rfile_export_async" rfile_export_async :: Ptr RFileDialogDesc -> CString -> RDeviceCallback -> Ptr () -> IO ()
+
+-- | Asks for a folder: desktops only for now (R_DEVICE_UNSUPPORTED on iOS and Android).
+foreign import ccall safe "Rfile_select_folder_async" rfile_select_folder_async :: Ptr RFileDialogDesc -> RDeviceCallback -> Ptr () -> IO ()
+
+-- | Returns: R_TRUE when Rcamera_take_photo can show a camera (none on desktops, nor in the iOS Simulator).
+foreign import ccall safe "Rcamera_is_available" rcamera_is_available :: IO CInt
+
+-- | Shows the camera of the system to take one photo. It asks for
+-- R_PERMISSION_CAMERA first when needed (R_DEVICE_DENIED when refused).
+-- The photo is a JPEG file in the cache of the application, with its
+-- size in pixels, upright.
+foreign import ccall safe "Rcamera_take_photo" rcamera_take_photo :: RDeviceCallback -> Ptr () -> IO ()
+
+-- | Shows the photo picker of the system (desktops: a file dialog for
+-- images). No permission is needed: the application only sees what the
+-- user picks. Each photo is a file Raven can load (iOS: converted to JPEG
+-- when it is HEIC).
+-- max_count How many photos may be picked; 0: no limit.
+foreign import ccall safe "Rphoto_pick" rphoto_pick :: CInt -> RDeviceCallback -> Ptr () -> IO ()
+
+-- | Returns: R_TRUE when the device can play haptics (a phone; never a desktop).
+foreign import ccall safe "Rhaptic_is_supported" rhaptic_is_supported :: IO CInt
+
+-- | A short vibration, as the controls of the system play when
+-- touched. Nothing happens where there are none, or when the user turned
+-- them off. Returns: R_TRUE when it was handed to the system.
+foreign import ccall safe "Rhaptic_play" rhaptic_play :: RHaptic -> IO CInt
+
+-- | Shows the share sheet of the system with a text and / or a file,
+-- to send them to another application (mail, chat, Files...). The
+-- callback says R_DEVICE_DONE once something was chosen (Android: once the
+-- sheet was shown; it does not tell more), R_DEVICE_CANCELLED when it was
+-- closed. R_DEVICE_UNSUPPORTED on desktops.
+foreign import ccall safe "Rshare_show" rshare_show :: Ptr RShareDesc -> RDeviceCallback -> Ptr () -> IO ()
 
 -- | Shows a texture. R_INVALID_ID shows nothing.
 foreign import ccall safe "Rviewport_set_texture" rviewport_set_texture :: Rid -> Rid -> IO ()
@@ -7965,9 +10454,10 @@ foreign import ccall safe "Rxml_set_auto_load" rxml_set_auto_load :: CInt -> IO 
 
 foreign import ccall safe "Rxml_get_auto_load" rxml_get_auto_load :: IO CInt
 
--- | Turns live reload on or off. It is on by default; the
--- environment variable RAVEN_LIVE_RELOAD=0 turns it off without
--- rebuilding. When off, files are never looked at again.
+-- | Turns live reload on or off. It is on by default, except in
+-- the browser (Emscripten), where watching files would keep the page
+-- drawing; the environment variable RAVEN_LIVE_RELOAD=0 or 1 changes the
+-- default without rebuilding. When off, files are never looked at again.
 foreign import ccall safe "Rxml_set_live_reload" rxml_set_live_reload :: CInt -> IO ()
 
 foreign import ccall safe "Rxml_get_live_reload" rxml_get_live_reload :: IO CInt
@@ -8263,6 +10753,69 @@ foreign import ccall safe "Rwidget_set_text_key" rwidget_set_text_key :: Rid -> 
 -- | A number written in the conventions of the language: decimal separator and digit grouping ("1 234,5" in French).
 foreign import ccall safe "Rlocale_format_number" rlocale_format_number :: CDouble -> CInt -> IO CString
 
+-- | Forces the clock of every time shown (a setting of the
+-- application): R_CLOCK_12_HOUR, R_CLOCK_24_HOUR, or R_CLOCK_AUTO (default)
+-- to follow the locale. A TimePicker can still choose its own (Clock="24").
+foreign import ccall safe "Rlocale_set_clock" rlocale_set_clock :: RClock -> IO ()
+
+foreign import ccall safe "Rlocale_get_clock" rlocale_get_clock :: IO RClock
+
+-- | R_TRUE when times are shown on 12 hours with AM and PM. With
+-- Rlocale_set_clock, what it forces; else, when the application chose a
+-- language (Rlocale_set_language), the usage of that language (from CLDR:
+-- en-US, en-CA, en-AU, en-IN, hi, ar, ko, zh-TW, fil... use 12 hours, most
+-- others 24); else the setting of the user on the system (Windows, macOS,
+-- the LC_TIME of Linux), or the usage of the language of the system.
+foreign import ccall safe "Rlocale_uses_12_hour_clock" rlocale_uses_12_hour_clock :: IO CInt
+
+-- | "AM" (pm = R_FALSE) or "PM" in the language: the keys Raven.AM / Raven.PM when the tables have them. Never NULL.
+foreign import ccall safe "Rlocale_get_day_period" rlocale_get_day_period :: CInt -> IO CString
+
+-- | A time of the day (hour 0 to 23) as the locale writes it: "3:05 PM", "15:05", "오후 3:05".
+foreign import ccall safe "Rlocale_format_time" rlocale_format_time :: CInt -> CInt -> CInt -> CInt -> IO CString
+
+-- | The zone of the system ("Europe/Paris"): the TZ variable, the
+-- link /etc/localtime, else what the system says; "UTC" when it says
+-- nothing. Valid until the next call.
+foreign import ccall safe "Rtimezone_get_system" rtimezone_get_system :: IO CString
+
+-- | The folder of the tz database (the files "Europe/Paris"...), or
+-- the packed tzdata file of Android, to read instead of the system's: for
+-- a database shipped with the application, or tests. It is then the only
+-- one read. NULL: the system's (or the TZDIR variable). Forgets the zones
+-- read so far.
+foreign import ccall safe "Rtimezone_set_directory" rtimezone_set_directory :: CString -> IO ()
+
+-- | R_TRUE when the zone is known. Every function takes a name of
+-- the tz database, "UTC", a POSIX TZ rule ("EST5EDT,M3.2.0,M11.1.0"), or
+-- NULL / "" for the zone of the system.
+foreign import ccall safe "Rtimezone_is_valid" rtimezone_is_valid :: CString -> IO CInt
+
+-- | The date and time an instant shows in a zone (month 1 to 12). R_FALSE for an unknown zone.
+foreign import ccall safe "Rtimezone_to_local" rtimezone_to_local :: CString -> CDouble -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO CInt
+
+-- | The instant a date and time of a zone is. When the clocks go
+-- forward, the times they skip do not exist: such a time is moved forward
+-- by the length of the gap (02:30 becomes 03:30). When they go back, the
+-- times of the hour repeated happen twice: the first is taken (still in
+-- summer time). Rtimezone_count_local tells these cases apart.
+foreign import ccall safe "Rtimezone_from_local" rtimezone_from_local :: CString -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> IO CDouble
+
+-- | How many instants show this date and time in the zone: 1, 0 (skipped when the clocks went forward) or 2 (repeated when they went back).
+foreign import ccall safe "Rtimezone_count_local" rtimezone_count_local :: CString -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> IO CInt
+
+-- | Seconds the zone is ahead of UTC at an instant (3600 in Paris in winter, -14400 in New York in summer).
+foreign import ccall safe "Rtimezone_get_offset" rtimezone_get_offset :: CString -> CDouble -> IO CInt
+
+-- | R_TRUE when the zone is on summer (daylight saving) time at the instant.
+foreign import ccall safe "Rtimezone_is_daylight_saving" rtimezone_is_daylight_saving :: CString -> CDouble -> IO CInt
+
+-- | The abbreviation of the zone at an instant ("CET", "EDT"; "+03" where the database has no name).
+foreign import ccall safe "Rtimezone_get_abbreviation" rtimezone_get_abbreviation :: CString -> CDouble -> IO CString
+
+-- | The zone at an instant, to show: "CET, UTC+1", "EDT, UTC-4", "IST, UTC+5:30", "UTC+3" when it has no name.
+foreign import ccall safe "Rtimezone_get_label" rtimezone_get_label :: CString -> CDouble -> IO CString
+
 -- | Size of every text, 1 = as designed (0.5 to 4). Controls grow with their text.
 foreign import ccall safe "Raccessibility_set_text_scale" raccessibility_set_text_scale :: CFloat -> IO ()
 
@@ -8369,8 +10922,197 @@ foreign import ccall safe "Rhost_inject_key" rhost_inject_key :: Rid -> RKey -> 
 -- | One typed Unicode code point.
 foreign import ccall safe "Rhost_inject_text" rhost_inject_text :: Rid -> Word32 -> IO ()
 
+-- | The input method of the application's system composes `text`
+-- (preedit), with its selection in bytes (see Rwindow_inject_composition).
+-- NULL or "" cancels it; the committed text then comes through
+-- Rhost_inject_text. Rwindow_get_text_input_rect tells where to put the
+-- candidate window.
+foreign import ccall safe "Rhost_inject_composition" rhost_inject_composition :: Rid -> CString -> CInt -> CInt -> IO ()
+
 -- | The window gained or lost the keyboard. Losing it closes popups and drops captures.
 foreign import ccall safe "Rhost_inject_focus" rhost_inject_focus :: Rid -> CInt -> IO ()
 
 -- | The user asked to close the window (its close callback decides).
 foreign import ccall safe "Rhost_inject_close" rhost_inject_close :: Rid -> IO ()
+
+-- | The user answered a permission_request (or the status changed
+-- by itself). The waiting Rpermission_request callbacks get it at the
+-- next frame. Any thread.
+foreign import ccall safe "Rhost_permission_answer" rhost_permission_answer :: RPermission -> RPermissionStatus -> IO ()
+
+-- | The end of a service_request: the files it gave (copied; paths
+-- Raven can read; size 0 is read from the file), at the next frame. Once
+-- per request. Any thread.
+foreign import ccall safe "Rhost_service_complete" rhost_service_complete :: Word32 -> RDeviceResult -> Ptr RPickedFile -> CInt -> IO ()
+
+-- | R_TRUE makes what is drawn depend only on what the test does:
+-- every frame advances the animations by 1/60 s (Rset_animation_time_step),
+-- and the carets of the text fields stay lit instead of blinking. R_FALSE
+-- gives the clock back (time step 0).
+foreign import ccall safe "Rtest_set_deterministic" rtest_set_deterministic :: CInt -> IO ()
+
+foreign import ccall safe "Rtest_is_deterministic" rtest_is_deterministic :: IO CInt
+
+-- | Media players (raven_controls.h, VIDEO AND SOUND) made from now
+-- on play a fake clip instead of their file: `duration` seconds of
+-- `width` x `height` pictures, `fps` per second, computed from the time
+-- (the red channel of the top-left pixel is the number of the picture,
+-- modulo 256), with a sound track. It plays on the clock of the
+-- animations, so with Rtest_set_deterministic each frame is 1/60 s of
+-- it. It opens at the first frame after the load; a source whose name
+-- contains "invalid" fails then, one that ends in .wav, .mp3, .m4a, .aac,
+-- .ogg or .flac has no picture. Rmedia_is_supported is then R_TRUE.
+-- A duration of 0 or less gives the media of the system back.
+foreign import ccall safe "Rtest_set_fake_media" rtest_set_fake_media :: CDouble -> CInt -> CInt -> CDouble -> IO ()
+
+-- | Returns: What the goldens of this run are made with, "OS-backend":
+-- "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+-- "null" with the null backend.
+foreign import ccall safe "Rtest_get_platform_tag" rtest_get_platform_tag :: IO CString
+
+-- | Finds a widget by name (Rwidget_set_name, Name="" in XML). The
+-- path may have several names separated by '/': "settings/ok" is the
+-- widget named "ok" inside the one named "settings". In a window, the
+-- open popups (menus, dialogs) are searched first, top first, then the
+-- content.
+-- scope A window or a widget.
+-- Returns: R_INVALID_ID when nothing has that name (no error is reported).
+foreign import ccall safe "Rtest_find" rtest_find :: Rid -> CString -> IO Rid
+
+-- | Moves the mouse to the middle of the widget, presses and releases the left button.
+foreign import ccall safe "Rtest_click" rtest_click :: Rid -> IO CInt
+
+-- | Two clicks in a row on the middle of the widget, seen as a double click.
+foreign import ccall safe "Rtest_double_click" rtest_double_click :: Rid -> IO CInt
+
+-- | A click of the right button on the middle of the widget (a context menu).
+foreign import ccall safe "Rtest_right_click" rtest_right_click :: Rid -> IO CInt
+
+-- | Clicks at a position of a widget or a window.
+-- clicks 1 for a click, 2 for a double click, 3 for a triple click.
+-- modifiers RModifier held during the clicks (R_MOD_SHIFT...).
+foreign import ccall safe "Rtest_click_at" rtest_click_at :: Rid -> CFloat -> CFloat -> RMouseButton -> CInt -> Word32 -> IO CInt
+
+-- | Moves the mouse over the middle of the widget, without clicking.
+foreign import ccall safe "Rtest_hover" rtest_hover :: Rid -> IO CInt
+
+-- | Moves the mouse to a position of a widget or a window.
+foreign import ccall safe "Rtest_hover_at" rtest_hover_at :: Rid -> CFloat -> CFloat -> IO CInt
+
+-- | Presses the left button on the middle of the widget, moves by
+-- (dx, dy) in several steps, and releases: a slider, a splitter, a
+-- window dragged by a widget.
+foreign import ccall safe "Rtest_drag" rtest_drag :: Rid -> CFloat -> CFloat -> IO CInt
+
+-- | Drags from the middle of one widget to the middle of another (drag and drop).
+foreign import ccall safe "Rtest_drag_to" rtest_drag_to :: Rid -> Rid -> IO CInt
+
+-- | Turns the mouse wheel over the middle of the widget: `wheel_y`
+-- notches (positive: toward the top, as a wheel turned away from the
+-- user), `wheel_x` notches sideways.
+foreign import ccall safe "Rtest_scroll" rtest_scroll :: Rid -> CFloat -> CFloat -> IO CInt
+
+-- | Presses and releases a key, with RModifier held. A widget
+-- target gets the keyboard focus first; a window sends the key to what
+-- has the focus.
+foreign import ccall safe "Rtest_key" rtest_key :: Rid -> RKey -> Word32 -> IO CInt
+
+-- | Types UTF-8 text as a keyboard would. A widget target gets the
+-- keyboard focus first. '\n', '\t' and '\b' are sent as the keys Enter,
+-- Tab and Backspace.
+foreign import ccall safe "Rtest_type_text" rtest_type_text :: Rid -> CString -> IO CInt
+
+-- | A finger touches the middle of the widget and leaves at once.
+foreign import ccall safe "Rtest_tap" rtest_tap :: Rid -> IO CInt
+
+-- | A finger put on the middle of the widget moves by (dx, dy) in
+-- `seconds`, and leaves: a fast swipe flicks a list, which then coasts
+-- (Rtest_settle lets it stop).
+foreign import ccall safe "Rtest_swipe" rtest_swipe :: Rid -> CFloat -> CFloat -> CDouble -> IO CInt
+
+-- | Produces `frames` frames (Rdraw_frame). Returns: R_FALSE once the application quits.
+foreign import ccall safe "Rtest_pump" rtest_pump :: CInt -> IO CInt
+
+-- | Returns: R_TRUE when nothing waits for a frame: no posted task, no layout
+-- to do, nothing to paint, no animation, no layout spring, no inertia.
+-- Windows that redraw all the time (Rwindow_set_continuous_redraw, a
+-- realtime viewport) and the timers are not counted.
+foreign import ccall safe "Rtest_is_idle" rtest_is_idle :: IO CInt
+
+-- | Produces frames until Rtest_is_idle, each advancing the
+-- animations by the time step (1/60 s unless Rset_animation_time_step
+-- gives another), for at most `max_seconds` of that time.
+-- Returns: R_FALSE when it was still moving at the end.
+foreign import ccall safe "Rtest_settle" rtest_settle :: CDouble -> IO CInt
+
+-- | Returns: What the user reads in the widget: the text of a field, else
+-- its label (as screen readers say it: the text of a Label, a Button, a
+-- Checkbox...). "" when it has none. Valid until the next call.
+foreign import ccall safe "Rtest_get_text" rtest_get_text :: Rid -> IO CString
+
+-- | Returns: R_TRUE when the widget can be seen: in a window, Visible with
+-- all that holds it, on the page a Switcher or a TabView shows, and laid
+-- out with a size.
+foreign import ccall safe "Rtest_is_shown" rtest_is_shown :: Rid -> IO CInt
+
+-- | Returns: R_TRUE for a checked Checkbox, Switch, RadioButton, toggle Button or menu item.
+foreign import ccall safe "Rtest_is_checked" rtest_is_checked :: Rid -> IO CInt
+
+-- | Captures a window, or the rectangle of one widget, and compares
+-- it with the PNG file `golden_path` (see the top of this file).
+-- target A window or a widget.
+-- options NULL for the defaults.
+-- result Receives the details; may be NULL.
+-- Returns: R_TRUE when the capture matches (or the golden was written
+-- because RAVEN_UPDATE_GOLDENS=1).
+foreign import ccall safe "Rtest_expect_golden" rtest_expect_golden :: Rid -> CString -> Ptr RGoldenOptions -> Ptr RGoldenResult -> IO CInt
+
+-- | Compares two RGBA8 images of the same size as Rtest_expect_golden
+-- does, without files.
+-- diff_rgba When not NULL, receives width * height * 4 bytes: the
+-- expected image faded, with the different pixels in red.
+-- Returns: The number of pixels farther apart than `channel_tolerance`;
+-- -1 when an image is missing.
+foreign import ccall safe "Rtest_compare_pixels" rtest_compare_pixels :: Ptr Word8 -> Ptr Word8 -> CInt -> CInt -> CInt -> Ptr CInt -> Ptr Word8 -> IO CInt
+
+-- | The widgets as JSON, what a test, a script or an agent reads of
+-- the interface. Each widget gives its "type" (its XML tag), "name" and
+-- "path" (for Rtest_find) when it has a name, its accessibility "role",
+-- its "text" (Rtest_get_text), "label" and "value" when they differ,
+-- "bounds" [x, y, width, height] in logical units of its window,
+-- "shown", "enabled", and when they apply "focused", "checked",
+-- "selected", "expanded", "number"/"minimum"/"maximum", the rows of a
+-- list ("items") and its "children", in the order of the layout.
+-- target A window or a widget; R_INVALID_ID for every window of
+-- the application: {"raven": version, "backend": tag, "windows": [...]},
+-- each with its "title", "size", "scale", "content", "popups".
+-- Returns: The JSON text, valid until the next call. "" on error.
+foreign import ccall safe "Rtest_dump_tree" rtest_dump_tree :: Rid -> IO CString
+
+-- | Rtest_dump_tree written to a file ("-": the standard output).
+foreign import ccall safe "Rtest_save_tree" rtest_save_tree :: Rid -> CString -> IO CInt
+
+-- | Captures a window, or the rectangle of a widget, into a PNG
+-- file. The null backend draws nothing: its picture is the clear color.
+foreign import ccall safe "Rtest_save_png" rtest_save_png :: Rid -> CString -> IO CInt
+
+-- | Runs a script of steps, one per line, as RAVEN_SCRIPT does (see
+-- "Driving any application headlessly" in README.md):
+--
+--     click form/user
+--     type "ada"
+--     key Enter
+--     expect status text "Welcome, ada"
+--     snap after-login
+--
+-- The frames are produced by the function (Rdraw_frame) until the script
+-- ends. A widget is named by its name or path, by "text:Sign in" (the
+-- first one shown that reads it), or a point of the window by "@x,y".
+-- script The text of the script.
+-- source_name The name its messages give it ("login.script"); may be NULL.
+-- Returns: R_TRUE when every step was done and every check was true;
+-- R_FALSE otherwise, with the reason in Rtest_get_script_error.
+foreign import ccall safe "Rtest_run_script" rtest_run_script :: CString -> CString -> IO CInt
+
+-- | Returns: Why the last Rtest_run_script failed ("login.script:4: expect: ..."), "" when it passed.
+foreign import ccall safe "Rtest_get_script_error" rtest_get_script_error :: IO CString

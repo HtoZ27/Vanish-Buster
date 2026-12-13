@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use raven::{
     cstr, Rfont_measure_text, Rget_layout_direction, Rid, Rlabel_set_text, Rtable_get_column_width,
-    Rwidget_get_font, Rwidget_get_metric, R_DIRECTION_RTL, R_INVALID_ID, R_METRIC_FONT_SIZE,
+    Rwidget_get_font, Rwidget_get_metric, R_DIRECTION_RTL, R_METRIC_FONT_SIZE,
 };
 use vanish_buster_core::backends::Backend;
 use vanish_buster_core::pkg::Package;
@@ -30,12 +30,12 @@ pub enum Job {
 /// The dialogs and what they hold: see [`crate::dialog_state`].
 pub use crate::dialog_state::{Kernels, Orphan, Orphans, Pending};
 
-/// The box that is ticked in the first column of a row.
-pub const CHECKED: &str = "\u{2611}";
-/// The box that is empty in the first column of a row.
-pub const UNCHECKED: &str = "\u{25A2}";
-/// The mark of a package the system needs: it cannot be ticked.
-pub const LOCKED: &str = "\u{2716}";
+/// The ticked state of the check column of a row, as the table draws it.
+pub const CHECKED: &str = "1";
+/// The unticked state of the check column of a row. A package the system
+/// needs also shows unticked: the table has no mark of its own for it, so
+/// its box refuses the tick with a message when it is clicked.
+pub const UNCHECKED: &str = "0";
 
 /// What the list shows: every kind of package, or only one.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -169,7 +169,10 @@ impl AppState {
 
     /// Tick the box of the package, or untick it.
     ///
-    /// It says whether the box is ticked now.
+    /// It says whether the box is ticked now. The table's check column no
+    /// longer goes through here (its edit callback sets the tick from the
+    /// answer), but the window tests tick boxes with it.
+    #[allow(dead_code)]
     pub fn toggle_checked(&mut self, package: &Package) -> bool {
         let key = Self::key(package);
         if self.checked.contains(&key) {
@@ -827,11 +830,6 @@ pub fn rebuild(state: &mut AppState) {
             vec![
                 if state.is_checked(package) {
                     CHECKED.to_string()
-                } else if package.is_protected() {
-                    // The packages the system needs, and the libraries the
-                    // machine needs, cannot be ticked: the mark says it at a
-                    // glance.
-                    LOCKED.to_string()
                 } else {
                     UNCHECKED.to_string()
                 },
@@ -861,32 +859,6 @@ fn kind_rank(package: &Package) -> u8 {
         vanish_buster_core::safety::Kind::Driver => 2,
         vanish_buster_core::safety::Kind::Library => 3,
         vanish_buster_core::safety::Kind::Dependency => 4,
-    }
-}
-
-/// The icon of the cell of the source: the picture of the package manager of
-/// the row, or none. The table draws it at the start of the cell and the
-/// name of the source after it, so a manager that shares its picture with
-/// another one is still named there.
-pub unsafe extern "C" fn cell_icon(
-    _table: Rid,
-    row: i32,
-    column: i32,
-    user_data: *mut c_void,
-) -> Rid {
-    if visual_to_model(column as usize) != SOURCE_COLUMN {
-        return R_INVALID_ID;
-    }
-    let state = state_from(user_data);
-    {
-        let guard = state.lock().unwrap();
-        let backend = guard
-            .rows
-            .get(row.max(0) as usize)
-            .and_then(|&index| guard.packages.get(index).map(|p| p.backend));
-        backend
-            .map(crate::source_icons::texture)
-            .unwrap_or(R_INVALID_ID)
     }
 }
 
@@ -939,9 +911,7 @@ fn fit_cell(table: Rid, text: String, column: usize) -> String {
     if column == SELECT_COLUMN {
         return text;
     }
-    // The source column keeps room for the picture of the package manager:
-    // the name is measured in what is left of the cell.
-    let icon_room = if column == SOURCE_COLUMN { 28.0 } else { 0.0 };
+    let icon_room = 0.0;
     // The table keeps a padding on both sides of a cell (R_METRIC_PADDING_X,
     // 14, times 0.8) that the text never enters. A filling column is wider
     // than the width it was given, and the table knows by how much.

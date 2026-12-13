@@ -7,6 +7,7 @@
 #include "widget.h"
 #include "../widgets/common.h"
 #include "../render/renderer.h"
+#include "../core/transfer.h"
 
 /* one frame waits to be rendered at most: the next one is painted with what the pointer did last (see rvn_windows_throttle) */
 #define RVN_MAX_FRAMES_IN_FLIGHT 1
@@ -398,7 +399,7 @@ static int rvn_window_focus_takes_text(const rvn_window_t* window) {
 	RWidgetType type;
 	if (!window->focus || (window->focus->flags & RVN_WF_DEAD)) return R_FALSE;
 	type = window->focus->cls->type;
-	return type == R_WIDGET_TEXT_INPUT || type == R_WIDGET_TEXT_EDITOR || type == R_WIDGET_SPIN_BOX;
+	return type == R_WIDGET_TEXT_INPUT || type == R_WIDGET_TEXT_EDITOR || type == R_WIDGET_RICH_TEXT_EDITOR || type == R_WIDGET_SPIN_BOX;
 }
 
 void rvn_window_reveal_focus(rvn_window_t* window) {
@@ -778,6 +779,7 @@ void rvn_window_forget_widget(rvn_window_t* window, rvn_widget_t* widget) {
 		window->drop_accepted = R_FALSE;
 	}
 	rvn_touch_forget_widget(window, widget);
+	rvn_text_touch_forget_widget(window, widget);
 	/* a spring of the layout that stops being stepped must not stay half-way */
 	for (i = 0; i < window->layout_spring_count;) {
 		rvn_layout_spring_t* entry = &window->layout_springs[i];
@@ -816,7 +818,9 @@ void rvn_window_release_natives(rvn_window_t* window, rvn_widget_t* subtree) {
 	uint32_t i;
 	for (i = window->native_viewport_count; i > 0; i--) {
 		rvn_widget_t* viewport = window->native_viewports[i - 1];
-		if (rvn_widget_is_inside(viewport, subtree)) rvn_viewport_native_release(viewport, window);
+		if (!rvn_widget_is_inside(viewport, subtree)) continue;
+		if (viewport->cls->type == R_WIDGET_SYSTEM_WEB_VIEW) rvn_system_web_view_native_release(viewport, window);
+		else rvn_viewport_native_release(viewport, window);
 	}
 }
 
@@ -1100,6 +1104,7 @@ static void rvn_window_paint(rvn_window_t* window, RCapture* capture) {
 
 	rvn_atomic_store(&window->realtime_viewports, 0);
 	rvn_atomic_store(&window->animating, 0);
+	rvn_atomic_store(&window->wake_request, 0);
 	rvn_window_paint_background(window, &painter);
 	if (window->root) {
 		rvn_widget_paint(window->root, &painter);
@@ -1124,6 +1129,8 @@ static void rvn_window_paint(rvn_window_t* window, RCapture* capture) {
 	}
 	rvn_window_paint_drop(window, &painter);
 	rvn_window_paint_drag(window, &painter);
+	/* the handles of text selected with a finger (on phones) */
+	rvn_text_touch_paint(window, &painter);
 	/* popups that were closed shrink away under the ones that are open */
 	for (i = 0; i < window->ghost_count;) {
 		rvn_ghost_t* ghost = &window->ghosts[i];
@@ -1145,6 +1152,11 @@ static void rvn_window_paint(rvn_window_t* window, RCapture* capture) {
 	}
 	rvn_window_paint_tooltip(window, &painter);
 	rvn_inspector_paint(window, &painter);
+	/* the frame some widget asked for later (a GIF), counted from the time of this one */
+	{
+		int wake = rvn_atomic_load(&window->wake_request);
+		window->wake_time = wake > 0 ? start + (double)(0x7FFFFFFF - wake) / 1000.0 : 0.0;
+	}
 	/* color filters for the color blind (core/accessibility.c) */
 	rvn_a11y_filter_instances(frame->list.instances, frame->list.instance_count);
 	/* what the screen reader must be told after this frame */
@@ -1195,9 +1207,11 @@ static void rvn_window_paint(rvn_window_t* window, RCapture* capture) {
 	if (window->visible && rvn_frame_pacing()) g_rvn.platform->window_frame_begin(window->platform);
 	rvn_renderer_submit_frame(frame);
 
-	/* native child windows follow the viewports that were just painted, the others hide */
+	/* native child windows follow the viewports (and the web views) that were just painted, the others hide */
 	for (i = 0; i < window->native_viewport_count; i++) {
-		rvn_viewport_native_sync(window->native_viewports[i], window->frame_index - 1);
+		rvn_widget_t* native = window->native_viewports[i];
+		if (native->cls->type == R_WIDGET_SYSTEM_WEB_VIEW) rvn_system_web_view_native_sync(native, window->frame_index - 1);
+		else rvn_viewport_native_sync(native, window->frame_index - 1);
 	}
 }
 
@@ -1207,10 +1221,15 @@ static double rvn_window_frame_wait(rvn_window_t* window) {
 	return g_rvn.platform->window_frame_wait(window->platform);
 }
 
+/* A frame was asked for at a time that has come (rvn_paint_wake_after). */
+static int rvn_window_wake_due(const rvn_window_t* window) {
+	return window->wake_time > 0.0 && rvn_clock_seconds() >= window->wake_time;
+}
+
 static int rvn_window_wants_paint(rvn_window_t* window) {
 	if (!rvn_window_can_paint(window) || !window->visible) return R_FALSE;
 	return window->needs_paint || window->continuous || rvn_atomic_load(&window->animating) != 0 || rvn_touch_animating(window) ||
-		rvn_atomic_load(&window->realtime_viewports) > 0 || rvn_atomic_load(&window->redraw_requested) != 0;
+		rvn_atomic_load(&window->realtime_viewports) > 0 || rvn_atomic_load(&window->redraw_requested) != 0 || rvn_window_wake_due(window);
 }
 
 double rvn_window_frame_in(rvn_window_t* window) {
@@ -1218,6 +1237,11 @@ double rvn_window_frame_in(rvn_window_t* window) {
 	if (window->needs_layout) return 0.0;
 	/* what moves is only worth stepping when it can be shown */
 	if (window->layout_spring_count > 0 || rvn_window_wants_paint(window)) return rvn_window_frame_wait(window);
+	/* a frame asked for later: the loop sleeps until then (only while it can be shown) */
+	if (window->wake_time > 0.0 && rvn_window_can_paint(window) && window->visible) {
+		double wait = window->wake_time - rvn_clock_seconds();
+		return wait > 0.0 ? wait : 0.0;
+	}
 	return -1.0;
 }
 
@@ -1226,7 +1250,8 @@ int rvn_window_is_settled(rvn_window_t* window) {
 	if (window->needs_layout || window->layout_spring_count > 0 || rvn_touch_animating(window)) return R_FALSE;
 	/* (what cannot be painted, hidden or in the background, waits for nothing) */
 	if (!rvn_window_can_paint(window) || !window->visible) return R_TRUE;
-	return !window->needs_paint && rvn_atomic_load(&window->animating) == 0 && rvn_atomic_load(&window->redraw_requested) == 0;
+	return !window->needs_paint && rvn_atomic_load(&window->animating) == 0 && rvn_atomic_load(&window->redraw_requested) == 0 &&
+		window->wake_time <= 0.0;
 }
 
 int rvn_window_wants_frame(rvn_window_t* window) {
@@ -1295,12 +1320,17 @@ void rvn_window_update(rvn_window_t* window) {
 	rvn_window_step_layout_springs(window);
 	if (window->touch && rvn_touch_step(window)) window->needs_paint = R_TRUE;
 	if (window->dead) return;
-	if (window->continuous || rvn_atomic_load(&window->realtime_viewports) > 0 || rvn_atomic_load(&window->animating) != 0) {
+	if (window->continuous || rvn_atomic_load(&window->realtime_viewports) > 0 || rvn_atomic_load(&window->animating) != 0 ||
+		rvn_window_wake_due(window)) {
 		window->needs_paint = R_TRUE;
 	}
 	/* the menu bar of the system follows the MenuBar of the window */
 	if (g_rvn.platform->window_set_menu_bar) rvn_menu_bar_sync(window);
 	if (window->needs_layout) rvn_window_layout(window);
+	if (window->dead) return;
+	/* the state of the widgets of a remembered window, put back after its first layout (the sizes of the
+	 * content are known: scroll offsets) and laid out again before it is painted */
+	if (window->memory && rvn_window_memory_update(window) && !window->dead && window->needs_layout) rvn_window_layout(window);
 	if (window->dead) return;
 	/* (the compositor did not ask for a frame yet: it is painted when it does, with all that changed meanwhile) */
 	if (window->needs_paint && rvn_window_frame_wait(window) <= 0.0) rvn_window_paint(window, NULL);
@@ -1427,23 +1457,6 @@ void rvn_window_request_close(rvn_window_t* window) {
 	rvn_dispatch_end();
 }
 
-/*
- * The platform says the window is gone: the server no longer has it (a
- * compositor that restarts, a session that ends, a close the window system
- * did itself). Nothing can be drawn into it any more and no event will
- * come from it, so the window of the program is closed the same way a
- * close request closes it: the callback is asked, the widgets are freed,
- * and the program ends when it was the last window. Without it the
- * application would go on waiting for events of a window that is not there,
- * holding its memory (a package list, the pictures of its whole look) for
- * ever.
- */
-void rvn_window_set_gone(rvn_window_t* window) {
-	rvn_dispatch_begin();
-	if (!window->dead) rvn_window_destroy(window);
-	rvn_dispatch_end();
-}
-
 /* The window system took the pointer (it moves or resizes the window): nothing is pressed any more. */
 static void rvn_window_lose_pointer(rvn_window_t* window) {
 	window->capture = NULL;
@@ -1512,6 +1525,187 @@ void Rdrop_set_highlight_rect(float x, float y, float width, float height) {
 	g_drop_context->custom = R_TRUE;
 }
 
+/* ---------------------------------------------------------------------------
+ *  Dragging out of the windows (Rdrag_begin_external)
+ *
+ * The core holds the drag (WAITING) until the next move of the pointer, or
+ * until the pointer leaves the window when it continues a drag inside the
+ * application (Rdrag_begin); then the window system holds it (SYSTEM) until
+ * it tells its end (RVN_PEVENT_DRAG_END). One at a time: the system has one
+ * pointer to drag with.
+ * ------------------------------------------------------------------------- */
+
+enum { RVN_DRAG_OUT_NONE, RVN_DRAG_OUT_WAITING, RVN_DRAG_OUT_SYSTEM };
+
+static struct {
+	int state;
+	/** the window and the widget it starts from */
+	Rid window, source;
+	RDataItem* items;
+	int count;
+	uint32_t operations;
+	RDragFinishedCallback callback;
+	void* user;
+	uint8_t* image;
+	int image_width, image_height;
+	/** it continues a drag inside the application: it waits for the pointer to leave the window */
+	int wait_leave;
+	/** the type and data of that drag, for the drop targets of the application when it comes back over a window */
+	char* type;
+	char* data;
+	Rid inner_source;
+	/** told apart from the drag that may start in its callback */
+	uint32_t serial;
+} g_drag_out;
+
+static void rvn_window_drag_cancel(rvn_window_t* window);
+
+static void rvn_drag_out_finish(int operation) {
+	RDragFinishedCallback callback = g_drag_out.callback;
+	void* user = g_drag_out.user;
+	Rid source = g_drag_out.source;
+	uint32_t serial = g_drag_out.serial;
+	if (g_drag_out.state == RVN_DRAG_OUT_NONE) return;
+	rvn_free(g_drag_out.items);
+	rvn_free(g_drag_out.image);
+	rvn_free(g_drag_out.type);
+	rvn_free(g_drag_out.data);
+	memset(&g_drag_out, 0, sizeof(g_drag_out));
+	g_drag_out.serial = serial;
+	if (callback) {
+		rvn_dispatch_begin();
+		callback(source, (RDragOperation)operation, user);
+		rvn_dispatch_end();
+	}
+}
+
+/* A drag of the window system that started in the application and is now over one of its windows: its drag inside. */
+static int rvn_drag_out_returns(void) {
+	return g_drag_out.state == RVN_DRAG_OUT_SYSTEM && g_drag_out.type != NULL;
+}
+
+/* The pointer moved (or left the window) with the button held: the window system takes the drag. */
+static void rvn_drag_out_start(rvn_window_t* window) {
+	uint32_t serial;
+	int started;
+	if (window->drag_active) {
+		/* the drag inside ends here; it comes back with its type and data */
+		g_drag_out.type = rvn_strdup(window->drag_type);
+		g_drag_out.data = rvn_strdup(window->drag_data);
+		g_drag_out.inner_source = window->drag_source;
+		g_drag_out.state = RVN_DRAG_OUT_SYSTEM;
+		rvn_window_drag_cancel(window);
+		if (window->dead) return;
+	}
+	g_drag_out.state = RVN_DRAG_OUT_SYSTEM;
+	serial = ++g_drag_out.serial;
+	/* the release of the button goes to the window system now */
+	window->capture = NULL;
+	window->buttons = 0;
+	window->needs_paint = R_TRUE;
+	started = window->platform && g_rvn.platform->drag_begin &&
+		g_rvn.platform->drag_begin(window->platform, g_drag_out.items, g_drag_out.count, g_drag_out.operations,
+			g_drag_out.image, g_drag_out.image_width, g_drag_out.image_height);
+	if (!started && g_drag_out.state == RVN_DRAG_OUT_SYSTEM && g_drag_out.serial == serial) rvn_drag_out_finish(R_DRAG_OPERATION_NONE);
+}
+
+/* The pointer of `window` is at (x, y), `inside` or not: R_TRUE when the window system took the drag. */
+static int rvn_drag_out_pointer(rvn_window_t* window, float x, float y, int inside) {
+	if (g_drag_out.state != RVN_DRAG_OUT_WAITING || g_drag_out.window != window->id || !window->buttons) return R_FALSE;
+	if (g_drag_out.wait_leave && inside) {
+		rvn_vec2_t size = rvn_window_size(window);
+		if (x >= 0.0f && y >= 0.0f && x < size.x && y < size.y) return R_FALSE;
+	}
+	rvn_drag_out_start(window);
+	return R_TRUE;
+}
+
+/* The buttons of `window` were released, or its drag inside ended there: the drag never left. */
+static void rvn_drag_out_stay(rvn_window_t* window) {
+	if (g_drag_out.state == RVN_DRAG_OUT_WAITING && g_drag_out.window == window->id && !window->buttons) {
+		rvn_drag_out_finish(R_DRAG_OPERATION_NONE);
+	}
+}
+
+static void rvn_drag_out_window_gone(rvn_window_t* window) {
+	if (g_drag_out.state != RVN_DRAG_OUT_NONE && g_drag_out.window == window->id) rvn_drag_out_finish(R_DRAG_OPERATION_NONE);
+}
+
+int Rdrag_begin_external(Rid source, const RDataItem* items, int count, Ruint operations,
+	RDragFinishedCallback callback, void* user_data) {
+
+	rvn_widget_t* widget;
+	rvn_window_t* window;
+	int i, copied = 0;
+	if (!rvn_api_check("Rdrag_begin_external")) return R_FALSE;
+	widget = rvn_widget_get(source);
+	if (!widget) {
+		rvn_error(R_ERROR_INVALID_ID, R_SEVERITY_ERROR, "Rdrag_begin_external: invalid widget handle 0x%08X", (unsigned)source);
+		return R_FALSE;
+	}
+	if (!items || count <= 0) {
+		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rdrag_begin_external: no items");
+		return R_FALSE;
+	}
+	for (i = 0; i < count; i++) {
+		if (!items[i].mime || !items[i].mime[0] || (!items[i].data && items[i].size)) {
+			rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rdrag_begin_external: item %d has no MIME type or no data", i);
+			return R_FALSE;
+		}
+	}
+	window = widget->window;
+	if (!window || window->dead || !window->platform || !g_rvn.platform->drag_begin) return R_FALSE;
+	/* (the drag needs the button held: its release ends it) */
+	if (!window->buttons) return R_FALSE;
+	if (g_drag_out.state == RVN_DRAG_OUT_SYSTEM) return R_FALSE;
+	/* the one still waiting is replaced */
+	if (g_drag_out.state == RVN_DRAG_OUT_WAITING) rvn_drag_out_finish(R_DRAG_OPERATION_NONE);
+	if (window->dead || !rvn_widget_alive(widget) || !window->buttons || g_drag_out.state != RVN_DRAG_OUT_NONE) return R_FALSE;
+
+	g_drag_out.items = rvn_data_copy(items, count, &copied);
+	g_drag_out.count = copied;
+	g_drag_out.state = RVN_DRAG_OUT_WAITING;
+	g_drag_out.window = window->id;
+	g_drag_out.source = source;
+	g_drag_out.operations = operations & (R_DRAG_OPERATION_COPY | R_DRAG_OPERATION_MOVE | R_DRAG_OPERATION_LINK);
+	if (!g_drag_out.operations) g_drag_out.operations = R_DRAG_OPERATION_COPY;
+	g_drag_out.callback = callback;
+	g_drag_out.user = user_data;
+	g_drag_out.wait_leave = window->drag_active;
+	if (!window->drag_active) {
+		/* the widget that started it no longer follows the pointer */
+		window->capture = NULL;
+		rvn_window_tooltip_hide(window);
+	}
+	return R_TRUE;
+}
+
+void Rdrag_set_image(const uint8_t* rgba, int width, int height) {
+	if (!rvn_api_check("Rdrag_set_image")) return;
+	if (g_drag_out.state != RVN_DRAG_OUT_WAITING) return;
+	rvn_free(g_drag_out.image);
+	g_drag_out.image = NULL;
+	g_drag_out.image_width = g_drag_out.image_height = 0;
+	if (!rgba || width <= 0 || height <= 0) return;
+	if (width > 4096 || height > 4096) {
+		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rdrag_set_image: %dx%d is too large", width, height);
+		return;
+	}
+	g_drag_out.image = (uint8_t*)rvn_alloc((size_t)width * (size_t)height * 4u);
+	memcpy(g_drag_out.image, rgba, (size_t)width * (size_t)height * 4u);
+	g_drag_out.image_width = width;
+	g_drag_out.image_height = height;
+}
+
+int Rdrag_external_supported(void) {
+	if (!rvn_api_check("Rdrag_external_supported")) return R_FALSE;
+	return g_rvn.platform->drag_begin != NULL ? R_TRUE : R_FALSE;
+}
+
+int Rdrag_external_is_active(void) {
+	return g_drag_out.state != RVN_DRAG_OUT_NONE ? R_TRUE : R_FALSE;
+}
+
 static int rvn_window_drop_send(rvn_window_t* window, RDropPhase phase, float x, float y,
 	const char* const* paths, int path_count, const char* text) {
 
@@ -1537,6 +1731,13 @@ static int rvn_window_drop_send(rvn_window_t* window, RDropPhase phase, float x,
 		event.text = window->drag_data;
 		event.drag_type = window->drag_type;
 		event.drag_source = window->drag_source;
+	} else if (rvn_drag_out_returns()) {
+		/* the drag inside the application that left a window comes back over one */
+		event.paths = NULL;
+		event.path_count = 0;
+		event.text = g_drag_out.data;
+		event.drag_type = g_drag_out.type;
+		event.drag_source = g_drag_out.inner_source;
 	}
 	if (window->drop_target) {
 		rvn_vec2_t origin = rvn_widget_origin(window->drop_target);
@@ -1587,7 +1788,7 @@ static int rvn_window_drag(rvn_window_t* window, float x, float y, int inside) {
 		}
 	}
 	/* a drag inside the application only goes to widgets */
-	on_window = inside && !target && window->drop_callback != NULL && !window->drag_active;
+	on_window = inside && !target && window->drop_callback != NULL && !window->drag_active && !rvn_drag_out_returns();
 
 	if (target != window->drop_target || on_window != window->drop_on_window) {
 		Rid target_id = target ? target->id : R_INVALID_ID;
@@ -1652,6 +1853,10 @@ static void rvn_window_drag_end(rvn_window_t* window) {
 	window->drag_type = window->drag_data = window->drag_label = NULL;
 	window->drag_source = R_INVALID_ID;
 	window->needs_paint = R_TRUE;
+	/* the drag never left the window: what it had for outside goes with it */
+	if (g_drag_out.state == RVN_DRAG_OUT_WAITING && g_drag_out.window == window->id && g_drag_out.wait_leave) {
+		rvn_drag_out_finish(R_DRAG_OPERATION_NONE);
+	}
 }
 
 static void rvn_window_drag_cancel(rvn_window_t* window) {
@@ -1697,6 +1902,8 @@ static void rvn_window_mouse_move(rvn_window_t* window, float x, float y) {
 	window->mouse_x = x;
 	window->mouse_y = y;
 	window->mouse_inside = R_TRUE;
+	/* a drag out of the window goes to the window system */
+	if (rvn_drag_out_pointer(window, x, y, R_TRUE)) return;
 	if (window->tooltip_visible && (fabsf(x - window->tooltip_x) > 6.0f || fabsf(y - window->tooltip_y) > 6.0f)) {
 		rvn_window_tooltip_arm(window);
 	}
@@ -1742,6 +1949,7 @@ static void rvn_window_mouse_move(rvn_window_t* window, float x, float y) {
 }
 
 static void rvn_window_mouse_leave(rvn_window_t* window) {
+	if (rvn_drag_out_pointer(window, window->mouse_x, window->mouse_y, R_FALSE) && window->dead) return;
 	window->mouse_inside = R_FALSE;
 	window->edge = RVN_PREGION_CLIENT;
 	if (!window->capture) rvn_window_set_hover(window, NULL);
@@ -1767,7 +1975,7 @@ static void rvn_window_open_context_menu(rvn_window_t* window, rvn_widget_t* tar
 	}
 }
 
-static void rvn_window_mouse_button(rvn_window_t* window, RMouseButton button, int pressed) {
+static void rvn_window_mouse_button_send(rvn_window_t* window, RMouseButton button, int pressed) {
 	REvent event;
 	rvn_widget_t* target;
 	rvn_widget_t* hit;
@@ -1860,6 +2068,8 @@ static void rvn_window_mouse_button(rvn_window_t* window, RMouseButton button, i
 		else rvn_widget_dispatch(target, &event);
 	} else {
 		int was_captured = window->capture != NULL;
+		/* a widget that opened a menu of its own on the release (the corrections of a misspelled word) keeps it */
+		uint32_t popups = window->popup_count;
 		target = window->capture ? window->capture : hit;
 		if (target && rvn_widget_is_enabled(target)) {
 			event = rvn_window_event(window, R_EVENT_MOUSE_UP);
@@ -1874,17 +2084,26 @@ static void rvn_window_mouse_button(rvn_window_t* window, RMouseButton button, i
 			window->capture = NULL;
 			if (was_captured) rvn_window_refresh_hover(window);
 		}
-		if (button == R_MOUSE_RIGHT && hit && !(hit->flags & RVN_WF_DEAD) && !window->dead) {
+		if (button == R_MOUSE_RIGHT && hit && !(hit->flags & RVN_WF_DEAD) && !window->dead && window->popup_count <= popups) {
 			rvn_window_open_context_menu(window, hit);
 		}
 	}
 	if (!window->dead) rvn_window_update_cursor(window);
 }
 
+static void rvn_window_mouse_button(rvn_window_t* window, RMouseButton button, int pressed) {
+	rvn_window_mouse_button_send(window, button, pressed);
+	/* released without leaving the window: the drag out of it never started */
+	if (!pressed && !window->dead) rvn_drag_out_stay(window);
+	/* (a splitter dragged, a tab chosen: saved once it settles) */
+	if (!pressed && !window->dead) rvn_window_memory_touch(window);
+}
+
 static void rvn_window_mouse_wheel(rvn_window_t* window, float wheel_x, float wheel_y, int precise) {
 	REvent event;
 	rvn_widget_t* target = window->capture ? window->capture : rvn_window_hit(window, window->mouse_x, window->mouse_y, NULL);
 	rvn_window_tooltip_hide(window);
+	rvn_window_memory_touch(window);
 	event = rvn_window_event(window, R_EVENT_MOUSE_WHEEL);
 	event.wheel_x = wheel_x;
 	event.wheel_y = wheel_y;
@@ -1897,6 +2116,7 @@ static void rvn_window_mouse_wheel(rvn_window_t* window, float wheel_x, float wh
 static void rvn_window_key(rvn_window_t* window, RKey key, int pressed, uint32_t modifiers, int repeat) {
 	REvent event;
 	uint32_t i;
+	if (!pressed) rvn_window_memory_touch(window);
 
 	window->modifiers = modifiers;
 	if ((int)key > 0 && (int)key < R_KEY_COUNT) window->keys[key] = pressed ? 1 : 0;
@@ -1984,6 +2204,7 @@ static void rvn_window_resized(rvn_window_t* window, int width_px, int height_px
 	window->needs_paint = R_TRUE;
 	/* turned with the on-screen keyboard up: the field typed in stays above it (on a desktop, resizing scrolls nothing) */
 	if (window->keyboard_height > 0.0f && rvn_window_focus_takes_text(window)) rvn_window_reveal_focus(window);
+	rvn_window_memory_resized(window);
 	if (window->resize_callback) {
 		size = rvn_window_size(window);
 		window->resize_callback(window->id, (int)(size.x + 0.5f), (int)(size.y + 0.5f), window->resize_user);
@@ -2081,6 +2302,11 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 
 	if (pevent->type == RVN_PEVENT_MODAL_TICK) {
 		rvn_update();
+		return;
+	}
+	/* the end of a drag out of a window: the core holds the drag, the window may be gone */
+	if (pevent->type == RVN_PEVENT_DRAG_END) {
+		if (g_drag_out.state == RVN_DRAG_OUT_SYSTEM) rvn_drag_out_finish(pevent->operation);
 		return;
 	}
 	/* a tray icon: `user` is the icon, not a window */
@@ -2185,6 +2411,10 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 		case RVN_PEVENT_COMPOSITION:
 			rvn_window_compose(window, pevent->composition, pevent->composition_start, pevent->composition_end);
 			break;
+		case RVN_PEVENT_EDIT:
+			/* an entry of the edit menu of the system, for the text selected with a finger */
+			rvn_text_touch_command(window, pevent->edit);
+			break;
 		case RVN_PEVENT_FOCUS:
 			if (!pevent->focused) {
 				/* the window lost the keyboard: drop transient state */
@@ -2204,7 +2434,9 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 			break;
 		case RVN_PEVENT_STATE:
 			if (window->state != pevent->state) {
+				rvn_pwindow_state_t previous = window->state;
 				window->state = pevent->state;
+				rvn_window_memory_state(window, previous, window->state);
 				window->edge = RVN_PREGION_CLIENT;
 				window->needs_layout = R_TRUE;
 				window->needs_paint = R_TRUE;
@@ -2245,6 +2477,7 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 		case RVN_PEVENT_TRAY:
 		case RVN_PEVENT_APPEARANCE:
 		case RVN_PEVENT_APP:
+		case RVN_PEVENT_DRAG_END:
 			break;
 	}
 	rvn_dispatch_end();
@@ -2325,13 +2558,27 @@ static void rvn_window_free(rvn_window_t* window) {
 	rvn_free(window->drag_data);
 	rvn_free(window->drag_label);
 	rvn_touch_window_free(window);
+	rvn_text_touch_window_free(window);
+	rvn_window_memory_free(window);
 	rvn_free(window);
+}
+
+/* Out of Rwindow_get_count and Rwindow_get_at from the moment it starts to be destroyed. */
+static void rvn_window_unlist(rvn_window_t* window) {
+	uint32_t i;
+	for (i = 0; i < g_rvn.window_order_count; i++) {
+		if (g_rvn.window_order[i] != window->id) continue;
+		memmove(g_rvn.window_order + i, g_rvn.window_order + i + 1, (g_rvn.window_order_count - i - 1) * sizeof(Rid));
+		g_rvn.window_order_count--;
+		return;
+	}
 }
 
 void rvn_window_destroy(rvn_window_t* window) {
 	rvn_widget_t* root;
 	uint32_t i;
 	if (window->dead) return;
+	rvn_window_unlist(window);
 	rvn_inspector_window_destroyed(window);
 	if (window->dead) return;
 	/* an overlay of the camera housing goes with the island going back into its window; a window takes its overlay with it */
@@ -2340,6 +2587,11 @@ void rvn_window_destroy(rvn_window_t* window) {
 		return;
 	}
 	if (window->notch_overlay) rvn_window_notch_leave(window);
+	/* remembered as it is now, before anything goes */
+	if (window->memory) {
+		rvn_window_memory_closing(window);
+		if (window->dead) return;
+	}
 	rvn_window_close_all_popups(window);
 	if (window->dead) return;
 	/* the windows it owns go first (the window system would take them with it) */
@@ -2347,6 +2599,8 @@ void rvn_window_destroy(rvn_window_t* window) {
 		rvn_window_t* owned = (rvn_window_t*)rvn_pool_at(&g_rvn.windows, i);
 		if (owned && owned != window && !owned->dead && owned->owner == window->id) rvn_window_destroy(owned);
 	}
+	if (window->dead) return;
+	rvn_drag_out_window_gone(window);
 	if (window->dead) return;
 	while (window->ghost_count > 0) rvn_window_remove_ghost(window, 0);
 	rvn_window_tooltip_hide(window);
@@ -2474,6 +2728,8 @@ Rid Rwindow_create(const char* title, int width, int height, Ruint flags) {
 		if (g_rvn.platform->window_center) g_rvn.platform->window_center(window->platform);
 		if (g_rvn.platform->window_set_topmost) g_rvn.platform->window_set_topmost(window->platform, R_TRUE);
 	}
+	RVN_ARRAY_RESERVE(g_rvn.window_order, g_rvn.window_order_cap, g_rvn.window_order_count + 1);
+	g_rvn.window_order[g_rvn.window_order_count++] = window->id;
 	if (window->visible) g_rvn.platform->window_show(window->platform, R_TRUE);
 	return window->id;
 }
@@ -2485,6 +2741,31 @@ void Rwindow_destroy(Rid id) {
 
 int Rwindow_is_valid(Rid window) {
 	return g_rvn.initialized && rvn_window_get(window) != NULL;
+}
+
+/* A window of the application: not the overlay of an island in the camera housing, nor the window of an inspector. */
+static int rvn_window_is_listed(const rvn_window_t* window) {
+	return window && !window->dead && !window->notch_owner && !rvn_inspector_is_window(window->id);
+}
+
+int Rwindow_get_count(void) {
+	uint32_t i;
+	int count = 0;
+	RVN_API_GUARD(0);
+	for (i = 0; i < g_rvn.window_order_count; i++) {
+		if (rvn_window_is_listed(rvn_window_get(g_rvn.window_order[i]))) count++;
+	}
+	return count;
+}
+
+Rid Rwindow_get_at(int index) {
+	uint32_t i;
+	RVN_API_GUARD(R_INVALID_ID);
+	for (i = 0; index >= 0 && i < g_rvn.window_order_count; i++) {
+		if (!rvn_window_is_listed(rvn_window_get(g_rvn.window_order[i]))) continue;
+		if (index-- == 0) return g_rvn.window_order[i];
+	}
+	return R_INVALID_ID;
 }
 
 void Rwindow_set_content(Rid id, Rid widget_id) {
@@ -2989,6 +3270,10 @@ void Rwindow_request_redraw(Rid id) {
 	{
 		rvn_window_t* window = rvn_window_get(id);
 		if (window) rvn_atomic_store(&window->redraw_requested, 1);
+#if defined(RAVEN_PLATFORM_EMSCRIPTEN)
+		/* (the loop of the browser sleeps until something asks for a frame) */
+		rvn_web_loop_poke();
+#endif
 	}
 }
 
@@ -3156,6 +3441,18 @@ int Rwindow_inject_drag(Rid id, float x, float y, int inside) {
 	accepted = rvn_window_drag(window, x, y, inside);
 	rvn_dispatch_end();
 	return accepted;
+}
+
+int Rwindow_inject_drag_end(Rid id, RDragOperation operation) {
+	rvn_window_t* window = rvn_window_inject_begin(id, __func__);
+	int ended = R_FALSE;
+	if (!window) return R_FALSE;
+	if (g_drag_out.state == RVN_DRAG_OUT_SYSTEM && g_drag_out.window == id) {
+		rvn_drag_out_finish((int)operation);
+		ended = R_TRUE;
+	}
+	rvn_dispatch_end();
+	return ended;
 }
 
 int Rwindow_inject_back(Rid id) {

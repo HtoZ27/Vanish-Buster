@@ -226,6 +226,18 @@
 				"name": "AccessibleHidden",
 				"kind": "bool",
 				"description": "Hidden from screen readers, with what it contains (decoration)."
+			},
+			{
+				"name": "Remember",
+				"kind": "choice",
+				"choices": [
+					"Default",
+					"Always",
+					"Never",
+					"true",
+					"false"
+				],
+				"description": "Whether the state of the widget (a named Splitter, TabView, Table, TreeView, DockArea...) comes back at the next launch with its remembered window; Never (false) leaves it and what it contains out, Always (true) also keeps the offset of a ScrollBox."
 			}
 		],
 		"Slot": [
@@ -315,6 +327,11 @@
 				"name": "Slot.Title",
 				"kind": "text",
 				"description": "Title of the tab or of the docked panel that holds the widget."
+			},
+			{
+				"name": "Slot.Icon",
+				"kind": "file",
+				"description": "Icon before the title of the tab (a TabView with Documents=\"true\") or of the docked panel: an icon of Raven (\"raven:folder\") or an image file."
 			},
 			{
 				"name": "Slot.Dock",
@@ -545,6 +562,41 @@
 			},
 			{
 				"name": "Color.Code",
+				"kind": "color",
+				"description": ""
+			},
+			{
+				"name": "Color.SearchMatch",
+				"kind": "color",
+				"description": ""
+			},
+			{
+				"name": "Color.SearchCurrent",
+				"kind": "color",
+				"description": ""
+			},
+			{
+				"name": "Color.Spelling",
+				"kind": "color",
+				"description": ""
+			},
+			{
+				"name": "Color.DiffAdded",
+				"kind": "color",
+				"description": ""
+			},
+			{
+				"name": "Color.DiffRemoved",
+				"kind": "color",
+				"description": ""
+			},
+			{
+				"name": "Color.DiffAddedWord",
+				"kind": "color",
+				"description": ""
+			},
+			{
+				"name": "Color.DiffRemovedWord",
 				"kind": "color",
 				"description": ""
 			}
@@ -825,6 +877,11 @@
 						"HighContrastLight"
 					],
 					"description": "Theme of this window only (its content, island, menus and background): a name, or a theme file; the other windows keep the one of the application. Default: the one of the application."
+				},
+				{
+					"name": "Remember",
+					"kind": "text",
+					"description": "A key: the window comes back at the next launch with the size, place and maximized state the user left it in, and its named widgets as they were (Rwindow_set_remember)."
 				}
 			],
 			"accepted": []
@@ -1224,6 +1281,11 @@
 					"name": "Selectable",
 					"kind": "bool",
 					"description": "The text can be selected with the mouse and copied, as on a web page."
+				},
+				{
+					"name": "Mermaid",
+					"kind": "bool",
+					"description": "Markdown: the ```mermaid blocks are drawn as diagrams (default true); false shows them as code."
 				}
 			],
 			"accepted": [
@@ -1355,7 +1417,7 @@
 				{
 					"name": "Source",
 					"kind": "file",
-					"description": "Image file."
+					"description": "Image file, or an icon of Raven: \"raven:search\" (drawn in the color of the text)."
 				},
 				{
 					"name": "Stretch",
@@ -1371,7 +1433,7 @@
 				{
 					"name": "Tint",
 					"kind": "color",
-					"description": "Color the image is multiplied by."
+					"description": "Color the image is multiplied by; the color of an icon in currentColor (the text color by default)."
 				},
 				{
 					"name": "CornerRadius",
@@ -1387,6 +1449,16 @@
 					"name": "TintText",
 					"kind": "bool",
 					"description": "Tinted with the color of the text around it: white icons that follow the theme."
+				},
+				{
+					"name": "Animate",
+					"kind": "bool",
+					"description": "An animated GIF or APNG plays (default); false: it stays on its first frame."
+				},
+				{
+					"name": "Loop",
+					"kind": "number",
+					"description": "Times an animation plays, 0 for forever. Default: what the file says."
 				}
 			],
 			"accepted": []
@@ -1447,6 +1519,16 @@
 						"Send"
 					],
 					"description": "The return key of the on-screen keyboard."
+				},
+				{
+					"name": "SpellCheck",
+					"kind": "bool",
+					"description": "Underlines the misspelled words, with corrections on a right click (off by default)."
+				},
+				{
+					"name": "SpellLanguage",
+					"kind": "text",
+					"description": "Language of the spell checking (\"en_US\", \"fr\"...); none: the language of the application."
 				},
 				{
 					"name": "OnChanged",
@@ -1515,6 +1597,21 @@
 					"name": "Selected",
 					"kind": "number",
 					"description": "Which one is chosen, from 0; -1 for none."
+				},
+				{
+					"name": "Editable",
+					"kind": "bool",
+					"description": "A text field: any text can be typed, not only the items."
+				},
+				{
+					"name": "Searchable",
+					"kind": "bool",
+					"description": "Typing filters the list to the items that contain the text, without regard to case or accents."
+				},
+				{
+					"name": "Text",
+					"kind": "text",
+					"description": "The text of an editable combo box (the item equal to it is selected)."
 				},
 				{
 					"name": "OnChanged",
@@ -1617,6 +1714,16 @@
 					"description": "Size of the icon of a tile."
 				},
 				{
+					"name": "IconWidth",
+					"kind": "number",
+					"description": "Rows layout: width of the box of the icon (0: square)."
+				},
+				{
+					"name": "HeaderHeight",
+					"kind": "number",
+					"description": "Height of the header of a section (Rtile_view_set_sections)."
+				},
+				{
 					"name": "Spacing",
 					"kind": "number",
 					"description": "Space between the tiles."
@@ -1703,6 +1810,11 @@
 					"description": "A line instead of an item."
 				},
 				{
+					"name": "Icon",
+					"kind": "file",
+					"description": "Icon before the text: an icon of Raven (\"raven:save\") or an image file."
+				},
+				{
 					"name": "OnClicked",
 					"kind": "action",
 					"description": "Action fired by the item."
@@ -1740,6 +1852,103 @@
 					"name": "Source",
 					"kind": "file",
 					"description": "Image shown until the application draws."
+				}
+			],
+			"accepted": []
+		},
+		{
+			"name": "SystemWebView",
+			"description": "A web page shown by the engine of the system (WKWebView on macOS and iOS) over the widget; elsewhere a message.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "Url",
+					"kind": "text",
+					"description": "Address of the page shown (\"https://...\", \"file:///...\")."
+				},
+				{
+					"name": "Source",
+					"kind": "file",
+					"description": "A page of the computer (an .html file), found next to the document."
+				},
+				{
+					"name": "Html",
+					"kind": "text",
+					"description": "HTML shown as the page."
+				},
+				{
+					"name": "BaseUrl",
+					"kind": "text",
+					"description": "Where the relative addresses of Html are looked for."
+				},
+				{
+					"name": "OnChanged",
+					"kind": "action",
+					"description": "Action fired when the view shows another address."
+				}
+			],
+			"accepted": []
+		},
+		{
+			"name": "VideoView",
+			"description": "A video (or a sound) played by the media framework of the system, with controls; elsewhere a message.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "Source",
+					"kind": "file",
+					"description": "A video or sound file, found next to the document."
+				},
+				{
+					"name": "Url",
+					"kind": "text",
+					"description": "An address the system streams (\"https://...\")."
+				},
+				{
+					"name": "AutoPlay",
+					"kind": "bool",
+					"description": "Plays as soon as it is loaded."
+				},
+				{
+					"name": "Loop",
+					"kind": "bool",
+					"description": "Starts again at the end."
+				},
+				{
+					"name": "Muted",
+					"kind": "bool",
+					"description": "Without sound."
+				},
+				{
+					"name": "Volume",
+					"kind": "number",
+					"description": "Loudness, 0 to 1 (default 1)."
+				},
+				{
+					"name": "Rate",
+					"kind": "number",
+					"description": "Speed: 1 normal, 0.5 half, 2 twice."
+				},
+				{
+					"name": "Controls",
+					"kind": "bool",
+					"description": "Play / pause, the time, a bar to go anywhere, the sound, over the bottom of the picture."
+				},
+				{
+					"name": "Stretch",
+					"kind": "choice",
+					"choices": [
+						"Fill",
+						"Fit",
+						"Cover",
+						"None"
+					],
+					"description": "How the picture fills its place (Fit by default)."
+				},
+				{
+					"name": "OnChanged",
+					"kind": "action",
+					"description": "Action fired when it starts or stops playing, ends, or fails."
 				}
 			],
 			"accepted": []
@@ -1848,6 +2057,31 @@
 					"description": "The text is Markdown, styled where it is typed (the same as Language=\"Markdown\")."
 				},
 				{
+					"name": "FindBar",
+					"kind": "bool",
+					"description": "The find bar (Ctrl+F, Ctrl+H) and its keys (on by default)."
+				},
+				{
+					"name": "Search",
+					"kind": "text",
+					"description": "Text searched for: its matches are highlighted."
+				},
+				{
+					"name": "Folding",
+					"kind": "bool",
+					"description": "Regions of the text can be folded: markers beside the line numbers, Ctrl+Shift+[ and ] (on by default)."
+				},
+				{
+					"name": "SpellCheck",
+					"kind": "bool",
+					"description": "Underlines the misspelled words, with corrections on a right click (off by default)."
+				},
+				{
+					"name": "SpellLanguage",
+					"kind": "text",
+					"description": "Language of the spell checking (\"en_US\", \"fr\"...); none: the language of the application."
+				},
+				{
 					"name": "OnChanged",
 					"kind": "action",
 					"description": "Action fired at each change."
@@ -1858,6 +2092,229 @@
 				"Syntax",
 				"FontSize"
 			]
+		},
+		{
+			"name": "MermaidView",
+			"description": "A diagram written in Mermaid (flowchart, sequence, state, pie), drawn natively.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "Text",
+					"kind": "text",
+					"description": "The diagram, in the language of Mermaid (or the text inside the element, best in a CDATA section)."
+				},
+				{
+					"name": "Source",
+					"kind": "file",
+					"description": "A file holding the diagram (.mmd)."
+				},
+				{
+					"name": "Fit",
+					"kind": "choice",
+					"choices": [
+						"Width",
+						"None",
+						"Contain"
+					],
+					"description": "Scaled down to the width (Width, the default), its own size (None), or scaled to fill the widget (Contain)."
+				},
+				{
+					"name": "Zoom",
+					"kind": "number",
+					"description": "A factor on the size of the diagram (1)."
+				}
+			],
+			"accepted": [
+				"Diagram"
+			]
+		},
+		{
+			"name": "RichTextEditor",
+			"description": "Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, underlined, struck, links; read and written as Markdown, written as HTML.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "Text",
+					"kind": "text",
+					"description": "The document, in Markdown (or the text inside the element)."
+				},
+				{
+					"name": "Markdown",
+					"kind": "text",
+					"description": "The document, in Markdown."
+				},
+				{
+					"name": "Html",
+					"kind": "text",
+					"description": "The document, in HTML (what it can hold of it)."
+				},
+				{
+					"name": "PlainText",
+					"kind": "text",
+					"description": "The document, as plain text: a paragraph per line."
+				},
+				{
+					"name": "Placeholder",
+					"kind": "text",
+					"description": "Shown, dimmed, while the document is empty."
+				},
+				{
+					"name": "ReadOnly",
+					"kind": "bool",
+					"description": "Can be scrolled, selected and copied, not changed; links follow on a click."
+				},
+				{
+					"name": "Toolbar",
+					"kind": "bool",
+					"description": "The toolbar of the looks and the kinds of paragraphs (on by default)."
+				},
+				{
+					"name": "MarkdownShortcuts",
+					"kind": "bool",
+					"description": "What is typed as Markdown (\"# \", \"- \", **bold**...) is formatted as it is typed (on by default)."
+				},
+				{
+					"name": "SpellCheck",
+					"kind": "bool",
+					"description": "Underlines the misspelled words, with corrections on a right click (off by default)."
+				},
+				{
+					"name": "SpellLanguage",
+					"kind": "text",
+					"description": "Language of the spell checking (\"en_US\", \"fr\"...); none: the language of the application."
+				},
+				{
+					"name": "TextSize",
+					"kind": "number",
+					"description": "Size of the text; 0 uses the theme."
+				},
+				{
+					"name": "Font",
+					"kind": "file",
+					"description": "Font file of the text (titles are made from it; code is monospace)."
+				},
+				{
+					"name": "OnChanged",
+					"kind": "action",
+					"description": "Action fired at each change."
+				}
+			],
+			"accepted": [
+				"FontSize"
+			]
+		},
+		{
+			"name": "DiffView",
+			"description": "The differences between two texts or files, or a patch: one column or side by side, unchanged lines folded, the words that changed marked.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "LeftSource",
+					"kind": "file",
+					"description": "The file before, compared with RightSource; its path is the name shown unless LeftName is given."
+				},
+				{
+					"name": "RightSource",
+					"kind": "file",
+					"description": "The file after."
+				},
+				{
+					"name": "Left",
+					"kind": "text",
+					"description": "The text before (or a <Left> element holding it)."
+				},
+				{
+					"name": "Right",
+					"kind": "text",
+					"description": "The text after (or a <Right> element holding it)."
+				},
+				{
+					"name": "LeftName",
+					"kind": "text",
+					"description": "Name shown over the text before (its extension chooses the colors of the code)."
+				},
+				{
+					"name": "RightName",
+					"kind": "text",
+					"description": "Name shown over the text after."
+				},
+				{
+					"name": "Patch",
+					"kind": "text",
+					"description": "A unified diff (git diff, diff -u) to show instead of two texts (or a <Patch> element holding it)."
+				},
+				{
+					"name": "PatchSource",
+					"kind": "file",
+					"description": "A file holding a unified diff."
+				},
+				{
+					"name": "Mode",
+					"kind": "choice",
+					"choices": [
+						"Unified",
+						"Split"
+					],
+					"description": "One column, or the two texts side by side (Split)."
+				},
+				{
+					"name": "Context",
+					"kind": "number",
+					"description": "Unchanged lines shown around each change (3); the others are folded. All, or -1: every line."
+				},
+				{
+					"name": "IgnoreWhitespace",
+					"kind": "choice",
+					"choices": [
+						"None",
+						"Trailing",
+						"All"
+					],
+					"description": "Spaces that do not count: none, those at the end of the lines, all of them."
+				},
+				{
+					"name": "IgnoreCase",
+					"kind": "bool",
+					"description": "Upper and lower case letters are the same."
+				},
+				{
+					"name": "WordDiff",
+					"kind": "bool",
+					"description": "Marks the words that changed inside a changed line (default true)."
+				},
+				{
+					"name": "LineNumbers",
+					"kind": "bool",
+					"description": "The numbers of the lines of both sides (default true)."
+				},
+				{
+					"name": "Language",
+					"kind": "choice",
+					"choices": [
+						"None",
+						"C",
+						"C++",
+						"C#",
+						"Java",
+						"JavaScript",
+						"TypeScript",
+						"Python",
+						"Rust",
+						"GLSL",
+						"JSON",
+						"CSS",
+						"XML",
+						"HTML"
+					],
+					"description": "Colors the code; by default guessed from the extension of the names."
+				},
+				{
+					"name": "OnClicked",
+					"kind": "action",
+					"description": "Action fired when a line or its number is clicked."
+				}
+			],
+			"accepted": []
 		},
 		{
 			"name": "HeaderBar",
@@ -2320,7 +2777,27 @@
 				{
 					"name": "Columns",
 					"kind": "list",
-					"description": "The headers of the columns, separated by '|' (or Column elements: Header, Width, Fill, Sortable, Align)."
+					"description": "The headers of the columns, separated by '|' (or Column elements: Header, Width, Fill, Sortable, Align, Editable, Kind=\"Text|Check|Progress\")."
+				},
+				{
+					"name": "FrozenColumns",
+					"kind": "number",
+					"description": "The first columns that stay in place when the table scrolls sideways."
+				},
+				{
+					"name": "MultiSelect",
+					"kind": "bool",
+					"description": "Ctrl/Cmd-click toggles rows; Shift selects an anchored range."
+				},
+				{
+					"name": "SelectionMode",
+					"kind": "choice",
+					"choices": [
+						"Single",
+						"Multiple",
+						"None"
+					],
+					"description": "One row at a time (default), any number of rows (Ctrl/Cmd+click, Shift+click, Shift+arrows, Space, Ctrl/Cmd+A), or none."
 				},
 				{
 					"name": "Selected",
@@ -2331,6 +2808,84 @@
 					"name": "SortColumn",
 					"kind": "number",
 					"description": "The column the rows are sorted by, from 0; -1 for none."
+				},
+				{
+					"name": "SortDescending",
+					"kind": "bool",
+					"description": "Sorted from the largest to the smallest."
+				},
+				{
+					"name": "ShowHeader",
+					"kind": "bool",
+					"description": "Shows the row of the headers."
+				},
+				{
+					"name": "GridLines",
+					"kind": "bool",
+					"description": "Lines between the rows and the columns."
+				},
+				{
+					"name": "Striped",
+					"kind": "bool",
+					"description": "Every other row a little darker."
+				},
+				{
+					"name": "OnActivated",
+					"kind": "action",
+					"description": "Action fired by a double click or Enter."
+				}
+			],
+			"accepted": []
+		},
+		{
+			"name": "TreeTable",
+			"description": "A table whose rows nest (files and folders, an outline): Column elements, and Row (or Item) elements that hold rows, with Cells, Icon=\"raven:folder\", Expanded and HasChildren; sorting keeps the hierarchy.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "Columns",
+					"kind": "list",
+					"description": "The headers of the columns, separated by '|' (or Column elements: Header, Width, Fill, Sortable, Align, Editable, Kind=\"Text|Check|Progress\"). The first column shows the hierarchy."
+				},
+				{
+					"name": "GuideLines",
+					"kind": "bool",
+					"description": "Vertical lines that join the children of a node."
+				},
+				{
+					"name": "TypeSearch",
+					"kind": "bool",
+					"description": "Typing the first letters of a name goes to it (default true)."
+				},
+				{
+					"name": "FrozenColumns",
+					"kind": "number",
+					"description": "The first columns that stay in place when the table scrolls sideways."
+				},
+				{
+					"name": "MultiSelect",
+					"kind": "bool",
+					"description": "Ctrl/Cmd-click toggles rows; Shift selects an anchored range of the rows shown."
+				},
+				{
+					"name": "SelectionMode",
+					"kind": "choice",
+					"choices": [
+						"Single",
+						"Multiple",
+						"None"
+					],
+					"description": "One row at a time (default), any number of rows, or none."
+				},
+				{
+					"name": "Selected",
+					"kind": "number",
+					"description": "Which row shown is selected, from 0; -1 for none."
+				},
+				{
+					"name": "SortColumn",
+					"kind": "number",
+					"description": "The column the children of every node are sorted by, from 0; -1 for none."
 				},
 				{
 					"name": "SortDescending",
@@ -2396,9 +2951,53 @@
 					"description": "How the date is written: YYYY, MM, M, DD, D, MMMM, MMM, dddd, ddd; default YYYY-MM-DD."
 				},
 				{
+					"name": "TimeZone",
+					"kind": "text",
+					"description": "The time zone of the date for Rdate_picker_get_instant: \"Europe/Paris\"; empty: the zone of the system."
+				},
+				{
+					"name": "SelectionMode",
+					"kind": "choice",
+					"choices": [
+						"Single",
+						"Range"
+					],
+					"description": "One date (default) or a range of two: a first and a last day."
+				},
+				{
+					"name": "Selection",
+					"kind": "text",
+					"description": "The range, \"YYYY-MM-DD/YYYY-MM-DD\" (first and last day included); empty: none."
+				},
+				{
+					"name": "Months",
+					"kind": "number",
+					"description": "The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date."
+				},
+				{
+					"name": "MinDays",
+					"kind": "number",
+					"description": "The fewest days of a range the user chooses, both ends counted; 0: no limit."
+				},
+				{
+					"name": "MaxDays",
+					"kind": "number",
+					"description": "The most days of a range the user chooses, both ends counted; 0: no limit."
+				},
+				{
+					"name": "Placeholder",
+					"kind": "text",
+					"description": "Shown, dimmed, while a range picker has no range."
+				},
+				{
+					"name": "Presets",
+					"kind": "list",
+					"description": "Presets of a range in a column of the calendar: Today, Yesterday, Last7Days, Last30Days, ThisMonth, LastMonth."
+				},
+				{
 					"name": "OnChanged",
 					"kind": "action",
-					"description": "Action fired when the user chooses a date."
+					"description": "Action fired when the user chooses a date, or a whole range."
 				}
 			],
 			"accepted": []
@@ -2422,6 +3021,31 @@
 					"name": "MinuteStep",
 					"kind": "number",
 					"description": "Step of the minutes for the arrows and the wheel."
+				},
+				{
+					"name": "Clock",
+					"kind": "choice",
+					"choices": [
+						"Auto",
+						"12",
+						"24"
+					],
+					"description": "12 hours with AM and PM, or 24 hours; Auto: as the locale does."
+				},
+				{
+					"name": "TimeZone",
+					"kind": "text",
+					"description": "The time zone of the time: \"America/New_York\", \"Europe/Paris\"; empty: the zone of the system."
+				},
+				{
+					"name": "ShowTimeZone",
+					"kind": "bool",
+					"description": "Writes the time zone after the time (\"EST\", \"CET\", \"UTC+3\")."
+				},
+				{
+					"name": "Date",
+					"kind": "text",
+					"description": "The day of the time, for its time zone: \"YYYY-MM-DD\" or Today (default)."
 				},
 				{
 					"name": "OnChanged",
@@ -3102,6 +3726,14 @@
 		"Map": "MapView",
 		"TileMap": "MapView",
 		"PageView": "Carousel",
-		"Slideshow": "Carousel"
+		"Video": "VideoView",
+		"VideoPlayer": "VideoView",
+		"Slideshow": "Carousel",
+		"DiffViewer": "DiffView",
+		"Mermaid": "MermaidView",
+		"TreeGrid": "TreeTable",
+		"TreeListView": "TreeTable",
+		"RichText": "RichTextEditor",
+		"RichTextBox": "RichTextEditor"
 	}
 }

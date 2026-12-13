@@ -28,7 +28,7 @@
 #define RVN_COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 /* Set by CMakeLists.txt from project(VERSION); this copy serves builds without CMake. */
 #ifndef RVN_VERSION_STRING
-#define RVN_VERSION_STRING "0.3.0"
+#define RVN_VERSION_STRING "0.3.1"
 #endif
 
 /* ---------------------------------------------------------------------------
@@ -123,6 +123,15 @@ RVN_INLINE rvn_color_t rvn_color_mix(rvn_color_t a, rvn_color_t b, float t) {
 	for (i = 0; i < 4; i++) {
 		float ca = (float)((a >> (i * 8)) & 0xFFu), cb = (float)((b >> (i * 8)) & 0xFFu);
 		out |= ((uint32_t)(ca + (cb - ca) * t + 0.5f) & 0xFFu) << (i * 8);
+	}
+	return out;
+}
+/** Each channel of `a` times the same channel of `b`. */
+RVN_INLINE rvn_color_t rvn_color_multiply(rvn_color_t a, rvn_color_t b) {
+	uint32_t i, out = 0;
+	for (i = 0; i < 4; i++) {
+		uint32_t ca = (a >> (i * 8)) & 0xFFu, cb = (b >> (i * 8)) & 0xFFu;
+		out |= ((ca * cb + 127u) / 255u) << (i * 8);
 	}
 	return out;
 }
@@ -244,6 +253,14 @@ int rvn_utf8_encode(uint32_t codepoint, char out[4]);
 int rvn_utf8_next(const char* text, int length, int offset);
 int rvn_utf8_prev(const char* text, int offset);
 int rvn_utf8_count(const char* text, int length);
+/**
+ * A code point as a search compares it: lower case, without its accent
+ * (Latin, Greek and Cyrillic letters: "É" -> 'e', "Ł" -> 'l', "Ά" -> 'α').
+ * Combining marks (U+0300..U+036F) give 0: they are skipped.
+ */
+uint32_t rvn_utf8_fold(uint32_t codepoint);
+/** R_TRUE when `text` contains `part`, compared folded (rvn_utf8_fold); an empty part is in every text. */
+int rvn_utf8_contains_folded(const char* text, const char* part);
 
 /* ---------------------------------------------------------------------------
  *  Errors (core/error.c)

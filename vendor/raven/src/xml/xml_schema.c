@@ -61,6 +61,7 @@ static const rvn_schema_attribute_t g_widget[] = {
 	T("AccessibleDescription", "A longer explanation, read after the name."),
 	C("AccessibleRole", "Auto|None|Group|Text|Heading|Link|Button|ToggleButton|CheckBox|RadioButton|Slider|ProgressBar|SpinButton|TextField|Document|ComboBox|List|ListItem|Tree|TreeItem|Table|MenuBar|Menu|MenuItem|TabList|Tab|TabPanel|Toolbar|StatusBar|Dialog|Alert|Image|Canvas|Separator|ScrollBar|Pane", "What the widget is for a screen reader."),
 	B("AccessibleHidden", "Hidden from screen readers, with what it contains (decoration)."),
+	C("Remember", "Default|Always|Never|true|false", "Whether the state of the widget (a named Splitter, TabView, Table, TreeView, DockArea...) comes back at the next launch with its remembered window; Never (false) leaves it and what it contains out, Always (true) also keeps the offset of a ScrollBox."),
 };
 
 /* ---- the place of a widget in its parent ---- */
@@ -81,6 +82,7 @@ static const rvn_schema_attribute_t g_slot[] = {
 	V("Slot.Size", "Canvas: \"width,height\"."),
 	V("Slot.Alignment", "Canvas: \"x,y\", the point of the widget placed at the position, from 0 to 1."),
 	T("Slot.Title", "Title of the tab or of the docked panel that holds the widget."),
+	F("Slot.Icon", "Icon before the title of the tab (a TabView with Documents=\"true\") or of the docked panel: an icon of Raven (\"raven:folder\") or an image file."),
 	C("Slot.Dock", "Left|Right|Top|Bottom|Tab", "DockArea: the side of the area, or of Slot.DockTo, the panel takes."),
 	T("Slot.DockTo", "DockArea: name of the panel the panel is placed against."),
 	N("Slot.DockSize", "DockArea: share of the place it is cut from, between 0 and 1."),
@@ -124,7 +126,8 @@ static const rvn_schema_attribute_t g_colors[] = {
 	K("Color.Track", ""), K("Color.Handle", ""), K("Color.HandleHovered", ""), K("Color.Separator", ""), K("Color.Header", ""),
 	K("Color.HeaderHovered", ""), K("Color.TabActive", ""), K("Color.Popup", ""), K("Color.PopupBorder", ""), K("Color.Shadow", ""),
 	K("Color.Tooltip", ""), K("Color.TooltipText", ""), K("Color.Switch", ""), K("Color.Success", ""), K("Color.Warning", ""),
-	K("Color.Danger", ""), K("Color.Link", ""), K("Color.Code", ""),
+	K("Color.Danger", ""), K("Color.Link", ""), K("Color.Code", ""), K("Color.SearchMatch", ""), K("Color.SearchCurrent", ""), K("Color.Spelling", ""),
+	K("Color.DiffAdded", ""), K("Color.DiffRemoved", ""), K("Color.DiffAddedWord", ""), K("Color.DiffRemovedWord", ""),
 };
 
 static const rvn_schema_attribute_t g_metrics[] = {
@@ -154,6 +157,7 @@ static const rvn_schema_attribute_t g_window[] = {
 	B("Transparent", "The window can be seen through where nothing is drawn (needs a compositing window system)."),
 	C("Backdrop", "None|Transparent|Blur|Acrylic|Mica", "What the system shows behind a window that is seen through: the desktop as it is, blurred, or a material of Windows 11."),
 	C("Theme", "Default|Dark|Light|GlassDark|GlassLight|HighContrastDark|HighContrastLight", "Theme of this window only (its content, island, menus and background): a name, or a theme file; the other windows keep the one of the application. Default: the one of the application."),
+	T("Remember", "A key: the window comes back at the next launch with the size, place and maximized state the user left it in, and its named widgets as they were (Rwindow_set_remember)."),
 };
 
 static const rvn_schema_attribute_t g_box[] = { N("Spacing", "Space between the children.") };
@@ -217,6 +221,7 @@ static const rvn_schema_attribute_t g_label[] = {
 	F("Font", "Font file, or \"monospace\"."),
 	B("Markdown", "The text is Markdown: headings, emphasis, lists, quotes, code, tables, links."),
 	B("Selectable", "The text can be selected with the mouse and copied, as on a web page."),
+	B("Mermaid", "Markdown: the ```mermaid blocks are drawn as diagrams (default true); false shows them as code."),
 };
 static const rvn_schema_attribute_t g_button[] = {
 	T("Text", "The text of the button."),
@@ -242,12 +247,14 @@ static const rvn_schema_attribute_t g_progress_bar[] = {
 };
 static const rvn_schema_attribute_t g_separator[] = { C("Orientation", ORIENTATION, "Horizontal is a line across.") };
 static const rvn_schema_attribute_t g_image[] = {
-	F("Source", "Image file."),
+	F("Source", "Image file, or an icon of Raven: \"raven:search\" (drawn in the color of the text)."),
 	C("Stretch", STRETCH, "How the image fills its place."),
-	K("Tint", "Color the image is multiplied by."),
+	K("Tint", "Color the image is multiplied by; the color of an icon in currentColor (the text color by default)."),
 	N("CornerRadius", "Rounds the corners."),
 	V("Region", "Part of the image shown: \"minu,minv,maxu,maxv\" from 0 to 1."),
 	B("TintText", "Tinted with the color of the text around it: white icons that follow the theme."),
+	B("Animate", "An animated GIF or APNG plays (default); false: it stays on its first frame."),
+	N("Loop", "Times an animation plays, 0 for forever. Default: what the file says."),
 };
 static const rvn_schema_attribute_t g_text_input[] = {
 	T("Text", "The text."),
@@ -257,6 +264,8 @@ static const rvn_schema_attribute_t g_text_input[] = {
 	N("MaxLength", "Most characters accepted; 0 for no limit."),
 	C("InputType", "Text|Email|Number|Decimal|Phone|Url|Search", "What it holds: picks the on-screen keyboard on mobile."),
 	C("ReturnKey", "Default|Done|Go|Next|Search|Send", "The return key of the on-screen keyboard."),
+	B("SpellCheck", "Underlines the misspelled words, with corrections on a right click (off by default)."),
+	T("SpellLanguage", "Language of the spell checking (\"en_US\", \"fr\"...); none: the language of the application."),
 	A("OnChanged", "Action fired at each change."),
 	A("OnCommitted", "Action fired by Enter."),
 };
@@ -271,6 +280,9 @@ static const rvn_schema_attribute_t g_spin_box[] = {
 static const rvn_schema_attribute_t g_combo_box[] = {
 	L("Items", "The choices, separated by '|'."),
 	N("Selected", "Which one is chosen, from 0; -1 for none."),
+	B("Editable", "A text field: any text can be typed, not only the items."),
+	B("Searchable", "Typing filters the list to the items that contain the text, without regard to case or accents."),
+	T("Text", "The text of an editable combo box (the item equal to it is selected)."),
 	A("OnChanged", "Action fired when the choice changes."),
 };
 static const rvn_schema_attribute_t g_list_view[] = {
@@ -280,10 +292,27 @@ static const rvn_schema_attribute_t g_list_view[] = {
 	A("OnActivated", "Action fired by a double click or Enter."),
 };
 static const rvn_schema_attribute_t g_table[] = {
-	L("Columns", "The headers of the columns, separated by '|' (or Column elements: Header, Width, Fill, Sortable, Align)."),
+	L("Columns", "The headers of the columns, separated by '|' (or Column elements: Header, Width, Fill, Sortable, Align, Editable, Kind=\"Text|Check|Progress\")."),
+	N("FrozenColumns", "The first columns that stay in place when the table scrolls sideways."),
 	B("MultiSelect", "Ctrl/Cmd-click toggles rows; Shift selects an anchored range."),
+	C("SelectionMode", "Single|Multiple|None", "One row at a time (default), any number of rows (Ctrl/Cmd+click, Shift+click, Shift+arrows, Space, Ctrl/Cmd+A), or none."),
 	N("Selected", "Which row is selected, from 0; -1 for none."),
 	N("SortColumn", "The column the rows are sorted by, from 0; -1 for none."),
+	B("SortDescending", "Sorted from the largest to the smallest."),
+	B("ShowHeader", "Shows the row of the headers."),
+	B("GridLines", "Lines between the rows and the columns."),
+	B("Striped", "Every other row a little darker."),
+	A("OnActivated", "Action fired by a double click or Enter."),
+};
+static const rvn_schema_attribute_t g_tree_table[] = {
+	L("Columns", "The headers of the columns, separated by '|' (or Column elements: Header, Width, Fill, Sortable, Align, Editable, Kind=\"Text|Check|Progress\"). The first column shows the hierarchy."),
+	B("GuideLines", "Vertical lines that join the children of a node."),
+	B("TypeSearch", "Typing the first letters of a name goes to it (default true)."),
+	N("FrozenColumns", "The first columns that stay in place when the table scrolls sideways."),
+	B("MultiSelect", "Ctrl/Cmd-click toggles rows; Shift selects an anchored range of the rows shown."),
+	C("SelectionMode", "Single|Multiple|None", "One row at a time (default), any number of rows, or none."),
+	N("Selected", "Which row shown is selected, from 0; -1 for none."),
+	N("SortColumn", "The column the children of every node are sorted by, from 0; -1 for none."),
 	B("SortDescending", "Sorted from the largest to the smallest."),
 	B("ShowHeader", "Shows the row of the headers."),
 	B("GridLines", "Lines between the rows and the columns."),
@@ -296,12 +325,24 @@ static const rvn_schema_attribute_t g_date_picker[] = {
 	T("Max", "The latest date that can be chosen, \"YYYY-MM-DD\"."),
 	C("FirstDayOfWeek", "Sunday|Monday|Saturday", "The day the weeks of the calendar start with (or 0 to 6)."),
 	T("Format", "How the date is written: YYYY, MM, M, DD, D, MMMM, MMM, dddd, ddd; default YYYY-MM-DD."),
-	A("OnChanged", "Action fired when the user chooses a date."),
+	T("TimeZone", "The time zone of the date for Rdate_picker_get_instant: \"Europe/Paris\"; empty: the zone of the system."),
+	C("SelectionMode", "Single|Range", "One date (default) or a range of two: a first and a last day."),
+	T("Selection", "The range, \"YYYY-MM-DD/YYYY-MM-DD\" (first and last day included); empty: none."),
+	N("Months", "The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date."),
+	N("MinDays", "The fewest days of a range the user chooses, both ends counted; 0: no limit."),
+	N("MaxDays", "The most days of a range the user chooses, both ends counted; 0: no limit."),
+	T("Placeholder", "Shown, dimmed, while a range picker has no range."),
+	L("Presets", "Presets of a range in a column of the calendar: Today, Yesterday, Last7Days, Last30Days, ThisMonth, LastMonth."),
+	A("OnChanged", "Action fired when the user chooses a date, or a whole range."),
 };
 static const rvn_schema_attribute_t g_time_picker[] = {
 	T("Time", "The time, \"HH:MM\" or \"HH:MM:SS\"."),
 	B("ShowSeconds", "Shows the seconds."),
 	N("MinuteStep", "Step of the minutes for the arrows and the wheel."),
+	C("Clock", "Auto|12|24", "12 hours with AM and PM, or 24 hours; Auto: as the locale does."),
+	T("TimeZone", "The time zone of the time: \"America/New_York\", \"Europe/Paris\"; empty: the zone of the system."),
+	B("ShowTimeZone", "Writes the time zone after the time (\"EST\", \"CET\", \"UTC+3\")."),
+	T("Date", "The day of the time, for its time zone: \"YYYY-MM-DD\" or Today (default)."),
 	A("OnChanged", "Action fired when the user changes the time."),
 };
 static const rvn_schema_attribute_t g_toast[] = {
@@ -422,7 +463,27 @@ static const rvn_schema_attribute_t g_menu_item[] = {
 	B("Checkable", "Clicking it checks and unchecks it."),
 	B("Checked", "Its state."),
 	B("Separator", "A line instead of an item."),
+	F("Icon", "Icon before the text: an icon of Raven (\"raven:save\") or an image file."),
 	A("OnClicked", "Action fired by the item."),
+};
+static const rvn_schema_attribute_t g_system_web_view[] = {
+	T("Url", "Address of the page shown (\"https://...\", \"file:///...\")."),
+	F("Source", "A page of the computer (an .html file), found next to the document."),
+	T("Html", "HTML shown as the page."),
+	T("BaseUrl", "Where the relative addresses of Html are looked for."),
+	A("OnChanged", "Action fired when the view shows another address."),
+};
+static const rvn_schema_attribute_t g_video_view[] = {
+	F("Source", "A video or sound file, found next to the document."),
+	T("Url", "An address the system streams (\"https://...\")."),
+	B("AutoPlay", "Plays as soon as it is loaded."),
+	B("Loop", "Starts again at the end."),
+	B("Muted", "Without sound."),
+	N("Volume", "Loudness, 0 to 1 (default 1)."),
+	N("Rate", "Speed: 1 normal, 0.5 half, 2 twice."),
+	B("Controls", "Play / pause, the time, a bar to go anywhere, the sound, over the bottom of the picture."),
+	C("Stretch", STRETCH, "How the picture fills its place (Fit by default)."),
+	A("OnChanged", "Action fired when it starts or stops playing, ends, or fails."),
 };
 static const rvn_schema_attribute_t g_viewport[] = {
 	C("Stretch", STRETCH, "How the picture fills its place."),
@@ -446,6 +507,51 @@ static const rvn_schema_attribute_t g_text_editor[] = {
 	B("Zoomable", "Ctrl + wheel, Ctrl + '+' / '-' / 0 zoom the text (on by default)."),
 	F("Font", "Font file, or \"monospace\"."),
 	B("Markdown", "The text is Markdown, styled where it is typed (the same as Language=\"Markdown\")."),
+	B("FindBar", "The find bar (Ctrl+F, Ctrl+H) and its keys (on by default)."),
+	T("Search", "Text searched for: its matches are highlighted."),
+	B("Folding", "Regions of the text can be folded: markers beside the line numbers, Ctrl+Shift+[ and ] (on by default)."),
+	B("SpellCheck", "Underlines the misspelled words, with corrections on a right click (off by default)."),
+	T("SpellLanguage", "Language of the spell checking (\"en_US\", \"fr\"...); none: the language of the application."),
+	A("OnChanged", "Action fired at each change."),
+};
+static const rvn_schema_attribute_t g_diff_view[] = {
+	F("LeftSource", "The file before, compared with RightSource; its path is the name shown unless LeftName is given."),
+	F("RightSource", "The file after."),
+	T("Left", "The text before (or a <Left> element holding it)."),
+	T("Right", "The text after (or a <Right> element holding it)."),
+	T("LeftName", "Name shown over the text before (its extension chooses the colors of the code)."),
+	T("RightName", "Name shown over the text after."),
+	T("Patch", "A unified diff (git diff, diff -u) to show instead of two texts (or a <Patch> element holding it)."),
+	F("PatchSource", "A file holding a unified diff."),
+	C("Mode", "Unified|Split", "One column, or the two texts side by side (Split)."),
+	N("Context", "Unchanged lines shown around each change (3); the others are folded. All, or -1: every line."),
+	C("IgnoreWhitespace", "None|Trailing|All", "Spaces that do not count: none, those at the end of the lines, all of them."),
+	B("IgnoreCase", "Upper and lower case letters are the same."),
+	B("WordDiff", "Marks the words that changed inside a changed line (default true)."),
+	B("LineNumbers", "The numbers of the lines of both sides (default true)."),
+	C("Language", "None|C|C++|C#|Java|JavaScript|TypeScript|Python|Rust|GLSL|JSON|CSS|XML|HTML", "Colors the code; by default guessed from the extension of the names."),
+	A("OnClicked", "Action fired when a line or its number is clicked."),
+};
+static const rvn_schema_attribute_t g_mermaid_view[] = {
+	T("Text", "The diagram, in the language of Mermaid (or the text inside the element, best in a CDATA section)."),
+	F("Source", "A file holding the diagram (.mmd)."),
+	C("Fit", "Width|None|Contain", "Scaled down to the width (Width, the default), its own size (None), or scaled to fill the widget (Contain)."),
+	N("Zoom", "A factor on the size of the diagram (1)."),
+};
+
+static const rvn_schema_attribute_t g_rich_text_editor[] = {
+	T("Text", "The document, in Markdown (or the text inside the element)."),
+	T("Markdown", "The document, in Markdown."),
+	T("Html", "The document, in HTML (what it can hold of it)."),
+	T("PlainText", "The document, as plain text: a paragraph per line."),
+	T("Placeholder", "Shown, dimmed, while the document is empty."),
+	B("ReadOnly", "Can be scrolled, selected and copied, not changed; links follow on a click."),
+	B("Toolbar", "The toolbar of the looks and the kinds of paragraphs (on by default)."),
+	B("MarkdownShortcuts", "What is typed as Markdown (\"# \", \"- \", **bold**...) is formatted as it is typed (on by default)."),
+	B("SpellCheck", "Underlines the misspelled words, with corrections on a right click (off by default)."),
+	T("SpellLanguage", "Language of the spell checking (\"en_US\", \"fr\"...); none: the language of the application."),
+	N("TextSize", "Size of the text; 0 uses the theme."),
+	F("Font", "Font file of the text (titles are made from it; code is monospace)."),
 	A("OnChanged", "Action fired at each change."),
 };
 static const rvn_schema_attribute_t g_header_bar[] = {
@@ -594,8 +700,13 @@ static const rvn_schema_tag_t g_tags[] = {
 	TAG("Menu", g_menu, "A menu: MenuItem, Separator and Menu elements."),
 	TAG("MenuItem", g_menu_item, "An item of a menu."),
 	TAG("Viewport", g_viewport, "A place the application draws in with its own renderer."),
+	TAG("SystemWebView", g_system_web_view, "A web page shown by the engine of the system (WKWebView on macOS and iOS) over the widget; elsewhere a message."),
+	TAG("VideoView", g_video_view, "A video (or a sound) played by the media framework of the system, with controls; elsewhere a message."),
 	TAG_PLAIN("Custom", "A widget painted and measured by the application."),
 	TAG("TextEditor", g_text_editor, "Text of several lines: notes, code."),
+	TAG("MermaidView", g_mermaid_view, "A diagram written in Mermaid (flowchart, sequence, state, pie), drawn natively."),
+	TAG("RichTextEditor", g_rich_text_editor, "Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, underlined, struck, links; read and written as Markdown, written as HTML."),
+	TAG("DiffView", g_diff_view, "The differences between two texts or files, or a patch: one column or side by side, unchanged lines folded, the words that changed marked."),
 	TAG("HeaderBar", g_header_bar, "The title bar of a window with a custom header; holds any widgets."),
 	TAG("FileBrowser", g_file_browser, "Folders and files to choose from."),
 	TAG("DockArea", g_dock_area, "Panels the user arranges by dragging their tabs."),
@@ -605,6 +716,7 @@ static const rvn_schema_tag_t g_tags[] = {
 	TAG("Timeline", g_timeline, "A sequencer: Track elements holding Clip and Key elements, and Marker elements."),
 	TAG("BlockEditor", g_block_editor, "Blocks that snap into each other (Scratch): Kind elements (Name, Label, Shape, Category) and Category elements (Name, Color)."),
 	TAG("Table", g_table, "Rows of cells under columns that can be resized and sorted: Column and Row elements; any number of rows."),
+	TAG("TreeTable", g_tree_table, "A table whose rows nest (files and folders, an outline): Column elements, and Row (or Item) elements that hold rows, with Cells, Icon=\"raven:folder\", Expanded and HasChildren; sorting keeps the hierarchy."),
 	TAG("DatePicker", g_date_picker, "A date, chosen in a calendar that drops down."),
 	TAG("TimePicker", g_time_picker, "A time of the day: hours, minutes, optionally seconds."),
 	TAG("Toast", g_toast, "A short message that rises over the content for a few seconds (in an Overlay)."),
