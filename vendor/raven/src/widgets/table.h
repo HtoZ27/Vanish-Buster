@@ -57,6 +57,9 @@ typedef struct rvn_table_t {
 	/* the color of the text of a cell, asked of the application (NULL: the theme's) */
 	RTableCellColorCallback color_callback;
 	void* color_user;
+	/* local addition: the icon texture of a cell, or NULL (drawn: no icon) */
+	RTableCellIconCallback icon_callback;
+	void* icon_user;
 	/** RTableSelectionMode; `multi` caches mode == MULTIPLE. */
 	int mode;
 	int multi;

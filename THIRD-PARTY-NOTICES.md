@@ -25,8 +25,14 @@ from the same staged tree.
 | Rust standard library | the toolchain that built the release | MIT or Apache-2.0 | the Rust Project Developers | statically linked into both binaries | yes |
 
 The vendored Raven tree lives in [vendor/raven](vendor/raven/). It is the
-Raven 0.3.1 source tree. The Rust binding in that tree has a local build
-script change so that a fresh checkout builds the static C library with CMake;
+Raven 0.3.1 source tree with four local changes, each marked with a
+"Local addition" comment where it sits: the Rust binding builds the static
+C library with CMake on a fresh checkout; a table cell and a list row can
+carry an icon texture asked of the application (`Rtable_set_cell_icon_callback`,
+`Rlist_view_set_item_icon_callback`), which 0.3.1 dropped; a check box in a
+right-to-left layout puts its mark on the right, where reading starts; and
+the header bar keeps its buttons on the platform side instead of being
+mirrored a second time.
 Raven documents its own modifications to stb and nanosvg in
 [vendor/raven/THIRD_PARTY.md](vendor/raven/THIRD_PARTY.md).
 

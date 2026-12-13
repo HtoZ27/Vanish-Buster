@@ -675,6 +675,14 @@ extern "C" {
 	typedef int (*RListItemColorCallback)(Rid list_view, int index, float* r, float* g, float* b, float* a, void* user_data);
 	RAVEN_API void Rlist_view_set_item_color_callback(Rid list_view, RListItemColorCallback callback, void* user_data);
 
+	/**
+	 * Local addition (VanishBuster): the icon of a row, a texture made
+	 * already, or R_INVALID_ID for no icon. The icon is drawn at the start of
+	 * the row and the text moves to its right. NULL removes the callback.
+	 */
+	typedef Rid (*RListItemIconCallback)(Rid list_view, int index, void* user_data);
+	RAVEN_API void Rlist_view_set_item_icon_callback(Rid list_view, RListItemIconCallback callback, void* user_data);
+
 	/** @brief Selects a row. -1 selects nothing. */
 	RAVEN_API void Rlist_view_set_selected(Rid list_view, int index);
 	RAVEN_API int Rlist_view_get_selected(Rid list_view);
@@ -1071,6 +1079,17 @@ extern "C" {
 	 */
 	typedef int (*RTableCellColorCallback)(Rid table, int row, int column, float* r, float* g, float* b, float* a, void* user_data);
 	RAVEN_API void Rtable_set_cell_color_callback(Rid table, RTableCellColorCallback callback, void* user_data);
+
+	/*
+	 * Local addition (VanishBuster): an icon of a cell. For the cells of a
+	 * virtual or stored table, when the callback returns a valid texture
+	 * (or R_INVALID_ID when there is none) the table draws that texture at
+	 * the start of the cell and shifts the text after it. The texture is
+	 * asked while the cell is drawn, so it must be a texture made already.
+	 * NULL removes the callback.
+	 */
+	typedef Rid (*RTableCellIconCallback)(Rid table, int row, int column, void* user_data);
+	RAVEN_API void Rtable_set_cell_icon_callback(Rid table, RTableCellIconCallback callback, void* user_data);
 	/**
 	 * @brief Stored rows: a fixed text color; column -1 colors the row; cells override it.
 	 * Alpha 0 restores the inherited/theme color. A color from the cell color callback wins over it.

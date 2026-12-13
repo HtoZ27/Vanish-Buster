@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use raven::{
     cstr, Rfont_measure_text, Rget_layout_direction, Rid, Rlabel_set_text, Rtable_get_column_width,
-    Rwidget_get_font, Rwidget_get_metric, R_DIRECTION_RTL, R_METRIC_FONT_SIZE,
+    Rwidget_get_font, Rwidget_get_metric, R_DIRECTION_RTL, R_INVALID_ID, R_METRIC_FONT_SIZE,
 };
 use vanish_buster_core::backends::Backend;
 use vanish_buster_core::pkg::Package;
@@ -835,16 +835,12 @@ pub fn rebuild(state: &mut AppState) {
                 },
                 package.display.clone(),
                 package.version.clone(),
-                // The name of the source with its mark: the current table
-                // draws no pictures in its cells, so the coloured badge
-                // letter of the source stands where its picture was. DNF,
-                // YUM and RPM share one mark family, so the name after it
-                // is what tells them apart there.
-                format!(
-                    "{} {}",
-                    source_style(package.backend).symbol,
-                    source_label(package.backend)
-                ),
+                // The name of the source: the table draws the picture of
+                // the package manager at the start of the cell and the name
+                // after it. DNF, YUM and RPM share one picture, so the name
+                // is what tells them apart there; the color is the one of
+                // the picture.
+                source_label(package.backend).to_string(),
                 // The kind of the package: the system, the libraries, the
                 // dependencies, or the programs.
                 format!("{} {}", kind_style.symbol, kind_label(kind)),
@@ -863,6 +859,32 @@ fn kind_rank(package: &Package) -> u8 {
         vanish_buster_core::safety::Kind::Driver => 2,
         vanish_buster_core::safety::Kind::Library => 3,
         vanish_buster_core::safety::Kind::Dependency => 4,
+    }
+}
+
+/// The icon of the cell of the source: the picture of the package manager of
+/// the row, or none. The table draws it at the start of the cell and the
+/// name of the source after it, so a manager that shares its picture with
+/// another one is still named there.
+pub unsafe extern "C" fn cell_icon(
+    _table: Rid,
+    row: i32,
+    column: i32,
+    user_data: *mut c_void,
+) -> Rid {
+    if visual_to_model(column as usize) != SOURCE_COLUMN {
+        return R_INVALID_ID;
+    }
+    let state = state_from(user_data);
+    {
+        let guard = state.lock().unwrap();
+        let backend = guard
+            .rows
+            .get(row.max(0) as usize)
+            .and_then(|&index| guard.packages.get(index).map(|p| p.backend));
+        backend
+            .map(crate::source_icons::texture)
+            .unwrap_or(R_INVALID_ID)
     }
 }
 
@@ -915,7 +937,9 @@ fn fit_cell(table: Rid, text: String, column: usize) -> String {
     if column == SELECT_COLUMN {
         return text;
     }
-    let icon_room = 0.0;
+    // The source column keeps room for the picture of the package manager:
+    // the name is measured in what is left of the cell.
+    let icon_room = if column == SOURCE_COLUMN { 28.0 } else { 0.0 };
     // The table keeps a padding on both sides of a cell (R_METRIC_PADDING_X,
     // 14, times 0.8) that the text never enters. A filling column is wider
     // than the width it was given, and the table knows by how much.

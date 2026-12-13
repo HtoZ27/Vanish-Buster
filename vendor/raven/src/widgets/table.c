@@ -31,6 +31,7 @@
  */
 
 #include "table.h"
+#include "../render/renderer.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -1167,7 +1168,30 @@ static void rvn_table_paint(rvn_widget_t* widget, RPainter* painter) {
 					float value = rvn_table_text_progress(rvn_table_cell(table, i, (int)c));
 					if (value >= 0.0f) rvn_table_paint_progress(widget, painter, cell, value, !platform && rvn_table_is_selected(table, i) ? selection : 0);
 				} else {
-					rvn_paint_text_in(painter, R_INVALID_ID, font, cell, column->align, rvn_table_cell(table, i, (int)c), -1,
+					/* Local addition: the icon sits at the start of the cell and
+					 * the text follows it. The source column then shows the
+					 * picture of the package manager and its name, which tells
+					 * apart managers that share a picture (DNF, YUM and RPM). */
+					Rid icon = table->icon_callback ? table->icon_callback(table->base.id, i, (int)c, table->icon_user) : R_INVALID_ID;
+					rvn_texture_t* texture = icon != R_INVALID_ID ? rvn_texture_get(icon) : NULL;
+					rvn_rect_t text_cell = cell;
+					float icon_room = 0.0f;
+					if (texture && texture->created) {
+						float size = rvn_minf(row - 6.0f, 22.0f);
+						float icon_x = painter->rtl ? cell.x + cell.w - size : cell.x;
+						rvn_rect_t box = rvn_rect(icon_x, cell.y + (cell.h - size) * 0.5f, size, size);
+						rvn_paint_image(painter, box, icon, NULL, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f), 4.0f);
+						icon_room = size + 6.0f;
+					}
+					if (icon_room > 0.0f) {
+						if (painter->rtl) {
+							text_cell.w = rvn_maxf(0.0f, text_cell.w - icon_room);
+						} else {
+							text_cell.x += icon_room;
+							text_cell.w = rvn_maxf(0.0f, text_cell.w - icon_room);
+						}
+					}
+					rvn_paint_text_in(painter, R_INVALID_ID, font, text_cell, column->align, rvn_table_cell(table, i, (int)c), -1,
 						rvn_table_cell_color(table, i, (int)c, color));
 				}
 				rvn_paint_pop_clip(painter);
@@ -2127,6 +2151,14 @@ void Rtable_set_cell_color_callback(Rid id, RTableCellColorCallback callback, vo
 	RVN_TABLE_WIDGET(widget, id, RVN_NOTHING);
 	((rvn_table_t*)widget)->color_callback = callback;
 	((rvn_table_t*)widget)->color_user = user_data;
+	rvn_widget_invalidate_paint(widget);
+}
+
+/* Local addition (VanishBuster): the icon texture of a cell, or NULL for none. */
+void Rtable_set_cell_icon_callback(Rid id, RTableCellIconCallback callback, void* user_data) {
+	RVN_TABLE_WIDGET(widget, id, RVN_NOTHING);
+	((rvn_table_t*)widget)->icon_callback = callback;
+	((rvn_table_t*)widget)->icon_user = user_data;
 	rvn_widget_invalidate_paint(widget);
 }
 

@@ -1034,6 +1034,7 @@ fn bind_callbacks() {
         Rtable_set_cell_color_callback(ui.table, Some(on_cell_color), handle);
         Rlist_view_set_selection_changed_callback(ui.sources, Some(on_source_selected), handle);
         Rlist_view_set_item_color_callback(ui.sources, Some(on_source_color), handle);
+        Rlist_view_set_item_icon_callback(ui.sources, Some(on_source_icon), handle);
         Rtext_input_set_changed_callback(ui.search, Some(on_search_changed), handle);
         Rlocale_set_changed_callback(Some(on_language_changed), handle);
     }
@@ -1177,6 +1178,22 @@ unsafe extern "C" fn on_cell_color(
         *a = color[3];
     }
     1
+}
+
+/// The icon of a line of the list of the sources.
+///
+/// The line of "all" has no source and keeps no icon; every package manager
+/// shows the picture of its ecosystem, the same one the table shows in the
+/// source column.
+unsafe extern "C" fn on_source_icon(_list: Rid, index: i32, _user_data: *mut c_void) -> Rid {
+    let backend = {
+        let sources = state::sources().lock().unwrap();
+        sources
+            .get(index.max(0) as usize)
+            .map(|source| source.id.clone())
+            .unwrap_or_default()
+    };
+    crate::source_icons::texture(&backend)
 }
 
 /// The color of a line of the list of the sources.
@@ -1969,15 +1986,21 @@ fn action_name(id: &str) -> String {
     }
 }
 
-/// The text of a line of the sources: its mark and the name of the source.
+/// The text of a line of the sources: the name of the source, with its mark
+/// only when no icon is drawn for it.
 ///
-/// The list draws no pictures for its lines any more, so every line keeps
-/// its mark: the coloured symbol is also the colour the table gives the
-/// name of the source.
+/// The list draws the picture of a package manager at the start of its line;
+/// repeating the letter next to the picture would say the same thing twice.
+/// "All" has no picture and keeps its mark, and so does a source that this
+/// copy of the program does not know.
 fn source_text(id: &str) -> String {
     let style = state::source_style(id);
     let label = state::source_label(id);
-    format!("{} {label}", style.symbol)
+    if id.is_empty() || source_icons::bytes(id).is_none() {
+        format!("{} {label}", style.symbol)
+    } else {
+        label.to_string()
+    }
 }
 
 /// Write the text of the lines of the sources: the mark of the source, its
@@ -3801,6 +3824,7 @@ fn refresh_table() {
     };
     unsafe {
         Rtable_set_virtual_rows(ui.table, count, Some(state::cell_text), state::handle());
+        Rtable_set_cell_icon_callback(ui.table, Some(state::cell_icon), state::handle());
         Rtable_set_selected(ui.table, selected.unwrap_or(-1));
     }
     // An empty list says why it is empty: the packages are still being read,
