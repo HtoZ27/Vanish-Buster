@@ -41,7 +41,7 @@ mod vulkan;
 use std::os::raw::c_void;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use raven::*;
@@ -987,21 +987,28 @@ fn bind_actions() {
 /// event callback is registered from here instead: the look of the
 /// background is unchanged, and a click inside the dialog never reaches
 /// it. The user data names the Cancel action of the dialog.
-unsafe extern "C" fn on_scrim_event(
-    _widget: Rid,
-    event: *const REvent,
-    action: *mut c_void,
-) -> i32 {
+unsafe extern "C" fn on_scrim_event(widget: Rid, event: *const REvent, action: *mut c_void) -> i32 {
     if event.is_null() || action.is_null() {
         return 0;
     }
     let event = unsafe { &*event };
-    if event.type_ == R_EVENT_MOUSE_UP && event.clicks >= 1 {
-        unsafe { Raction_fire(action as *const std::ffi::c_char, R_INVALID_ID) };
-        1
-    } else {
-        0
+    // Only a click that both starts and ends on the background closes the
+    // dialog. A press that opens it (a double click activates on the
+    // press) releases on the background that has just appeared under it,
+    // and that release must not close the dialog it just opened.
+    static PRESSED: OnceLock<Mutex<std::collections::HashSet<Rid>>> = OnceLock::new();
+    let pressed = PRESSED.get_or_init(|| Mutex::new(std::collections::HashSet::new()));
+    if event.type_ == R_EVENT_MOUSE_DOWN && event.clicks >= 1 {
+        pressed.lock().unwrap().insert(widget);
+        return 0;
     }
+    if event.type_ == R_EVENT_MOUSE_UP && event.clicks >= 1 {
+        if pressed.lock().unwrap().remove(&widget) {
+            unsafe { Raction_fire(action as *const std::ffi::c_char, R_INVALID_ID) };
+            return 1;
+        }
+    }
+    0
 }
 
 /// Give the dimmed background of one dialog the click of its Cancel action.
