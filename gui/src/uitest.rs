@@ -1266,7 +1266,6 @@ fn the_question_names_every_package_it_will_remove() {
         unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
         let window = crate::build_app_window();
         fake_packages();
-
         // Every package is ticked: the question must name all of them.
         let names = {
             let mut guard = crate::state::state().lock().unwrap();
@@ -1281,19 +1280,20 @@ fn the_question_names_every_package_it_will_remove() {
                 .collect::<Vec<_>>()
         };
         crate::request_remove();
-        for _ in 0..12 {
+        // Wait for the worker's drawn answer, not a fixed time.
+        let mut text = String::new();
+        for _ in 0..250 {
             unsafe { Rwait_frame(0.02) };
+            text = unsafe { raven::text(Rlabel_get_text(crate::state::ui().confirm_sim)) };
+            if names.iter().all(|name| text.contains(name)) {
+                break;
+            }
             std::thread::sleep(Duration::from_millis(20));
         }
-
-        let ui = crate::state::ui();
-        let text = unsafe { raven::text(Rlabel_get_text(ui.confirm_sim)) };
-        for name in &names {
-            assert!(
-                text.contains(name),
-                "the question does not name '{name}': {text}"
-            );
-        }
+        assert!(
+            names.iter().all(|name| text.contains(name)),
+            "the question does not name every package: {text}"
+        );
         crate::cancel_pending();
 
         unsafe { Rwindow_destroy(window) };

@@ -53,7 +53,21 @@ pub fn execute_removal_captured(
     packages: &[Package],
     opts: RemoveOpts,
 ) -> Result<String, String> {
-    let _lock = RemovalLock::acquire()?;
+    let lock = RemovalLock::acquire()?;
+    execute_removal_captured_locked(&lock, backend, packages, opts)
+}
+
+/// Execute a removal and return what the package manager printed, while a
+/// lock taken by the caller is held.
+///
+/// See [`execute_removal_locked`]: the caller that already holds the lock
+/// must not see a second acquisition of the same file from inside the call.
+pub fn execute_removal_captured_locked(
+    _lock: &RemovalLock,
+    backend: &dyn Backend,
+    packages: &[Package],
+    opts: RemoveOpts,
+) -> Result<String, String> {
     recheck_plan(backend, packages)?;
     let mut log = String::new();
     for cmd in checked_removal_cmds(backend, packages, opts)? {
@@ -161,11 +175,10 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
 
-    /// The removal tests share one lock file, so they run one after another.
-    fn serialized() -> std::sync::MutexGuard<'static, ()> {
-        super::super::tests::REMOVAL_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+    /// A removal lock in this test's own folder, so parallel tests never
+    /// contend for the one lock file of the session.
+    fn test_lock(dir: &Path) -> RemovalLock {
+        RemovalLock::acquire_at_path(&dir.join("removal.lock")).expect("the test lock")
     }
 
     /// A manager whose commands are a shell script the test wrote, so the
@@ -236,8 +249,8 @@ mod tests {
 
     #[test]
     fn a_cancelled_token_runs_no_command() {
-        let _guard = serialized();
         let dir = temp("precancelled");
+        let lock = test_lock(&dir);
         let script = script_in(
             &dir,
             &format!("#!/bin/sh\necho run >> '{}'\n", dir.join("runs").display()),
@@ -250,9 +263,15 @@ mod tests {
         let token = CancelToken::new();
         token.cancel();
         let packages = vec![Package::new("fake", "example")];
-        let error =
-            execute_removal_streaming_cancellable(&backend, &packages, opts(), &token, |_| {})
-                .expect_err("a cancelled removal must not run");
+        let error = execute_removal_streaming_locked_cancellable(
+            &lock,
+            &backend,
+            &packages,
+            opts(),
+            &token,
+            |_| {},
+        )
+        .expect_err("a cancelled removal must not run");
         assert!(error.starts_with(CANCELLED), "{error}");
         assert_eq!(count_runs(&dir), 0, "a command ran although cancelled");
         assert!(!backend.verified.load(Ordering::Relaxed));
@@ -261,8 +280,8 @@ mod tests {
 
     #[test]
     fn a_cancel_during_a_command_stops_before_the_next_one() {
-        let _guard = serialized();
         let dir = temp("midway");
+        let lock = test_lock(&dir);
         let script = script_in(
             &dir,
             &format!(
@@ -278,7 +297,8 @@ mod tests {
         let token = CancelToken::new();
         let asked = token.clone();
         let packages = vec![Package::new("fake", "example")];
-        let error = execute_removal_streaming_cancellable(
+        let error = execute_removal_streaming_locked_cancellable(
+            &lock,
             &backend,
             &packages,
             opts(),
@@ -297,8 +317,8 @@ mod tests {
 
     #[test]
     fn a_failing_manager_reports_its_words_and_skips_the_verification() {
-        let _guard = serialized();
         let dir = temp("failing");
+        let lock = test_lock(&dir);
         let script = script_in(
             &dir,
             "#!/bin/sh\necho 'E: simulated locked database' >&2\nexit 3\n",
@@ -309,7 +329,8 @@ mod tests {
             verified: Arc::new(AtomicBool::new(false)),
         };
         let packages = vec![Package::new("fake", "example")];
-        let error = execute_removal_streaming_cancellable(
+        let error = execute_removal_streaming_locked_cancellable(
+            &lock,
             &backend,
             &packages,
             opts(),
@@ -326,8 +347,8 @@ mod tests {
     }
     #[test]
     fn a_manager_killed_hard_is_reported_instead_of_verified() {
-        let _guard = serialized();
         let dir = temp("killed");
+        let lock = test_lock(&dir);
         let script = script_in(&dir, "#!/bin/sh\necho Removing example ...\nkill -9 $$\n");
         let backend = ScriptedBackend {
             script,
@@ -335,7 +356,8 @@ mod tests {
             verified: Arc::new(AtomicBool::new(false)),
         };
         let packages = vec![Package::new("fake", "example")];
-        let error = execute_removal_streaming_cancellable(
+        let error = execute_removal_streaming_locked_cancellable(
+            &lock,
             &backend,
             &packages,
             opts(),

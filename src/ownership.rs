@@ -127,11 +127,13 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "host integration: asks the real package managers of this machine"]
     fn a_path_that_does_not_exist_belongs_to_nothing() {
         assert!(owned_by_packages(&["/no/such/path/here".to_string()]).is_empty());
     }
 
     #[test]
+    #[ignore = "host integration: asks the real package managers of this machine"]
     fn a_system_program_is_reported_as_owned_on_its_distribution() {
         // The test runs on Linux; at least one of these exists on the four
         // families, and the module must answer for it. Alpine has no

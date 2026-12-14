@@ -520,10 +520,10 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "host integration: asks the real package managers of this machine"]
     fn a_path_a_package_owns_is_reported_as_owned() {
         // A path that does not exist belongs to nothing.
         assert!(owned_by_packages(&["/no/such/path/here".to_string()]).is_empty());
-        // Asking for nothing gives back nothing, and costs nothing.
         assert!(owned_by_packages(&[]).is_empty());
 
         // The paths differ between distributions: Alpine has no /usr/bin/ls,

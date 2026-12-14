@@ -89,6 +89,17 @@ impl RemovalLock {
         Err(first_path_error.unwrap_or_else(|| "no usable removal lock path".to_string()))
     }
 
+    /// Take the lock at one exact path, with the failure as text.
+    ///
+    /// For tests in other modules, which need a lock file of their own
+    /// instead of the shared session file.
+    #[cfg(test)]
+    pub(crate) fn acquire_at_path(path: &Path) -> Result<RemovalLock, String> {
+        Self::acquire_at(path).map_err(|failure| match failure {
+            Failure::Held(message) | Failure::Path(message) => message,
+        })
+    }
+
     fn acquire_at(path: &Path) -> Result<RemovalLock, Failure> {
         if let Some(parent) = path.parent() {
             std::fs::DirBuilder::new()
@@ -106,6 +117,7 @@ impl RemovalLock {
             .read(true)
             .write(true)
             .create(true)
+            .truncate(false)
             .mode(0o600)
             .open(path)
             .map_err(|e| Failure::Path(format!("could not open {}: {e}", path.display())))?;
@@ -179,7 +191,7 @@ mod tests {
             preferred_path(Some(OsStr::new("")), 1000, Path::new("/tmp")),
             PathBuf::from("/tmp/vanish-buster-1000/removal.lock")
         );
-        assert_eq!(fallback_path().is_absolute(), true);
+        assert!(fallback_path().is_absolute());
     }
 
     #[test]
@@ -200,7 +212,19 @@ mod tests {
         assert!(second.is_err(), "a second removal took the lock");
 
         drop(first);
-        let third = RemovalLock::acquire_at(&path).expect("the lock was not released");
+        // A child forked by a parallel test can briefly hold the dropped
+        // description open until it execs, so the release can lag a moment.
+        let mut third = None;
+        for _ in 0..50 {
+            match RemovalLock::acquire_at(&path) {
+                Ok(lock) => {
+                    third = Some(lock);
+                    break;
+                }
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(10)),
+            }
+        }
+        let third = third.expect("the lock was not released");
         drop(third);
         let _ = std::fs::remove_dir_all(&dir);
     }

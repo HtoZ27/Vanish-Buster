@@ -455,9 +455,9 @@ pub(super) fn checked_removal_cmds(
 pub const PLAN_CHANGED: &str = "the removal plan changed";
 
 pub use execute::{
-    execute_removal, execute_removal_captured, execute_removal_locked, execute_removal_streaming,
-    execute_removal_streaming_cancellable, execute_removal_streaming_locked,
-    execute_removal_streaming_locked_cancellable,
+    execute_removal, execute_removal_captured, execute_removal_captured_locked,
+    execute_removal_locked, execute_removal_streaming, execute_removal_streaming_cancellable,
+    execute_removal_streaming_locked, execute_removal_streaming_locked_cancellable,
 };
 
 /// Re-read the installed set and stop when a selected package is no longer
@@ -493,6 +493,7 @@ pub fn recheck_plan(backend: &dyn Backend, packages: &[Package]) -> Result<(), S
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     /// A manager that exits 0 but keeps the package, like apk does when
     /// another package depends on it.
@@ -524,8 +525,20 @@ mod tests {
         }
     }
 
-    /// The removal tests share one lock file, so they run one after another.
-    pub(super) static REMOVAL_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    /// A removal lock in this test's own folder, so parallel tests never
+    /// contend for the one lock file of the session. The folder comes back
+    /// with the lock so the test can remove it at the end.
+    fn test_lock(name: &str) -> (crate::lock::RemovalLock, PathBuf) {
+        let dir = std::env::temp_dir().join(format!(
+            "vanish-buster-locktest-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("the folder of the test lock");
+        let lock = crate::lock::RemovalLock::acquire_at_path(&dir.join("removal.lock"))
+            .expect("the test lock");
+        (lock, dir)
+    }
 
     /// A backend whose installed set can change between the calls.
     struct ChangingBackend {
@@ -570,22 +583,28 @@ mod tests {
 
     #[test]
     fn a_silent_refusal_is_not_reported_as_a_removal() {
-        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
+        let (lock, dir) = test_lock("silent");
         let packages = vec![Package::new("fake", "example")];
         let opts = RemoveOpts::default();
 
-        assert!(execute_removal(&SilentRefusal, &packages, opts).is_err());
-        assert!(execute_removal_captured(&SilentRefusal, &packages, opts).is_err());
-        assert!(execute_removal_streaming(&SilentRefusal, &packages, opts, |_| {}).is_err());
+        assert!(execute_removal_locked(&lock, &SilentRefusal, &packages, opts).is_err());
+        assert!(execute_removal_captured_locked(&lock, &SilentRefusal, &packages, opts).is_err());
+        assert!(
+            execute_removal_streaming_locked(&lock, &SilentRefusal, &packages, opts, |_| {})
+                .is_err()
+        );
+        drop(lock);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_package_that_disappeared_stops_the_removal() {
-        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
+        let (lock, dir) = test_lock("disappeared");
         let package = Package::new("fake", "example");
         let backend = ChangingBackend::new(vec![Vec::new()]);
 
-        let error = execute_removal(
+        let error = execute_removal_locked(
+            &lock,
             &backend,
             std::slice::from_ref(&package),
             RemoveOpts::default(),
@@ -593,52 +612,63 @@ mod tests {
         .expect_err("a missing package must stop the removal");
         assert!(error.contains(PLAN_CHANGED), "{error}");
         assert!(error.contains("example"), "{error}");
+        drop(lock);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_package_with_another_identity_stops_the_removal() {
-        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
+        let (lock, dir) = test_lock("identity");
         let package = Package::new("fake", "example");
         let mut changed = Package::new("fake", "example");
         changed.path = Some("/somewhere/else".to_string());
         let backend = ChangingBackend::new(vec![vec![changed]]);
 
-        let error = execute_removal(
+        let error = execute_removal_locked(
+            &lock,
             &backend,
             std::slice::from_ref(&package),
             RemoveOpts::default(),
         )
         .expect_err("another installation must stop the removal");
         assert!(error.contains(PLAN_CHANGED), "{error}");
+        drop(lock);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn the_default_verification_reports_a_package_that_is_still_installed() {
-        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
+        let (lock, dir) = test_lock("still");
         let package = Package::new("fake", "example");
         let backend = ChangingBackend::new(vec![vec![package.clone()], vec![package.clone()]]);
 
-        let error = execute_removal(
+        let error = execute_removal_locked(
+            &lock,
             &backend,
             std::slice::from_ref(&package),
             RemoveOpts::default(),
         )
         .expect_err("a package that is still there is a failure");
         assert!(error.contains("still reports"), "{error}");
+        drop(lock);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn the_default_verification_accepts_a_package_that_is_gone() {
-        let _guard = REMOVAL_TEST_LOCK.lock().unwrap();
+        let (lock, dir) = test_lock("gone");
         let package = Package::new("fake", "example");
         let backend = ChangingBackend::new(vec![vec![package.clone()], Vec::new()]);
 
-        execute_removal(
+        execute_removal_locked(
+            &lock,
             &backend,
             std::slice::from_ref(&package),
             RemoveOpts::default(),
         )
         .expect("the package was removed");
+        drop(lock);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
