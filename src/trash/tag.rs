@@ -136,7 +136,7 @@ fn longest_mount(mounts: &str, path: &Path) -> Option<PathBuf> {
         let mount = PathBuf::from(unescape(mount));
         if path.starts_with(&mount) {
             let len = mount.as_os_str().len();
-            if best.as_ref().is_none_or(|(best_len, _)| len > *best_len) {
+            if best.as_ref().map_or(true, |(best_len, _)| len > *best_len) {
                 best = Some((len, mount));
             }
         }
