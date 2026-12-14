@@ -45,6 +45,19 @@ fn settle() {
         unsafe { Rtest_settle(0.1) };
     }
 }
+/// Wait, within a bound, until a label says what the step expects.
+fn wait_for_label(label: Rid, wanted: impl Fn(&str) -> bool) -> String {
+    let mut text = String::new();
+    for _ in 0..250 {
+        unsafe { Rwait_frame(0.02) };
+        text = unsafe { raven::text(Rlabel_get_text(label)) };
+        if wanted(&text) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    text
+}
 /// Every check of the window, in one test.
 ///
 /// The library belongs to the thread that starts it, so the checks cannot be
@@ -1001,12 +1014,10 @@ fn a_library_can_be_removed_after_a_warning() {
         }
 
         // The answer of the question is prepared in the background.
-        for _ in 0..12 {
-            unsafe { Rwait_frame(0.02) };
-            std::thread::sleep(Duration::from_millis(20));
-        }
         let ui = crate::state::ui();
-        let warning = unsafe { raven::text(Rlabel_get_text(ui.confirm_warn)) };
+        let warning = wait_for_label(ui.confirm_warn, |text| {
+            text.contains("librar") || text.contains("Warning")
+        });
         assert!(
             warning.contains("librar") || warning.contains("Warning"),
             "the question does not warn about the library: {warning}"
@@ -1495,13 +1506,8 @@ fn the_cleanup_names_every_dependency_it_will_remove() {
             crate::state::rebuild(&mut guard);
         }
         crate::request_remove();
-        for _ in 0..12 {
-            unsafe { Rwait_frame(0.02) };
-            std::thread::sleep(Duration::from_millis(20));
-        }
-
         let ui = crate::state::ui();
-        let before = unsafe { text(Rlabel_get_text(ui.confirm_note)) };
+        let before = wait_for_label(ui.confirm_note, |text| !text.is_empty());
         assert!(
             !before.contains("libfoo"),
             "a dependency is named before the cleanup is asked for: {before}"
@@ -1509,11 +1515,9 @@ fn the_cleanup_names_every_dependency_it_will_remove() {
 
         unsafe { Rcheckbox_set_checked(ui.confirm_deps, 1) };
         crate::change_deps(ui.confirm_deps);
-        for _ in 0..12 {
-            unsafe { Rwait_frame(0.02) };
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let note = unsafe { text(Rlabel_get_text(ui.confirm_note)) };
+        let note = wait_for_label(ui.confirm_note, |text| {
+            text.contains("libfoo") && text.contains("libbar")
+        });
         assert!(
             note.contains("libfoo") && note.contains("libbar"),
             "the cleanup does not name every dependency it will remove: {note}"
@@ -1530,11 +1534,7 @@ fn the_cleanup_names_every_dependency_it_will_remove() {
 
         unsafe { Rcheckbox_set_checked(ui.confirm_deps, 0) };
         crate::change_deps(ui.confirm_deps);
-        for _ in 0..12 {
-            unsafe { Rwait_frame(0.02) };
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let after = unsafe { text(Rlabel_get_text(ui.confirm_note)) };
+        let after = wait_for_label(ui.confirm_note, |text| !text.contains("libfoo"));
         assert!(
             !after.contains("libfoo"),
             "a dependency is still named after the cleanup was turned off: {after}"
@@ -1832,12 +1832,10 @@ fn a_program_that_needs_the_choice_stays_installed_with_a_warning() {
             crate::state::rebuild(&mut guard);
         }
         crate::request_remove();
-        for _ in 0..12 {
-            unsafe { Rwait_frame(0.02) };
-            std::thread::sleep(Duration::from_millis(20));
-        }
         let ui = crate::state::ui();
-        let warning = unsafe { text(Rlabel_get_text(ui.confirm_warn)) };
+        let warning = wait_for_label(ui.confirm_warn, |text| {
+            text.contains("conky-manager") && text.contains("may stop working")
+        });
         assert!(
             warning.contains("conky-manager") && warning.contains("may stop working"),
             "the question does not name the program that stays: {warning}"
