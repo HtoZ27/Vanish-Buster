@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{home, names::shell_words};
+use super::{home::home, names::shell_words};
 
 /// The places a desktop entry can live.
 pub(super) fn desktop_dirs() -> Vec<PathBuf> {

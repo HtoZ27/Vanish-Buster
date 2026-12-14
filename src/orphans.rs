@@ -28,6 +28,7 @@ use crate::pkg::Package;
 
 mod cache;
 mod desktop;
+mod home;
 mod names;
 mod portable;
 mod shared;
@@ -37,6 +38,7 @@ use desktop::{
     desktop_dirs, desktop_entry_is_alive, is_appimage, is_desktop_file, is_executable,
     snap_name_from_file,
 };
+use home::{cache_root, data_root, home};
 use names::{fold, generic, normalize, shell_words, trim_known_suffix, words};
 use shared::{
     looks_like_architecture, looks_like_file, pretty_name, shared_name, umbrella, vendor,
@@ -539,35 +541,7 @@ impl Installed {
 
 /// The folders of the user that are scanned.
 pub fn roots() -> Vec<PathBuf> {
-    let Some(home) = home() else {
-        return Vec::new();
-    };
-    sources::roots(&home, xdg_root)
-}
-
-/// The folder of the data of the user, whether it exists or not.
-fn data_root() -> Option<PathBuf> {
-    let home = home()?;
-    Some(xdg_root("XDG_DATA_HOME", home.join(".local/share")))
-}
-
-/// The folder of the cache, whether it exists or not.
-fn cache_root() -> Option<PathBuf> {
-    let home = home()?;
-    Some(xdg_root("XDG_CACHE_HOME", home.join(".cache")))
-}
-
-fn xdg_root(key: &str, fallback: PathBuf) -> PathBuf {
-    // Under sudo or pkexec the environment still carries the XDG folders of
-    // the root account. The scan follows the home of the person who asked,
-    // so those variables would point at the wrong place.
-    if invoking_home().is_some() {
-        return fallback;
-    }
-    std::env::var_os(key)
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or(fallback)
+    home::roots()
 }
 
 /// One entry found in a root before the folders are measured.
@@ -809,67 +783,6 @@ fn walk_size_kb(path: &Path) -> u64 {
     bytes / 1024
 }
 
-fn home() -> Option<PathBuf> {
-    // Reading the folders of the home needs no privilege, and the program is
-    // meant to run as the person who uses it: only the removal of a package
-    // asks for a password, and only when it runs. When the program was
-    // started through sudo or pkexec anyway, `HOME` points at the root
-    // account and the scan would find nothing; the home of the account that
-    // asked is read instead.
-    if let Some(home) = invoking_home() {
-        return Some(home);
-    }
-    let home = std::env::var_os("HOME")?;
-    if home.is_empty() {
-        return None;
-    }
-    Some(PathBuf::from(home))
-}
-
-/// The home of the account that started the program, when it runs as root.
-///
-/// `sudo` keeps `SUDO_USER` and `pkexec` sets `PKEXEC_UID`; both name the
-/// person who asked. The home is read from `/etc/passwd`, never from the
-/// environment of the root account.
-fn invoking_home() -> Option<PathBuf> {
-    if !crate::proc::is_root() {
-        return None;
-    }
-    let passwd = fs::read_to_string("/etc/passwd").ok()?;
-    if let Ok(user) = std::env::var("SUDO_USER") {
-        if !user.is_empty() && user != "root" {
-            if let Some(home) = home_in_passwd(&passwd, &user) {
-                return Some(home);
-            }
-        }
-    }
-    if let Ok(uid) = std::env::var("PKEXEC_UID") {
-        if !uid.is_empty() {
-            if let Some(home) = home_in_passwd(&passwd, &uid) {
-                return Some(home);
-            }
-        }
-    }
-    None
-}
-
-/// The home field of one account in a passwd file, by name or by uid.
-fn home_in_passwd(passwd: &str, user: &str) -> Option<PathBuf> {
-    for line in passwd.lines() {
-        let mut fields = line.split(':');
-        let name = fields.next()?;
-        let _password = fields.next()?;
-        let uid = fields.next()?;
-        let _gid = fields.next()?;
-        let _gecos = fields.next()?;
-        let home = fields.next()?;
-        if (name == user || uid == user) && !home.is_empty() {
-            return Some(PathBuf::from(home));
-        }
-    }
-    None
-}
-
 /// True when another disk is mounted at the path.
 fn is_mount_point(path: &Path) -> bool {
     let Ok(text) = fs::read_to_string("/proc/self/mountinfo") else {
@@ -921,25 +834,6 @@ mod tests {
             installed.add_name(name);
         }
         installed
-    }
-
-    /// The home of the person who started the program is read from the
-    /// account, by name or by uid, so a scan started through sudo still
-    /// finds the folders of that person instead of the folders of root.
-    #[test]
-    fn the_home_of_the_invoking_account_is_found() {
-        let passwd = "root:x:0:0:root:/root:/bin/bash\n\
-                      htoz:x:1000:1000::/home/htoz:/bin/bash\n";
-        assert_eq!(
-            home_in_passwd(passwd, "htoz"),
-            Some(PathBuf::from("/home/htoz"))
-        );
-        assert_eq!(
-            home_in_passwd(passwd, "1000"),
-            Some(PathBuf::from("/home/htoz"))
-        );
-        assert_eq!(home_in_passwd(passwd, "missing"), None);
-        assert_eq!(home_in_passwd(passwd, "root"), Some(PathBuf::from("/root")));
     }
 
     /// A package with a build suffix claims the plain folder.
