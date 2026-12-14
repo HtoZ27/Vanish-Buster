@@ -8,10 +8,10 @@ manager runs" is a security bug, not only a correctness bug.
 
 | Version | Supported |
 |---|---|
-| 0.1.x (latest release) | yes |
+| 1.0.x (latest release) | yes |
 | older releases | no |
 
-Before 1.0, only the latest release receives fixes. A report against an older
+Only the latest release receives fixes. A report against an older
 build is still useful; the fix will land on the current tree.
 
 ## Reporting a vulnerability
@@ -20,7 +20,7 @@ Do **not** open a public issue with a working exploit.
 
 Use the repository's private vulnerability reporting:
 
-<https://github.com/HtoZ27/vanish-buster/security/advisories/new>
+<https://github.com/HtoZ27/Vanish-Buster/security/advisories/new>
 
 If that page is unavailable, open a minimal public issue that asks for a
 private channel and contains no exploit, no package name and no command.
@@ -41,8 +41,10 @@ is the most valuable report.
 
 ## What the project promises
 
-- The program never runs `sudo` itself and never bypasses polkit. The desktop
-  authentication agent handles every privileged request.
+- The window never runs `sudo` itself: it asks `pkexec`, and the desktop
+  authentication agent handles the request. The command line uses `sudo` in
+  the user's terminal. Neither path bypasses polkit, and the program never
+  asks for or stores a password.
 - Package names and AppImage paths are validated; shell metacharacters are
   rejected, and each backend receives one argument vector, not a shell string.
 - One transaction is built per backend. A failure in one backend does not

@@ -17,6 +17,9 @@ cargo test --workspace --all-targets --locked
 
 At the time of writing the suite has 259 tests: 199 in the engine, 6
 cross-module rules in `tests/rules.rs`, and 54 in the graphical interface.
+Three of the engine tests are host-integration tests marked `#[ignore]`
+(they ask the real package managers of the machine); they run with
+`cargo test --workspace --all-targets -- --ignored`.
 
 `--all-targets` is deliberate. The vendored Raven binding has a doc comment
 that is not a compilable example, so `cargo test --workspace` alone tries to
@@ -135,7 +138,8 @@ remove a critical package to "see what happens".
 
 ### The thirteen interface checks
 
-1. **Launch.** The window opens under X11, uses the default glass-dark look,
+1. **Launch.** The window opens under X11, uses the default neon-violet
+   wallpaper look,
    and the first frame is drawn without a crash or a frozen surface.
 2. **Inventory.** Every detected backend appears; the counts match
    `vanish-buster list --all --json`; the source filter shows one backend at a
@@ -247,21 +251,21 @@ A screenshot shown to a user must come from the current build:
 Build every format the machine can build:
 
 ```sh
-packaging/build-all.sh 0.5.0
+packaging/build-all.sh 1.0.0
 ```
 
 The script builds the workspace, stages one tree with
 `packaging/stage.sh`, and then builds:
 
-- `vanish-buster-0.5.0-x86_64-linux.tar.gz`
-- `vanish-buster_0.5.0_amd64.deb`
-- `vanish-buster-0.5.0-1.*.x86_64.rpm` (Fedora/RHEL names)
-- `vanish-buster-0.5.0-1.x86_64.opensuse.rpm` (openSUSE names, built in the
+- `vanish-buster-1.0.0-x86_64-linux.tar.gz`
+- `vanish-buster_1.0.0_amd64.deb`
+- `vanish-buster-1.0.0-1.*.x86_64.rpm` (Fedora/RHEL names)
+- `vanish-buster-1.0.0-1.x86_64.opensuse.rpm` (openSUSE names, built in the
   openSUSE job)
-- `vanish-buster-0.5.0-1-x86_64.pkg.tar.zst` (Arch)
-- `vanish-buster-0.5.0-r0.apk` (Alpine)
-- `vanish-buster_0.5.0_amd64.snap`
-- `VanishBuster-0.5.0-x86_64.AppImage`
+- `vanish-buster-1.0.0-1-x86_64.pkg.tar.zst` (Arch)
+- `vanish-buster-1.0.0-r0.apk` (Alpine)
+- `vanish-buster_1.0.0_amd64.snap`
+- `VanishBuster-1.0.0-x86_64.AppImage`
 
 A missing tool skips that format on a workstation. In the release workflow,
 `VANISH_STRICT=1` turns a skip into a failure, so a release cannot silently
@@ -286,8 +290,8 @@ For every format, in the distribution it belongs to:
 The tarball is also tested without root:
 
 ```sh
-tar xzf vanish-buster-0.5.0-x86_64-linux.tar.gz
-cd vanish-buster-0.5.0-x86_64-linux
+tar xzf vanish-buster-1.0.0-x86_64-linux.tar.gz
+cd vanish-buster-1.0.0-x86_64-linux
 PREFIX="$HOME/.local" ./install.sh
 test -f "$HOME/.local/share/doc/vanish-buster/NOTICE.md"
 test -f "$HOME/.local/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md"
@@ -310,10 +314,10 @@ starts from `packaging/stage.sh`.
 4. builds the Arch package in Arch, the Alpine package in Alpine and the
    openSUSE RPM in openSUSE, each in Docker;
 5. builds the Snap on Ubuntu 24.04 with `snapcraft`;
-6. attaches every asset to one release;
-7. a final `checksums` job downloads every published asset and writes
-   `SHA256SUMS`, so the checksum covers the bytes a user downloads and not a
-   rebuild.
+6. nothing is published until every format exists: the publish job gathers
+   the artifacts of all build jobs, writes `SHA256SUMS` over exactly those
+   bytes, and publishes the complete set in one step, so a failed format
+   leaves no half-finished release behind.
 
 The release body says "Uninstaller app for Linux."
 

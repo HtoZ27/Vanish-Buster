@@ -6,6 +6,23 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The removal tests no longer contend for the one session lock file: each
+  takes a lock in its own folder, and the shared test mutex whose poisoning
+  failed five tests in a cascade is gone.
+- The three tests that ask the real package managers of the host are marked
+  `#[ignore]` as host-integration tests; the isolated checks of the same
+  rules still run by default.
+- The window test waits for the drawn answer instead of a fixed number of
+  frames, so a loaded machine cannot fail it by being slow; the lock test
+  likewise waits a bounded moment for the release a forked child can delay.
+- `trash::tag` no longer uses `Option::is_none_or` (stable since Rust 1.82),
+  which the declared MSRV of 1.70 could not compile.
+- The documentation again describes the current release: version examples,
+  the default neon-violet look, the supported-version table and the
+  privilege model of the window and the command line.
+
 ## [1.0.0] — 2026-12-12
 
 ### Added

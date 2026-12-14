@@ -1,8 +1,8 @@
 # Roadmap to 1.0
 
-This page starts from what `0.5.0` already ships. Work that is already in the
-release is recorded as delivered, not repeated as a future item. The remaining
-items are the gaps that a 1.0 release must close. The original Arabic request
+This page records what each release delivered, starting from the `0.5.0`
+baseline below: work that landed in a release is recorded as delivered, not
+repeated as a future item. The original Arabic request
 is recorded in the project's planning ledger; this page is the maintained
 version.
 

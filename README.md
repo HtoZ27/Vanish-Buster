@@ -77,7 +77,7 @@ Windows or macOS build.
 
 ## Languages and toolchain
 
-Version 0.5.0 is written in these languages. The versions are the ones the
+Version 1.0.0 is written in these languages. The versions are the ones the
 source declares, not the newest ones available.
 
 | Language | Used for | Notes |
@@ -110,7 +110,9 @@ Western form, and the settings popup chooses the language and remembers it.
 ## Themes
 
 The window ships with eleven looks. Three of them are wallpaper themes; the
-program opens on neon violet. Every screenshot below is from version 0.5.0.
+program opens on neon violet. Every screenshot below was captured from the
+0.5.0 build and is kept as the theme reference; recapturing them from the
+current build is part of the desktop checklist in `docs/testing.md`.
 
 | Electric blue | Neon violet | Deep teal |
 |---|---|---|
