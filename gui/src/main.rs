@@ -1002,11 +1002,12 @@ unsafe extern "C" fn on_scrim_event(widget: Rid, event: *const REvent, action: *
         pressed.lock().unwrap().insert(widget);
         return 0;
     }
-    if event.type_ == R_EVENT_MOUSE_UP && event.clicks >= 1 {
-        if pressed.lock().unwrap().remove(&widget) {
-            unsafe { Raction_fire(action as *const std::ffi::c_char, R_INVALID_ID) };
-            return 1;
-        }
+    if event.type_ == R_EVENT_MOUSE_UP
+        && event.clicks >= 1
+        && pressed.lock().unwrap().remove(&widget)
+    {
+        unsafe { Raction_fire(action as *const std::ffi::c_char, R_INVALID_ID) };
+        return 1;
     }
     0
 }
@@ -3219,7 +3220,7 @@ fn confirm_pending() {
                                         break;
                                     }
                                 }
-                                let _ = settings::set_deps(id, deps);
+                                settings::set_deps(id, deps);
                             }
                             match error {
                                 Some(error) => Err(error),

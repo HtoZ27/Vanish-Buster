@@ -299,21 +299,21 @@ pub(crate) fn show(packages: Vec<Package>, purge: bool, deps: bool) {
             };
             state::set_text(ui.confirm_cmd, &commands_text);
 
-            let (simulation, warning) = confirm::texts(
-                &packages,
-                &affected,
-                &dependents,
-                &kept_broken,
-                &cleanup,
-                &paths,
+            let (simulation, warning) = confirm::texts(confirm::Texts {
+                packages: &packages,
+                affected: &affected,
+                dependents: &dependents,
+                kept_broken: &kept_broken,
+                cleanup: &cleanup,
+                paths: &paths,
                 complete,
-                &errors,
+                errors: &errors,
                 deps,
-                packages
+                backend: packages
                     .first()
                     .map(|package| package.backend)
                     .unwrap_or(""),
-            );
+            });
             state::set_text(ui.confirm_sim, &simulation);
             state::set_text(ui.confirm_warn, &warning);
             let refused = !errors.is_empty() || commands.is_empty() || !dependents.is_empty();

@@ -40,19 +40,37 @@ pub fn freed(
     format!("{} · {}", human_size(result.total_kb()), breakdown)
 }
 
+/// Everything the confirmation card says about one removal: what the
+/// preview found, the errors it refused with, the cleanup choice and the
+/// manager whose words the gap note must speak.
+#[derive(Default)]
+pub struct Texts<'a> {
+    pub packages: &'a [Package],
+    pub affected: &'a [String],
+    pub dependents: &'a [String],
+    pub kept_broken: &'a [String],
+    pub cleanup: &'a [String],
+    pub paths: &'a [String],
+    pub complete: bool,
+    pub errors: &'a [String],
+    pub deps: bool,
+    pub backend: &'a str,
+}
+
 /// The simulation list and the warning box, in the language of the moment.
-pub fn texts(
-    packages: &[Package],
-    affected: &[String],
-    dependents: &[String],
-    kept_broken: &[String],
-    cleanup: &[String],
-    paths: &[String],
-    complete: bool,
-    errors: &[String],
-    deps: bool,
-    backend: &str,
-) -> (String, String) {
+pub fn texts(input: Texts<'_>) -> (String, String) {
+    let Texts {
+        packages,
+        affected,
+        dependents,
+        kept_broken,
+        cleanup,
+        paths,
+        complete,
+        errors,
+        deps,
+        backend,
+    } = input;
     let mut lines: Vec<String> = Vec::new();
     let selected = packages
         .iter()
@@ -310,38 +328,34 @@ mod tests {
     fn an_unused_group_is_shown_only_without_the_cleanup_option() {
         let cleanup = vec!["libunused".to_string()];
         let packages = [];
-        let (off, _) = texts(
-            &packages,
-            &[],
-            &[],
-            &[],
-            &cleanup,
-            &[],
-            true,
-            &[],
-            false,
-            "apt",
-        );
+        let (off, _) = texts(Texts {
+            packages: &packages,
+            cleanup: &cleanup,
+            complete: true,
+            backend: "apt",
+            ..Default::default()
+        });
         assert!(off.contains(i18n::get("confirm.unused.list")));
-        let (on, _) = texts(
-            &packages,
-            &[],
-            &[],
-            &[],
-            &cleanup,
-            &[],
-            true,
-            &[],
-            true,
-            "apt",
-        );
+        let (on, _) = texts(Texts {
+            packages: &packages,
+            cleanup: &cleanup,
+            complete: true,
+            deps: true,
+            backend: "apt",
+            ..Default::default()
+        });
         assert!(on.contains(i18n::get("confirm.cleanup.list")));
     }
 
     #[test]
     fn an_edge_names_both_the_program_and_the_library() {
         let kept = vec!["app-one — needs libshared".to_string()];
-        let (_, warning) = texts(&[], &[], &[], &kept, &[], &[], true, &[], false, "dnf");
+        let (_, warning) = texts(Texts {
+            kept_broken: &kept,
+            complete: true,
+            backend: "dnf",
+            ..Default::default()
+        });
         assert!(warning.contains("app-one"), "{warning}");
         assert!(warning.contains("libshared"), "{warning}");
         assert!(
@@ -362,24 +376,22 @@ mod tests {
         assert!(facts[0].contains("DNF"), "{}", facts[0]);
         assert!(facts[0].contains("2.0 MiB"), "{}", facts[0]);
         // The simulation carries the fact under the name.
-        let (sim, _) = texts(
-            std::slice::from_ref(&package),
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            true,
-            &[],
-            false,
-            "dnf",
-        );
+        let (sim, _) = texts(Texts {
+            packages: std::slice::from_ref(&package),
+            complete: true,
+            backend: "dnf",
+            ..Default::default()
+        });
         assert!(sim.contains("1.2.3-4.fc40"), "{sim}");
     }
 
     #[test]
     fn a_source_without_a_graph_says_so() {
-        let (_, warning) = texts(&[], &[], &[], &[], &[], &[], true, &[], false, "flatpak");
+        let (_, warning) = texts(Texts {
+            complete: true,
+            backend: "flatpak",
+            ..Default::default()
+        });
         assert!(warning.contains(i18n::get("confirm.gap.none")), "{warning}");
     }
 }

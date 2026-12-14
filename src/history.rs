@@ -158,7 +158,7 @@ pub fn log_at(
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(&path)?;
+        .open(path)?;
     writeln!(
         file,
         "{}\t{}\t{}\t{}\t{}\t{}",
@@ -171,7 +171,7 @@ pub fn log_at(
     )?;
     drop(file);
     // The log is a courtesy: a failed rotation never fails an operation.
-    let _ = rotate(&path);
+    let _ = rotate(path);
     Ok(())
 }
 

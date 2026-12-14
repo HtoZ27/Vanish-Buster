@@ -542,7 +542,7 @@ pub fn roots() -> Vec<PathBuf> {
     let Some(home) = home() else {
         return Vec::new();
     };
-    sources::roots(&home, |key, fallback| xdg_root(key, fallback))
+    sources::roots(&home, xdg_root)
 }
 
 /// The folder of the data of the user, whether it exists or not.

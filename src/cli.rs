@@ -597,7 +597,7 @@ fn cmd_remove(args: &Args, names: Vec<String>, purge: bool) -> Result<i32, Strin
                         dependents: preview.dependents.clone(),
                         kept_broken: preview.kept_broken.clone(),
                         cleanup: preview.cleanup.clone(),
-                        report: crate::report::json(&preview, opts.deps, &group, backend.id()),
+                        report: crate::report::json(&preview, opts.deps, group, backend.id()),
                         complete: preview.complete,
                     });
                 } else {

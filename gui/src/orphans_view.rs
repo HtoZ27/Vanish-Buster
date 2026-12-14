@@ -85,7 +85,7 @@ pub fn fill(list: &[state::Orphan]) {
         apps.sort_by_key(|app| {
             list.iter()
                 .filter(|orphan| orphan.app == *app)
-                .map(|orphan| rank(orphan))
+                .map(rank)
                 .max()
                 .unwrap_or((0, 0))
         });
