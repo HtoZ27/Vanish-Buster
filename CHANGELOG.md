@@ -33,6 +33,12 @@ All notable changes to VanishBuster are recorded here. The format follows
   capped at four thousand lines while still keeping a thousand ordinary
   operations. Cleaning a directory with many leftover folders no longer
   causes an ever-growing log.
+- The window no longer remembers a missing icon for the rest of the run,
+  so an icon that appears later is found; the home of the launcher, the
+  settings file and the icon folders follow the account that started the
+  program under sudo or pkexec; the removal capabilities follow the loaded
+  package managers; and starting a new operation cancels a token that was
+  still active instead of leaving the older operation running unnoticed.
 
 ## [1.0.0] — 2026-12-12
 

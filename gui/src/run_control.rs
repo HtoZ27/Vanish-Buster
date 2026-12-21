@@ -33,10 +33,20 @@ fn control() -> &'static Mutex<Control> {
 }
 
 /// Begin an operation: a fresh token replaces the one of the last run, so a
-/// stop asked for during an earlier removal cannot stop this one.
+/// stop asked for during an earlier removal cannot stop this one. A token
+/// still active would belong to a running operation; it is cancelled before
+/// the new one takes its place, so the older worker cannot keep running
+/// unnoticed.
 pub(crate) fn begin() -> CancelToken {
+    begin_in(control())
+}
+
+fn begin_in(control: &Mutex<Control>) -> CancelToken {
     let token = CancelToken::new();
-    let mut guard = control().lock().unwrap();
+    let mut guard = control.lock().unwrap();
+    if let Some(previous) = guard.token.take() {
+        previous.cancel();
+    }
     guard.token = Some(token.clone());
     guard.confirm_refused = false;
     token
@@ -195,5 +205,33 @@ pub(crate) fn hide_confirm() {
         Rwidget_set_visibility(ui.confirm_root, R_COLLAPSED);
         Rwidget_set_enabled(ui.main, 1);
         Rwidget_focus(ui.search);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A second operation replaces the token of the first, and the older
+    /// token is stopped instead of being left behind unnoticed.
+    #[test]
+    fn a_new_operation_cancels_the_previous_token() {
+        let control = Mutex::new(Control {
+            token: None,
+            confirm_refused: false,
+        });
+        let first = begin_in(&control);
+        assert!(!first.is_cancelled());
+        assert!(control.lock().unwrap().token.is_some());
+        let second = begin_in(&control);
+        assert!(first.is_cancelled(), "the older operation was left running");
+        assert!(!second.is_cancelled());
+        assert!(!control
+            .lock()
+            .unwrap()
+            .token
+            .as_ref()
+            .unwrap()
+            .is_cancelled());
     }
 }

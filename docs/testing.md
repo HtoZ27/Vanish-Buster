@@ -15,10 +15,10 @@ cargo clippy --workspace --all-targets --locked
 cargo test --workspace --all-targets --locked
 ```
 
-At the time of writing the suite defines 270 tests: 210 in the engine, 6
-cross-module rules in `tests/rules.rs`, and 54 in the graphical interface.
+At the time of writing the suite defines 280 tests: 215 in the engine, 6
+cross-module rules in `tests/rules.rs`, and 59 in the graphical interface.
 Three of the engine tests are host-integration tests marked `#[ignore]`
-(they ask the real package managers of the machine), so 267 run by default;
+(they ask the real package managers of the machine), so 277 run by default;
 the ignored three run with
 `cargo test --workspace --all-targets --locked -- --ignored`.
 
