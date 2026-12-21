@@ -157,14 +157,19 @@ the evidence that closes it.
   start in any backend (`the graphical library could not start`), while
   the CLI and the headless self-test pass there. The default Vulkan
   path on Fedora is unaffected.
-- **Packaging smoke test.** The tarball, the deb and the AppImage are
-  built and smoke-tested locally (install, fonts, self-test, remove).
-  The RPM, the Arch package, the Alpine package and the Snap are built
-  by the release workflow in their own distribution containers on the
-  `v1.0.0` tag, which is the project's standing way of building all
-  eight formats; building them on this workstation was attempted and
-  stops at the missing distribution tooling.
-- **Release gate.** The suite is green (277 tests run by default and 3
+- **Packaging smoke test.** All eight formats of 1.0.0 were built from
+  the same staged tree and checked. The tarball was installed with
+  `install.sh` and removed with `--uninstall`; the deb in Ubuntu 24.04,
+  both RPMs in Fedora 45 and openSUSE Leap 16.1, the Arch package and
+  the Alpine package were installed with the distribution's package
+  manager, started, passed the headless self-test and were removed
+  without leftovers. The AppImage was extracted and run with the same
+  self-test, and the Snap was packed with snapcraft and its tree passed
+  the snapshot skeleton check and self-test. Every format carries the
+  two binaries, the desktop entry, the AppStream file, the bundled
+  fonts, the six icon sizes and the notice and license files. The Snap
+  install and window checks in their guests are recorded above.
+- **Release gate.** The suite is green (278 tests run by default and 3
   host-integration tests pass with `-- --ignored`), the README, the
   roadmap and this changelog name 1.0.0, and the tag matches the
   version in `Cargo.toml`.
@@ -194,9 +199,10 @@ the evidence that closes it.
   itself.
 - **No Windows or macOS build.** The removal model is the Linux package
   manager and the Linux desktop.
-- **The website is Arabic and English.** The application ships thirty
-  languages; a thirty-language website is not a 1.0 blocker and is tracked
-  separately.
+- **The website is published in seven languages.** English, Arabic, Spanish,
+  French, German, Russian and Simplified Chinese mirror each other; the
+  application ships thirty languages, and translating the site into the
+  remaining ones is tracked separately.
 
 ## References
 

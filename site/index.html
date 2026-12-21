@@ -9,6 +9,12 @@
   <link rel="canonical" href="https://htoz27.github.io/Vanish-Buster/">
   <link rel="alternate" hreflang="en" href="https://htoz27.github.io/Vanish-Buster/">
   <link rel="alternate" hreflang="ar" href="https://htoz27.github.io/Vanish-Buster/ar/">
+  <link rel="alternate" hreflang="es" href="https://htoz27.github.io/Vanish-Buster/es/">
+  <link rel="alternate" hreflang="fr" href="https://htoz27.github.io/Vanish-Buster/fr/">
+  <link rel="alternate" hreflang="de" href="https://htoz27.github.io/Vanish-Buster/de/">
+  <link rel="alternate" hreflang="ru" href="https://htoz27.github.io/Vanish-Buster/ru/">
+  <link rel="alternate" hreflang="zh-CN" href="https://htoz27.github.io/Vanish-Buster/zh-CN/">
+  <link rel="alternate" hreflang="x-default" href="https://htoz27.github.io/Vanish-Buster/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="VanishBuster">
   <meta property="og:title" content="VanishBuster — uninstaller for Linux">
@@ -50,7 +56,18 @@
         <div class="nav-actions">
           <span class="pill pill--version" data-version>v1.0.0</span>
           <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/Vanish-Buster">GitHub</a>
-          <a href="./ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
+          <details class="lang-menu">
+            <summary aria-label="Language">EN</summary>
+            <div class="lang-menu-list">
+              <a href="./index.html" hreflang="en" lang="en" aria-current="true">English</a>
+              <a href="./ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
+              <a href="./es/" hreflang="es" lang="es">Español</a>
+              <a href="./fr/" hreflang="fr" lang="fr">Français</a>
+              <a href="./de/" hreflang="de" lang="de">Deutsch</a>
+              <a href="./ru/" hreflang="ru" lang="ru">Русский</a>
+              <a href="./zh-CN/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+            </div>
+          </details>
         </div>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Toggle theme" title="Toggle theme" data-theme-toggle>
@@ -83,10 +100,10 @@
         </div>
         <div class="hero-art">
           <figure class="shot-frame">
-            <span class="stamp">Current build</span>
+            <span class="stamp">Theme reference</span>
             <img src="./assets/shots/main-teal.webp" alt="The VanishBuster main window in the deep teal theme: package rows grouped by APT, Flatpak, AppImage and manual installs, a search field, and a Remove button." width="1280" height="760" fetchpriority="high">
           </figure>
-          <p class="shot-caption"><strong>Deep teal</strong> <span>current build</span> <span>28 November 2026</span> <span>no mockup</span></p>
+          <p class="shot-caption"><strong>Deep teal</strong> <span>0.5.0 theme reference</span> <span>28 November 2026</span> <span>no mockup</span></p>
         </div>
       </div>
     </section>
@@ -96,7 +113,7 @@
         <div class="section-head">
           <p class="eyebrow">Themes</p>
           <h2>Three wallpapers, eleven themes.</h2>
-          <p>The window opens on the neon violet wallpaper. Electric blue, neon violet and deep teal paint their field inside the glass; the gear button can put the real desktop behind it with Vulkan. The text and the contrast of the dialogs stay the same. Every screenshot on this page comes from the current build.</p>
+          <p>The window opens on the neon violet wallpaper. Electric blue, neon violet and deep teal paint their field inside the glass; the gear button can put the real desktop behind it with Vulkan. The text and the contrast of the dialogs stay the same. Every screenshot on this page comes from the 0.5.0 build and is kept as the theme reference.</p>
         </div>
         <div class="theme-grid">
           <article class="theme-card">
@@ -212,8 +229,8 @@
       <div class="wrap">
         <div class="section-head">
           <p class="eyebrow">Screenshots</p>
-          <h2>The current build, on a real package database.</h2>
-          <p>Captured on 28 November 2026 from the 0.5.0 release binary on X11 at 1280×760. The counts are this machine's, not a mockup: 3280 packages, 946 applications, 53 drivers and 109 essential packages.</p>
+          <h2>The interface on a real package database.</h2>
+          <p>Captured on 28 November 2026 from the 0.5.0 release binary on X11 at 1280×760. The counts are this machine's, not a mockup: 3280 packages, 946 applications, 53 drivers and 109 essential packages. The images are kept as the theme reference; recapturing them from 1.0.0 is part of the desktop checklist.</p>
         </div>
         <div class="gallery">
           <figure>
@@ -306,14 +323,44 @@
         <div class="section-head">
           <p class="eyebrow">Install</p>
           <h2>Pick the format your distribution already trusts.</h2>
-          <p>The files below are version <strong>1.0.0</strong>, prepared for release. Debian and Ubuntu take the deb, any distribution can run the AppImage, and the tarball carries the same binaries, desktop entry, icons and notices. RPM, Arch, Alpine and Snap packages are built by the release workflow.</p>
+          <p>All eight files below belong to version <strong>1.0.0</strong> and install the same staged tree: the window, the command line, the desktop entry, the AppStream description, the icons, the notices and the bundled fonts. Build them on your distribution with the commands in the packaging guide.</p>
         </div>
         <div class="install-grid">
           <div class="install-block">
             <h3>Debian · Ubuntu</h3>
             <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.deb</span><button class="copy-btn" type="button" data-copy="install-deb">Copy</button></div>
             <pre id="install-deb"><code>sudo apt install ./vanish-buster_1.0.0_amd64.deb</code></pre>
-            <p class="hint">Installs the window, the command line, the desktop entry, the icons and the notices.</p>
+            <p class="hint">Installs the window, the command line, the desktop entry, the icons, the fonts and the notices.</p>
+          </div>
+          <div class="install-block">
+            <h3>Fedora · RHEL</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1.x86_64.rpm</span><button class="copy-btn" type="button" data-copy="install-rpm">Copy</button></div>
+            <pre id="install-rpm"><code>sudo dnf install ./vanish-buster-1.0.0-1.x86_64.rpm</code></pre>
+            <p class="hint">Built with Fedora's RPM tooling and the libX11 and vulkan-loader package names.</p>
+          </div>
+          <div class="install-block">
+            <h3>openSUSE · SLES</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1.x86_64.opensuse.rpm</span><button class="copy-btn" type="button" data-copy="install-suse">Copy</button></div>
+            <pre id="install-suse"><code>sudo zypper install ./vanish-buster-1.0.0-1.x86_64.opensuse.rpm</code></pre>
+            <p class="hint">Built on openSUSE Leap with the libX11-6 and libvulkan1 dependency names.</p>
+          </div>
+          <div class="install-block">
+            <h3>Arch · Manjaro</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</span><button class="copy-btn" type="button" data-copy="install-arch">Copy</button></div>
+            <pre id="install-arch"><code>sudo pacman -U vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</code></pre>
+            <p class="hint">Built with makepkg on Arch Linux from the same staged tree.</p>
+          </div>
+          <div class="install-block">
+            <h3>Alpine Linux</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-r0.apk</span><button class="copy-btn" type="button" data-copy="install-apk">Copy</button></div>
+            <pre id="install-apk"><code>sudo apk add --allow-untrusted ./vanish-buster-1.0.0-r0.apk</code></pre>
+            <p class="hint">Built with abuild on Alpine against musl.</p>
+          </div>
+          <div class="install-block">
+            <h3>Snap</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.snap</span><button class="copy-btn" type="button" data-copy="install-snap">Copy</button></div>
+            <pre id="install-snap"><code>sudo snap install --classic --dangerous ./vanish-buster_1.0.0_amd64.snap</code></pre>
+            <p class="hint">Classic confinement: the package manager of the host stays reachable.</p>
           </div>
           <div class="install-block">
             <h3>Any distribution · AppImage</h3>
@@ -394,7 +441,7 @@ sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
             <img src="./assets/brand-mark.webp" alt="" width="32" height="32">
             <span>VanishBuster</span>
           </a>
-          <p>An uninstaller for Linux with ten backends, thirty languages and a Trash instead of <code>rm -rf</code>. The site is English and Arabic; the program has thirty languages. No analytics and no external fonts.</p>
+          <p>An uninstaller for Linux with ten backends, thirty languages and a Trash instead of <code>rm -rf</code>. The site is available in seven languages; the program has thirty languages. No analytics and no external fonts.</p>
         </div>
         <div class="footer-col">
           <h3>Site</h3>

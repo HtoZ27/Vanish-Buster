@@ -49,6 +49,11 @@ package() {
 	install -Dm644 README.md \
 		"$pkgdir/usr/share/doc/$pkgname/README.md"
 
+	for font in assets/fonts/*.ttf; do
+		install -Dm644 "$font" \
+			"$pkgdir/usr/share/fonts/vanish-buster/${font##*/}"
+	done
+
 	for size in 32 48 64 128 256 512; do
 		install -Dm644 "assets/icons/vanishbuster-$size.png" \
 			"$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/$app_id.png"

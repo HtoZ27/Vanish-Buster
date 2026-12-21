@@ -62,6 +62,10 @@ mkdir -p %{buildroot}%{_datadir}/doc/vanish-buster/licenses
 install -m644 share/doc/vanish-buster/licenses/* \
     %{buildroot}%{_datadir}/doc/vanish-buster/licenses/
 
+mkdir -p %{buildroot}%{_datadir}/fonts/vanish-buster
+install -m644 share/fonts/vanish-buster/*.ttf \
+    %{buildroot}%{_datadir}/fonts/vanish-buster/
+
 for size in 32 48 64 128 256 512; do
     mkdir -p %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps
     install -m644 share/icons/hicolor/${size}x${size}/apps/%{app_id}.png \
@@ -73,11 +77,15 @@ done
 %{_bindir}/vanish-buster-gui
 %{_datadir}/applications/%{app_id}.desktop
 %{_datadir}/metainfo/%{app_id}.metainfo.xml
+%dir %{_datadir}/doc/vanish-buster
+%dir %{_datadir}/doc/vanish-buster/licenses
 %{_datadir}/doc/vanish-buster/README.md
 %{_datadir}/doc/vanish-buster/LICENSE
 %{_datadir}/doc/vanish-buster/NOTICE.md
 %{_datadir}/doc/vanish-buster/THIRD-PARTY-NOTICES.md
 %{_datadir}/doc/vanish-buster/licenses/*
+%dir %{_datadir}/fonts/vanish-buster
+%{_datadir}/fonts/vanish-buster/*.ttf
 %{_datadir}/icons/hicolor/32x32/apps/%{app_id}.png
 %{_datadir}/icons/hicolor/48x48/apps/%{app_id}.png
 %{_datadir}/icons/hicolor/64x64/apps/%{app_id}.png

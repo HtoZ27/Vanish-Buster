@@ -201,9 +201,11 @@ If you add a file to `packaging/stage.sh`, check that the deb, RPM, Arch,
 Alpine, snap, AppImage and tarball all carry it.
 
 The release workflow runs only on a `v*` tag and checks that the tag matches
-`Cargo.toml`. `VANISH_STRICT=1` makes a missing packager a failure. The checksum
-job runs after every distribution job, so `SHA256SUMS` covers the published
-bytes.
+`Cargo.toml`. `VANISH_STRICT=1` turns a packager that runs and fails into an
+error instead of a warning; a missing tool is still skipped on a workstation,
+and the release workflow builds the other formats in their distribution
+containers. The checksum job runs after every distribution job, so
+`SHA256SUMS` covers the published bytes.
 
 Test a package in the distribution it belongs to, not only on the machine that
 built it. A `.deb` that installs on Ubuntu can still carry a wrong dependency

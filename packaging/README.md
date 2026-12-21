@@ -52,9 +52,17 @@ packaging/build-rpm.sh 1.0.0 dist/vanish-buster-1.0.0-x86_64-linux dist/
 
 The spec [`vanish-buster.spec`](vanish-buster.spec) reads the staged `bin/`
 and `share/` folders from the tarball. It chooses the SUSE names of the X11
-and Vulkan packages with `%{?suse_version}`; on Fedora it uses `libX11` and
-`vulkan-loader`. The release workflow builds the RPM on Ubuntu, and a second
-job builds it inside openSUSE Leap, so both dependency sets are exercised.
+and Vulkan packages with `%{?suse_version}`: on Fedora and RHEL it requires
+`libX11` and recommends `vulkan-loader`; on openSUSE it requires `libX11-6`
+and recommends `libvulkan1`. Run `build-rpm.sh` on the distribution whose
+package names the result should carry. A Fedora build produces
+`vanish-buster-1.0.0-1.fcXX.x86_64.rpm`; openSUSE produces
+`vanish-buster-1.0.0-1.x86_64.rpm`, which the release publishes as
+`vanish-buster-1.0.0-1.x86_64.opensuse.rpm`. The release workflow builds the
+Fedora/RHEL-compatible RPM on the Ubuntu runner (where `%{?dist}` is empty and
+the asset is named `vanish-buster-1.0.0-1.x86_64.rpm`), and a second job
+builds the openSUSE RPM inside openSUSE Leap, so both dependency sets are
+exercised and the openSUSE asset carries the openSUSE names.
 
 For an OBS package, upload the spec and the staged source tarball; the service
 files of OBS are not needed when the tarball is attached directly.

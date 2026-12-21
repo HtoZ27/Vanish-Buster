@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="es" data-i18n-copied="Copiado" data-i18n-copy-failed="Error al copiar" data-i18n-pages="{shown} de {total} páginas" data-i18n-release="Versión" data-i18n-prerelease="preliminar" data-i18n-assets="{n} archivos" data-i18n-undated="sin fecha" data-i18n-open="Abrir" data-i18n-lightbox="Captura ampliada" data-i18n-close="Cerrar" data-i18n-theme-light="Cambiar al tema claro" data-i18n-theme-dark="Cambiar al tema oscuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Documentación — VanishBuster</title>
+  <meta name="description" content="El centro de documentación de VanishBuster: arquitectura, línea de comandos, backends de gestores de paquetes, modelo de seguridad, dependencias, pruebas, empaquetado y avisos legales.">
+  <link rel="canonical" href="https://htoz27.github.io/Vanish-Buster/es/docs.html">
+  <link rel="alternate" hreflang="en" href="https://htoz27.github.io/Vanish-Buster/docs.html">
+  <link rel="alternate" hreflang="ar" href="https://htoz27.github.io/Vanish-Buster/ar/docs.html">
+  <link rel="alternate" hreflang="es" href="https://htoz27.github.io/Vanish-Buster/es/docs.html">
+  <link rel="alternate" hreflang="fr" href="https://htoz27.github.io/Vanish-Buster/fr/docs.html">
+  <link rel="alternate" hreflang="de" href="https://htoz27.github.io/Vanish-Buster/de/docs.html">
+  <link rel="alternate" hreflang="ru" href="https://htoz27.github.io/Vanish-Buster/ru/docs.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://htoz27.github.io/Vanish-Buster/zh-CN/docs.html">
+  <link rel="alternate" hreflang="x-default" href="https://htoz27.github.io/Vanish-Buster/docs.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VanishBuster">
+  <meta property="og:title" content="Documentación — VanishBuster">
+  <meta property="og:description" content="Arquitectura, línea de comandos, backends, seguridad, dependencias, pruebas, empaquetado y avisos legales.">
+  <meta property="og:url" content="https://htoz27.github.io/Vanish-Buster/es/docs.html">
+  <meta property="og:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Documentación — VanishBuster">
+  <meta name="twitter:description" content="Arquitectura, línea de comandos, backends, seguridad, dependencias, pruebas, empaquetado y avisos legales.">
+  <meta name="twitter:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
+  <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../favicon-180.png">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html">
+        <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+        <span>VanishBuster</span>
+      </a>
+      <nav class="nav" id="site-nav" aria-label="Principal" data-nav>
+        <a href="./index.html#themes">Temas</a>
+        <a href="./index.html#safety">Seguridad</a>
+        <a href="./index.html#install">Instalar</a>
+        <a href="./docs.html" aria-current="page">Docs</a>
+        <a href="./index.html#releases">Versiones</a>
+        <div class="nav-actions">
+          <span class="pill pill--version" data-version>v1.0.0</span>
+          <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/Vanish-Buster">GitHub</a>
+          <details class="lang-menu">
+            <summary aria-label="Idioma">ES</summary>
+            <div class="lang-menu-list">
+              <a href="../docs.html" hreflang="en" lang="en">English</a>
+              <a href="../ar/docs.html" hreflang="ar" lang="ar" dir="rtl">العربية</a>
+              <a href="./docs.html" hreflang="es" lang="es" aria-current="true">Español</a>
+              <a href="../fr/docs.html" hreflang="fr" lang="fr">Français</a>
+              <a href="../de/docs.html" hreflang="de" lang="de">Deutsch</a>
+              <a href="../ru/docs.html" hreflang="ru" lang="ru">Русский</a>
+              <a href="../zh-CN/docs.html" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+            </div>
+          </details>
+        </div>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Cambiar tema" title="Cambiar tema" data-theme-toggle>
+        <span class="theme-toggle-dot" aria-hidden="true"></span>
+      </button>
+      <button class="nav-toggle" type="button" aria-label="Abrir navegación" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Documentación</p>
+        <h1 class="docs-title">La referencia vive en el repositorio.</h1>
+        <p class="lede">Cada página de abajo abre el archivo Markdown en GitHub. El sitio no guarda una segunda copia, así que la documentación no puede separarse en silencio del código que se publica.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="docs-tools">
+          <label class="small muted" for="docs-search">Filtrar las páginas</label>
+          <input class="docs-search" id="docs-search" type="search" placeholder="Prueba «núcleos», «JSON», «polkit» o «licencias»" autocomplete="off" data-docs-search>
+          <span class="docs-count" data-docs-count></span>
+        </div>
+
+        <div class="docs-group" data-doc-group>
+          <h2>Empieza aquí</h2>
+          <div class="docs-list">
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/README.md" data-doc-card data-keywords="instalar compilar resumen inicio rápido descargar deb appimage tarball">
+              <h3>README</h3>
+              <p>Qué es el programa, cómo se compila y cómo se instala cada formato.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/dependencies.md" data-doc-card data-keywords="rust cmake x11 vulkan glibc musl compilar ejecución crates raven dependencias">
+              <h3>Dependencias</h3>
+              <p>Requisitos de compilación, bibliotecas de ejecución y lo que falta deliberadamente.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/packaging/README.md" data-doc-card data-keywords="empaquetado deb rpm arch alpine snap appimage tarball versión">
+              <h3>Empaquetado</h3>
+              <p>Las compilaciones deb, RPM, Arch, Alpine, Snap, AppImage y tarball en sus distribuciones, y el flujo de publicación.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/testing.md" data-doc-card data-keywords="pruebas contenedores qemu xvfb polkit escritorio lista evidencias">
+              <h3>Pruebas</h3>
+              <p>Las pruebas de Rust, la autoprueba sin ventana, los contenedores de distribución y la lista del escritorio real.</p>
+            </a>
+          </div>
+        </div>
+
+        <div class="docs-group" data-doc-group>
+          <h2>Entiende el motor</h2>
+          <div class="docs-list">
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/architecture.md" data-doc-card data-keywords="espacio de trabajo core gui módulos flujo de desinstalación raven arquitectura">
+              <h3>Arquitectura</h3>
+              <p>Cómo se divide el espacio de trabajo, qué posee cada módulo y cómo viaja una desinstalación hasta un gestor de paquetes.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/backends.md" data-doc-card data-keywords="apt dnf yum zypper pacman apk flatpak snap appimage manual duplicado">
+              <h3>Backends</h3>
+              <p>El contrato de los backends, el comando exacto de cada gestor y las reglas de duplicados.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/safety.md" data-doc-card data-keywords="protegido esencial controladores bibliotecas núcleos papelera polkit sudo">
+              <h3>Modelo de seguridad</h3>
+              <p>Qué está protegido, cómo se clasifican los controladores y los núcleos, y por qué los archivos del usuario van a la papelera.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/cli.md" data-doc-card data-keywords="línea de comandos listar eliminar json código de salida purge simulación">
+              <h3>Línea de comandos</h3>
+              <p>Cada comando, opción, documento JSON y código de salida.</p>
+            </a>
+          </div>
+        </div>
+
+        <div class="docs-group" data-doc-group>
+          <h2>Operar y contribuir</h2>
+          <div class="docs-list">
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/CONTRIBUTING.md" data-doc-card data-keywords="compilar estilo commits reglas de seguridad pull request">
+              <h3>Contribuir</h3>
+              <p>Compilación, estilo, las reglas de seguridad del motor y las convenciones de commits.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SECURITY.md" data-doc-card data-keywords="vulnerabilidad informe divulgación seguridad versiones compatibles">
+              <h3>Política de seguridad</h3>
+              <p>Cómo informar de una vulnerabilidad y qué promete el proyecto.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SUPPORT.md" data-doc-card data-keywords="ayuda preguntas diagnóstico registros versión">
+              <h3>Soporte</h3>
+              <p>Dónde pedir ayuda y qué diagnósticos adjuntar.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/CHANGELOG.md" data-doc-card data-keywords="notas de versión cambios 1.0.0 historial">
+              <h3>Registro de cambios</h3>
+              <p>Qué cambió en cada versión.</p>
+            </a>
+          </div>
+        </div>
+
+        <div class="docs-group" data-doc-group>
+          <h2>Legal</h2>
+          <div class="docs-list">
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/LICENSE" data-doc-card data-keywords="gpl 3 licencia derechos de autor">
+              <h3>Licencia</h3>
+              <p>Licencia Pública General de GNU, versión 3 o cualquier versión posterior.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/NOTICE.md" data-doc-card data-keywords="aviso atribución marca registrada ilustraciones derechos de autor">
+              <h3>Aviso</h3>
+              <p>Los derechos de autor del proyecto y la atribución que debe acompañarlo.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/THIRD-PARTY-NOTICES.md" data-doc-card data-keywords="raven roboto stb nanosvg wayland rust terceros licencias">
+              <h3>Avisos de terceros</h3>
+              <p>Cada componente incluido, su versión, su licencia y el archivo que lleva el texto.</p>
+            </a>
+            <a class="doc-card" href="https://github.com/HtoZ27/Vanish-Buster/tree/main/licenses" data-doc-card data-keywords="licencias apache ofl mit zlib dominio público textos">
+              <h3>Textos de licencias</h3>
+              <p>Los textos literales de Raven, Roboto, Roboto Mono, stb, nanosvg, Wayland y la biblioteca estándar de Rust.</p>
+            </a>
+          </div>
+        </div>
+
+        <p class="no-match" data-no-match>Ninguna página coincide con ese filtro.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./index.html">
+            <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+            <span>VanishBuster</span>
+          </a>
+          <p>Un desinstalador para Linux con diez backends, treinta idiomas y una papelera en lugar de <code>rm -rf</code>.</p>
+        </div>
+        <div class="footer-col">
+          <h3>Sitio</h3>
+          <a href="./index.html#themes">Temas</a>
+          <a href="./index.html#safety">Seguridad</a>
+          <a href="./index.html#screenshots">Capturas</a>
+          <a href="./index.html#install">Instalar</a>
+          <a href="./docs.html">Docs</a>
+        </div>
+        <div class="footer-col">
+          <h3>Proyecto</h3>
+          <a href="https://github.com/HtoZ27/Vanish-Buster">GitHub</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/LICENSE">Licencia</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/NOTICE.md">Aviso</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/THIRD-PARTY-NOTICES.md">Avisos de terceros</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SECURITY.md">Seguridad</a>
+        </div>
+        <div class="footer-col">
+          <h3>Referencia</h3>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/README.md">README</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/cli.md">Línea de comandos</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/backends.md">Backends</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/CONTRIBUTING.md">Contribuir</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SUPPORT.md">Soporte</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span data-year>2026</span> VanishBuster · GPL-3.0-or-later · v1.0.0</span>
+        <span>Sin afiliación con ninguna distribución ni gestor de paquetes. Mantenido por HtoZ27.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

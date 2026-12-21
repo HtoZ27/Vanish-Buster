@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="ru" data-i18n-copied="Скопировано" data-i18n-copy-failed="Не удалось скопировать" data-i18n-pages="Показано {shown} из {total} страниц" data-i18n-release="Версия" data-i18n-prerelease="предварительная" data-i18n-assets="Файлов: {n}" data-i18n-undated="без даты" data-i18n-open="Открыть" data-i18n-lightbox="Увеличенный снимок" data-i18n-close="Закрыть" data-i18n-theme-light="Переключить на светлую тему" data-i18n-theme-dark="Переключить на тёмную тему" data-i18n-download="Скачать" data-i18n-downloads="Прямые загрузки">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>VanishBuster — программа удаления приложений для Linux</title>
+  <meta name="description" content="VanishBuster удаляет приложения Linux из APT, DNF, Zypper, Pacman, APK, Flatpak, Snap, AppImage и ручных установок. Он показывает, что именно будет удалено, защищает систему и отправляет остатки в корзину.">
+  <link rel="canonical" href="https://htoz27.github.io/Vanish-Buster/ru/">
+  <link rel="alternate" hreflang="en" href="https://htoz27.github.io/Vanish-Buster/">
+  <link rel="alternate" hreflang="ar" href="https://htoz27.github.io/Vanish-Buster/ar/">
+  <link rel="alternate" hreflang="es" href="https://htoz27.github.io/Vanish-Buster/es/">
+  <link rel="alternate" hreflang="fr" href="https://htoz27.github.io/Vanish-Buster/fr/">
+  <link rel="alternate" hreflang="de" href="https://htoz27.github.io/Vanish-Buster/de/">
+  <link rel="alternate" hreflang="ru" href="https://htoz27.github.io/Vanish-Buster/ru/">
+  <link rel="alternate" hreflang="zh-CN" href="https://htoz27.github.io/Vanish-Buster/zh-CN/">
+  <link rel="alternate" hreflang="x-default" href="https://htoz27.github.io/Vanish-Buster/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VanishBuster">
+  <meta property="og:title" content="VanishBuster — программа удаления приложений для Linux">
+  <meta property="og:description" content="Удаляйте то, что выбрали. Оставляйте то, что нужно системе. Десять бэкендов, одна транзакция на менеджер пакетов и корзина вместо rm -rf.">
+  <meta property="og:url" content="https://htoz27.github.io/Vanish-Buster/ru/">
+  <meta property="og:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VanishBuster — программа удаления приложений для Linux">
+  <meta name="twitter:description" content="Десять бэкендов, одна транзакция на менеджер пакетов и корзина вместо rm -rf.">
+  <meta name="twitter:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
+  <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../favicon-180.png">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html">
+        <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+        <span>VanishBuster</span>
+      </a>
+      <nav class="nav" id="site-nav" aria-label="Основная навигация" data-nav>
+        <a href="#themes">Темы</a>
+        <a href="#safety">Безопасность</a>
+        <a href="#screenshots">Снимки</a>
+        <a href="#download">Скачать</a>
+        <a href="#install">Установка</a>
+        <a href="./docs.html">Документация</a>
+        <a href="#releases">Выпуски</a>
+        <div class="nav-actions">
+          <span class="pill pill--version" data-version>v1.0.0</span>
+          <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/Vanish-Buster">GitHub</a>
+          <details class="lang-menu">
+            <summary aria-label="Язык">RU</summary>
+            <div class="lang-menu-list">
+              <a href="../index.html" hreflang="en" lang="en">English</a>
+              <a href="../ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
+              <a href="../es/" hreflang="es" lang="es">Español</a>
+              <a href="../fr/" hreflang="fr" lang="fr">Français</a>
+              <a href="../de/" hreflang="de" lang="de">Deutsch</a>
+              <a href="./index.html" hreflang="ru" lang="ru" aria-current="true">Русский</a>
+              <a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+            </div>
+          </details>
+        </div>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Переключить тему" title="Переключить тему" data-theme-toggle>
+        <span class="theme-toggle-dot" aria-hidden="true"></span>
+      </button>
+      <button class="nav-toggle" type="button" aria-label="Открыть навигацию" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Программа удаления для Linux</p>
+          <h1><span class="quiet">Удаляйте то, что выбрали.</span> Оставляйте то, что нужно системе.</h1>
+          <p class="lede">VanishBuster читает менеджеры пакетов вашего дистрибутива, показывает, что именно унесёт каждое удаление, и оставляет решение за вами. Библиотеки и драйверы остаются удаляемыми; заблокированы только основные пакеты. Остатки отправляются в корзину, а не в <code>rm -rf</code>.</p>
+          <div class="hero-pills">
+            <span class="pill">GPL-3.0-or-later</span>
+            <span class="pill">Десять бэкендов</span>
+            <span class="pill">30 языков</span>
+            <span class="pill">Арабский RTL</span>
+            <span class="pill">Без телеметрии</span>
+          </div>
+          <div class="hero-cta">
+            <a class="btn" href="#download">Скачать VanishBuster</a>
+            <a class="btn btn--ghost" href="./docs.html">Читать документацию</a>
+          </div>
+        </div>
+        <div class="hero-art">
+          <figure class="shot-frame">
+            <span class="stamp">Эталон темы</span>
+            <img src="../assets/shots/main-teal.webp" alt="Главное окно VanishBuster в тёмной сине-зелёной теме: строки пакетов, сгруппированные по APT, Flatpak, AppImage и ручным установкам, поле поиска и кнопка «Удалить»." width="1280" height="760" fetchpriority="high">
+          </figure>
+          <p class="shot-caption"><strong>Глубокий сине-зелёный</strong> <span>эталон темы 0.5.0</span> <span>28 ноября 2026</span> <span>без макета</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="themes">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Темы</p>
+          <h2>Три фона, одиннадцать тем.</h2>
+          <p>Окно открывается на неоново-фиолетовом фоне. Электрический синий, неоново-фиолетовый и глубокий сине-зелёный заполняют своё поле внутри стекла; кнопка с шестерёнкой может показать настоящий рабочий стол за окном через Vulkan. Текст и контраст диалогов остаются прежними. Все снимки на этой странице сделаны в сборке 0.5.0 и сохраняются как эталон тем.</p>
+        </div>
+        <div class="theme-grid">
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-blue.webp" alt="Главное окно в теме с электрически-синим фоном." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--blue" aria-hidden="true"></span>
+              <div>
+                <h3>Электрический синий</h3>
+                <p>Прохладная синяя заливка поверх тех же стеклянных панелей и читаемых строк.</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-violet.webp" alt="Главное окно в теме с неоново-фиолетовым фоном." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--violet" aria-hidden="true"></span>
+              <div>
+                <h3>Неоновый фиолетовый</h3>
+                <p>Фиолетовые и розовые края с тем же нейтральным текстом и предупреждениями.</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-teal.webp" alt="Главное окно в теме с глубоким сине-зелёным фоном." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--teal" aria-hidden="true"></span>
+              <div>
+                <h3>Глубокий сине-зелёный</h3>
+                <p>Бирюзовый свет на почти чёрном стекле, при этом цвета пакетов хорошо различимы.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Что он делает</p>
+          <h2>Удаление — это транзакция, а не догадка.</h2>
+          <p>Окно и командная строка используют один движок. К ним применяются одни и те же правила выбора, предупреждения и история.</p>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⇄</span> Одна транзакция на бэкенд</h3>
+            <p>Выбранные пакеты группируются по менеджеру, которому они принадлежат. APT, DNF/YUM, Zypper, Pacman, APK, Flatpak, Snap, AppImage и ручные установки получают по одной команде, никогда не слепую цепочку.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✓</span> Каждое имя на карточке</h3>
+            <p>Карточка подтверждения перечисляет выбранные программы и зависимости, которые менеджер заберёт вместе с ними. Точная команда доступна в один клик до запуска.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> Только основное</h3>
+            <p>Защищены только пакеты, без которых система не может работать. Библиотеки, драйверы и зависимости можно удалить после предупреждения, потому что сломанный драйвер иногда и есть тот пакет, который пользователю нужно заменить.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">◷</span> Старые ядра — сколько оставить</h3>
+            <p>Ядра группируются по версии и варианту. Работающее ядро и самое новое каждого варианта никогда не предлагаются, а сколько оставить, вы выбираете до того, как что-либо будет отмечено.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⌫</span> Осиротевшие файлы с доказательством</h3>
+            <p>Сканер домашнего каталога проверяет <code>~/.local/share</code>, <code>~/.config</code>, <code>~/.cache</code>, <code>~/.var/app</code> и <code>~/snap</code>. Владение — это объединение установленных пакетов, приложений Flatpak и Snap, записей рабочего стола, AppImage и переносимых двоичных файлов; если AppImage исчез, его папки данных предлагаются как любой другой остаток. Неуверенные строки остаются неотмеченными.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✦</span> Тридцать языков</h3>
+            <p>Одно всплывающее окно из шести столбцов, активный язык отмечен галочкой, арабский и другие письменности справа налево отображаются правильно. Цифры остаются 0-9 на всех языках.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="safety">
+      <div class="wrap two-col">
+        <div class="prose">
+          <p class="eyebrow">Безопасность</p>
+          <h2>Система защищена правилом, а не надеждой.</h2>
+          <p>Каждое удаление начинается с одной и той же карточки: что выбрано, что менеджер удалит дополнительно и какие параметры очистки доступны. Ничего не запускается до подтверждения. Команда показывается целиком, и в терминале действуют те же правила.</p>
+          <p>VanishBuster никогда не запрашивает пароль в собственном окне. Система запрашивает нужное право через агент аутентификации вашего рабочего стола. Удаление забирает только выбранную программу и предоставляемые ею имена; программы, которым она нужна, остаются установленными и называются с причиной, по которой они могут перестать работать.</p>
+          <ul class="check-list">
+            <li>Заблокированы только основные пакеты; список свой для каждого дистрибутива.</li>
+            <li>Библиотеки, драйверы и зависимости удаляются после предупреждения.</li>
+            <li>Работающее ядро и новейшее ядро каждого варианта никогда не предлагаются.</li>
+            <li>Файлы и настройки пользователя попадают в корзину freedesktop, а не в <code>rm -rf</code>.</li>
+            <li>Данные Flatpak следуют области установки и отправляются в корзину.</li>
+            <li>Изменённый список остатков отклоняется, а не удаляет перемещённый путь.</li>
+          </ul>
+        </div>
+        <div class="safety-panel" aria-label="Три уровня защиты">
+          <div class="safety-item">
+            <h3><span class="dot dot--green" aria-hidden="true"></span> Защищено</h3>
+            <p>Только основные пакеты. Их флажок нельзя отметить, и они отклоняются, даже если выбраны вместе с другими.</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--warn" aria-hidden="true"></span> Предупреждение</h3>
+            <p>Библиотеки, драйверы и зависимости. Карточка сообщает, сколько выбрано и что другие программы могут перестать работать.</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--teal" aria-hidden="true"></span> В корзину</h3>
+            <p>Настройки, кэш, данные Flatpak и остатки в домашнем каталоге отправляются в корзину, поэтому ошибку можно отменить.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="screenshots">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Снимки</p>
+          <h2>Интерфейс на реальной базе пакетов.</h2>
+          <p>Снято 28 ноября 2026 года с бинарного файла выпуска 0.5.0 в X11 в разрешении 1280×760. Числа относятся к этой машине, а не к макету: 3280 пакетов, 946 приложений, 53 драйвера и 109 основных пакетов. Изображения сохраняются как эталон тем; пересъёмка с 1.0.0 входит в список задач для рабочего стола.</p>
+        </div>
+        <div class="gallery">
+          <figure>
+            <a href="../assets/shots/confirm-blue.webp" data-lightbox>
+              <img src="../assets/shots/confirm-blue.webp" alt="Карточка подтверждения в электрически-синем: она называет 2to3 и python3-full, предупреждает о библиотеке и зависимых программах и предлагает параметры очистки." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Карточка называет каждый пакет</strong> Электрический синий · выбранная программа, зависимость, предупреждение о библиотеке и параметры очистки в одном месте.</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/kernels-violet.webp" data-lightbox>
+              <img src="../assets/shots/kernels-violet.webp" alt="Диалог старых ядер в неоново-фиолетовом: версии, сгруппированные по варианту, с числом оставляемых и выбором ядер для удаления." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Старые ядра с числом оставляемых</strong> Неоновый фиолетовый · работающего и самого нового ядра нет; число оставляемых определяет остальные.</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/drivers-blue.webp" data-lightbox>
+              <img src="../assets/shots/drivers-blue.webp" alt="Фильтр драйверов в электрически-синем: 53 пакета драйверов оборудования показаны, а не скрыты." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Драйверы не скрыты</strong> Электрический синий · 53 пакета оборудования, каждый удаляется с предупреждением.</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/main-ar-violet.webp" data-lightbox>
+              <img src="../assets/shots/main-ar-violet.webp" alt="Арабский интерфейс в неоново-фиолетовом: вёрстка справа налево, переведённые подписи и цифры 0-9." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Арабский, справа налево</strong> Неоновый фиолетовый · всё окно зеркалится, а имена пакетов сохраняют своё направление.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Скачать</p>
+          <h2>Одна сборка — все менеджеры пакетов.</h2>
+          <p>Каждая кнопка указывает на соответствующий файл новейшего выпуска. Файл контрольных сумм охватывает все файлы; проверьте его перед установкой. Ссылки становятся прямыми загрузками, как только выпуск опубликован.</p>
+        </div>
+        <div class="download-grid">
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="DEB">
+            <span class="download-format">DEB</span>
+            <span class="download-target">Debian · Ubuntu · Mint · Pop!_OS</span>
+            <span class="download-meta"><span class="download-action">Скачать</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="RPM">
+            <span class="download-format">RPM</span>
+            <span class="download-target">Fedora · RHEL · Rocky · AlmaLinux</span>
+            <span class="download-meta"><span class="download-action">Скачать</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="SUSE RPM">
+            <span class="download-format">SUSE RPM</span>
+            <span class="download-target">openSUSE · SLES</span>
+            <span class="download-meta"><span class="download-action">Скачать</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="Arch">
+            <span class="download-format">Arch</span>
+            <span class="download-target">Arch · Manjaro · EndeavourOS</span>
+            <span class="download-meta"><span class="download-action">Скачать</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="Alpine">
+            <span class="download-format">Alpine</span>
+            <span class="download-target">Alpine Linux</span>
+            <span class="download-meta"><span class="download-action">Скачать</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="Snap">
+            <span class="download-format">Snap</span>
+            <span class="download-target">Любой дистрибутив с snapd</span>
+            <span class="download-meta"><span class="download-action">Скачать</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="AppImage">
+            <span class="download-format">AppImage</span>
+            <span class="download-target">Любой дистрибутив с glibc</span>
+            <span class="download-meta"><span class="download-action">Скачать</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="tar.gz">
+            <span class="download-format">tar.gz</span>
+            <span class="download-target">Любой дистрибутив · локальный префикс</span>
+            <span class="download-meta"><span class="download-action">Скачать</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="SHA256">
+            <span class="download-format">SHA256SUMS</span>
+            <span class="download-target">Проверить каждый файл</span>
+            <span class="download-meta"><span class="download-action">Суммы</span><span class="download-size" data-download-size></span></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Установка</p>
+          <h2>Выберите формат, которому ваш дистрибутив уже доверяет.</h2>
+          <p>Все восемь файлов ниже относятся к версии <strong>1.0.0</strong> и устанавливают одно и то же подготовленное дерево: окно, командную строку, запись рабочего стола, описание AppStream, значки, уведомления и встроенные шрифты. Соберите их в своём дистрибутиве командами из руководства по упаковке.</p>
+        </div>
+        <div class="install-grid">
+          <div class="install-block">
+            <h3>Debian · Ubuntu</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.deb</span><button class="copy-btn" type="button" data-copy="install-deb">Копировать</button></div>
+            <pre id="install-deb"><code>sudo apt install ./vanish-buster_1.0.0_amd64.deb</code></pre>
+            <p class="hint">Устанавливает окно, командную строку, запись рабочего стола, значки, шрифты и уведомления.</p>
+          </div>
+          <div class="install-block">
+            <h3>Fedora · RHEL</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1.x86_64.rpm</span><button class="copy-btn" type="button" data-copy="install-rpm">Копировать</button></div>
+            <pre id="install-rpm"><code>sudo dnf install ./vanish-buster-1.0.0-1.x86_64.rpm</code></pre>
+            <p class="hint">Собран средствами RPM Fedora с именами пакетов libX11 и vulkan-loader.</p>
+          </div>
+          <div class="install-block">
+            <h3>openSUSE · SLES</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1.x86_64.opensuse.rpm</span><button class="copy-btn" type="button" data-copy="install-suse">Копировать</button></div>
+            <pre id="install-suse"><code>sudo zypper install ./vanish-buster-1.0.0-1.x86_64.opensuse.rpm</code></pre>
+            <p class="hint">Собран на openSUSE Leap с именами зависимостей libX11-6 и libvulkan1.</p>
+          </div>
+          <div class="install-block">
+            <h3>Arch · Manjaro</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</span><button class="copy-btn" type="button" data-copy="install-arch">Копировать</button></div>
+            <pre id="install-arch"><code>sudo pacman -U vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</code></pre>
+            <p class="hint">Собран с помощью makepkg на Arch Linux из того же подготовленного дерева.</p>
+          </div>
+          <div class="install-block">
+            <h3>Alpine Linux</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-r0.apk</span><button class="copy-btn" type="button" data-copy="install-apk">Копировать</button></div>
+            <pre id="install-apk"><code>sudo apk add --allow-untrusted ./vanish-buster-1.0.0-r0.apk</code></pre>
+            <p class="hint">Собран с помощью abuild на Alpine с musl.</p>
+          </div>
+          <div class="install-block">
+            <h3>Snap</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.snap</span><button class="copy-btn" type="button" data-copy="install-snap">Копировать</button></div>
+            <pre id="install-snap"><code>sudo snap install --classic --dangerous ./vanish-buster_1.0.0_amd64.snap</code></pre>
+            <p class="hint">Классическое ограничение: менеджер пакетов хоста остаётся доступен.</p>
+          </div>
+          <div class="install-block">
+            <h3>Любой дистрибутив · AppImage</h3>
+            <div class="copy-row"><span class="mono small">VanishBuster-1.0.0-x86_64.AppImage</span><button class="copy-btn" type="button" data-copy="install-appimage">Копировать</button></div>
+            <pre id="install-appimage"><code>chmod +x VanishBuster-1.0.0-x86_64.AppImage
+./VanishBuster-1.0.0-x86_64.AppImage</code></pre>
+            <p class="hint">Без установки. Та же сборка с уведомлениями внутри образа.</p>
+          </div>
+          <div class="install-block">
+            <h3>Tarball · локальный префикс</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-x86_64-linux.tar.gz</span><button class="copy-btn" type="button" data-copy="install-tar">Копировать</button></div>
+            <pre id="install-tar"><code>tar xf vanish-buster-1.0.0-x86_64-linux.tar.gz
+sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
+            <p class="hint">Используйте <code>PREFIX="$HOME/.local" ./install.sh</code> для установки только для пользователя.</p>
+          </div>
+          <div class="install-block">
+            <h3>Из исходного кода</h3>
+            <div class="copy-row"><span class="mono small">Rust 1.70 · CMake · заголовки X11</span><button class="copy-btn" type="button" data-copy="install-source">Копировать</button></div>
+            <pre id="install-source"><code>cargo build --workspace --release --locked
+./packaging/build-all.sh 1.0.0</code></pre>
+            <p class="hint">Требования для сборки перечислены на странице зависимостей.</p>
+          </div>
+        </div>
+        <div class="notice notice--warn">
+          <h3>Пакеты, которым нужен root, запрашивают его через polkit</h3>
+          <p>VanishBuster не включает помощник привилегий и не спрашивает пароль в собственном окне. Запрос обрабатывает агент аутентификации рабочего стола, а командная строка объясняет, когда её нужно запускать через <code>sudo</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="releases">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Выпуски</p>
+          <h2>Последние опубликованные сборки.</h2>
+          <p>Получаются из открытого API GitHub. Если запрос не удался или превышен лимит, ссылка ниже всё равно работает.</p>
+        </div>
+        <div class="releases" data-releases hidden></div>
+        <p class="small muted" data-releases-note hidden>Данные о выпусках сейчас недоступны.</p>
+        <p class="small mt-sm"><a href="https://github.com/HtoZ27/Vanish-Buster/releases">Все выпуски на GitHub →</a></p>
+        <noscript><p class="small muted">JavaScript отключён; воспользуйтесь ссылкой выше для списка выпусков.</p></noscript>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Документация</p>
+          <h2>Начните со страницы, подходящей к задаче.</h2>
+          <p>Источник истины — репозиторий. Сайт ссылается на файлы на GitHub, а не хранит вторую копию, которая может разойтись с кодом.</p>
+        </div>
+        <div class="card-grid">
+          <a class="card" href="./docs.html">
+            <h3><span class="card-icon" aria-hidden="true">▤</span> Центр документации</h3>
+            <p>Все страницы в одном месте: архитектура, командная строка, бэкенды, безопасность, зависимости и тесты.</p>
+            <p class="arrow">Открыть центр документации →</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/architecture.md">
+            <h3><span class="card-icon" aria-hidden="true">⌗</span> Архитектура</h3>
+            <p>Как разделено рабочее пространство и как удаление проходит от окна или командной строки до менеджера пакетов.</p>
+            <p class="arrow">Читать архитектуру →</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/safety.md">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> Модель безопасности</h3>
+            <p>Что защищено, как классифицируются драйверы и ядра и почему файлы пользователя отправляются в корзину.</p>
+            <p class="arrow">Читать модель безопасности →</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./index.html">
+            <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+            <span>VanishBuster</span>
+          </a>
+          <p>Программа удаления для Linux с десятью бэкендами, тридцатью языками и корзиной вместо <code>rm -rf</code>. Сайт доступен на семи языках; программа — на тридцати. Без аналитики и внешних шрифтов.</p>
+        </div>
+        <div class="footer-col">
+          <h3>Сайт</h3>
+          <a href="#themes">Темы</a>
+          <a href="#safety">Безопасность</a>
+          <a href="#screenshots">Снимки</a>
+          <a href="#install">Установка</a>
+          <a href="./docs.html">Документация</a>
+        </div>
+        <div class="footer-col">
+          <h3>Проект</h3>
+          <a href="https://github.com/HtoZ27/Vanish-Buster">GitHub</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/LICENSE">Лицензия</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/NOTICE.md">Уведомление</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/THIRD-PARTY-NOTICES.md">Уведомления третьих сторон</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SECURITY.md">Безопасность</a>
+        </div>
+        <div class="footer-col">
+          <h3>Справка</h3>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/README.md">README</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/cli.md">Командная строка</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/backends.md">Бэкенды</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/CONTRIBUTING.md">Участие</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SUPPORT.md">Поддержка</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span data-year>2026</span> VanishBuster · GPL-3.0-or-later · v1.0.0</span>
+        <span>Не связан ни с одним дистрибутивом или менеджером пакетов. Поддерживает HtoZ27.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-CN" data-i18n-copied="已复制" data-i18n-copy-failed="复制失败" data-i18n-pages="显示 {shown} 个，共 {total} 个页面" data-i18n-release="版本" data-i18n-prerelease="预发布" data-i18n-assets="{n} 个文件" data-i18n-undated="无日期" data-i18n-open="打开" data-i18n-lightbox="放大的截图" data-i18n-close="关闭" data-i18n-theme-light="切换到浅色主题" data-i18n-theme-dark="切换到深色主题" data-i18n-download="下载" data-i18n-downloads="直接下载">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>VanishBuster — Linux 应用卸载工具</title>
+  <meta name="description" content="VanishBuster 可卸载来自 APT、DNF、Zypper、Pacman、APK、Flatpak、Snap、AppImage 以及手动安装的 Linux 应用。它会准确显示将被移除的内容，保护系统，并将残留文件移入回收站。">
+  <link rel="canonical" href="https://htoz27.github.io/Vanish-Buster/zh-CN/">
+  <link rel="alternate" hreflang="en" href="https://htoz27.github.io/Vanish-Buster/">
+  <link rel="alternate" hreflang="ar" href="https://htoz27.github.io/Vanish-Buster/ar/">
+  <link rel="alternate" hreflang="es" href="https://htoz27.github.io/Vanish-Buster/es/">
+  <link rel="alternate" hreflang="fr" href="https://htoz27.github.io/Vanish-Buster/fr/">
+  <link rel="alternate" hreflang="de" href="https://htoz27.github.io/Vanish-Buster/de/">
+  <link rel="alternate" hreflang="ru" href="https://htoz27.github.io/Vanish-Buster/ru/">
+  <link rel="alternate" hreflang="zh-CN" href="https://htoz27.github.io/Vanish-Buster/zh-CN/">
+  <link rel="alternate" hreflang="x-default" href="https://htoz27.github.io/Vanish-Buster/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VanishBuster">
+  <meta property="og:title" content="VanishBuster — Linux 应用卸载工具">
+  <meta property="og:description" content="移除你选择的应用，保留系统所需。十种后端，每个包管理器一次事务，用回收站取代 rm -rf。">
+  <meta property="og:url" content="https://htoz27.github.io/Vanish-Buster/zh-CN/">
+  <meta property="og:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VanishBuster — Linux 应用卸载工具">
+  <meta name="twitter:description" content="十种后端，每个包管理器一次事务，用回收站取代 rm -rf。">
+  <meta name="twitter:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
+  <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../favicon-180.png">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html">
+        <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+        <span>VanishBuster</span>
+      </a>
+      <nav class="nav" id="site-nav" aria-label="主导航" data-nav>
+        <a href="#themes">主题</a>
+        <a href="#safety">安全</a>
+        <a href="#screenshots">截图</a>
+        <a href="#download">下载</a>
+        <a href="#install">安装</a>
+        <a href="./docs.html">文档</a>
+        <a href="#releases">版本发布</a>
+        <div class="nav-actions">
+          <span class="pill pill--version" data-version>v1.0.0</span>
+          <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/Vanish-Buster">GitHub</a>
+          <details class="lang-menu">
+            <summary aria-label="语言">中文</summary>
+            <div class="lang-menu-list">
+              <a href="../index.html" hreflang="en" lang="en">English</a>
+              <a href="../ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
+              <a href="../es/" hreflang="es" lang="es">Español</a>
+              <a href="../fr/" hreflang="fr" lang="fr">Français</a>
+              <a href="../de/" hreflang="de" lang="de">Deutsch</a>
+              <a href="../ru/" hreflang="ru" lang="ru">Русский</a>
+              <a href="./index.html" hreflang="zh-CN" lang="zh-CN" aria-current="true">简体中文</a>
+            </div>
+          </details>
+        </div>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="切换主题" title="切换主题" data-theme-toggle>
+        <span class="theme-toggle-dot" aria-hidden="true"></span>
+      </button>
+      <button class="nav-toggle" type="button" aria-label="打开导航" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Linux 应用卸载工具</p>
+          <h1><span class="quiet">移除你选择的应用。</span> 保留系统所需。</h1>
+          <p class="lede">VanishBuster 读取你的发行版所用的包管理器，显示每次卸载真正会带走的内容，并把决定权交给你。库和驱动程序仍可卸载；只有基础包会被锁定。残留文件进入回收站，而不是 <code>rm -rf</code>。</p>
+          <div class="hero-pills">
+            <span class="pill">GPL-3.0-or-later</span>
+            <span class="pill">十种后端</span>
+            <span class="pill">30 种语言</span>
+            <span class="pill">阿拉伯语 RTL</span>
+            <span class="pill">无遥测</span>
+          </div>
+          <div class="hero-cta">
+            <a class="btn" href="#download">下载 VanishBuster</a>
+            <a class="btn btn--ghost" href="./docs.html">阅读文档</a>
+          </div>
+        </div>
+        <div class="hero-art">
+          <figure class="shot-frame">
+            <span class="stamp">主题参考</span>
+            <img src="../assets/shots/main-teal.webp" alt="深青蓝色主题下的 VanishBuster 主窗口：按 APT、Flatpak、AppImage 和手动安装分组的软件包行、搜索框和移除按钮。" width="1280" height="760" fetchpriority="high">
+          </figure>
+          <p class="shot-caption"><strong>深青蓝</strong> <span>0.5.0 主题参考</span> <span>2026 年 11 月 28 日</span> <span>非模拟图</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="themes">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">主题</p>
+          <h2>三种背景，十一种主题。</h2>
+          <p>窗口以霓虹紫背景打开。电光蓝、霓虹紫和深青蓝在玻璃内部绘制各自的色域；齿轮按钮可以通过 Vulkan 将真实的桌面显示在后面。对话框的文字和对比度保持不变。本页所有截图均来自 0.5.0 构建，并作为主题参考保留。</p>
+        </div>
+        <div class="theme-grid">
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-blue.webp" alt="电光蓝背景主题下的主窗口。" width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--blue" aria-hidden="true"></span>
+              <div>
+                <h3>电光蓝</h3>
+                <p>在同样的玻璃面板和清晰可读的行上覆盖一层冷蓝色调。</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-violet.webp" alt="霓虹紫背景主题下的主窗口。" width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--violet" aria-hidden="true"></span>
+              <div>
+                <h3>霓虹紫</h3>
+                <p>紫色和粉色边缘，配以相同的中性文字和警告。</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-teal.webp" alt="深青蓝背景主题下的主窗口。" width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--teal" aria-hidden="true"></span>
+              <div>
+                <h3>深青蓝</h3>
+                <p>近黑玻璃上的青绿色光线，同时保持各软件包颜色清晰区分。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">功能</p>
+          <h2>卸载是一次事务，而不是猜测。</h2>
+          <p>窗口和命令行共用同一个引擎。相同的选择规则、警告和历史记录适用于两者。</p>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⇄</span> 每个后端一次事务</h3>
+            <p>选中的软件包按其所属的管理器分组。APT、DNF/YUM、Zypper、Pacman、APK、Flatpak、Snap、AppImage 和手动安装各自只执行一条命令，绝不做盲目的命令串联。</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✓</span> 每个名称都列在卡片上</h3>
+            <p>确认卡片列出所选程序以及管理器会一并移除的依赖项。执行任何操作前，只需一次点击即可查看确切命令。</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> 仅锁定基础包</h3>
+            <p>只有系统无法缺少的软件包才受保护。库、驱动程序和依赖项在警告后仍可移除，因为损坏的驱动有时正是用户需要替换的软件包。</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">◷</span> 旧内核，保留数量由你决定</h3>
+            <p>内核按版本和分支分组。正在运行的内核和每个分支最新的内核永远不会被列出，并且在选中任何内核之前由你决定保留多少个。</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⌫</span> 有据可查的孤立残留</h3>
+            <p>主目录扫描器检查 <code>~/.local/share</code>、<code>~/.config</code>、<code>~/.cache</code>、<code>~/.var/app</code> 和 <code>~/snap</code>。归属是所有已安装软件包、Flatpak 和 Snap 应用、桌面条目、AppImage 和便携式二进制文件的并集；当某个 AppImage 消失时，其数据文件夹会像其他残留一样被列出。不确定的行保持不勾选。</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✦</span> 三十种语言</h3>
+            <p>一个六列弹出菜单，当前语言用对勾标出，阿拉伯语和其他从右到左文字正确成形。所有语言中的数字都保持 0-9。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="safety">
+      <div class="wrap two-col">
+        <div class="prose">
+          <p class="eyebrow">安全</p>
+          <h2>系统靠规则保护，而不是靠运气。</h2>
+          <p>每次卸载都从同一张卡片开始：选中了什么、管理器还会移除什么，以及有哪些清理选项。在你确认之前不会执行任何操作。完整显示命令，终端中同样适用这些规则。</p>
+          <p>VanishBuster 从不在自己的窗口中询问密码。系统通过你桌面的认证代理请求所需权限。卸载只取走你选择的程序及其提供的名称；需要它的程序会保持安装，并连同可能停止工作的原因一起列出。</p>
+          <ul class="check-list">
+            <li>只有基础包被锁定；列表因发行版而异。</li>
+            <li>库、驱动程序和依赖项在警告后可以移除。</li>
+            <li>正在运行的内核和每个分支最新内核永远不会被列出。</li>
+            <li>用户文件和设置进入 freedesktop 回收站，绝不进入 <code>rm -rf</code>。</li>
+            <li>Flatpak 数据遵循其安装范围，并被移入回收站。</li>
+            <li>孤立残留列表一旦变化就会被拒绝，而不是删除已经移动的路径。</li>
+          </ul>
+        </div>
+        <div class="safety-panel" aria-label="三级保护">
+          <div class="safety-item">
+            <h3><span class="dot dot--green" aria-hidden="true"></span> 受保护</h3>
+            <p>仅基础包。它们的复选框无法勾选，即使与其他包一起选中也会被拒绝。</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--warn" aria-hidden="true"></span> 警告</h3>
+            <p>库、驱动程序和依赖项。卡片会说明选中了多少个，以及其他程序可能停止工作。</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--teal" aria-hidden="true"></span> 进回收站</h3>
+            <p>设置、缓存、Flatpak 数据和主目录残留会被移入回收站，因此错误可以撤销。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="screenshots">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">截图</p>
+          <h2>真实软件包数据库上的界面。</h2>
+          <p>于 2026 年 11 月 28 日在 X11 下以 1280×760 从 0.5.0 发布版二进制文件截取。数字来自这台机器，不是模拟图：3280 个软件包、946 个应用、53 个驱动程序和 109 个基础包。这些图片作为主题参考保留；从 1.0.0 重新截取属于桌面检查清单的一部分。</p>
+        </div>
+        <div class="gallery">
+          <figure>
+            <a href="../assets/shots/confirm-blue.webp" data-lightbox>
+              <img src="../assets/shots/confirm-blue.webp" alt="电光蓝主题下的确认卡片：列出 2to3 和 python3-full，警告某个库和依赖它的程序，并提供清理选项。" width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>卡片列出每个软件包</strong> 电光蓝 · 所选程序、依赖项、库警告和清理选项集中在一处。</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/kernels-violet.webp" data-lightbox>
+              <img src="../assets/shots/kernels-violet.webp" alt="霓虹紫主题下的旧内核对话框：按分支分组的版本，带有保留数量和要移除的内核选择。" width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>旧内核与保留数量</strong> 霓虹紫 · 正在运行的和最新的内核不会出现；保留数量决定其余部分。</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/drivers-blue.webp" data-lightbox>
+              <img src="../assets/shots/drivers-blue.webp" alt="电光蓝主题下的驱动筛选器：列出 53 个硬件驱动软件包，而不是隐藏它们。" width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>驱动程序不会被隐藏</strong> 电光蓝 · 53 个硬件软件包，每个都可以在警告后移除。</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/main-ar-violet.webp" data-lightbox>
+              <img src="../assets/shots/main-ar-violet.webp" alt="霓虹紫主题下的阿拉伯语界面：从右到左布局、已翻译的标签和 0-9 数字。" width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>阿拉伯语，从右到左</strong> 霓虹紫 · 整个窗口镜像排列，而软件包名称保持各自的方向。</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">下载</p>
+          <h2>一次构建，适配所有包管理器。</h2>
+          <p>每个按钮指向最新版本中对应的文件。校验和文件涵盖每个资源；安装前请先验证。版本发布后，这些链接会立即变成直接下载。</p>
+        </div>
+        <div class="download-grid">
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="DEB">
+            <span class="download-format">DEB</span>
+            <span class="download-target">Debian · Ubuntu · Mint · Pop!_OS</span>
+            <span class="download-meta"><span class="download-action">下载</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="RPM">
+            <span class="download-format">RPM</span>
+            <span class="download-target">Fedora · RHEL · Rocky · AlmaLinux</span>
+            <span class="download-meta"><span class="download-action">下载</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="SUSE RPM">
+            <span class="download-format">SUSE RPM</span>
+            <span class="download-target">openSUSE · SLES</span>
+            <span class="download-meta"><span class="download-action">下载</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="Arch">
+            <span class="download-format">Arch</span>
+            <span class="download-target">Arch · Manjaro · EndeavourOS</span>
+            <span class="download-meta"><span class="download-action">下载</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="Alpine">
+            <span class="download-format">Alpine</span>
+            <span class="download-target">Alpine Linux</span>
+            <span class="download-meta"><span class="download-action">下载</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="Snap">
+            <span class="download-format">Snap</span>
+            <span class="download-target">任何装有 snapd 的发行版</span>
+            <span class="download-meta"><span class="download-action">下载</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="AppImage">
+            <span class="download-format">AppImage</span>
+            <span class="download-target">任何 glibc 发行版</span>
+            <span class="download-meta"><span class="download-action">下载</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="tar.gz">
+            <span class="download-format">tar.gz</span>
+            <span class="download-target">任何发行版 · 本地前缀</span>
+            <span class="download-meta"><span class="download-action">下载</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="SHA256">
+            <span class="download-format">SHA256SUMS</span>
+            <span class="download-target">校验每个文件</span>
+            <span class="download-meta"><span class="download-action">校验和</span><span class="download-size" data-download-size></span></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">安装</p>
+          <h2>选择你的发行版已经信任的格式。</h2>
+          <p>下面八个文件都属于版本 <strong>1.0.0</strong>，安装同一份准备好的目录树：窗口、命令行、桌面条目、AppStream 描述、图标、声明以及内置字体。请按照打包指南中的命令在你的发行版上构建。</p>
+        </div>
+        <div class="install-grid">
+          <div class="install-block">
+            <h3>Debian · Ubuntu</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.deb</span><button class="copy-btn" type="button" data-copy="install-deb">复制</button></div>
+            <pre id="install-deb"><code>sudo apt install ./vanish-buster_1.0.0_amd64.deb</code></pre>
+            <p class="hint">安装窗口、命令行、桌面条目、图标、字体和声明。</p>
+          </div>
+          <div class="install-block">
+            <h3>Fedora · RHEL</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1.x86_64.rpm</span><button class="copy-btn" type="button" data-copy="install-rpm">复制</button></div>
+            <pre id="install-rpm"><code>sudo dnf install ./vanish-buster-1.0.0-1.x86_64.rpm</code></pre>
+            <p class="hint">使用 Fedora 的 RPM 工具构建，采用 libX11 和 vulkan-loader 包名。</p>
+          </div>
+          <div class="install-block">
+            <h3>openSUSE · SLES</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1.x86_64.opensuse.rpm</span><button class="copy-btn" type="button" data-copy="install-suse">复制</button></div>
+            <pre id="install-suse"><code>sudo zypper install ./vanish-buster-1.0.0-1.x86_64.opensuse.rpm</code></pre>
+            <p class="hint">在 openSUSE Leap 上构建，采用 libX11-6 和 libvulkan1 依赖名。</p>
+          </div>
+          <div class="install-block">
+            <h3>Arch · Manjaro</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</span><button class="copy-btn" type="button" data-copy="install-arch">复制</button></div>
+            <pre id="install-arch"><code>sudo pacman -U vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</code></pre>
+            <p class="hint">在 Arch Linux 上使用 makepkg 从同一目录树构建。</p>
+          </div>
+          <div class="install-block">
+            <h3>Alpine Linux</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-r0.apk</span><button class="copy-btn" type="button" data-copy="install-apk">复制</button></div>
+            <pre id="install-apk"><code>sudo apk add --allow-untrusted ./vanish-buster-1.0.0-r0.apk</code></pre>
+            <p class="hint">在 Alpine 上使用 abuild 针对 musl 构建。</p>
+          </div>
+          <div class="install-block">
+            <h3>Snap</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.snap</span><button class="copy-btn" type="button" data-copy="install-snap">复制</button></div>
+            <pre id="install-snap"><code>sudo snap install --classic --dangerous ./vanish-buster_1.0.0_amd64.snap</code></pre>
+            <p class="hint">经典约束：主机的包管理器仍然可用。</p>
+          </div>
+          <div class="install-block">
+            <h3>任何发行版 · AppImage</h3>
+            <div class="copy-row"><span class="mono small">VanishBuster-1.0.0-x86_64.AppImage</span><button class="copy-btn" type="button" data-copy="install-appimage">复制</button></div>
+            <pre id="install-appimage"><code>chmod +x VanishBuster-1.0.0-x86_64.AppImage
+./VanishBuster-1.0.0-x86_64.AppImage</code></pre>
+            <p class="hint">无需安装。同一构建，声明包含在镜像内。</p>
+          </div>
+          <div class="install-block">
+            <h3>Tarball · 本地前缀</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-x86_64-linux.tar.gz</span><button class="copy-btn" type="button" data-copy="install-tar">复制</button></div>
+            <pre id="install-tar"><code>tar xf vanish-buster-1.0.0-x86_64-linux.tar.gz
+sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
+            <p class="hint">使用 <code>PREFIX="$HOME/.local" ./install.sh</code> 可仅安装给当前用户。</p>
+          </div>
+          <div class="install-block">
+            <h3>从源码构建</h3>
+            <div class="copy-row"><span class="mono small">Rust 1.70 · CMake · X11 头文件</span><button class="copy-btn" type="button" data-copy="install-source">复制</button></div>
+            <pre id="install-source"><code>cargo build --workspace --release --locked
+./packaging/build-all.sh 1.0.0</code></pre>
+            <p class="hint">构建要求列在依赖页面上。</p>
+          </div>
+        </div>
+        <div class="notice notice--warn">
+          <h3>需要 root 的软件包通过 polkit 请求权限</h3>
+          <p>VanishBuster 不捆绑权限辅助程序，也不在自己的窗口中询问密码。桌面的认证代理处理请求，命令行会在需要时说明要用 <code>sudo</code> 运行。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="releases">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">版本发布</p>
+          <h2>最新发布的构建。</h2>
+          <p>从 GitHub 公共 API 获取。如果请求失败或受到速率限制，下面的链接仍然有效。</p>
+        </div>
+        <div class="releases" data-releases hidden></div>
+        <p class="small muted" data-releases-note hidden>当前无法获取实时版本数据。</p>
+        <p class="small mt-sm"><a href="https://github.com/HtoZ27/Vanish-Buster/releases">GitHub 上的所有版本 →</a></p>
+        <noscript><p class="small muted">JavaScript 已禁用；请使用上面的链接查看版本列表。</p></noscript>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">文档</p>
+          <h2>从与你的任务对应的页面开始。</h2>
+          <p>仓库是事实来源。本站链接到 GitHub 上的文件，而不是保存一份可能偏离的副本。</p>
+        </div>
+        <div class="card-grid">
+          <a class="card" href="./docs.html">
+            <h3><span class="card-icon" aria-hidden="true">▤</span> 文档中心</h3>
+            <p>所有页面集中一处：架构、命令行、后端、安全、依赖和测试。</p>
+            <p class="arrow">打开文档中心 →</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/architecture.md">
+            <h3><span class="card-icon" aria-hidden="true">⌗</span> 架构</h3>
+            <p>工作区如何划分，以及一次卸载如何从窗口或命令行到达包管理器。</p>
+            <p class="arrow">阅读架构 →</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/safety.md">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> 安全模型</h3>
+            <p>哪些内容受保护，驱动程序和内核如何分类，以及为什么用户文件进入回收站。</p>
+            <p class="arrow">阅读安全模型 →</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./index.html">
+            <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+            <span>VanishBuster</span>
+          </a>
+          <p>面向 Linux 的卸载工具，拥有十种后端、三十种语言，并用回收站取代 <code>rm -rf</code>。本站提供七种语言；程序提供三十种语言。无分析统计，无外部字体。</p>
+        </div>
+        <div class="footer-col">
+          <h3>网站</h3>
+          <a href="#themes">主题</a>
+          <a href="#safety">安全</a>
+          <a href="#screenshots">截图</a>
+          <a href="#install">安装</a>
+          <a href="./docs.html">文档</a>
+        </div>
+        <div class="footer-col">
+          <h3>项目</h3>
+          <a href="https://github.com/HtoZ27/Vanish-Buster">GitHub</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/LICENSE">许可证</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/NOTICE.md">声明</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/THIRD-PARTY-NOTICES.md">第三方声明</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SECURITY.md">安全</a>
+        </div>
+        <div class="footer-col">
+          <h3>参考</h3>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/README.md">README</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/cli.md">命令行</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/backends.md">后端</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/CONTRIBUTING.md">参与贡献</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SUPPORT.md">支持</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span data-year>2026</span> VanishBuster · GPL-3.0-or-later · v1.0.0</span>
+        <span>不隶属于任何发行版或包管理器。由 HtoZ27 维护。</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
