@@ -60,8 +60,9 @@ sudo pacman -S --needed base-devel cmake libx11 vulkan-headers
 ```
 
 Without a GPU driver, Mesa's `lavapipe` / `vulkan-swrast` is enough. The
-tests that touch the interface set `XDG_RUNTIME_DIR` and `XDG_STATE_HOME` to
-temporary directories; they do not touch the real settings of the user.
+checks of the interface run in a child process of the test binary with a
+scratch `HOME` and `XDG_*` folders, which are removed when they finish; they
+never touch the history, settings, trash or lock files of the user.
 
 ## 2. Headless GUI self-test
 
@@ -154,7 +155,9 @@ remove a critical package to "see what happens".
    time.
 3. **Search.** Copy a name from another application, paste it into the search
    field with the mouse and with `Ctrl+V`, and clear it again. The list is
-   case-insensitive and keeps the source and kind filters.
+   case-insensitive, matches the name, the display name and the removal
+   identifier rather than the summary shown in the details, and keeps the
+   source and kind filters.
 4. **Kinds.** All, applications, drivers, libraries, dependencies and
    essential packages filter as named; the header sort still works.
 5. **Selection.** Ticking a row survives a filter change and a reload; the
