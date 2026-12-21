@@ -657,6 +657,12 @@ impl<'a> Filters<'a> {
     /// Anything else would hide a ticked package behind a filter the user
     /// set before ticking it, and the view would not show what the next
     /// removal takes.
+    ///
+    /// The search matches the name, the displayed name and the removal
+    /// identifier: what the row shows or what the user copies from a
+    /// terminal. It does not match the summary, which no column of the
+    /// table shows (it is read in the details card); a row whose only match
+    /// was the hidden summary looked unrelated to the query.
     pub fn matches(&self, package: &Package, source: Option<&str>, needle: &str) -> bool {
         if let Some(checked) = self.checked {
             return checked.contains(&package.identity());
@@ -701,7 +707,6 @@ impl<'a> Filters<'a> {
         package.name.to_lowercase().contains(needle)
             || package.display.to_lowercase().contains(needle)
             || package.removal_spec().to_lowercase().contains(needle)
-            || package.description.to_lowercase().contains(needle)
     }
 }
 
@@ -1048,6 +1053,39 @@ mod tests {
         // search all say no.
         assert!(filters.matches(&ticked, Some("flatpak"), "zzz"));
         assert!(!filters.matches(&other, Some("flatpak"), "zzz"));
+    }
+
+    /// The search only shows a row when something the table shows (or its
+    /// removal identifier) contains the query. A word that only appears in
+    /// the summary is not a reason to show the package.
+    #[test]
+    fn the_search_does_not_match_the_hidden_summary() {
+        let filters = Filters {
+            kind: KindFilter::Any,
+            checked: None,
+        };
+        let mut package = Package::new("apt", "dcraw");
+        package.display = "Digital Camera RAW".to_string();
+        package.native_id = "dcraw.x86_64".to_string();
+        // "decode" contains "code": the query used to bring this row up
+        // although no column of the table showed the word.
+        package.description = "decode raw digital camera images".to_string();
+        assert!(
+            !filters.matches(&package, None, "code"),
+            "a summary-only match was shown"
+        );
+        assert!(
+            filters.matches(&package, None, "dcraw"),
+            "the name did not match"
+        );
+        assert!(
+            filters.matches(&package, None, "camera"),
+            "the display name did not match"
+        );
+        assert!(
+            filters.matches(&package, None, "x86_64"),
+            "the removal identifier did not match"
+        );
     }
 
     fn group(release: &str, package: &str) -> KernelGroup {

@@ -154,3 +154,68 @@ pub(super) fn a_press_that_ends_elsewhere_leaves_no_click_behind() {
         unsafe { Rwindow_destroy(window) };
     });
 }
+
+/// The button of the dialog deletes the log, and closing and opening the
+/// dialog again leaves it empty: the cleared history never comes back.
+pub(super) fn clearing_the_history_survives_reopening() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        let log = vanish_buster_core::history::path().expect("the scratch state folder");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        std::fs::write(&log, "2026-12-21 10:00:00Z\tremove\tapt\thtop\tok\t\n").unwrap();
+
+        crate::open_history();
+        for _ in 0..12 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        let ui = crate::state::ui();
+        assert_eq!(
+            unsafe { Rwidget_get_child_count(ui.history_list) },
+            1,
+            "the history line was not shown"
+        );
+        let clear = widget_find(window, "history_clear");
+        assert_ne!(clear, R_INVALID_ID, "the clear button is missing");
+        let (mut x, mut y, mut width, mut height) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        unsafe { Rwidget_get_rect(clear, &mut x, &mut y, &mut width, &mut height) };
+        assert!(width > 0.0 && height > 0.0, "the clear button has no rect");
+        super::click_at(window, x + width / 2.0, y + height / 2.0);
+        for _ in 0..12 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        assert!(!log.exists(), "the click did not delete the history file");
+        assert_eq!(
+            unsafe { Rwidget_get_child_count(ui.history_list) },
+            0,
+            "the cleared dialog still shows lines"
+        );
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_no) },
+            R_VISIBLE,
+            "the cleared dialog has no empty message"
+        );
+
+        crate::hide_history();
+        for _ in 0..4 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        crate::open_history();
+        for _ in 0..12 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        assert_eq!(
+            unsafe { Rwidget_get_child_count(ui.history_list) },
+            0,
+            "the cleared history came back after reopening"
+        );
+        assert!(
+            !log.exists(),
+            "reopening the history created the cleared file again"
+        );
+        crate::hide_history();
+        unsafe { Rwindow_destroy(window) };
+    });
+}

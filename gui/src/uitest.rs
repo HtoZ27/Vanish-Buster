@@ -8,11 +8,13 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 mod deps;
+mod env;
 mod history;
 mod orphans;
 mod perf;
 mod recovery;
 mod removal;
+mod search;
 
 use raven::*;
 /// Start the library with its empty backend, and do the work.
@@ -22,6 +24,7 @@ use raven::*;
 /// other. The test harness gives a thread of its own to every test, so the
 /// checks are gathered in one test that calls them in turn.
 fn with_library<F: FnOnce()>(work: F) {
+    env::isolate();
     let name = cstr("vanish-buster-test");
     let mut desc: RInitDesc = unsafe { std::mem::zeroed() };
     desc.backend = R_BACKEND_NULL;
@@ -67,6 +70,7 @@ fn the_window_works_without_a_desktop() {
     the_search_box_takes_the_keys_and_loses_the_characters_it_should();
     the_search_box_can_be_fixed_in_the_middle_of_the_text();
     the_search_box_keeps_the_arabic_letters_whole();
+    search::the_search_only_matches_visible_columns();
     the_window_survives_the_change_of_the_language();
     the_program_itself_survives_the_change_of_the_language();
     the_boxes_of_the_rows_can_be_ticked();
@@ -98,6 +102,7 @@ fn the_window_works_without_a_desktop() {
     history::a_click_on_the_dimmed_background_closes_the_history();
     history::a_click_that_opens_the_dialog_does_not_close_it();
     history::a_press_that_ends_elsewhere_leaves_no_click_behind();
+    history::clearing_the_history_survives_reopening();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
     a_double_activation_prepares_only_one_question();
     removal::a_confirm_before_the_question_is_ready_is_ignored();
@@ -1630,21 +1635,8 @@ fn the_scan_of_the_leftovers_shows_a_mark_while_it_runs() {
         let window = crate::build_app_window();
         fake_packages();
 
-        // A small home of its own: the test must not wait for the real disk
-        // of the user, whose size says nothing about the indicator.
-        let temp = std::env::temp_dir().join(format!("vb-orphan-test-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(temp.join(".config"));
-        let saved_home = std::env::var_os("HOME");
-        let saved_xdg: Vec<(&str, Option<std::ffi::OsString>)> =
-            ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
-                .into_iter()
-                .map(|key| (key, std::env::var_os(key)))
-                .collect();
-        std::env::set_var("HOME", &temp);
-        for (key, _) in &saved_xdg {
-            std::env::remove_var(key);
-        }
-
+        // The home is the scratch one of the checks: its size says nothing
+        // about the indicator, and no folder of the user is scanned.
         crate::open_orphans();
         let ui = crate::state::ui();
         assert_ne!(widget_find(window, "orphan_scan_row"), R_INVALID_ID);
@@ -1675,17 +1667,6 @@ fn the_scan_of_the_leftovers_shows_a_mark_while_it_runs() {
         for _ in 0..6 {
             unsafe { Rwait_frame(0.02) };
         }
-        match saved_home {
-            Some(home) => std::env::set_var("HOME", home),
-            None => std::env::remove_var("HOME"),
-        }
-        for (key, value) in saved_xdg {
-            match value {
-                Some(value) => std::env::set_var(key, value),
-                None => std::env::remove_var(key),
-            }
-        }
-        let _ = std::fs::remove_dir_all(&temp);
         unsafe { Rwindow_destroy(window) };
     });
 }
@@ -1699,11 +1680,7 @@ fn the_history_shows_what_was_removed() {
         unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
         let window = crate::build_app_window();
 
-        let temp = std::env::temp_dir().join(format!("vb-history-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp);
-        let saved = std::env::var_os("XDG_STATE_HOME");
-        std::env::set_var("XDG_STATE_HOME", &temp);
-        let log = temp.join("vanish-buster/history.log");
+        let log = vanish_buster_core::history::path().expect("the scratch state folder");
         std::fs::create_dir_all(log.parent().unwrap()).unwrap();
         std::fs::write(
             &log,
@@ -1754,11 +1731,6 @@ fn the_history_shows_what_was_removed() {
         assert!(!log.exists(), "the history file was not cleared");
 
         crate::hide_history();
-        match saved {
-            Some(value) => std::env::set_var("XDG_STATE_HOME", value),
-            None => std::env::remove_var("XDG_STATE_HOME"),
-        }
-        let _ = std::fs::remove_dir_all(&temp);
         unsafe { Rwindow_destroy(window) };
     });
 }
