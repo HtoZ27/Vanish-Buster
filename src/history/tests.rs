@@ -171,3 +171,85 @@ fn an_entry_goes_to_the_file_it_is_given() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn an_operation_with_too_many_audits_keeps_its_summary_and_newest_audits() {
+    let dir = std::env::temp_dir().join(format!("vanish-audit-cap-{}", std::process::id()));
+    let path = dir.join("vanish-buster/history.log");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut text = String::new();
+    for index in 0..MAX_AUDIT_LINES + 50 {
+        text.push_str(&format!(
+            "2026-01-01 00:00:00Z\tclean\ttrash\t/path{index}\tok\t\n"
+        ));
+    }
+    text.push_str("2026-01-01 00:00:00Z\tclean\thome\tfolder\tok\t\n");
+    std::fs::write(&path, text).unwrap();
+    rotate(&path).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), MAX_AUDIT_LINES + 1);
+    assert!(lines[0].contains("/path50"), "{}", lines[0]);
+    assert!(
+        lines.last().unwrap().contains("home\tfolder"),
+        "the summary of the cleanup was lost"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn audit_lines_wait_for_the_summary_before_the_log_is_shortened() {
+    let dir = std::env::temp_dir().join(format!("vanish-audit-wait-{}", std::process::id()));
+    let path = dir.join("vanish-buster/history.log");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let lines = (0..MAX_ENTRIES + 5)
+        .map(|index| format!("2026-01-01 00:00:00Z\tclean\ttrash\t/path{index}\tok\t"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(&path, format!("{lines}\n")).unwrap();
+    log_at(&path, "clean", "trash", &["/after".to_string()], "ok", "").unwrap();
+    let before = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        before.lines().count(),
+        MAX_ENTRIES + 6,
+        "an audit line rotated the log by itself"
+    );
+    log_at(&path, "clean", "home", &["folder".to_string()], "ok", "").unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), MAX_AUDIT_LINES + 1);
+    assert!(lines[0].contains("/path6"), "{}", lines[0]);
+    assert!(lines.last().unwrap().contains("home\tfolder"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_whole_log_keeps_at_most_the_line_ceiling() {
+    let dir = std::env::temp_dir().join(format!("vanish-line-cap-{}", std::process::id()));
+    let path = dir.join("vanish-buster/history.log");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut text = String::new();
+    let per_operation = 11;
+    for folder in 0..MAX_ENTRIES {
+        for path_index in 0..10 {
+            text.push_str(&format!(
+                "2026-01-01 00:00:00Z\tclean\ttrash\t/new/{folder}/{path_index}\tok\t\n"
+            ));
+        }
+        text.push_str(&format!(
+            "2026-01-01 00:00:00Z\tclean\thome\tfolder{folder}\tok\t\n"
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    rotate(&path).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    let kept_operations = MAX_LINES / per_operation;
+    let first_operation = MAX_ENTRIES - kept_operations;
+    assert_eq!(lines.len(), kept_operations * per_operation);
+    assert!(lines.len() <= MAX_LINES);
+    assert!(lines[0].contains(&format!("/new/{first_operation}/0")));
+    assert!(lines.last().unwrap().contains("folder999"));
+    assert!(!text.contains(&format!("/new/{}/", first_operation - 1)));
+    std::fs::remove_dir_all(dir).unwrap();
+}

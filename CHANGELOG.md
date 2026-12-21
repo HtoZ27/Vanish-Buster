@@ -26,6 +26,13 @@ All notable changes to VanishBuster are recorded here. The format follows
   hold", "conflict" or "repository" as a package hold, a solver conflict or an
   unreachable repository; the matching now follows the package-manager
   wording on the line.
+- The history log no longer rereads itself after every audited path: audit
+  lines are appended in one pass and rotation runs on the operation summary
+  (or when the file passes a hard size ceiling). One operation keeps at most a
+  thousand audit lines, newest first with its summary, and the whole file is
+  capped at four thousand lines while still keeping a thousand ordinary
+  operations. Cleaning a directory with many leftover folders no longer
+  causes an ever-growing log.
 
 ## [1.0.0] — 2026-12-12
 
