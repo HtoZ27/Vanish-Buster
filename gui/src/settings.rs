@@ -144,7 +144,6 @@ pub fn set_backend(backend: &str) {
 }
 
 /// Remember the cleanup box of one backend, keeping the other settings.
-#[allow(dead_code)] // wired to the confirmation in the next slice
 pub fn set_deps(backend: &str, on: bool) {
     let mut settings = load();
     let mut list: Vec<String> = settings
@@ -176,7 +175,6 @@ pub fn set_deps(backend: &str, on: bool) {
 /// user ticked before, and never when the solver now reports a shared
 /// library in this plan: restoring that tick would change a decision the
 /// manager no longer supports.
-#[allow(dead_code)] // wired to the confirmation in the next slice
 pub fn deps_for(backend: &str, shared: &[String]) -> bool {
     if !shared.is_empty() {
         return false;

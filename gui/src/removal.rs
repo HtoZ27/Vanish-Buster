@@ -19,6 +19,9 @@ use crate::{
     show_confirm, PREPARING, REMOVAL_SEQ,
 };
 
+mod preview;
+use preview::Preview;
+
 /// What each package manager can do, read once before any worker holds
 /// the backends.
 fn capabilities() -> &'static HashMap<String, (bool, bool)> {
@@ -43,7 +46,11 @@ pub(crate) fn warm() {
 }
 
 /// Ask the user to confirm the removal of these packages.
-pub(crate) fn show(packages: Vec<Package>, purge: bool, deps: bool) {
+///
+/// `restore` allows the saved cleanup tick of the backend to be restored,
+/// and is true only when the question is opened afresh: toggling a box asks
+/// for the same question again and must keep the choice of the user.
+pub(crate) fn show(packages: Vec<Package>, purge: bool, deps: bool, restore: bool) {
     let backends = state::backends().clone();
     let caps = capabilities();
     let mut purge_supported = true;
@@ -55,8 +62,7 @@ pub(crate) fn show(packages: Vec<Package>, purge: bool, deps: bool) {
         }
     }
     let purge = purge && purge_supported;
-    let deps =
-        (deps || packages.iter().any(|p| settings::deps_for(p.backend, &[]))) && deps_supported;
+    let deps = deps && deps_supported;
 
     let seq = REMOVAL_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     PREPARING.store(true, Ordering::SeqCst);
@@ -108,155 +114,44 @@ pub(crate) fn show(packages: Vec<Package>, purge: bool, deps: bool) {
     hide_confirm_cmd();
     show_confirm();
     set_busy(true);
+    let purge_changes = purge_supported;
+    let deps_changes = deps_supported;
     in_background(move || {
-        let (
-            commands,
-            affected,
-            dependents,
-            kept_broken,
-            cleanup,
-            paths,
-            scopes,
-            errors,
-            purge_changes,
-            deps_changes,
-            complete,
-        ) = {
-            let guard = backends.lock().unwrap();
-            let mut commands: Vec<String> = Vec::new();
-            // The extra files and launchers that a backend names.
-            let mut affected: Vec<String> = Vec::new();
-            // Programs that would go only because they depend on the choice.
-            let mut dependents: Vec<String> = Vec::new();
-            // Programs that stay installed but may stop working.
-            let mut kept_broken: Vec<String> = Vec::new();
-            // Unused dependencies, told apart from the consequences.
-            let mut cleanup: Vec<String> = Vec::new();
-            // Home folders that move to the trash.
-            let mut paths: Vec<String> = Vec::new();
-            // What the purge option of every chosen backend really removes.
-            let mut scopes: Vec<vanish_buster_core::backends::PurgeScope> = Vec::new();
-            let mut errors: Vec<String> = Vec::new();
-            let mut complete = true;
-            let opts = RemoveOpts {
+        let mut deps = deps;
+        let mut preview = preview::gather(
+            &backends,
+            &packages,
+            RemoveOpts {
                 purge,
                 deps,
                 assume_yes: true,
-            };
-            let purge_changes = purge_supported;
-            let deps_changes = deps_supported;
-
-            // One simulation per package manager, not per package.
-            let mut groups: Vec<(&str, Vec<Package>)> = Vec::new();
-            for package in &packages {
-                if !guard.iter().any(|backend| backend.id() == package.backend) {
-                    errors.push(i18n::get("error.no_backend").to_string());
-                    continue;
-                }
-                match groups.iter_mut().find(|(id, _)| *id == package.backend) {
-                    Some((_, list)) => list.push(package.clone()),
-                    None => groups.push((package.backend, vec![package.clone()])),
-                }
+            },
+        );
+        // A saved tick is restored only when the question opens afresh and
+        // only when the answer reports no shared library. The plan decides
+        // what the flag can see: once it names a kept library the tick stays
+        // off, even if the backend remembers it.
+        if restore
+            && !deps
+            && deps_supported
+            && packages
+                .iter()
+                .any(|p| settings::deps_for(p.backend, &preview.kept_broken))
+        {
+            let restored = preview::gather(
+                &backends,
+                &packages,
+                RemoveOpts {
+                    purge,
+                    deps: true,
+                    assume_yes: true,
+                },
+            );
+            if restored.kept_broken.is_empty() {
+                deps = true;
+                preview = restored;
             }
-
-            for (id, group) in &groups {
-                let Some(backend) = guard.iter().find(|backend| backend.id() == *id) else {
-                    errors.push(i18n::get("error.no_backend").to_string());
-                    continue;
-                };
-                let chosen = match vanish_buster_core::backends::preview_with_data(
-                    backend.as_ref(),
-                    group,
-                    opts,
-                ) {
-                    Ok(preview) => preview,
-                    Err(error) => {
-                        errors.push(error);
-                        continue;
-                    }
-                };
-                complete &= chosen.complete;
-                commands.extend(chosen.commands);
-                // One folder is named once, even across two backends.
-                for path in chosen.paths {
-                    if !paths.contains(&path) {
-                        paths.push(path);
-                    }
-                }
-                let scope = backend.purge_scope();
-                if !scopes.contains(&scope) {
-                    scopes.push(scope);
-                }
-                let requested: Vec<&str> = group
-                    .iter()
-                    .flat_map(|pkg| [pkg.name.as_str(), pkg.display.as_str(), pkg.removal_spec()])
-                    .collect();
-                let paths: Vec<&str> = group.iter().filter_map(|pkg| pkg.path.as_deref()).collect();
-                for name in chosen.affected {
-                    // The chosen packages are already on the card.
-                    if requested.iter().any(|wanted| *wanted == name)
-                        || paths.iter().any(|wanted| *wanted == name)
-                        || name.starts_with("everything inside ")
-                        || name.starts_with("the launcher ")
-                        || name == "unknown"
-                    {
-                        continue;
-                    }
-                    if !affected.contains(&name) && !cleanup.contains(&name) {
-                        affected.push(name);
-                    }
-                }
-                for name in chosen.dependents {
-                    // A dependent is a different program; name it once.
-                    if requested.iter().any(|wanted| *wanted == name)
-                        || paths.iter().any(|wanted| *wanted == name)
-                        || name.starts_with("everything inside ")
-                        || name.starts_with("the launcher ")
-                        || name == "unknown"
-                    {
-                        continue;
-                    }
-                    if !dependents.contains(&name)
-                        && !affected.contains(&name)
-                        && !cleanup.contains(&name)
-                    {
-                        dependents.push(name);
-                    }
-                }
-                for name in chosen.kept_broken {
-                    if requested.iter().any(|wanted| *wanted == name)
-                        || dependents.contains(&name)
-                        || kept_broken.contains(&name)
-                    {
-                        continue;
-                    }
-                    kept_broken.push(name);
-                }
-                for name in chosen.cleanup {
-                    if requested.iter().any(|wanted| *wanted == name)
-                        || paths.iter().any(|wanted| *wanted == name)
-                    {
-                        continue;
-                    }
-                    if !cleanup.contains(&name) {
-                        cleanup.push(name);
-                    }
-                }
-            }
-            (
-                commands,
-                affected,
-                dependents,
-                kept_broken,
-                cleanup,
-                paths,
-                scopes,
-                errors,
-                purge_changes,
-                deps_changes,
-                complete,
-            )
-        };
+        }
 
         // The reported size is used; an unknown size is measured on disk.
         // The measurement can walk a folder, so it is done here and not on
@@ -269,7 +164,23 @@ pub(crate) fn show(packages: Vec<Package>, purge: bool, deps: bool) {
             }
             PREPARING.store(false, Ordering::SeqCst);
             set_busy(false);
+            if let Some(Pending::Remove { deps: saved, .. }) =
+                state::state().lock().unwrap().pending.as_mut()
+            {
+                *saved = deps;
+            }
 
+            let Preview {
+                commands,
+                affected,
+                dependents,
+                kept_broken,
+                cleanup,
+                paths,
+                scopes,
+                errors,
+                complete,
+            } = preview;
             let ui = state::ui();
             if !dependents.is_empty() {
                 // The title and the first line must not ask to confirm a

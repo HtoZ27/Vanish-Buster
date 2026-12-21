@@ -1,15 +1,14 @@
 //! Tests of the window itself, with no window manager and no desktop.
 //!
-//! Raven is started with its empty backend: there is no screen, no mouse and
-//! no keyboard of the system, but the whole library works — the widgets are
-//! built, they are laid out, they take the focus and they receive the keys
-//! that are given to them by hand. The tests run one after the other because
-//! the library is global: it is started once and stopped at the end.
+//! Raven is started with its empty backend: there is no screen or input of
+//! the system, but the widgets are built, laid out, focused and receive the
+//! keys given by hand. The tests run in one thread on the global library.
 
 use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+mod deps;
 mod history;
 mod orphans;
 mod perf;
@@ -104,6 +103,7 @@ fn the_window_works_without_a_desktop() {
     removal::a_confirm_before_the_question_is_ready_is_ignored();
     removal::the_question_is_drawn_before_the_answer_is_ready();
     recovery::dead_workers_of_the_question();
+    deps::the_saved_cleanup_tick_waits_for_the_shared_check();
 }
 /// A package manager of the tests: it holds the packages it is given.
 struct FakeBackend {
