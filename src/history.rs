@@ -20,6 +20,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// answer what happened recently, and the file must not grow for ever.
 pub const MAX_ENTRIES: usize = 1000;
 
+/// The most audit lines one operation may keep. The newest paths are kept
+/// beside the summary, so a huge cleanup cannot hold the log open for ever.
+const MAX_AUDIT_LINES: usize = MAX_ENTRIES;
+
+/// The most lines the file may keep in total, including audits. The current
+/// thousand two-audit operations fit below this ceiling.
+const MAX_LINES: usize = MAX_ENTRIES * 4;
+
+/// An audit line may grow the file up to this size before a rotation is
+/// forced without waiting for the summary that normally follows it.
+const MAX_BYTES: u64 = 16 * 1024 * 1024;
+
 /// One operation of the program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
@@ -59,48 +71,89 @@ fn temporary(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// Keep the last [`MAX_ENTRIES`] operations, oldest first.
+/// Keep the last [`MAX_ENTRIES`] operations and bound the audit lines.
 ///
-/// A log that is written for years must not grow for ever. An operation is a
-/// line that is not the audit of one moved path: the audit lines are written
-/// just before the summary of the operation they belong to, and they stay
-/// with it. A cleanup of ten thousand folders therefore cannot erase the
-/// history of every operation before it. The new content is written beside
-/// the log and then swapped in, so an interrupted rotation leaves the old
-/// log intact.
+/// An operation is a line that is not the audit of one moved path: the audit
+/// lines are written just before the summary of the operation they belong to.
+/// Rotation keeps the newest complete operations whole, trims the oldest
+/// audit lines of an operation that exceeds [`MAX_AUDIT_LINES`], and drops the
+/// oldest whole operations when the file exceeds [`MAX_LINES`]. The new
+/// content is written beside the log and then swapped in, so an interrupted
+/// rotation leaves the old log intact.
 fn rotate(path: &Path) -> std::io::Result<()> {
     let text = std::fs::read_to_string(path)?;
-    let mut lines: Vec<&str> = text
+    let lines: Vec<&str> = text
         .lines()
         .filter(|line| !line.trim().is_empty())
         .collect();
-    if lines.len() <= MAX_ENTRIES {
+    let original_len = lines.len();
+    if original_len <= MAX_ENTRIES {
         return Ok(());
     }
-    let mut operations = 0;
-    let mut cut = None;
-    for (index, line) in lines.iter().enumerate().rev() {
-        if is_audit(line) {
-            continue;
-        }
-        operations += 1;
-        if operations > MAX_ENTRIES {
-            // Drop this operation, its audit lines and everything older.
-            cut = Some(index + 1);
-            break;
+    let mut groups: Vec<Vec<&str>> = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    for line in lines {
+        current.push(line);
+        if !is_audit(line) {
+            groups.push(std::mem::take(&mut current));
         }
     }
-    let cut = match cut {
-        Some(cut) => cut,
-        // A log with no summary line (a write interrupted before it) still
-        // has to stay bounded.
-        None if operations == 0 => lines.len() - MAX_ENTRIES,
-        // The newest operations alone are larger than the ceiling: keep them
-        // whole rather than cut a cleanup in half.
-        None => return Ok(()),
-    };
-    lines.drain(..cut);
-    let body = format!("{}\n", lines.join("\n"));
+    if !current.is_empty() {
+        groups.push(current);
+    }
+
+    // An operation with too many paths keeps its summary and newest audits;
+    // the oldest audits go first.
+    for group in &mut groups {
+        let audits = group.iter().filter(|line| is_audit(line)).count();
+        if audits > MAX_AUDIT_LINES {
+            let drop_count = audits - MAX_AUDIT_LINES;
+            let mut seen = 0;
+            group.retain(|line| {
+                if !is_audit(line) {
+                    return true;
+                }
+                seen += 1;
+                seen > drop_count
+            });
+        }
+    }
+
+    // Keep at most MAX_ENTRIES complete operations. A trailing unfinished
+    // audit group does not count as an operation yet, but stays attached.
+    let completed = groups
+        .iter()
+        .filter(|group| group.last().map(|line| !is_audit(line)).unwrap_or(false))
+        .count();
+    let mut drop_completed = completed.saturating_sub(MAX_ENTRIES);
+    if drop_completed > 0 {
+        groups.retain(|group| {
+            let complete = group.last().map(|line| !is_audit(line)).unwrap_or(false);
+            if complete && drop_completed > 0 {
+                drop_completed -= 1;
+                false
+            } else {
+                true
+            }
+        });
+    }
+
+    // Bound the whole file by dropping the oldest whole groups.
+    let mut total: usize = groups.iter().map(Vec::len).sum();
+    let mut first = 0;
+    while total > MAX_LINES && first + 1 < groups.len() {
+        total -= groups[first].len();
+        first += 1;
+    }
+    let kept: Vec<&str> = groups[first..]
+        .iter()
+        .flat_map(|group| group.iter().copied())
+        .collect();
+    if kept.len() == original_len {
+        // Everything fits under the operation, audit and line caps.
+        return Ok(());
+    }
+    let body = format!("{}\n", kept.join("\n"));
     let temp = temporary(path);
     std::fs::write(&temp, &body)?;
     if std::fs::rename(&temp, path).is_err() {
@@ -109,6 +162,13 @@ fn rotate(path: &Path) -> std::io::Result<()> {
         std::fs::write(path, &body)?;
     }
     Ok(())
+}
+
+/// True when an audit append has grown the file past the hard byte ceiling.
+fn too_large(path: &Path) -> bool {
+    std::fs::metadata(path)
+        .map(|metadata| metadata.len() > MAX_BYTES)
+        .unwrap_or(false)
 }
 
 /// True when the line is the audit of one moved path, written before the
@@ -159,8 +219,7 @@ pub fn log_at(
         .create(true)
         .append(true)
         .open(path)?;
-    writeln!(
-        file,
+    let line = format!(
         "{}\t{}\t{}\t{}\t{}\t{}",
         now(),
         one_line(action),
@@ -168,10 +227,17 @@ pub fn log_at(
         packages,
         one_line(result),
         detail
-    )?;
+    );
+    let audit = is_audit(&line);
+    writeln!(file, "{line}")?;
     drop(file);
-    // The log is a courtesy: a failed rotation never fails an operation.
-    let _ = rotate(path);
+    // Audit lines are appended in a burst before the summary of their
+    // operation: rotating on each one would read the log over and over.
+    // An audit line only rotates when it passes the hard byte ceiling.
+    if !audit || too_large(path) {
+        // The log is a courtesy: a failed rotation never fails an operation.
+        let _ = rotate(path);
+    }
     Ok(())
 }
 

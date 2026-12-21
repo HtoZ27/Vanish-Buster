@@ -67,7 +67,7 @@ audited.
 | More sources, same safety | XDG state (`~/.local/state`) is scanned, and so are the `Name.AppImage.home` and `Name.AppImage.config` folders of an AppImage that is gone. A folder whose AppImage is still there is not offered. | `orphans::tests`, `orphans::portable::tests` |
 | Sizes before ticking | Sizes are measured in the background, the dialog shows "measuring…" until the number is known, and the sort button shows that the size order is on. | `orphans_view::tests`, `uitest/orphans.rs` |
 | One batch per operation | Every path an operation moves carries the same mark, including the AppImage and the launcher of a removal, so the undo reads exactly that operation. A `.trashinfo` that cannot be marked is recorded with its reason. | `trash::batch`, `trash::tag::tests` |
-| Audit | Every moved path gets its own history line, `history --json` exports the log, and the rotation drops whole operations instead of a fixed number of lines. | `history::tests`, `src/cli/cli_history.rs` |
+| Audit | Every moved path gets its own history line, `history --json` exports the log, the rotation drops whole operations, caps one operation at a thousand audit lines and bounds the file at four thousand lines. | `history::tests`, `src/cli/cli_history.rs` |
 
 ## The road to 1.0.0 (closed)
 
