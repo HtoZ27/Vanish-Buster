@@ -1522,17 +1522,29 @@ impl Drop for Removal {
 
 /// Run something in a thread of its own.
 pub(crate) fn in_background<F: FnOnce() + Send + 'static>(work: F) {
+    // The question this work answers: a newer question or a confirmation
+    // moves the sequence, and a late panic must not answer for it.
+    let seq = REMOVAL_SEQ.load(Ordering::SeqCst);
     std::thread::spawn(move || {
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).is_err() {
             // A question whose worker died would say for ever that it is
             // being prepared, with a button that never wakes. The card is
-            // told that the answer failed instead.
-            let seq = REMOVAL_SEQ.load(Ordering::SeqCst);
+            // told that the answer failed instead, and the question loses
+            // its operation: a late Enter or click must not run a removal
+            // that was never shown to the user.
             post_to_ui(move || {
-                if PREPARING.load(Ordering::SeqCst) && REMOVAL_SEQ.load(Ordering::SeqCst) == seq {
+                if REMOVAL_SEQ.load(Ordering::SeqCst) != seq {
+                    return;
+                }
+                if PREPARING.load(Ordering::SeqCst) {
                     PREPARING.store(false, Ordering::SeqCst);
+                    state::state().lock().unwrap().pending = None;
+                    run_control::set_confirm_refused(true);
                     let ui = state::ui();
                     state::set_text(ui.confirm_sim, i18n::get("error.failed"));
+                    unsafe {
+                        Rwidget_set_enabled(ui.confirm_ok, 0);
+                    }
                 }
                 set_busy(false);
                 set_status(i18n::get("error.failed").to_string());

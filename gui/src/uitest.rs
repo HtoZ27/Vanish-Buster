@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 mod history;
 mod orphans;
 mod perf;
+mod recovery;
 mod removal;
 
 use raven::*;
@@ -102,6 +103,7 @@ fn the_window_works_without_a_desktop() {
     a_double_activation_prepares_only_one_question();
     removal::a_confirm_before_the_question_is_ready_is_ignored();
     removal::the_question_is_drawn_before_the_answer_is_ready();
+    recovery::dead_workers_of_the_question();
 }
 /// A package manager of the tests: it holds the packages it is given.
 struct FakeBackend {
