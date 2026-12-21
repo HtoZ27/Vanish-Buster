@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="fr" data-i18n-copied="Copié" data-i18n-copy-failed="Échec de la copie" data-i18n-pages="{shown} sur {total} pages" data-i18n-release="Version" data-i18n-prerelease="préliminaire" data-i18n-assets="{n} fichiers" data-i18n-undated="sans date" data-i18n-open="Ouvrir" data-i18n-lightbox="Capture agrandie" data-i18n-close="Fermer" data-i18n-theme-light="Passer au thème clair" data-i18n-theme-dark="Passer au thème sombre" data-i18n-download="Télécharger" data-i18n-downloads="Téléchargements directs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>VanishBuster — désinstalleur pour Linux</title>
+  <meta name="description" content="VanishBuster désinstalle des applications Linux issues d’APT, DNF, Zypper, Pacman, APK, Flatpak, Snap, AppImage et des installations manuelles. Il montre exactement ce qui partira, protège le système et envoie les résidus à la corbeille.">
+  <link rel="canonical" href="https://htoz27.github.io/Vanish-Buster/fr/">
+  <link rel="alternate" hreflang="en" href="https://htoz27.github.io/Vanish-Buster/">
+  <link rel="alternate" hreflang="ar" href="https://htoz27.github.io/Vanish-Buster/ar/">
+  <link rel="alternate" hreflang="es" href="https://htoz27.github.io/Vanish-Buster/es/">
+  <link rel="alternate" hreflang="fr" href="https://htoz27.github.io/Vanish-Buster/fr/">
+  <link rel="alternate" hreflang="de" href="https://htoz27.github.io/Vanish-Buster/de/">
+  <link rel="alternate" hreflang="ru" href="https://htoz27.github.io/Vanish-Buster/ru/">
+  <link rel="alternate" hreflang="zh-CN" href="https://htoz27.github.io/Vanish-Buster/zh-CN/">
+  <link rel="alternate" hreflang="x-default" href="https://htoz27.github.io/Vanish-Buster/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VanishBuster">
+  <meta property="og:title" content="VanishBuster — désinstalleur pour Linux">
+  <meta property="og:description" content="Retirez ce que vous avez choisi. Gardez ce dont le système a besoin. Dix backends, une transaction par gestionnaire de paquets et une corbeille plutôt que rm -rf.">
+  <meta property="og:url" content="https://htoz27.github.io/Vanish-Buster/fr/">
+  <meta property="og:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VanishBuster — désinstalleur pour Linux">
+  <meta name="twitter:description" content="Dix backends, une transaction par gestionnaire de paquets et une corbeille plutôt que rm -rf.">
+  <meta name="twitter:image" content="https://htoz27.github.io/Vanish-Buster/assets/og.png">
+  <meta name="theme-color" content="#e9eff9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#05070f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../favicon-180.png">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html">
+        <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+        <span>VanishBuster</span>
+      </a>
+      <nav class="nav" id="site-nav" aria-label="Principal" data-nav>
+        <a href="#themes">Thèmes</a>
+        <a href="#safety">Sécurité</a>
+        <a href="#screenshots">Captures</a>
+        <a href="#download">Télécharger</a>
+        <a href="#install">Installer</a>
+        <a href="./docs.html">Docs</a>
+        <a href="#releases">Versions</a>
+        <div class="nav-actions">
+          <span class="pill pill--version" data-version>v1.0.0</span>
+          <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/Vanish-Buster">GitHub</a>
+          <details class="lang-menu">
+            <summary aria-label="Langue">FR</summary>
+            <div class="lang-menu-list">
+              <a href="../index.html" hreflang="en" lang="en">English</a>
+              <a href="../ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
+              <a href="../es/" hreflang="es" lang="es">Español</a>
+              <a href="./index.html" hreflang="fr" lang="fr" aria-current="true">Français</a>
+              <a href="../de/" hreflang="de" lang="de">Deutsch</a>
+              <a href="../ru/" hreflang="ru" lang="ru">Русский</a>
+              <a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+            </div>
+          </details>
+        </div>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Changer de thème" title="Changer de thème" data-theme-toggle>
+        <span class="theme-toggle-dot" aria-hidden="true"></span>
+      </button>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Désinstalleur pour Linux</p>
+          <h1><span class="quiet">Retirez ce que vous avez choisi.</span> Gardez ce dont le système a besoin.</h1>
+          <p class="lede">VanishBuster lit les gestionnaires de paquets de votre distribution, montre ce que chaque désinstallation emportera réellement et vous laisse décider. Les bibliothèques et les pilotes restent désinstallables ; seuls les paquets essentiels sont verrouillés. Les résidus vont à la corbeille, pas dans <code>rm -rf</code>.</p>
+          <div class="hero-pills">
+            <span class="pill">GPL-3.0-or-later</span>
+            <span class="pill">Dix backends</span>
+            <span class="pill">30 langues</span>
+            <span class="pill">Arabe RTL</span>
+            <span class="pill">Sans télémétrie</span>
+          </div>
+          <div class="hero-cta">
+            <a class="btn" href="#download">Télécharger VanishBuster</a>
+            <a class="btn btn--ghost" href="./docs.html">Lire la documentation</a>
+          </div>
+        </div>
+        <div class="hero-art">
+          <figure class="shot-frame">
+            <span class="stamp">Référence de thème</span>
+            <img src="../assets/shots/main-teal.webp" alt="La fenêtre principale de VanishBuster dans le thème bleu-vert profond : lignes de paquets regroupées par APT, Flatpak, AppImage et installations manuelles, un champ de recherche et un bouton Supprimer." width="1280" height="760" fetchpriority="high">
+          </figure>
+          <p class="shot-caption"><strong>Bleu-vert profond</strong> <span>référence de thème 0.5.0</span> <span>28 novembre 2026</span> <span>sans maquette</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="themes">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Thèmes</p>
+          <h2>Trois fonds, onze thèmes.</h2>
+          <p>La fenêtre s’ouvre sur le fond violet néon. Le bleu électrique, le violet néon et le bleu-vert profond peignent leur champ à l’intérieur du verre ; le bouton engrenage peut afficher le vrai bureau derrière avec Vulkan. Le texte et le contraste des dialogues restent les mêmes. Toutes les captures de cette page proviennent de la version 0.5.0 et sont conservées comme référence des thèmes.</p>
+        </div>
+        <div class="theme-grid">
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-blue.webp" alt="La fenêtre principale dans le thème de fond bleu électrique." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--blue" aria-hidden="true"></span>
+              <div>
+                <h3>Bleu électrique</h3>
+                <p>Un voile bleu froid sur les mêmes panneaux de verre et lignes lisibles.</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-violet.webp" alt="La fenêtre principale dans le thème de fond violet néon." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--violet" aria-hidden="true"></span>
+              <div>
+                <h3>Violet néon</h3>
+                <p>Des bords violets et roses avec le même texte neutre et les mêmes avertissements.</p>
+              </div>
+            </div>
+          </article>
+          <article class="theme-card">
+            <figure>
+              <img src="../assets/shots/main-teal.webp" alt="La fenêtre principale dans le thème de fond bleu-vert profond." width="1280" height="760" loading="lazy">
+            </figure>
+            <div class="theme-card-body">
+              <span class="swatch swatch--teal" aria-hidden="true"></span>
+              <div>
+                <h3>Bleu-vert profond</h3>
+                <p>Une lumière verte sur un verre presque noir, avec les couleurs des paquets bien distinctes.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Ce qu’il fait</p>
+          <h2>Une désinstallation est une transaction, pas un pari.</h2>
+          <p>La fenêtre et la ligne de commande partagent un même moteur. Les mêmes règles de sélection, les mêmes avertissements et le même historique s’appliquent aux deux.</p>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⇄</span> Une transaction par backend</h3>
+            <p>Les paquets sélectionnés sont regroupés selon le gestionnaire qui les possède. APT, DNF/YUM, Zypper, Pacman, APK, Flatpak, Snap, AppImage et les installations manuelles reçoivent chacun une commande, jamais une chaîne à l’aveugle.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✓</span> Chaque nom sur la fiche</h3>
+            <p>La fiche de confirmation liste les programmes choisis et les dépendances que le gestionnaire emportera aussi. La commande exacte est à un clic avant que quoi que ce soit ne s’exécute.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> L’essentiel seulement</h3>
+            <p>Seuls les paquets sans lesquels le système ne peut pas fonctionner sont protégés. Les bibliothèques, les pilotes et les dépendances peuvent être retirés après avertissement, car un pilote cassé est parfois justement le paquet que l’utilisateur doit remplacer.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">◷</span> Anciens noyaux, à votre compte</h3>
+            <p>Les noyaux sont regroupés par version et par saveur. Le noyau en cours d’exécution et le plus récent de chaque saveur ne sont jamais proposés, et vous choisissez combien en garder avant qu’un seul ne soit sélectionné.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">⌫</span> Orphelins avec preuve</h3>
+            <p>Le scanner du dossier personnel examine <code>~/.local/share</code>, <code>~/.config</code>, <code>~/.cache</code>, <code>~/.var/app</code> et <code>~/snap</code>. La propriété est l’union des paquets installés, des applications Flatpak et Snap, des entrées de bureau, des AppImage et des binaires portables ; quand un AppImage a disparu, ses dossiers de données sont proposés comme n’importe quel résidu. Les lignes incertaines restent décochées.</p>
+          </article>
+          <article class="card">
+            <h3><span class="card-icon" aria-hidden="true">✦</span> Trente langues</h3>
+            <p>Une fenêtre à six colonnes, la langue active marquée d’une coche, l’arabe et les autres écritures de droite à gauche correctement formés. Les chiffres restent 0-9 dans toutes les langues.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="safety">
+      <div class="wrap two-col">
+        <div class="prose">
+          <p class="eyebrow">Sécurité</p>
+          <h2>Le système est protégé par règle, pas par espoir.</h2>
+          <p>Chaque désinstallation commence par la même fiche : ce qui a été sélectionné, ce que le gestionnaire retirera aussi et quelles options de nettoyage sont disponibles. Rien ne s’exécute avant votre confirmation. La commande est affichée en entier, et les mêmes règles s’appliquent dans le terminal.</p>
+          <p>VanishBuster ne demande jamais de mot de passe dans sa propre fenêtre. Le système demande le privilège nécessaire via l’agent d’authentification de votre bureau. Une désinstallation ne prend que le programme choisi et les noms qu’il fournit ; les programmes qui en ont besoin restent installés et sont nommés avec la raison pour laquelle ils risquent de cesser de fonctionner.</p>
+          <ul class="check-list">
+            <li>Seuls les paquets essentiels sont verrouillés ; la liste dépend de la distribution.</li>
+            <li>Les bibliothèques, pilotes et dépendances sont désinstallables après avertissement.</li>
+            <li>Le noyau en cours d’exécution et le plus récent de chaque saveur ne sont jamais proposés.</li>
+            <li>Les fichiers et réglages de l’utilisateur vont à la corbeille freedesktop, jamais dans <code>rm -rf</code>.</li>
+            <li>Les données Flatpak suivent leur portée d’installation et partent à la corbeille.</li>
+            <li>Une liste d’orphelins modifiée est refusée au lieu de supprimer un chemin qui a bougé.</li>
+          </ul>
+        </div>
+        <div class="safety-panel" aria-label="Les trois niveaux de protection">
+          <div class="safety-item">
+            <h3><span class="dot dot--green" aria-hidden="true"></span> Protégé</h3>
+            <p>Paquets essentiels uniquement. Leur case ne peut pas être cochée, et ils sont refusés même lorsqu’ils sont choisis avec d’autres.</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--warn" aria-hidden="true"></span> Avertissement</h3>
+            <p>Bibliothèques, pilotes et dépendances. La fiche indique combien sont sélectionnés et que d’autres programmes risquent de cesser de fonctionner.</p>
+          </div>
+          <div class="safety-item">
+            <h3><span class="dot dot--teal" aria-hidden="true"></span> À la corbeille</h3>
+            <p>Réglages, cache, données Flatpak et résidus du dossier personnel partent à la corbeille, pour qu’une erreur puisse être annulée.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="screenshots">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Captures</p>
+          <h2>L’interface sur une vraie base de paquets.</h2>
+          <p>Prises le 28 novembre 2026 depuis le binaire de la version 0.5.0 sous X11 en 1280×760. Les compteurs sont ceux de cette machine, pas une maquette : 3280 paquets, 946 applications, 53 pilotes et 109 paquets essentiels. Les images sont conservées comme référence des thèmes ; les reprendre depuis 1.0.0 fait partie de la liste de bureau.</p>
+        </div>
+        <div class="gallery">
+          <figure>
+            <a href="../assets/shots/confirm-blue.webp" data-lightbox>
+              <img src="../assets/shots/confirm-blue.webp" alt="La fiche de confirmation en bleu électrique : elle nomme 2to3 et python3-full, avertit au sujet d’une bibliothèque et de programmes dépendants et propose des options de nettoyage." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>La fiche nomme chaque paquet</strong> Bleu électrique · programme choisi, dépendance, avertissement de bibliothèque et options de nettoyage au même endroit.</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/kernels-violet.webp" data-lightbox>
+              <img src="../assets/shots/kernels-violet.webp" alt="Le dialogue des anciens noyaux en violet néon : versions regroupées par saveur avec un nombre à garder et un choix des noyaux à supprimer." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Anciens noyaux avec un nombre à garder</strong> Violet néon · le noyau en cours et le plus récent sont absents ; le nombre à garder décide du reste.</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/drivers-blue.webp" data-lightbox>
+              <img src="../assets/shots/drivers-blue.webp" alt="Le filtre des pilotes en bleu électrique : 53 paquets de pilotes matériels listés au lieu d’être cachés." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Les pilotes ne sont pas cachés</strong> Bleu électrique · 53 paquets matériels, chacun désinstallable avec un avertissement.</figcaption>
+          </figure>
+          <figure>
+            <a href="../assets/shots/main-ar-violet.webp" data-lightbox>
+              <img src="../assets/shots/main-ar-violet.webp" alt="L’interface en arabe en violet néon : mise en page de droite à gauche, libellés traduits et chiffres 0-9." width="1280" height="760" loading="lazy">
+            </a>
+            <figcaption><strong>Arabe, de droite à gauche</strong> Violet néon · toute la fenêtre se reflète, tandis que les noms de paquets gardent leur direction.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Télécharger</p>
+          <h2>Une seule compilation, tous les gestionnaires de paquets.</h2>
+          <p>Chaque bouton pointe vers le fichier correspondant de la dernière version. Le fichier de sommes couvre toutes les ressources ; vérifiez-le avant d’installer. Les liens deviennent des téléchargements directs dès la publication de la version.</p>
+        </div>
+        <div class="download-grid">
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="DEB">
+            <span class="download-format">DEB</span>
+            <span class="download-target">Debian · Ubuntu · Mint · Pop!_OS</span>
+            <span class="download-meta"><span class="download-action">Télécharger</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="RPM">
+            <span class="download-format">RPM</span>
+            <span class="download-target">Fedora · RHEL · Rocky · AlmaLinux</span>
+            <span class="download-meta"><span class="download-action">Télécharger</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="SUSE RPM">
+            <span class="download-format">SUSE RPM</span>
+            <span class="download-target">openSUSE · SLES</span>
+            <span class="download-meta"><span class="download-action">Télécharger</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="Arch">
+            <span class="download-format">Arch</span>
+            <span class="download-target">Arch · Manjaro · EndeavourOS</span>
+            <span class="download-meta"><span class="download-action">Télécharger</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="Alpine">
+            <span class="download-format">Alpine</span>
+            <span class="download-target">Alpine Linux</span>
+            <span class="download-meta"><span class="download-action">Télécharger</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="Snap">
+            <span class="download-format">Snap</span>
+            <span class="download-target">Toute distribution avec snapd</span>
+            <span class="download-meta"><span class="download-action">Télécharger</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="AppImage">
+            <span class="download-format">AppImage</span>
+            <span class="download-target">Toute distribution glibc</span>
+            <span class="download-meta"><span class="download-action">Télécharger</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="tar.gz">
+            <span class="download-format">tar.gz</span>
+            <span class="download-target">Toute distribution · préfixe local</span>
+            <span class="download-meta"><span class="download-action">Télécharger</span><span class="download-size" data-download-size></span></span>
+          </a>
+          <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases" data-download-kind="SHA256">
+            <span class="download-format">SHA256SUMS</span>
+            <span class="download-target">Vérifier chaque fichier</span>
+            <span class="download-meta"><span class="download-action">Sommes</span><span class="download-size" data-download-size></span></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Installer</p>
+          <h2>Choisissez le format auquel votre distribution fait déjà confiance.</h2>
+          <p>Les huit fichiers ci-dessous appartiennent à la version <strong>1.0.0</strong> et installent la même arborescence préparée : la fenêtre, la ligne de commande, l’entrée de bureau, la description AppStream, les icônes, les avis et les polices incluses. Construisez-les sur votre distribution avec les commandes du guide d’empaquetage.</p>
+        </div>
+        <div class="install-grid">
+          <div class="install-block">
+            <h3>Debian · Ubuntu</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.deb</span><button class="copy-btn" type="button" data-copy="install-deb">Copier</button></div>
+            <pre id="install-deb"><code>sudo apt install ./vanish-buster_1.0.0_amd64.deb</code></pre>
+            <p class="hint">Installe la fenêtre, la ligne de commande, l’entrée de bureau, les icônes, les polices et les avis.</p>
+          </div>
+          <div class="install-block">
+            <h3>Fedora · RHEL</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1.x86_64.rpm</span><button class="copy-btn" type="button" data-copy="install-rpm">Copier</button></div>
+            <pre id="install-rpm"><code>sudo dnf install ./vanish-buster-1.0.0-1.x86_64.rpm</code></pre>
+            <p class="hint">Construit avec les outils RPM de Fedora et les noms de paquets libX11 et vulkan-loader.</p>
+          </div>
+          <div class="install-block">
+            <h3>openSUSE · SLES</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1.x86_64.opensuse.rpm</span><button class="copy-btn" type="button" data-copy="install-suse">Copier</button></div>
+            <pre id="install-suse"><code>sudo zypper install ./vanish-buster-1.0.0-1.x86_64.opensuse.rpm</code></pre>
+            <p class="hint">Construit sur openSUSE Leap avec les noms de dépendances libX11-6 et libvulkan1.</p>
+          </div>
+          <div class="install-block">
+            <h3>Arch · Manjaro</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</span><button class="copy-btn" type="button" data-copy="install-arch">Copier</button></div>
+            <pre id="install-arch"><code>sudo pacman -U vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</code></pre>
+            <p class="hint">Construit avec makepkg sur Arch Linux depuis la même arborescence préparée.</p>
+          </div>
+          <div class="install-block">
+            <h3>Alpine Linux</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-r0.apk</span><button class="copy-btn" type="button" data-copy="install-apk">Copier</button></div>
+            <pre id="install-apk"><code>sudo apk add --allow-untrusted ./vanish-buster-1.0.0-r0.apk</code></pre>
+            <p class="hint">Construit avec abuild sur Alpine avec musl.</p>
+          </div>
+          <div class="install-block">
+            <h3>Snap</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.snap</span><button class="copy-btn" type="button" data-copy="install-snap">Copier</button></div>
+            <pre id="install-snap"><code>sudo snap install --classic --dangerous ./vanish-buster_1.0.0_amd64.snap</code></pre>
+            <p class="hint">Confinement classique : le gestionnaire de paquets de l’hôte reste accessible.</p>
+          </div>
+          <div class="install-block">
+            <h3>Toute distribution · AppImage</h3>
+            <div class="copy-row"><span class="mono small">VanishBuster-1.0.0-x86_64.AppImage</span><button class="copy-btn" type="button" data-copy="install-appimage">Copier</button></div>
+            <pre id="install-appimage"><code>chmod +x VanishBuster-1.0.0-x86_64.AppImage
+./VanishBuster-1.0.0-x86_64.AppImage</code></pre>
+            <p class="hint">Aucune installation. La même compilation, avec les avis dans l’image.</p>
+          </div>
+          <div class="install-block">
+            <h3>Tarball · préfixe local</h3>
+            <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-x86_64-linux.tar.gz</span><button class="copy-btn" type="button" data-copy="install-tar">Copier</button></div>
+            <pre id="install-tar"><code>tar xf vanish-buster-1.0.0-x86_64-linux.tar.gz
+sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
+            <p class="hint">Utilisez <code>PREFIX="$HOME/.local" ./install.sh</code> pour une installation réservée à l’utilisateur.</p>
+          </div>
+          <div class="install-block">
+            <h3>Depuis les sources</h3>
+            <div class="copy-row"><span class="mono small">Rust 1.70 · CMake · en-têtes X11</span><button class="copy-btn" type="button" data-copy="install-source">Copier</button></div>
+            <pre id="install-source"><code>cargo build --workspace --release --locked
+./packaging/build-all.sh 1.0.0</code></pre>
+            <p class="hint">Les prérequis de construction sont listés sur la page des dépendances.</p>
+          </div>
+        </div>
+        <div class="notice notice--warn">
+          <h3>Les paquets qui exigent root le demandent via polkit</h3>
+          <p>VanishBuster n’inclut pas d’assistant de privilèges et ne demande pas de mot de passe dans sa propre fenêtre. L’agent d’authentification du bureau gère la demande, et la ligne de commande explique quand il faut l’exécuter avec <code>sudo</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="releases">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Versions</p>
+          <h2>Dernières compilations publiées.</h2>
+          <p>Récupérées depuis l’API publique de GitHub. Si la requête échoue ou dépasse la limite, le lien ci-dessous reste valable.</p>
+        </div>
+        <div class="releases" data-releases hidden></div>
+        <p class="small muted" data-releases-note hidden>Les données de version en direct ne sont pas disponibles pour le moment.</p>
+        <p class="small mt-sm"><a href="https://github.com/HtoZ27/Vanish-Buster/releases">Toutes les versions sur GitHub →</a></p>
+        <noscript><p class="small muted">JavaScript est désactivé ; utilisez le lien ci-dessus pour la liste des versions.</p></noscript>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Documentation</p>
+          <h2>Commencez par la page qui correspond à votre tâche.</h2>
+          <p>Le dépôt est la source de vérité. Le site renvoie aux fichiers sur GitHub au lieu de garder une seconde copie qui pourrait s’écarter.</p>
+        </div>
+        <div class="card-grid">
+          <a class="card" href="./docs.html">
+            <h3><span class="card-icon" aria-hidden="true">▤</span> Centre de documentation</h3>
+            <p>Toutes les pages au même endroit : architecture, ligne de commande, backends, sécurité, dépendances et tests.</p>
+            <p class="arrow">Ouvrir le centre de documentation →</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/architecture.md">
+            <h3><span class="card-icon" aria-hidden="true">⌗</span> Architecture</h3>
+            <p>Comment l’espace de travail est découpé et comment une désinstallation voyage de la fenêtre ou de la ligne de commande jusqu’à un gestionnaire de paquets.</p>
+            <p class="arrow">Lire l’architecture →</p>
+          </a>
+          <a class="card" href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/safety.md">
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> Modèle de sécurité</h3>
+            <p>Ce qui est protégé, comment les pilotes et les noyaux sont classés, et pourquoi les fichiers de l’utilisateur vont à la corbeille.</p>
+            <p class="arrow">Lire le modèle de sécurité →</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./index.html">
+            <img src="../assets/brand-mark.webp" alt="" width="32" height="32">
+            <span>VanishBuster</span>
+          </a>
+          <p>Un désinstalleur pour Linux avec dix backends, trente langues et une corbeille au lieu de <code>rm -rf</code>. Le site est disponible en sept langues ; le programme en compte trente. Sans analyse ni polices externes.</p>
+        </div>
+        <div class="footer-col">
+          <h3>Site</h3>
+          <a href="#themes">Thèmes</a>
+          <a href="#safety">Sécurité</a>
+          <a href="#screenshots">Captures</a>
+          <a href="#install">Installer</a>
+          <a href="./docs.html">Docs</a>
+        </div>
+        <div class="footer-col">
+          <h3>Projet</h3>
+          <a href="https://github.com/HtoZ27/Vanish-Buster">GitHub</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/LICENSE">Licence</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/NOTICE.md">Avis</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/THIRD-PARTY-NOTICES.md">Avis des tiers</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SECURITY.md">Sécurité</a>
+        </div>
+        <div class="footer-col">
+          <h3>Référence</h3>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/README.md">README</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/cli.md">Ligne de commande</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/backends.md">Backends</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/CONTRIBUTING.md">Contribuer</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SUPPORT.md">Assistance</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span data-year>2026</span> VanishBuster · GPL-3.0-or-later · v1.0.0</span>
+        <span>Affilié à aucune distribution ni gestionnaire de paquets. Maintenu par HtoZ27.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

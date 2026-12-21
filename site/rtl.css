@@ -74,6 +74,15 @@
   border-right: 1px solid var(--line);
 }
 
+[dir="rtl"] .lang-menu-list {
+  right: auto;
+  left: 0;
+}
+
+[dir="rtl"] .lang-menu-list a {
+  text-align: right;
+}
+
 [dir="rtl"] .theme-toggle {
   margin-left: 0;
   margin-right: 4px;

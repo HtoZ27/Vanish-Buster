@@ -23,6 +23,7 @@ the published site.
 | `docs.html` | English documentation hub with a client-side filter. |
 | `ar/index.html` | Arabic landing page, right to left. |
 | `ar/docs.html` | Arabic documentation hub. |
+| `es/`, `fr/`, `de/`, `ru/`, `zh-CN/` | Spanish, French, German, Russian and Simplified Chinese landing pages and documentation hubs. |
 | `404.html` | The page GitHub Pages serves for a missing address. |
 | `styles.css` | The shared stylesheet. |
 | `rtl.css` | The right-to-left adjustments loaded by the Arabic pages. |
@@ -39,12 +40,15 @@ the published site.
 - **The repository is the source of truth.** Documentation links point at the
   Markdown files on GitHub. Do not copy a page here that also lives in
   `docs/`.
-- **Screenshots must be current.** Every image in `assets/shots/` is captured
-  from the release binary of the build that is being published. The date and
-  the theme are written in the caption. A mockup is never labelled as a
-  screenshot.
-- **Both languages move together.** A change to `index.html` is mirrored in
-  `ar/index.html`, and a change to `docs.html` in `ar/docs.html`.
+- **Screenshots come from a release build.** Every image in `assets/shots/`
+  is captured from a release binary and the caption names the version, date
+  and theme. The images currently published are the 0.5.0 theme reference and
+  say so; recapturing them from 1.0.0 is on the desktop checklist. A mockup is
+  never labelled as a screenshot.
+- **Every language moves together.** A change to `index.html` or `docs.html`
+  is mirrored in every language folder. The `hreflang` links, the canonical
+  URL and the language menu on all seven landing pages and documentation hubs
+  stay in sync.
 - **No inline styles or scripts.** The CSP is `style-src 'self'` and
   `script-src 'self'`; an inline attribute would be blocked.
 

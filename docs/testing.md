@@ -15,11 +15,11 @@ cargo clippy --workspace --all-targets --locked
 cargo test --workspace --all-targets --locked
 ```
 
-At the time of writing the suite defines 280 tests: 215 in the engine, 6
-cross-module rules in `tests/rules.rs`, and 59 in the graphical interface.
-Three of the engine tests are host-integration tests marked `#[ignore]`
-(they ask the real package managers of the machine), so 277 run by default;
-the ignored three run with
+At the time of writing the suite defines 281 tests: 214 in the engine, 1 in
+`tests/orphans_portable.rs`, 6 cross-module rules in `tests/rules.rs`, and 60
+in the graphical interface. Three of the engine tests are host-integration
+tests marked `#[ignore]` (they ask the real package managers of the machine),
+so 278 run by default; the ignored three run with
 `cargo test --workspace --all-targets --locked -- --ignored`.
 
 `--all-targets` is deliberate. The vendored Raven binding has a doc comment
@@ -244,49 +244,59 @@ process if the library has not let go.
 
 ### Screenshots
 
-A screenshot shown to a user must come from the current build:
+A screenshot presented as the current build must come from the current build.
+The images currently published in `docs/screenshots/` and `site/assets/shots/`
+were captured on 28 November 2026 from the 0.5.0 build and are labelled as
+the theme reference; recapturing them from 1.0.0 is part of this checklist.
 
 - build the release binaries from the commit under test;
 - capture the window at 1280×760 from a real X11 session. Use a dedicated
-  Xvfb display when one is available; the images in this release were captured
-  on the X11 session of the test machine, not from a mockup;
+  Xvfb display when one is available, not a mockup;
 - do not set a temporary `XDG_CONFIG_HOME` for a screenshot that is meant to
   show the real state of the machine; that changes the scan (a smaller package
   count, different leftovers);
 - keep working copies in `review/shots/` (local only), then replace
   `docs/screenshots/` with the PNG files and `site/assets/shots/` with the
-  WebP files before calling the build current.
+  WebP files and update every caption to name the new build.
 
 ## 5. Packaging tests
 
-Build every format the machine can build:
+Each package is built with the tools of its own distribution, following the
+commands in [`packaging/README.md`](../packaging/README.md). On a machine with
+all of those tools installed:
 
 ```sh
 packaging/build-all.sh 1.0.0
 ```
 
 The script builds the workspace, stages one tree with
-`packaging/stage.sh`, and then builds:
+`packaging/stage.sh`, and then builds every format whose tool is present:
 
 - `vanish-buster-1.0.0-x86_64-linux.tar.gz`
 - `vanish-buster_1.0.0_amd64.deb`
-- `vanish-buster-1.0.0-1.*.x86_64.rpm` (Fedora/RHEL names)
-- `vanish-buster-1.0.0-1.x86_64.opensuse.rpm` (openSUSE names, built in the
-  openSUSE job)
+- `vanish-buster-1.0.0-1.*.x86_64.rpm` (Fedora/RHEL names, or the release
+  file `vanish-buster-1.0.0-1.x86_64.rpm`)
+- `vanish-buster-1.0.0-1.x86_64.opensuse.rpm` (openSUSE names, built on
+  openSUSE and named with the `.opensuse.rpm` suffix for the release)
 - `vanish-buster-1.0.0-1-x86_64.pkg.tar.zst` (Arch)
 - `vanish-buster-1.0.0-r0.apk` (Alpine)
 - `vanish-buster_1.0.0_amd64.snap`
 - `VanishBuster-1.0.0-x86_64.AppImage`
 
-A missing tool skips that format on a workstation. In the release workflow,
-`VANISH_STRICT=1` turns a skip into a failure, so a release cannot silently
-miss an asset.
+The deb, AppImage and tarball are built on the host. The Fedora/RHEL RPM, the
+openSUSE RPM, the Arch package and the Alpine package are built inside their
+distributions, and the snap is packed with `snapcraft`; the same
+per-distribution commands are used by `.github/workflows/release.yml`. A
+missing tool is skipped with a note on a workstation. `VANISH_STRICT=1` turns
+a packager that runs and fails into a hard error, so a release job cannot
+publish a broken asset; the release jobs build the missing formats in their
+own containers.
 
 For every format, in the distribution it belongs to:
 
 1. install it with the real package manager;
-2. check the two binaries, the desktop entry, the AppStream file and all six
-   icon sizes;
+2. check the two binaries, the desktop entry, the AppStream file, the bundled
+   fonts under `share/fonts/vanish-buster` and all six icon sizes;
 3. check the legal files: `NOTICE.md`, `THIRD-PARTY-NOTICES.md` and
    `licenses/` under the documentation directory, and the Debian `copyright`
    file that `build-deb.sh` generates from the same sources;

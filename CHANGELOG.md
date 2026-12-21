@@ -6,8 +6,30 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The website is published in seven languages — English, Arabic, Spanish,
+  French, German, Russian and Simplified Chinese — with the same pages,
+  download cards and language menu in each, and install commands for all
+  eight package formats.
+
 ### Fixed
 
+- The RPM, Arch and Alpine recipes install the bundled Noto fonts under
+  `share/fonts/vanish-buster` like the deb, tarball, AppImage and snap
+  already did.
+- The RPM owns its documentation, license and font directories, so
+  removing it on Fedora, RHEL or openSUSE leaves no empty directory
+  behind.
+- The Arch package records the maintainer in its packager field instead
+  of `Unknown Packager`, and the Alpine build script takes the apk from
+  abuild's own repository directory and fails instead of ending silently
+  when none was written.
+- The packaging documentation describes the per-distribution build of each
+  format and matches `build-all.sh`: a missing tool is skipped, while
+  `VANISH_STRICT=1` turns a failing packager into an error.
+- The website and the testing guide label the screenshots as the 0.5.0 theme
+  reference instead of claiming they come from the current build.
 - The removal tests no longer contend for the one session lock file: each
   takes a lock in its own folder, and the shared test mutex whose poisoning
   failed five tests in a cascade is gone.

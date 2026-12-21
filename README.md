@@ -336,9 +336,10 @@ points to.
 cargo test --workspace --all-targets
 ```
 
-The suite defines 280 tests: 215 in the engine, 6 cross-module rules in
-`tests/rules.rs`, and 59 in the graphical interface. Three engine tests are
-host-integration checks marked `#[ignore]`, so 277 run by default.
+The suite defines 281 tests: 214 in the engine, 1 in
+`tests/orphans_portable.rs`, 6 cross-module rules in `tests/rules.rs`, and 60
+in the graphical interface. Three engine tests are host-integration checks
+marked `#[ignore]`, so 278 run by default.
 `--all-targets` is deliberate: the vendored Raven binding has a doc comment
 that is not a compilable example, so doctests are left out. See
 [docs/testing.md](docs/testing.md) for the full test strategy and the manual

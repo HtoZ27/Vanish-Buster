@@ -13,6 +13,11 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 version=${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1)}
 out=${2:-$root/dist}
 
+# makepkg writes the `packager` field of .PKGINFO from this variable, not from
+# PKGBUILD. A build started by the release workflow has no value in its
+# environment, and the field used to say `Unknown Packager`.
+export PACKAGER="${PACKAGER:-HtoZ27 <HtoZ27@users.noreply.github.com>}"
+
 if ! command -v makepkg >/dev/null 2>&1; then
     echo "makepkg is needed; this script runs on Arch Linux" >&2
     exit 1

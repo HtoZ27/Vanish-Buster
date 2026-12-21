@@ -65,12 +65,17 @@ if [[ ! -f "$HOME/.abuild/abuild.conf" ]]; then
     exit 1
 fi
 
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
 (
     cd "$work"
-    SRCDEST="$work" abuild -r
+    REPODEST="$work/repo" SRCDEST="$work" abuild -r
 )
 
-mkdir -p "$out"
-find "$HOME/packages" -type f -name "vanish-buster-$version-r*.apk" \
-    -exec cp {} "$out/" \; 2>/dev/null || true
-find "$out" -maxdepth 1 -type f -name "vanish-buster-$version-r*.apk" -print -quit
+apk=$(find "$work/repo" -type f -name "vanish-buster-$version-r*.apk" -print -quit)
+if [[ -z $apk ]]; then
+    echo "abuild did not write vanish-buster-$version-r*.apk" >&2
+    exit 1
+fi
+cp "$apk" "$out/"
+printf '%s\n' "$out/$(basename "$apk")"
