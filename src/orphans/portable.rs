@@ -10,7 +10,7 @@
 //! Only direct children of the usual portable folders are read, never the
 //! whole home, and a link is skipped like everywhere else in the scan.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The home folders where a portable application is usually kept.
 const DIRS: &[&str] = &[
@@ -26,17 +26,19 @@ const DIRS: &[&str] = &[
     "opt",
 ];
 
+/// The portable folders of `home`, whether they exist or not.
+pub(super) fn dirs(home: &Path) -> Vec<PathBuf> {
+    DIRS.iter().map(|name| home.join(name)).collect()
+}
+
 /// The data folders of the home whose AppImage is gone.
 pub fn leftovers() -> Vec<(PathBuf, String)> {
-    let Some(home) = std::env::var_os("HOME") else {
+    // The same home as the rest of the scan: under sudo or pkexec the
+    // environment of root is not the home of the person who asked.
+    let Some(home) = super::home::home() else {
         return Vec::new();
     };
-    let home = PathBuf::from(home);
-    if home.as_os_str().is_empty() {
-        return Vec::new();
-    }
-    let dirs: Vec<PathBuf> = DIRS.iter().map(|name| home.join(name)).collect();
-    leftovers_in(&dirs)
+    leftovers_in(&dirs(&home))
 }
 
 /// The same over known portable folders, so a test uses its own home.
@@ -75,7 +77,7 @@ fn leftovers_in(dirs: &[PathBuf]) -> Vec<(PathBuf, String)> {
 
 /// The AppImage file name behind `name.home` or `name.config`, when the name
 /// is one of the two portable folders of the AppImage runtime.
-fn portable_base(name: &str) -> Option<String> {
+pub(super) fn portable_base(name: &str) -> Option<String> {
     let base = name
         .strip_suffix(".home")
         .or_else(|| name.strip_suffix(".config"))?;
@@ -127,6 +129,18 @@ mod tests {
         assert_eq!(found[0].1, "Gone.AppImage");
         assert!(found[0].0.ends_with("Gone.AppImage.home"));
         assert!(found[1].0.ends_with("Gone.AppImage.config"));
+    }
+
+    #[test]
+    fn the_portable_folders_of_a_home_find_the_leftover_beside_its_appimage() {
+        let temp = Temp::new("home");
+        let apps = temp.0.join("Applications");
+        std::fs::create_dir_all(apps.join("Gone.AppImage.home")).unwrap();
+        let found = leftovers_in(&dirs(&temp.0));
+        assert_eq!(
+            found,
+            vec![(apps.join("Gone.AppImage.home"), "Gone.AppImage".to_string())]
+        );
     }
 
     #[test]

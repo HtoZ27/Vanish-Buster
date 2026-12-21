@@ -3387,8 +3387,8 @@ fn confirm_pending() {
                                     result_view::OutcomeKind::Failed,
                                     &e,
                                 );
-                                error = Some(e);
-                                break;
+                                error.get_or_insert(e);
+                                continue;
                             }
                             let size_kb = orphans::folder_size_kb(path);
                             let command = Cmd::to_trash(&path.to_string_lossy());
@@ -3408,8 +3408,8 @@ fn confirm_pending() {
                                     result_view::OutcomeKind::Failed,
                                     &e,
                                 );
-                                error = Some(e);
-                                break;
+                                error.get_or_insert(e);
+                                continue;
                             }
                             result_view::mark(
                                 &mut outcomes,

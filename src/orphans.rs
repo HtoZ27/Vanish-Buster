@@ -493,6 +493,12 @@ impl Installed {
             if name.starts_with('.') {
                 continue;
             }
+            // The private home or configuration of an AppImage is data of
+            // the program, not a program of its own: its name must not claim
+            // the application while the AppImage file itself is gone.
+            if portable && portable::portable_base(name).is_some() {
+                continue;
+            }
             let is_dir = path.is_dir();
             // A download is not an application. Only a folder, an executable
             // and an AppImage can keep a folder of the home; a torrent, a
@@ -685,10 +691,39 @@ fn known_cache_app(name: &str) -> bool {
 /// Called just before the move to the trash, not only when the dialog is
 /// drawn: an application can be installed while the question is open.
 pub fn still_leftover(path: &Path, installed: &Installed) -> Result<(), String> {
+    let portable = home().map(|home| portable::dirs(&home)).unwrap_or_default();
+    still_leftover_in(path, installed, &roots(), &portable)
+}
+
+/// The same check against known folders, so a test uses its own home.
+///
+/// A folder of a portable place is only a leftover when its name says it is
+/// the house or the configuration of an AppImage: those folders also hold
+/// the downloads and the files of the user, which the scan never offered.
+fn still_leftover_in(
+    path: &Path,
+    installed: &Installed,
+    roots: &[PathBuf],
+    portable_roots: &[PathBuf],
+) -> Result<(), String> {
     let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
         return Err(format!("{}: not a folder name", path.display()));
     };
-    if !is_scan_root(path) {
+    let Some(parent) = path.parent() else {
+        return Err(format!("{}: not inside a scanned folder", path.display()));
+    };
+    let in_roots = roots
+        .iter()
+        .any(|root| root == parent && sources::real_dir(root));
+    let in_portable = portable_roots
+        .iter()
+        .any(|root| root == parent && sources::real_dir(root));
+    let base = if in_portable {
+        portable::portable_base(name)
+    } else {
+        None
+    };
+    if !in_roots && base.is_none() {
         return Err(format!(
             "{}: not one of the folders of the scan",
             path.display()
@@ -701,21 +736,33 @@ pub fn still_leftover(path: &Path, installed: &Installed) -> Result<(), String> 
     }
     // The path was checked at the scan; check it again now. A link that
     // replaced a folder, or a root that became a link, must stop the move.
-    let Some(root) = path.parent() else {
-        return Err(format!("{}: not inside a scanned folder", path.display()));
-    };
     let canonical_root =
-        fs::canonicalize(root).map_err(|error| format!("{}: {error}", root.display()))?;
+        fs::canonicalize(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
     let canonical_path =
         fs::canonicalize(path).map_err(|error| format!("{}: {error}", path.display()))?;
     if canonical_path.parent() != Some(canonical_root.as_path()) {
         return Err(format!(
             "{}: the path is no longer directly inside {}",
             path.display(),
-            root.display()
+            parent.display()
         ));
     }
-    if installed.claims(name) {
+    // The scan checks the name of the application, not the name of the
+    // portable folder: `Name.AppImage.home` belongs to `Name.AppImage`.
+    let owner = match base {
+        Some(base) => {
+            let appimage = parent.join(&base);
+            if appimage.exists() {
+                return Err(format!(
+                    "{}: the application is there now",
+                    appimage.display()
+                ));
+            }
+            base
+        }
+        None => name.to_string(),
+    };
+    if installed.claims(&owner) {
         return Err(format!(
             "{}: an installed application claims it now",
             path.display()
@@ -834,6 +881,82 @@ mod tests {
             installed.add_name(name);
         }
         installed
+    }
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(name: &str) -> TempDir {
+            let path =
+                std::env::temp_dir().join(format!("vanish-orphans-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&path);
+            fs::create_dir_all(&path).unwrap();
+            TempDir(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// A portable AppImage folder passes the final check under the name the
+    /// scan used, and is refused once the AppImage claims that name again or
+    /// its file is back beside the folder.
+    #[test]
+    fn a_portable_folder_is_checked_by_the_appimage_name() {
+        let temp = TempDir::new("portable");
+        let apps = temp.0.join("Applications");
+        let folder = apps.join("Gone.AppImage.home");
+        fs::create_dir_all(&folder).unwrap();
+        let portable = vec![apps.clone()];
+        assert!(still_leftover_in(&folder, &installed(&[]), &[], &portable).is_ok());
+        assert!(
+            still_leftover_in(&folder, &installed(&["Gone.AppImage"]), &[], &portable).is_err()
+        );
+        fs::write(apps.join("Gone.AppImage"), b"app").unwrap();
+        assert!(still_leftover_in(&folder, &installed(&[]), &[], &portable).is_err());
+    }
+
+    /// The data folder of an AppImage does not claim the application: the
+    /// AppImage file itself is what proves the program is installed.
+    #[test]
+    fn an_appimage_data_folder_does_not_claim_the_application() {
+        let temp = TempDir::new("appimage-claim");
+        let apps = temp.0.join("Applications");
+        fs::create_dir_all(apps.join("Gone.AppImage.home")).unwrap();
+        let mut installed = Installed::default();
+        installed.add_directory_names(&apps, 3, true);
+        assert!(!installed.claims("Gone.AppImage"));
+        assert!(!installed.claims("Gone"));
+    }
+
+    /// The final check accepts a folder of a scanned root, refuses a folder
+    /// outside every root, and refuses an ordinary folder of a portable
+    /// place: the scan never offered those.
+    #[test]
+    fn the_final_check_keeps_to_the_folders_of_the_scan() {
+        let temp = TempDir::new("roots");
+        let config = temp.0.join(".config");
+        let downloads = temp.0.join("Downloads");
+        for folder in [&config, &downloads] {
+            fs::create_dir_all(folder.join("notes")).unwrap();
+        }
+        let found = temp.0.join("elsewhere");
+        fs::create_dir_all(&found).unwrap();
+        assert!(still_leftover_in(
+            &config.join("notes"),
+            &installed(&[]),
+            std::slice::from_ref(&config),
+            &[]
+        )
+        .is_ok());
+        assert!(
+            still_leftover_in(&downloads.join("notes"), &installed(&[]), &[], &[downloads])
+                .is_err()
+        );
+        assert!(still_leftover_in(&found, &installed(&[]), &[config], &[]).is_err());
     }
 
     /// A package with a build suffix claims the plain folder.
