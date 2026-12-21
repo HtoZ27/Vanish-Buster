@@ -22,6 +22,10 @@ All notable changes to VanishBuster are recorded here. The format follows
 - The documentation again describes the current release: version examples,
   the default neon-violet look, the supported-version table and the
   privilege model of the window and the command line.
+- Failure advice no longer treats every unrelated message containing "on
+  hold", "conflict" or "repository" as a package hold, a solver conflict or an
+  unreachable repository; the matching now follows the package-manager
+  wording on the line.
 
 ## [1.0.0] — 2026-12-12
 
