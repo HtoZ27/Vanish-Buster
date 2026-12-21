@@ -59,6 +59,7 @@ jobs:
         run: |
           cargo build --workspace --release --locked
           cargo test --workspace --all-targets --locked
+          cargo test --workspace --all-targets --locked -- --ignored
 
       - name: Build the tarball, the deb, the rpm and the AppImage
         shell: bash

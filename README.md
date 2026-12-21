@@ -336,17 +336,20 @@ points to.
 cargo test --workspace --all-targets
 ```
 
-The suite has 259 tests: 199 in the engine, 6 cross-module rules in
-`tests/rules.rs`, and 54 in the graphical interface. `--all-targets` is
-deliberate: the vendored Raven binding has a doc comment that is not a
-compilable example, so doctests are left out. See
+The suite defines 270 tests: 210 in the engine, 6 cross-module rules in
+`tests/rules.rs`, and 54 in the graphical interface. Three engine tests are
+host-integration checks marked `#[ignore]`, so 267 run by default.
+`--all-targets` is deliberate: the vendored Raven binding has a doc comment
+that is not a compilable example, so doctests are left out. See
 [docs/testing.md](docs/testing.md) for the full test strategy and the manual
 desktop checklist.
 
-The compatibility workflow in `.github/workflows/compatibility.yml` builds the
-workspace and runs the backend tests inside Fedora, openSUSE, Arch, Ubuntu and
-Alpine containers. The polkit dialog, Snap, Flatpak, the Vulkan window, Arabic
-shaping and the right-to-left layout are tested on real desktops. The release
+The compatibility workflow in `.github/workflows/compatibility.yml` checks the
+declared Rust 1.70 minimum, builds the workspace and runs all Rust tests
+(including the ignored host-integration checks), then runs the backend tests
+inside Fedora, openSUSE, Arch, Ubuntu and Alpine containers. The polkit dialog,
+Snap, Flatpak, the Vulkan window, Arabic shaping and the right-to-left layout
+are tested on real desktops. The release
 workflow in `.github/workflows/release.yml` runs the same tests on a `v*` tag
 before it packs the tarball, the `.deb`, the RPMs for Fedora and openSUSE, the
 Arch package, the Alpine package, the snap and the AppImage. See

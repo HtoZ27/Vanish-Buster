@@ -112,7 +112,7 @@ struct Options {
 
 // The custom renderer is compiled with the interface (see `gui/build.rs`)
 // and registers itself with Raven before the library starts.
-unsafe extern "C" {
+extern "C" {
     fn vanish_gl_register() -> i32;
 }
 
@@ -224,7 +224,6 @@ unsafe extern "C" fn read_stats(user_data: *mut c_void) {
 /// the UI thread (the window API of Raven refuses other threads with
 /// R_ERROR_WRONG_THREAD): a plain thread sleeps and drops a task that reads.
 fn start_stats_sampler(window: Rid) {
-    use std::time::Duration;
     if std::env::var_os("VANISHBUSTER_STATS").is_none() {
         return;
     }
@@ -1000,12 +999,12 @@ fn bind_callbacks() {
         Rlocale_set_changed_callback(Some(on_language_changed), handle);
     }
     scrim::watch(ui.window);
-    scrim::bind(ui.window, "scrim", c"app.confirm.cancel");
-    scrim::bind(ui.window, "kernels_scrim", c"app.kernels.cancel");
-    scrim::bind(ui.window, "lang_scrim", c"app.lang.cancel");
-    scrim::bind(ui.window, "orphans_scrim", c"app.orphans.cancel");
-    scrim::bind(ui.window, "history_scrim", c"app.history.cancel");
-    scrim::bind(ui.window, "result_scrim", c"app.result.close");
+    scrim::bind(ui.window, "scrim", b"app.confirm.cancel\0");
+    scrim::bind(ui.window, "kernels_scrim", b"app.kernels.cancel\0");
+    scrim::bind(ui.window, "lang_scrim", b"app.lang.cancel\0");
+    scrim::bind(ui.window, "orphans_scrim", b"app.orphans.cancel\0");
+    scrim::bind(ui.window, "history_scrim", b"app.history.cancel\0");
+    scrim::bind(ui.window, "result_scrim", b"app.result.close\0");
 }
 
 /// The menu of the search field, opened with the right button.
@@ -1425,7 +1424,6 @@ fn begin_close() {
 /// system is given the time it needs, because cutting one in the middle
 /// costs more than waiting.
 fn watch_exit() {
-    use std::time::Duration;
     std::thread::spawn(move || {
         // Short enough that a closed window is never seen again; long enough
         // that the library frees what it still owns, which takes a moment
