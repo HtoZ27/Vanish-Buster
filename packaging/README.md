@@ -163,3 +163,24 @@ recipe.
   line without a GPU stack.
 - **The RPM spec contains `@VERSION@`.** The release workflow and
   `build-rpm.sh` replace it; a hand build must do the same before `rpmbuild`.
+- **Live ISOs carry no repository setup.** The Alpine live ISO starts without
+  `/etc/apk/repositories` or `/etc/resolv.conf` and without `libx11`; after
+  configuring the network and the release repositories, pass
+  `--force-non-repository` as well as `--allow-untrusted` because the live
+  root is a tmpfs. `apk add --allow-untrusted` is enough on installed Alpine.
+  The Arch live ISO has no synced `core`/`extra` databases, so `pacman -U`
+  warns that they are missing, but it still installs from the ISO's `libx11`.
+- **A local unsigned RPM needs trust on the command line.** openSUSE accepts
+  the file with `zypper install --allow-unsigned-rpm <file>` (or
+  `--no-gpg-checks`); Fedora accepts it with `dnf install <file>`.
+- **Arch and Alpine separate licences from documentation.** Those packages
+  put `README.md` under `/usr/share/doc/vanish-buster/` and `LICENSE`,
+  `NOTICE.md`, `THIRD-PARTY-NOTICES.md` and `licenses/` under
+  `/usr/share/licenses/vanish-buster/`; the RPM, deb, snap and tarball keep
+  all of them under the documentation directory.
+- **A multi-app Snap namespaces its commands.** `snap install --dangerous
+  --classic` exposes `/snap/bin/vanish-buster` for the CLI and
+  `/snap/bin/vanish-buster.vanish-buster-gui` for the GUI; the desktop entry
+  inside the snap already uses that full command.
+- **The AppImage needs FUSE or extraction.** Without `/dev/fuse`, run it with
+  `APPIMAGE_EXTRACT_AND_RUN=1`.
