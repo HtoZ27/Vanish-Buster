@@ -1,8 +1,7 @@
 //! Tests of the window itself, with no window manager and no desktop.
 //!
-//! Raven is started with its empty backend: there is no screen or input of
-//! the system, but the widgets are built, laid out, focused and receive the
-//! keys given by hand. The tests run in one thread on the global library.
+//! Raven's empty backend builds, lays out, focuses and feeds the widgets by
+//! hand in one thread, with no screen or input of the system.
 
 use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock};
@@ -98,6 +97,7 @@ fn the_window_works_without_a_desktop() {
     history::the_history_dialog_has_restore_and_trash_buttons();
     history::a_click_on_the_dimmed_background_closes_the_history();
     history::a_click_that_opens_the_dialog_does_not_close_it();
+    history::a_press_that_ends_elsewhere_leaves_no_click_behind();
     a_program_that_needs_the_choice_stays_installed_with_a_warning();
     a_double_activation_prepares_only_one_question();
     removal::a_confirm_before_the_question_is_ready_is_ignored();

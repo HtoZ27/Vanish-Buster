@@ -187,6 +187,7 @@ fn stored() -> &'static Mutex<(Report, String)> {
 
 /// Show the report and give the keyboard to the card.
 pub(crate) fn show(report: Report) {
+    crate::scrim::clear();
     let text = render(&report);
     let retryable = !report.failed().is_empty();
     *stored().lock().unwrap() = (report, text.clone());
@@ -204,6 +205,7 @@ pub(crate) fn show(report: Report) {
 
 /// Put the card away.
 pub(crate) fn hide() {
+    crate::scrim::clear();
     unsafe { Rwidget_set_visibility(state::ui().result_root, R_COLLAPSED) };
 }
 

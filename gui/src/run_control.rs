@@ -173,6 +173,7 @@ pub(crate) fn escape() {
 
 /// Show the panel that asks for a confirmation.
 pub(crate) fn show_confirm() {
+    crate::scrim::clear();
     let ui = crate::state::ui();
     crate::fit::confirm_now();
     unsafe {
@@ -188,6 +189,7 @@ pub(crate) fn show_confirm() {
 
 /// Hide the panel that asks for a confirmation.
 pub(crate) fn hide_confirm() {
+    crate::scrim::clear();
     let ui = crate::state::ui();
     unsafe {
         Rwidget_set_visibility(ui.confirm_root, R_COLLAPSED);
