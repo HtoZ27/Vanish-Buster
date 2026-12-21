@@ -207,8 +207,12 @@ mod tests {
         }
 
         fn remove_cmds(&self, _pkg: &Package, _opts: RemoveOpts) -> Vec<Cmd> {
+            // The script goes through the shell: executing a script that was
+            // just written can fail with ETXTBSY when another test forks while
+            // the file is still open for writing.
+            let script = self.script.to_string_lossy().to_string();
             (0..self.commands)
-                .map(|_| Cmd::new(&self.script.to_string_lossy(), &[] as &[&str], false))
+                .map(|_| Cmd::new("/bin/sh", &[script.as_str()], false))
                 .collect()
         }
 
