@@ -99,6 +99,61 @@ const NETWORK: Explanation = Explanation {
     key: "error.advice.network",
 };
 
+/// True when any line of the output satisfies the predicate.
+fn any_line(text: &str, matches: impl Fn(&str) -> bool) -> bool {
+    text.lines().any(matches)
+}
+
+/// True when a line names a package, for the broad package-manager words.
+fn mentions_package(line: &str) -> bool {
+    line.contains("package") || line.contains("pkg")
+}
+
+/// A package hold message, not any other job that happens to be on hold.
+fn package_on_hold(text: &str) -> bool {
+    any_line(text, |line| {
+        line.contains("on hold") && mentions_package(line)
+    })
+}
+
+/// A solver conflict, not every unrelated use of the word conflict.
+fn package_conflict(text: &str) -> bool {
+    any_line(text, |line| {
+        line.contains("conflict")
+            && (line.contains("in conflict")
+                || line.contains("conflicts with")
+                || line.contains("conflicting files")
+                || line.contains("conflict between")
+                || line.contains("file conflict")
+                || mentions_package(line)
+                || line.contains("dependency")
+                || line.contains("dependencies"))
+    })
+}
+
+/// A failed repository access, not any line that mentions a repository.
+fn repository_failure(text: &str) -> bool {
+    any_line(text, |line| {
+        line.contains("repository")
+            && [
+                "failed",
+                "error",
+                "could not",
+                "cannot",
+                "can't",
+                "unable",
+                "unreachable",
+                "refused",
+                "timed out",
+                "not found",
+                "does not have",
+                "404",
+            ]
+            .iter()
+            .any(|word| line.contains(word))
+    })
+}
+
 /// Recognise a failure in the raw output of a command.
 ///
 /// The order is the order of specificity: a full disk and a Snap change are
@@ -160,7 +215,7 @@ pub fn explain(raw: &str) -> Option<Explanation> {
     }
     if text.contains("held back")
         || text.contains("kept back")
-        || text.contains("on hold")
+        || package_on_hold(&text)
         || text.contains("held broken packages")
         || text.contains("package is held")
         || text.contains("hold is active")
@@ -173,7 +228,7 @@ pub fn explain(raw: &str) -> Option<Explanation> {
         || text.contains("problem with installed package")
         || text.contains("nothing provides")
         || text.contains("breaks:")
-        || text.contains("conflict")
+        || package_conflict(&text)
         || text.contains("is needed by")
         || text.contains("but it is not going to be installed")
     {
@@ -191,7 +246,7 @@ pub fn explain(raw: &str) -> Option<Explanation> {
         || text.contains("cannot download")
         || text.contains("404 not found")
         || text.contains("repodata")
-        || text.contains("repository")
+        || repository_failure(&text)
     {
         return Some(NETWORK);
     }
@@ -227,6 +282,7 @@ mod tests {
         for raw in [
             "The following packages have been kept back: firefox",
             "Package firefox is on hold",
+            "The following packages are on hold: firefox",
             "held broken packages",
         ] {
             assert_eq!(cause(raw), Some(Cause::PackageHeld), "{raw}");
@@ -239,6 +295,8 @@ mod tests {
             "The following packages have unmet dependencies:",
             "problem with installed package libexample1: it breaks example",
             "nothing provides libfoo needed by example-1.0",
+            "error: package foo conflicts with bar",
+            "error: conflicting files: /usr/bin/example",
         ] {
             assert_eq!(cause(raw), Some(Cause::DependencyConflict), "{raw}");
         }
@@ -266,6 +324,8 @@ mod tests {
             "Temporary failure resolving 'deb.debian.org'",
             "Failed to fetch http://example/debian/Packages 404 Not Found",
             "Failed to download metadata for repo 'fedora': Cannot prepare internal mirrorlist",
+            "The repository 'http://example/debian' does not have a Release file",
+            "Error: repository metadata could not be read",
         ] {
             assert_eq!(cause(raw), Some(Cause::RepositoryUnreachable), "{raw}");
         }
@@ -285,6 +345,18 @@ mod tests {
             cause("another removal is already running (process 42)"),
             Some(Cause::AnotherRemoval)
         );
+    }
+
+    #[test]
+    fn words_from_other_failures_do_not_get_package_advice() {
+        for raw in [
+            "The backup job is on hold until tomorrow",
+            "The keymap has a conflict with the desktop layout",
+            "The Git merge reported a conflict",
+            "The repository list was loaded successfully",
+        ] {
+            assert_eq!(cause(raw), None, "{raw}");
+        }
     }
 
     #[test]
