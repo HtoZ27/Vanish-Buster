@@ -30,6 +30,7 @@ mod progress;
 mod removal;
 mod result_view;
 mod run_control;
+mod scrim;
 mod settings;
 mod source_icons;
 mod state;
@@ -41,7 +42,7 @@ mod vulkan;
 use std::os::raw::c_void;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use raven::*;
@@ -982,47 +983,6 @@ fn bind_actions() {
     action_bind("app.result.history", |_, _| result_view::open_history());
 }
 
-/// A click on the dimmed background of a dialog closes it like its Cancel
-/// button. The background is a Border, which fires no click action, so the
-/// event callback is registered from here instead: the look of the
-/// background is unchanged, and a click inside the dialog never reaches
-/// it. The user data names the Cancel action of the dialog.
-unsafe extern "C" fn on_scrim_event(widget: Rid, event: *const REvent, action: *mut c_void) -> i32 {
-    if event.is_null() || action.is_null() {
-        return 0;
-    }
-    let event = unsafe { &*event };
-    // Only a click that both starts and ends on the background closes the
-    // dialog. A press that opens it (a double click activates on the
-    // press) releases on the background that has just appeared under it,
-    // and that release must not close the dialog it just opened.
-    static PRESSED: OnceLock<Mutex<std::collections::HashSet<Rid>>> = OnceLock::new();
-    let pressed = PRESSED.get_or_init(|| Mutex::new(std::collections::HashSet::new()));
-    if event.type_ == R_EVENT_MOUSE_DOWN && event.clicks >= 1 {
-        pressed.lock().unwrap().insert(widget);
-        return 0;
-    }
-    if event.type_ == R_EVENT_MOUSE_UP
-        && event.clicks >= 1
-        && pressed.lock().unwrap().remove(&widget)
-    {
-        unsafe { Raction_fire(action as *const std::ffi::c_char, R_INVALID_ID) };
-        return 1;
-    }
-    0
-}
-
-/// Give the dimmed background of one dialog the click of its Cancel action.
-fn bind_scrim(window: Rid, name: &str, action: &'static std::ffi::CStr) {
-    let widget = widget_find(window, name);
-    if widget == R_INVALID_ID {
-        return;
-    }
-    unsafe {
-        Rwidget_set_event_callback(widget, Some(on_scrim_event), action.as_ptr() as *mut c_void)
-    };
-}
-
 fn bind_callbacks() {
     let ui = state::ui();
     let handle = state::handle();
@@ -1039,12 +999,13 @@ fn bind_callbacks() {
         Rtext_input_set_changed_callback(ui.search, Some(on_search_changed), handle);
         Rlocale_set_changed_callback(Some(on_language_changed), handle);
     }
-    bind_scrim(ui.window, "scrim", c"app.confirm.cancel");
-    bind_scrim(ui.window, "kernels_scrim", c"app.kernels.cancel");
-    bind_scrim(ui.window, "lang_scrim", c"app.lang.cancel");
-    bind_scrim(ui.window, "orphans_scrim", c"app.orphans.cancel");
-    bind_scrim(ui.window, "history_scrim", c"app.history.cancel");
-    bind_scrim(ui.window, "result_scrim", c"app.result.close");
+    scrim::watch(ui.window);
+    scrim::bind(ui.window, "scrim", c"app.confirm.cancel");
+    scrim::bind(ui.window, "kernels_scrim", c"app.kernels.cancel");
+    scrim::bind(ui.window, "lang_scrim", c"app.lang.cancel");
+    scrim::bind(ui.window, "orphans_scrim", c"app.orphans.cancel");
+    scrim::bind(ui.window, "history_scrim", c"app.history.cancel");
+    scrim::bind(ui.window, "result_scrim", c"app.result.close");
 }
 
 /// The menu of the search field, opened with the right button.
@@ -2192,6 +2153,7 @@ fn hide_cmd_panel(panel: Rid, button: Rid) {
 /// kernels that are neither running nor the newest of their flavour. Nothing
 /// is removed here; the usual question comes after the user chooses.
 fn open_kernels() {
+    scrim::clear();
     let groups = {
         let guard = state::state().lock().unwrap();
         vanish_buster_core::kernels::old_kernel_groups(&guard.packages)
@@ -2428,6 +2390,7 @@ fn cancel_kernels() {
 }
 
 fn hide_kernels() {
+    scrim::clear();
     // An answer that arrives after the dialog was closed belongs to nobody.
     KERNEL_SEQ.fetch_add(1, Ordering::SeqCst);
     let ui = state::ui();
@@ -2517,6 +2480,7 @@ unsafe extern "C" fn on_window_resize(
 /// Nothing is moved from this dialog: it only names what can go, with a box
 /// on every line, and the question before the cleanup comes after it.
 fn open_orphans() {
+    scrim::clear();
     let packages = state::state().lock().unwrap().packages.clone();
     {
         let mut guard = state::state().lock().unwrap();
@@ -2809,6 +2773,7 @@ fn cancel_orphans() {
 }
 
 fn hide_orphans() {
+    scrim::clear();
     let ui = state::ui();
     // Stop any worker still walking a large folder: its answer is of no use
     // once the dialog is gone.
@@ -2825,6 +2790,7 @@ fn hide_orphans() {
 
 /// Open the log of what this program removed and cleaned.
 fn open_history() {
+    scrim::clear();
     let entries = vanish_buster_core::history::entries(200).unwrap_or_default();
     fill_history(&entries);
     let ui = state::ui();
@@ -2897,6 +2863,7 @@ fn clear_history() {
 
 /// Close the history dialog.
 fn hide_history() {
+    scrim::clear();
     let ui = state::ui();
     if unsafe { Rwidget_get_visibility(ui.history_root) } == R_COLLAPSED {
         return;
@@ -3687,6 +3654,7 @@ static LANG_BUTTONS: OnceLock<Vec<Rid>> = OnceLock::new();
 
 /// Open the popup of the languages.
 fn open_languages() {
+    scrim::clear();
     let ui = state::ui();
     LANG_BUTTONS.get_or_init(build_language_grid);
     refresh_language_grid();
@@ -3798,6 +3766,7 @@ fn choose_backdrop(desktop: bool) {
 
 /// Close the popup without changing the language.
 fn hide_languages() {
+    scrim::clear();
     let ui = state::ui();
     if unsafe { Rwidget_get_visibility(ui.lang_root) } == R_COLLAPSED {
         return;

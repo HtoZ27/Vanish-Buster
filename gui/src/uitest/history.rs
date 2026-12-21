@@ -47,6 +47,22 @@ pub(super) fn a_click_on_the_dimmed_background_closes_the_history() {
             R_VISIBLE,
             "the history did not come up"
         );
+        // A right or middle click on the background must leave it open.
+        for button in [R_MOUSE_RIGHT, R_MOUSE_MIDDLE] {
+            unsafe {
+                Rwindow_inject_mouse_move(window, 30.0, 30.0);
+                Rwindow_inject_mouse_button(window, button, 1);
+                Rwindow_inject_mouse_button(window, button, 0);
+            }
+        }
+        for _ in 0..4 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_root) },
+            R_VISIBLE,
+            "a button other than the left one closed the history"
+        );
         super::click_at(window, 30.0, 30.0);
         for _ in 0..8 {
             unsafe { Rwait_frame(0.02) };
@@ -94,6 +110,46 @@ pub(super) fn a_click_that_opens_the_dialog_does_not_close_it() {
             unsafe { Rwidget_get_visibility(ui.history_root) },
             R_VISIBLE,
             "the release that opened the dialog closed it again"
+        );
+        unsafe { Rwindow_destroy(window) };
+    });
+}
+
+/// A press on the background that ends on the dialog card must be forgotten.
+/// A release without a fresh press on the background can never close the
+/// dialog, and a later double click that opens a dialog stays open.
+pub(super) fn a_press_that_ends_elsewhere_leaves_no_click_behind() {
+    with_library(|| {
+        crate::i18n::register();
+        unsafe { Rlocale_set_fallback_language(cstr("en").as_ptr()) };
+        unsafe { Rlocale_set_language(cstr("en").as_ptr()) };
+        let window = crate::build_app_window();
+        crate::open_history();
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        let ui = crate::state::ui();
+        unsafe {
+            Rwindow_inject_mouse_move(window, 30.0, 30.0);
+            Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, 1);
+        }
+        // The release lands on the card, not on the background.
+        let dialog = widget_find(window, "history_dialog");
+        let (mut x, mut y, mut width, mut height) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        unsafe { Rwidget_get_rect(dialog, &mut x, &mut y, &mut width, &mut height) };
+        unsafe {
+            Rwindow_inject_mouse_move(window, x + width / 2.0, y + height / 2.0);
+            Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, 0);
+            Rwindow_inject_mouse_move(window, 30.0, 30.0);
+            Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, 0);
+        }
+        for _ in 0..8 {
+            unsafe { Rwait_frame(0.02) };
+        }
+        assert_eq!(
+            unsafe { Rwidget_get_visibility(ui.history_root) },
+            R_VISIBLE,
+            "a stale press closed the history"
         );
         unsafe { Rwindow_destroy(window) };
     });
