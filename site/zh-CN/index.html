@@ -85,7 +85,7 @@
         <div class="hero-copy">
           <p class="eyebrow">Linux 应用卸载工具</p>
           <h1><span class="quiet">移除你选择的应用。</span> 保留系统所需。</h1>
-          <p class="lede">VanishBuster 读取你的发行版所用的包管理器，显示每次卸载真正会带走的内容，并把决定权交给你。库和驱动程序仍可卸载；只有基础包会被锁定。残留文件进入回收站，而不是 <code>rm -rf</code>。</p>
+          <p class="lede">VanishBuster 读取你的发行版所用的包管理器，显示每次卸载真正会带走的内容，并把决定权交给你。库和驱动程序仍可卸载；只有关键软件包会被锁定。残留文件进入回收站，而不是 <code>rm -rf</code>。</p>
           <div class="hero-pills">
             <span class="pill">GPL-3.0-or-later</span>
             <span class="pill">十种后端</span>
@@ -173,7 +173,7 @@
             <p>确认卡片列出所选程序以及管理器会一并移除的依赖项。执行任何操作前，只需一次点击即可查看确切命令。</p>
           </article>
           <article class="card">
-            <h3><span class="card-icon" aria-hidden="true">⛨</span> 仅锁定基础包</h3>
+            <h3><span class="card-icon" aria-hidden="true">⛨</span> 仅锁定关键软件包</h3>
             <p>只有系统无法缺少的软件包才受保护。库、驱动程序和依赖项在警告后仍可移除，因为损坏的驱动有时正是用户需要替换的软件包。</p>
           </article>
           <article class="card">
@@ -186,7 +186,7 @@
           </article>
           <article class="card">
             <h3><span class="card-icon" aria-hidden="true">✦</span> 三十种语言</h3>
-            <p>一个六列弹出菜单，当前语言用对勾标出，阿拉伯语和其他从右到左文字正确成形。所有语言中的数字都保持 0-9。</p>
+            <p>一个六列弹出菜单，当前语言用对勾标出，阿拉伯语等从右到左书写的文字都能正确呈现。所有语言中的数字都保持 0-9。</p>
           </article>
         </div>
       </div>
@@ -196,11 +196,11 @@
       <div class="wrap two-col">
         <div class="prose">
           <p class="eyebrow">安全</p>
-          <h2>系统靠规则保护，而不是靠运气。</h2>
-          <p>每次卸载都从同一张卡片开始：选中了什么、管理器还会移除什么，以及有哪些清理选项。在你确认之前不会执行任何操作。完整显示命令，终端中同样适用这些规则。</p>
+          <h2>系统靠规则来保护，而不是凭侥幸心理。</h2>
+          <p>每次卸载都从同一张卡片开始：选中了什么、管理器还会移除什么，以及有哪些清理选项。在你确认之前不会执行任何操作。命令会完整显示，在终端中同样适用这些规则。</p>
           <p>VanishBuster 从不在自己的窗口中询问密码。系统通过你桌面的认证代理请求所需权限。卸载只取走你选择的程序及其提供的名称；需要它的程序会保持安装，并连同可能停止工作的原因一起列出。</p>
           <ul class="check-list">
-            <li>只有基础包被锁定；列表因发行版而异。</li>
+            <li>只有关键软件包被锁定；列表因发行版而异。</li>
             <li>库、驱动程序和依赖项在警告后可以移除。</li>
             <li>正在运行的内核和每个分支最新内核永远不会被列出。</li>
             <li>用户文件和设置进入 freedesktop 回收站，绝不进入 <code>rm -rf</code>。</li>
@@ -211,7 +211,7 @@
         <div class="safety-panel" aria-label="三级保护">
           <div class="safety-item">
             <h3><span class="dot dot--green" aria-hidden="true"></span> 受保护</h3>
-            <p>仅基础包。它们的复选框无法勾选，即使与其他包一起选中也会被拒绝。</p>
+            <p>仅关键软件包。它们的复选框无法勾选，即使与其他包一起选中也会被拒绝。</p>
           </div>
           <div class="safety-item">
             <h3><span class="dot dot--warn" aria-hidden="true"></span> 警告</h3>
@@ -230,7 +230,7 @@
         <div class="section-head">
           <p class="eyebrow">截图</p>
           <h2>真实软件包数据库上的界面。</h2>
-          <p>于 2026 年 11 月 28 日在 X11 下以 1280×760 从 0.5.0 发布版二进制文件截取。数字来自这台机器，不是模拟图：3280 个软件包、946 个应用、53 个驱动程序和 109 个基础包。这些图片作为主题参考保留；从 1.0.0 重新截取属于桌面检查清单的一部分。</p>
+          <p>于 2026 年 11 月 28 日在 X11 下以 1280×760 从 0.5.0 发布版二进制文件截取。数字来自这台机器，不是模拟图：3280 个软件包、946 个应用、53 个驱动程序和 109 个关键软件包。这些图片作为主题参考保留；从 1.0.0 重新截取属于桌面检查清单的一部分。</p>
         </div>
         <div class="gallery">
           <figure>
@@ -249,7 +249,7 @@
             <a href="../assets/shots/drivers-blue.webp" data-lightbox>
               <img src="../assets/shots/drivers-blue.webp" alt="电光蓝主题下的驱动筛选器：列出 53 个硬件驱动软件包，而不是隐藏它们。" width="1280" height="760" loading="lazy">
             </a>
-            <figcaption><strong>驱动程序不会被隐藏</strong> 电光蓝 · 53 个硬件软件包，每个都可以在警告后移除。</figcaption>
+            <figcaption><strong>驱动程序不会被隐藏</strong> 电光蓝 · 53 个硬件驱动软件包，每个都可以在警告后移除。</figcaption>
           </figure>
           <figure>
             <a href="../assets/shots/main-ar-violet.webp" data-lightbox>
@@ -312,7 +312,7 @@
           <a class="download-card" href="https://github.com/HtoZ27/Vanish-Buster/releases/download/v1.0.0/SHA256SUMS" data-download-kind="SHA256">
             <span class="download-format">SHA256SUMS</span>
             <span class="download-target">校验每个文件</span>
-            <span class="download-meta"><span class="download-action">校验和</span><span class="download-size" data-download-size></span></span>
+            <span class="download-meta"><span class="download-action">校验和文件</span><span class="download-size" data-download-size></span></span>
           </a>
         </div>
       </div>
@@ -323,14 +323,14 @@
         <div class="section-head">
           <p class="eyebrow">安装</p>
           <h2>选择你的发行版已经信任的格式。</h2>
-          <p>下面八个文件都属于版本 <strong>1.0.0</strong>，安装同一份准备好的目录树：窗口、命令行、桌面条目、AppStream 描述、图标、声明以及内置字体。请按照打包指南中的命令在你的发行版上构建。</p>
+          <p>下面八个文件都属于版本 <strong>1.0.0</strong>，安装同一份准备好的目录树：窗口、命令行、桌面条目、AppStream 描述、图标、法律声明以及内置字体。请按照打包指南中的命令在你的发行版上构建。</p>
         </div>
         <div class="install-grid">
           <div class="install-block">
             <h3>Debian · Ubuntu</h3>
             <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.deb</span><button class="copy-btn" type="button" data-copy="install-deb">复制</button></div>
             <pre id="install-deb"><code>sudo apt install ./vanish-buster_1.0.0_amd64.deb</code></pre>
-            <p class="hint">安装窗口、命令行、桌面条目、图标、字体和声明。</p>
+            <p class="hint">安装窗口、命令行、桌面条目、图标、字体和法律声明。</p>
           </div>
           <div class="install-block">
             <h3>Fedora · RHEL</h3>
@@ -360,14 +360,14 @@
             <h3>Snap</h3>
             <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.snap</span><button class="copy-btn" type="button" data-copy="install-snap">复制</button></div>
             <pre id="install-snap"><code>sudo snap install --classic --dangerous ./vanish-buster_1.0.0_amd64.snap</code></pre>
-            <p class="hint">经典约束：主机的包管理器仍然可用。</p>
+            <p class="hint">经典模式：宿主机的包管理器仍可访问。</p>
           </div>
           <div class="install-block">
             <h3>任何发行版 · AppImage</h3>
             <div class="copy-row"><span class="mono small">VanishBuster-1.0.0-x86_64.AppImage</span><button class="copy-btn" type="button" data-copy="install-appimage">复制</button></div>
             <pre id="install-appimage"><code>chmod +x VanishBuster-1.0.0-x86_64.AppImage
 ./VanishBuster-1.0.0-x86_64.AppImage</code></pre>
-            <p class="hint">无需安装。同一构建，声明包含在镜像内。</p>
+            <p class="hint">无需安装。同一构建，法律声明包含在 AppImage 文件内。</p>
           </div>
           <div class="install-block">
             <h3>Tarball · 本地前缀</h3>
@@ -396,7 +396,7 @@ sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
         <div class="section-head">
           <p class="eyebrow">版本发布</p>
           <h2>最新发布的构建。</h2>
-          <p>从 GitHub 公共 API 获取。如果请求失败或受到速率限制，下面的链接仍然有效。</p>
+          <p>从 GitHub 公开 API 获取。如果请求失败或受到速率限制，下面的链接仍然有效。</p>
         </div>
         <div class="releases" data-releases hidden></div>
         <p class="small muted" data-releases-note hidden>当前无法获取实时版本数据。</p>

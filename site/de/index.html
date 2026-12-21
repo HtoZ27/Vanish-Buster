@@ -177,7 +177,7 @@
             <p>Geschützt sind nur Pakete, ohne die das System nicht läuft. Bibliotheken, Treiber und Abhängigkeiten lassen sich nach einer Warnung entfernen, denn manchmal ist ein defekter Treiber genau das Paket, das der Nutzer ersetzen muss.</p>
           </article>
           <article class="card">
-            <h3><span class="card-icon" aria-hidden="true">◷</span> Alte Kernel, deine Anzahl</h3>
+            <h3><span class="card-icon" aria-hidden="true">◷</span> Alte Kernel – du bestimmst die Anzahl</h3>
             <p>Kernel werden nach Version und Variante gruppiert. Der laufende Kernel und der neueste je Variante werden nie angeboten, und du wählst, wie viele du behältst, bevor einer ausgewählt wird.</p>
           </article>
           <article class="card">
@@ -241,9 +241,9 @@
           </figure>
           <figure>
             <a href="../assets/shots/kernels-violet.webp" data-lightbox>
-              <img src="../assets/shots/kernels-violet.webp" alt="Der Dialog für alte Kernel in Neonviolett: Versionen nach Variante gruppiert mit einer Behalte-Anzahl und einer Auswahl der zu entfernenden Kernel." width="1280" height="760" loading="lazy">
+              <img src="../assets/shots/kernels-violet.webp" alt="Der Dialog für alte Kernel in Neonviolett: Versionen nach Variante gruppiert mit einer Auswahl, wie viele behalten werden, und einer Auswahl der zu entfernenden Kernel." width="1280" height="760" loading="lazy">
             </a>
-            <figcaption><strong>Alte Kernel mit Behalte-Anzahl</strong> Neonviolett · laufender und neuester Kernel fehlen; die Behalte-Anzahl bestimmt den Rest.</figcaption>
+            <figcaption><strong>Alte Kernel – du bestimmst die Anzahl</strong> Neonviolett · laufender und neuester Kernel fehlen; die gewählte Anzahl bestimmt den Rest.</figcaption>
           </figure>
           <figure>
             <a href="../assets/shots/drivers-blue.webp" data-lightbox>
@@ -323,14 +323,14 @@
         <div class="section-head">
           <p class="eyebrow">Installation</p>
           <h2>Wähle das Format, dem deine Distribution schon vertraut.</h2>
-          <p>Alle acht Dateien unten gehören zur Version <strong>1.0.0</strong> und installieren denselben vorbereiteten Baum: das Fenster, die Kommandozeile, den Desktop-Eintrag, die AppStream-Beschreibung, die Symbole, die Hinweise und die mitgelieferten Schriftarten. Baue sie auf deiner Distribution mit den Befehlen im Paketierungsleitfaden.</p>
+          <p>Alle acht Dateien unten gehören zur Version <strong>1.0.0</strong> und installieren dieselbe vorbereitete Dateistruktur: das Fenster, die Kommandozeile, den Desktop-Eintrag, die AppStream-Beschreibung, die Symbole, die Rechtshinweise und die mitgelieferten Schriftarten. Baue sie auf deiner Distribution mit den Befehlen im Paketierungsleitfaden.</p>
         </div>
         <div class="install-grid">
           <div class="install-block">
             <h3>Debian · Ubuntu</h3>
             <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.deb</span><button class="copy-btn" type="button" data-copy="install-deb">Kopieren</button></div>
             <pre id="install-deb"><code>sudo apt install ./vanish-buster_1.0.0_amd64.deb</code></pre>
-            <p class="hint">Installiert das Fenster, die Kommandozeile, den Desktop-Eintrag, die Symbole, die Schriftarten und die Hinweise.</p>
+            <p class="hint">Installiert das Fenster, die Kommandozeile, den Desktop-Eintrag, die Symbole, die Schriftarten und die Rechtshinweise.</p>
           </div>
           <div class="install-block">
             <h3>Fedora · RHEL</h3>
@@ -348,26 +348,26 @@
             <h3>Arch · Manjaro</h3>
             <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</span><button class="copy-btn" type="button" data-copy="install-arch">Kopieren</button></div>
             <pre id="install-arch"><code>sudo pacman -U vanish-buster-1.0.0-1-x86_64.pkg.tar.zst</code></pre>
-            <p class="hint">Mit makepkg auf Arch Linux aus demselben vorbereiteten Baum gebaut.</p>
+            <p class="hint">Mit makepkg auf Arch Linux aus derselben vorbereiteten Dateistruktur gebaut.</p>
           </div>
           <div class="install-block">
             <h3>Alpine Linux</h3>
             <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-r0.apk</span><button class="copy-btn" type="button" data-copy="install-apk">Kopieren</button></div>
             <pre id="install-apk"><code>sudo apk add --allow-untrusted ./vanish-buster-1.0.0-r0.apk</code></pre>
-            <p class="hint">Mit abuild auf Alpine gegen musl gebaut.</p>
+            <p class="hint">Mit abuild auf Alpine mit musl gebaut.</p>
           </div>
           <div class="install-block">
             <h3>Snap</h3>
             <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.snap</span><button class="copy-btn" type="button" data-copy="install-snap">Kopieren</button></div>
             <pre id="install-snap"><code>sudo snap install --classic --dangerous ./vanish-buster_1.0.0_amd64.snap</code></pre>
-            <p class="hint">Klassische Einschränkung: Die Paketverwaltung des Hosts bleibt erreichbar.</p>
+            <p class="hint">Klassische Isolation: Die Paketverwaltung des Wirtsystems bleibt erreichbar.</p>
           </div>
           <div class="install-block">
             <h3>Jede Distribution · AppImage</h3>
             <div class="copy-row"><span class="mono small">VanishBuster-1.0.0-x86_64.AppImage</span><button class="copy-btn" type="button" data-copy="install-appimage">Kopieren</button></div>
             <pre id="install-appimage"><code>chmod +x VanishBuster-1.0.0-x86_64.AppImage
 ./VanishBuster-1.0.0-x86_64.AppImage</code></pre>
-            <p class="hint">Keine Installation. Derselbe Build, mit den Hinweisen im Image.</p>
+            <p class="hint">Keine Installation. Derselbe Build, mit den Rechtshinweisen in der AppImage-Datei.</p>
           </div>
           <div class="install-block">
             <h3>Tarball · lokales Präfix</h3>

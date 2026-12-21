@@ -181,8 +181,8 @@
             <p>Ядра группируются по версии и варианту. Работающее ядро и самое новое каждого варианта никогда не предлагаются, а сколько оставить, вы выбираете до того, как что-либо будет отмечено.</p>
           </article>
           <article class="card">
-            <h3><span class="card-icon" aria-hidden="true">⌫</span> Осиротевшие файлы с доказательством</h3>
-            <p>Сканер домашнего каталога проверяет <code>~/.local/share</code>, <code>~/.config</code>, <code>~/.cache</code>, <code>~/.var/app</code> и <code>~/snap</code>. Владение — это объединение установленных пакетов, приложений Flatpak и Snap, записей рабочего стола, AppImage и переносимых двоичных файлов; если AppImage исчез, его папки данных предлагаются как любой другой остаток. Неуверенные строки остаются неотмеченными.</p>
+            <h3><span class="card-icon" aria-hidden="true">⌫</span> Остатки с подтверждением</h3>
+            <p>Сканер домашнего каталога проверяет <code>~/.local/share</code>, <code>~/.config</code>, <code>~/.cache</code>, <code>~/.var/app</code> и <code>~/snap</code>. Принадлежность — это объединение установленных пакетов, приложений Flatpak и Snap, записей рабочего стола, AppImage и переносимых двоичных файлов; если AppImage исчез, его папки данных предлагаются как любой другой остаток. Неуверенные строки остаются неотмеченными.</p>
           </article>
           <article class="card">
             <h3><span class="card-icon" aria-hidden="true">✦</span> Тридцать языков</h3>
@@ -204,7 +204,7 @@
             <li>Библиотеки, драйверы и зависимости удаляются после предупреждения.</li>
             <li>Работающее ядро и новейшее ядро каждого варианта никогда не предлагаются.</li>
             <li>Файлы и настройки пользователя попадают в корзину freedesktop, а не в <code>rm -rf</code>.</li>
-            <li>Данные Flatpak следуют области установки и отправляются в корзину.</li>
+            <li>Данные Flatpak соответствуют своей области установки и отправляются в корзину.</li>
             <li>Изменённый список остатков отклоняется, а не используется для удаления перемещённого пути.</li>
           </ul>
         </div>
@@ -243,13 +243,13 @@
             <a href="../assets/shots/kernels-violet.webp" data-lightbox>
               <img src="../assets/shots/kernels-violet.webp" alt="Диалог старых ядер в неоново-фиолетовом: версии, сгруппированные по варианту, с числом оставляемых и выбором ядер для удаления." width="1280" height="760" loading="lazy">
             </a>
-            <figcaption><strong>Старые ядра с числом оставляемых</strong> Неоновый фиолетовый · работающего и самого нового ядра нет; число оставляемых определяет остальные.</figcaption>
+            <figcaption><strong>Старые ядра с числом оставляемых</strong> Неоновый фиолетовый · работающее и самое новое ядро каждого варианта отсутствуют; число оставляемых определяет остальные.</figcaption>
           </figure>
           <figure>
             <a href="../assets/shots/drivers-blue.webp" data-lightbox>
               <img src="../assets/shots/drivers-blue.webp" alt="Фильтр драйверов в электрически-синем: 53 пакета драйверов оборудования показаны, а не скрыты." width="1280" height="760" loading="lazy">
             </a>
-            <figcaption><strong>Драйверы не скрыты</strong> Электрический синий · 53 пакета оборудования, каждый удаляется с предупреждением.</figcaption>
+            <figcaption><strong>Драйверы не скрыты</strong> Электрический синий · 53 пакета с аппаратными драйверами, каждый удаляется с предупреждением.</figcaption>
           </figure>
           <figure>
             <a href="../assets/shots/main-ar-violet.webp" data-lightbox>
@@ -323,14 +323,14 @@
         <div class="section-head">
           <p class="eyebrow">Установка</p>
           <h2>Выберите формат, которому ваш дистрибутив уже доверяет.</h2>
-          <p>Все восемь файлов ниже относятся к версии <strong>1.0.0</strong> и устанавливают одно и то же подготовленное дерево: окно, командную строку, запись рабочего стола, описание AppStream, значки, уведомления и встроенные шрифты. Соберите их в своём дистрибутиве командами из руководства по упаковке.</p>
+          <p>Все восемь файлов ниже относятся к версии <strong>1.0.0</strong> и устанавливают одно и то же подготовленное дерево: окно, командную строку, запись рабочего стола, описание AppStream, значки, правовые уведомления и встроенные шрифты. Соберите их в своём дистрибутиве командами из руководства по упаковке.</p>
         </div>
         <div class="install-grid">
           <div class="install-block">
             <h3>Debian · Ubuntu</h3>
             <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.deb</span><button class="copy-btn" type="button" data-copy="install-deb">Копировать</button></div>
             <pre id="install-deb"><code>sudo apt install ./vanish-buster_1.0.0_amd64.deb</code></pre>
-            <p class="hint">Устанавливает окно, командную строку, запись рабочего стола, значки, шрифты и уведомления.</p>
+            <p class="hint">Устанавливает окно, командную строку, запись рабочего стола, значки, шрифты и правовые уведомления.</p>
           </div>
           <div class="install-block">
             <h3>Fedora · RHEL</h3>
@@ -360,21 +360,21 @@
             <h3>Snap</h3>
             <div class="copy-row"><span class="mono small">vanish-buster_1.0.0_amd64.snap</span><button class="copy-btn" type="button" data-copy="install-snap">Копировать</button></div>
             <pre id="install-snap"><code>sudo snap install --classic --dangerous ./vanish-buster_1.0.0_amd64.snap</code></pre>
-            <p class="hint">Классическое ограничение: менеджер пакетов хоста остаётся доступен.</p>
+            <p class="hint">Классическая изоляция: менеджер пакетов хоста остаётся доступен.</p>
           </div>
           <div class="install-block">
             <h3>Любой дистрибутив · AppImage</h3>
             <div class="copy-row"><span class="mono small">VanishBuster-1.0.0-x86_64.AppImage</span><button class="copy-btn" type="button" data-copy="install-appimage">Копировать</button></div>
             <pre id="install-appimage"><code>chmod +x VanishBuster-1.0.0-x86_64.AppImage
 ./VanishBuster-1.0.0-x86_64.AppImage</code></pre>
-            <p class="hint">Без установки. Та же сборка с уведомлениями внутри образа.</p>
+            <p class="hint">Без установки. Та же сборка с правовыми уведомлениями внутри файла AppImage.</p>
           </div>
           <div class="install-block">
             <h3>Tarball · локальный префикс</h3>
             <div class="copy-row"><span class="mono small">vanish-buster-1.0.0-x86_64-linux.tar.gz</span><button class="copy-btn" type="button" data-copy="install-tar">Копировать</button></div>
             <pre id="install-tar"><code>tar xf vanish-buster-1.0.0-x86_64-linux.tar.gz
 sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
-            <p class="hint">Используйте <code>PREFIX="$HOME/.local" ./install.sh</code> для установки только для пользователя.</p>
+            <p class="hint">Используйте <code>PREFIX="$HOME/.local" ./install.sh</code> для установки только под текущего пользователя.</p>
           </div>
           <div class="install-block">
             <h3>Из исходного кода</h3>
@@ -386,7 +386,7 @@ sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
         </div>
         <div class="notice notice--warn">
           <h3>Пакеты, которым нужен root, запрашивают его через polkit</h3>
-          <p>VanishBuster не включает помощник привилегий и не спрашивает пароль в собственном окне. Запрос обрабатывает агент аутентификации рабочего стола, а командная строка объясняет, когда её нужно запускать через <code>sudo</code>.</p>
+          <p>VanishBuster не включает отдельный механизм для получения привилегий и не спрашивает пароль в собственном окне. Запрос обрабатывает агент аутентификации рабочего стола, а командная строка объясняет, когда её нужно запускать через <code>sudo</code>.</p>
         </div>
       </div>
     </section>
@@ -396,7 +396,7 @@ sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
         <div class="section-head">
           <p class="eyebrow">Выпуски</p>
           <h2>Последние опубликованные сборки.</h2>
-          <p>Получаются из открытого API GitHub. Если запрос не удался или превышен лимит, ссылка ниже всё равно работает.</p>
+          <p>Получаются из общедоступного API GitHub. Если запрос не удался или превышен лимит, ссылка ниже всё равно работает.</p>
         </div>
         <div class="releases" data-releases hidden></div>
         <p class="small muted" data-releases-note hidden>Данные о выпусках сейчас недоступны.</p>
@@ -464,7 +464,7 @@ sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
           <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/README.md">README</a>
           <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/cli.md">Командная строка</a>
           <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/docs/backends.md">Бэкенды</a>
-          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/CONTRIBUTING.md">Участие</a>
+          <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/CONTRIBUTING.md">Вклад в проект</a>
           <a href="https://github.com/HtoZ27/Vanish-Buster/blob/main/SUPPORT.md">Поддержка</a>
         </div>
       </div>
