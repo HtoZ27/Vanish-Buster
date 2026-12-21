@@ -126,9 +126,12 @@ mod tests {
 
         let found = leftovers_in(std::slice::from_ref(&temp.0));
         assert_eq!(found.len(), 2, "{found:?}");
-        assert_eq!(found[0].1, "Gone.AppImage");
-        assert!(found[0].0.ends_with("Gone.AppImage.home"));
-        assert!(found[1].0.ends_with("Gone.AppImage.config"));
+        assert!(found
+            .iter()
+            .any(|(path, base)| base == "Gone.AppImage" && path.ends_with("Gone.AppImage.home")));
+        assert!(found
+            .iter()
+            .any(|(path, base)| base == "Gone.AppImage" && path.ends_with("Gone.AppImage.config")));
     }
 
     #[test]
