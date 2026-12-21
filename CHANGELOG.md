@@ -43,6 +43,15 @@ All notable changes to VanishBuster are recorded here. The format follows
   executing the script file directly raced with sibling tests that forked
   while the file was still open for writing, which made the test fail
   occasionally with "Text file busy".
+- The search bar matches only what the table shows (the name, the display
+  name and the removal identifier), instead of also matching the hidden
+  summary; a query such as `code` no longer brings up packages whose row
+  shows nothing of the query.
+- The window tests write history, settings, trash and lock files under a
+  scratch home of the test process instead of the home of the user. Running
+  the tests no longer appends fake removals and cleanups to the real
+  `history.log`, which made a history cleared in the window look restored on
+  the next open.
 
 ## [1.0.0] — 2026-12-12
 
