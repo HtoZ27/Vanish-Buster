@@ -51,7 +51,7 @@ and the honesty note of the manager that will run.
 | Reverse dependencies per library | `dependencies::library_users` turns the solver's `program — needs library` warning into grouped edges. | `dependencies::tests`, `confirm::tests` |
 | Freed size breakdown | `dependencies::Freed` reports selected, dependency and home sizes separately. | `dependencies::tests`, `confirm::tests`, `report::tests` |
 | Per-backend gaps | `dependencies::Gap` names solver / reverse-only / none; the window says which one applies and hides an option that would do nothing. | `dependencies::tests`, `confirm::tests` |
-| Safe persistence | `settings::deps_for` restores a saved tick only for the same backend and only when no shared library is reported now. | `settings::tests`, and the re-check in `show_removal` |
+| Safe persistence | `settings::deps_for` restores a saved tick only for the same backend and only when no shared library is reported now. `removal::show` asks the real preview before restoring it. | `settings::tests`, `uitest::deps` |
 | Tests | Fixtures for a shared dependency, a single-user dependency, an unused dependency and a solver refusal. | `src/dependencies.rs`, `src/report.rs`, `gui/src/confirm.rs` |
 
 ## What 0.8.0 already does

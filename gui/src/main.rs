@@ -1738,7 +1738,7 @@ fn request_remove() {
         Rcheckbox_set_checked(ui.confirm_purge, 0);
         Rcheckbox_set_checked(ui.confirm_deps, 0);
     }
-    removal::show(packages, false, false);
+    removal::show(packages, false, false, true);
 }
 
 /// The user ticked the box of the settings: the question is asked again with
@@ -1752,7 +1752,7 @@ fn change_purge(sender: Rid) {
             _ => return,
         }
     };
-    removal::show(packages, purge, deps);
+    removal::show(packages, purge, deps, false);
 }
 
 /// The user ticked the box of the cleanup: the question is asked again with
@@ -1768,7 +1768,7 @@ fn change_deps(sender: Rid) {
             _ => return,
         }
     };
-    removal::show(packages, purge, deps);
+    removal::show(packages, purge, deps, false);
 }
 
 /// The user asked to see the command that will run, or to put it away.
