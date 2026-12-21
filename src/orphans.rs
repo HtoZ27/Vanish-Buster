@@ -38,7 +38,8 @@ use desktop::{
     desktop_dirs, desktop_entry_is_alive, is_appimage, is_desktop_file, is_executable,
     snap_name_from_file,
 };
-use home::{cache_root, data_root, home};
+use home::{cache_root, data_root};
+pub use home::{home, xdg_root};
 use names::{fold, generic, normalize, shell_words, trim_known_suffix, words};
 use shared::{
     looks_like_architecture, looks_like_file, pretty_name, shared_name, umbrella, vendor,

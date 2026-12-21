@@ -10,8 +10,6 @@
 //! is found it is drawn over the card of the details; when there is none,
 //! the card keeps the first letter of the name, which always works.
 
-use std::sync::OnceLock;
-
 use vanish_buster_core::pkg::Package;
 
 /// The icon of a package, or nothing when it has none.
@@ -23,23 +21,16 @@ use vanish_buster_core::pkg::Package;
 /// 3. the icon of the same name in `/usr/share/pixmaps`;
 /// 4. for a flatpak, the icon that comes with it.
 pub fn icon_of(package: &Package) -> Option<String> {
-    // The resolution asks the package manager or walks the themes, so it is
-    // remembered: clicking through the list must not ask twice for the
-    // same package. Only the path is kept, never a picture.
-    use std::collections::HashMap;
-    use std::sync::Mutex;
-    static CACHE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    // The resolution asks the package manager or walks the themes, so a
+    // found icon is remembered: clicking through the list must not ask
+    // twice for the same package. Only the path is kept, never a picture.
     let key = format!(
         "{}|{}|{}",
         package.backend,
         package.name,
         package.path.as_deref().unwrap_or("")
     );
-    if let Some(found) = cache.lock().unwrap().get(&key) {
-        return found.clone();
-    }
-    let found = match package.backend {
+    crate::icon_cache::cached(&key, || match package.backend {
         "apt" => icon_from_dpkg(&package.name),
         "rpm" | "dnf" | "yum" => icon_from_rpm(&package.name),
         "pacman" => icon_from_pacman(&package.name),
@@ -48,9 +39,7 @@ pub fn icon_of(package: &Package) -> Option<String> {
         // An AppImage and a program installed by hand have no package
         // manager to ask: the launcher that starts them names the icon.
         _ => crate::icons_extra::icon_from_desktop(package),
-    };
-    cache.lock().unwrap().insert(key, found.clone());
-    found
+    })
 }
 
 /// The icon of a package of dpkg, read in the files it installed.
@@ -295,8 +284,13 @@ pub(crate) fn theme_icon(root: &str, name: &str) -> Option<String> {
 }
 
 /// A file in the folder of the user.
+///
+/// The home follows the account that started the program: under sudo or
+/// pkexec that is the home of the person who asked, not the one of root.
 pub(crate) fn home_file(rest: &str) -> String {
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/root".to_string());
+    let home = vanish_buster_core::orphans::home()
+        .map(|home| home.to_string_lossy().to_string())
+        .unwrap_or_else(|| "/root".to_string());
     let home = home.trim_end_matches('/');
     format!("{home}/{rest}")
 }

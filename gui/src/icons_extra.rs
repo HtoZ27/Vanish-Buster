@@ -183,4 +183,14 @@ mod tests {
         assert_ne!(found.as_deref(), Some(picture.to_string_lossy().as_ref()));
         std::fs::remove_dir_all(dir).unwrap();
     }
+
+    /// A file in the home follows the home the scan resolves for the user.
+    #[test]
+    fn a_file_of_the_user_follows_the_resolved_home() {
+        if let Some(home) = vanish_buster_core::orphans::home() {
+            let home = home.to_string_lossy();
+            let expected = format!("{}/.local/share", home.trim_end_matches('/'));
+            assert_eq!(home_file(".local/share"), expected);
+        }
+    }
 }

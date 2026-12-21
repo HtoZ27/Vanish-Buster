@@ -20,6 +20,7 @@ mod i18n;
 mod i18n_data;
 mod i18n_data_extra;
 mod i18n_extra;
+mod icon_cache;
 mod icons;
 mod icons_extra;
 mod instance;

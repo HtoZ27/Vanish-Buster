@@ -9,17 +9,22 @@ use std::path::PathBuf;
 
 use super::sources;
 
-pub(super) fn home() -> Option<PathBuf> {
+pub fn home() -> Option<PathBuf> {
     // Reading the folders of the home needs no privilege, and the program is
     // meant to run as the person who uses it: only the removal of a package
     // asks for a password, and only when it runs. When the program was
     // started through sudo or pkexec anyway, `HOME` points at the root
     // account and the scan would find nothing; the home of the account that
     // asked is read instead.
-    if let Some(home) = invoking_home() {
+    home_from(invoking_home(), std::env::var_os("HOME"))
+}
+
+/// The home to use: the invoking account wins over the environment of root.
+fn home_from(invoking: Option<PathBuf>, env_home: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    if let Some(home) = invoking {
         return Some(home);
     }
-    let home = std::env::var_os("HOME")?;
+    let home = env_home?;
     if home.is_empty() {
         return None;
     }
@@ -90,11 +95,17 @@ pub(super) fn cache_root() -> Option<PathBuf> {
     Some(xdg_root("XDG_CACHE_HOME", home.join(".cache")))
 }
 
-fn xdg_root(key: &str, fallback: PathBuf) -> PathBuf {
+/// The folder a variable of the desktop convention names, when the program
+/// runs as the user; `fallback` otherwise.
+pub fn xdg_root(key: &str, fallback: PathBuf) -> PathBuf {
     // Under sudo or pkexec the environment still carries the XDG folders of
     // the root account. The scan follows the home of the person who asked,
     // so those variables would point at the wrong place.
-    if invoking_home().is_some() {
+    xdg_with(key, fallback, invoking_home().is_some())
+}
+
+fn xdg_with(key: &str, fallback: PathBuf, invoking: bool) -> PathBuf {
+    if invoking {
         return fallback;
     }
     std::env::var_os(key)
@@ -124,5 +135,34 @@ mod tests {
         );
         assert_eq!(home_in_passwd(passwd, "missing"), None);
         assert_eq!(home_in_passwd(passwd, "root"), Some(PathBuf::from("/root")));
+    }
+
+    /// Under sudo or pkexec the home of the invoking account wins over the
+    /// HOME of root and the XDG variables of root are ignored.
+    #[test]
+    fn the_invoking_account_wins_over_the_root_environment() {
+        assert_eq!(
+            home_from(
+                Some(PathBuf::from("/home/htoz")),
+                Some(std::ffi::OsString::from("/root"))
+            ),
+            Some(PathBuf::from("/home/htoz"))
+        );
+        assert_eq!(
+            home_from(None, Some(std::ffi::OsString::from("/home/htoz"))),
+            Some(PathBuf::from("/home/htoz"))
+        );
+        assert_eq!(home_from(None, Some(std::ffi::OsString::new())), None);
+        assert_eq!(home_from(None, None), None);
+        let fallback = PathBuf::from("/home/htoz/.config");
+        assert_eq!(
+            xdg_with("PATH", fallback.clone(), true),
+            fallback,
+            "the XDG variable of root was read"
+        );
+        let expected = std::env::var_os("PATH")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| fallback.clone());
+        assert_eq!(xdg_with("PATH", fallback, false), expected);
     }
 }

@@ -31,16 +31,18 @@ pub struct Settings {
 }
 
 /// The file of the settings, if the home of the user can be found.
+///
+/// The home and the XDG folder follow the account that started the program:
+/// under sudo or pkexec the settings of the person who asked are read, not
+/// the ones of root.
 pub fn path() -> Option<PathBuf> {
-    let base = match std::env::var_os("XDG_CONFIG_HOME") {
-        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-        _ => {
-            let home = std::env::var_os("HOME")?;
-            if home.is_empty() {
-                return None;
-            }
-            PathBuf::from(home).join(".config")
+    let base = match vanish_buster_core::orphans::home() {
+        Some(home) => {
+            vanish_buster_core::orphans::xdg_root("XDG_CONFIG_HOME", home.join(".config"))
         }
+        None => std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|dir| !dir.is_empty())
+            .map(PathBuf::from)?,
     };
     Some(base.join("vanish-buster").join("settings.conf"))
 }
@@ -263,5 +265,27 @@ mod tests {
         let shared = vec!["libshared".to_string()];
         // No file is needed: the shared library alone refuses the restore.
         assert!(!crate::settings::deps_for("apt", &shared));
+    }
+
+    #[test]
+    fn the_settings_file_follows_the_home_of_the_user() {
+        let Some(home) = vanish_buster_core::orphans::home() else {
+            return;
+        };
+        let path = path().expect("the settings file has a path");
+        assert!(path.ends_with("vanish-buster/settings.conf"));
+        let invoking = vanish_buster_core::proc::is_root()
+            && (std::env::var_os("SUDO_USER").is_some()
+                || std::env::var_os("PKEXEC_UID").is_some());
+        if invoking {
+            // The XDG variable of root is ignored under sudo or pkexec.
+            assert_eq!(path, home.join(".config/vanish-buster/settings.conf"));
+            return;
+        }
+        let base = std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|dir| !dir.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".config"));
+        assert_eq!(path, base.join("vanish-buster/settings.conf"));
     }
 }

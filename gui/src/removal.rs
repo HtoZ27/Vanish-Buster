@@ -5,9 +5,10 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
-use std::sync::OnceLock;
+use std::sync::Mutex;
 
 use raven::*;
+use vanish_buster_core::backends::Backend;
 use vanish_buster_core::pkg::{Package, RemoveOpts};
 
 use crate::confirm;
@@ -22,22 +23,37 @@ use crate::{
 mod preview;
 use preview::Preview;
 
-/// What each package manager can do, read once before any worker holds
-/// the backends.
-fn capabilities() -> &'static HashMap<String, (bool, bool)> {
-    static CAPS: OnceLock<HashMap<String, (bool, bool)>> = OnceLock::new();
-    CAPS.get_or_init(|| {
-        let mut caps = HashMap::new();
-        if let Ok(guard) = state::backends().lock() {
-            for backend in guard.iter() {
-                caps.insert(
-                    backend.id().to_string(),
-                    (backend.supports_purge(), backend.supports_clean_deps()),
-                );
-            }
-        }
-        caps
-    })
+/// What each package manager can do, as last read while the managers were
+/// free. The snapshot is kept because a worker holding them must not make
+/// the cleanup options vanish for one click.
+static CAPS: Mutex<Option<HashMap<String, (bool, bool)>>> = Mutex::new(None);
+
+/// Read what the managers can do from the backends loaded now, without
+/// waiting for a worker. `None` while the managers are busy.
+fn read_capabilities(
+    backends: &Mutex<Vec<Box<dyn Backend>>>,
+) -> Option<HashMap<String, (bool, bool)>> {
+    let guard = backends.try_lock().ok()?;
+    let mut caps = HashMap::new();
+    for backend in guard.iter() {
+        caps.insert(
+            backend.id().to_string(),
+            (backend.supports_purge(), backend.supports_clean_deps()),
+        );
+    }
+    Some(caps)
+}
+
+/// What each package manager can do, following the loaded backends.
+fn capabilities() -> HashMap<String, (bool, bool)> {
+    if let Some(fresh) = read_capabilities(state::backends()) {
+        *CAPS.lock().unwrap_or_else(|e| e.into_inner()) = Some(fresh.clone());
+        return fresh;
+    }
+    CAPS.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .unwrap_or_default()
 }
 
 /// Read what the managers can do while no worker holds them.
@@ -302,4 +318,63 @@ pub(crate) fn show(packages: Vec<Package>, purge: bool, deps: bool, restore: boo
             hide_confirm_cmd();
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vanish_buster_core::proc::Cmd;
+
+    struct Fake {
+        id: &'static str,
+        purge: bool,
+        deps: bool,
+    }
+
+    impl Backend for Fake {
+        fn id(&self) -> &'static str {
+            self.id
+        }
+        fn label(&self) -> &'static str {
+            "Fake"
+        }
+        fn available(&self) -> bool {
+            true
+        }
+        fn list(&self) -> Result<Vec<Package>, String> {
+            Ok(Vec::new())
+        }
+        fn remove_cmds(&self, _pkg: &Package, _opts: RemoveOpts) -> Vec<Cmd> {
+            Vec::new()
+        }
+        fn supports_purge(&self) -> bool {
+            self.purge
+        }
+        fn supports_clean_deps(&self) -> bool {
+            self.deps
+        }
+    }
+
+    /// The capabilities follow the backends that are loaded now, and the
+    /// last snapshot is used while a worker holds them.
+    #[test]
+    fn capabilities_follow_the_loaded_backends() {
+        let backends: Mutex<Vec<Box<dyn Backend>>> = Mutex::new(vec![Box::new(Fake {
+            id: "fake",
+            purge: false,
+            deps: true,
+        })]);
+        let first = read_capabilities(&backends).expect("the managers are free");
+        assert_eq!(first.get("fake"), Some(&(false, true)));
+        *backends.lock().unwrap() = vec![Box::new(Fake {
+            id: "fake",
+            purge: true,
+            deps: false,
+        })];
+        let second = read_capabilities(&backends).expect("the managers are free");
+        assert_eq!(second.get("fake"), Some(&(true, false)));
+        let held = backends.lock().unwrap();
+        assert!(read_capabilities(&backends).is_none());
+        drop(held);
+    }
 }
