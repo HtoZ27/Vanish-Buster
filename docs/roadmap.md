@@ -164,7 +164,8 @@ the evidence that closes it.
   `v1.0.0` tag, which is the project's standing way of building all
   eight formats; building them on this workstation was attempted and
   stops at the missing distribution tooling.
-- **Release gate.** The suite is green (259 tests), the README, the
+- **Release gate.** The suite is green (267 tests run by default and 3
+  host-integration tests pass with `-- --ignored`), the README, the
   roadmap and this changelog name 1.0.0, and the tag matches the
   version in `Cargo.toml`.
 

@@ -117,11 +117,16 @@ unsafe extern "C" fn on_scrim_event(widget: Rid, event: *const REvent, action: *
 }
 
 /// Give the dimmed background of one dialog the click of its Cancel action.
-pub(crate) fn bind(window: Rid, name: &str, action: &'static std::ffi::CStr) {
+///
+/// The name is the bytes of the action with one trailing zero, not a `c"..."`
+/// literal: the declared minimum Rust version is 1.70, and `c"..."` needs 1.77.
+pub(crate) fn bind(window: Rid, name: &str, action: &'static [u8]) {
     let widget = widget_find(window, name);
     if widget == R_INVALID_ID {
         return;
     }
+    let action =
+        std::ffi::CStr::from_bytes_with_nul(action).expect("an action name with one trailing zero");
     unsafe {
         Rwidget_set_event_callback(widget, Some(on_scrim_event), action.as_ptr() as *mut c_void)
     };

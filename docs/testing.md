@@ -15,11 +15,12 @@ cargo clippy --workspace --all-targets --locked
 cargo test --workspace --all-targets --locked
 ```
 
-At the time of writing the suite has 259 tests: 199 in the engine, 6
+At the time of writing the suite defines 270 tests: 210 in the engine, 6
 cross-module rules in `tests/rules.rs`, and 54 in the graphical interface.
 Three of the engine tests are host-integration tests marked `#[ignore]`
-(they ask the real package managers of the machine); they run with
-`cargo test --workspace --all-targets -- --ignored`.
+(they ask the real package managers of the machine), so 267 run by default;
+the ignored three run with
+`cargo test --workspace --all-targets --locked -- --ignored`.
 
 `--all-targets` is deliberate. The vendored Raven binding has a doc comment
 that is not a compilable example, so `cargo test --workspace` alone tries to
@@ -92,7 +93,8 @@ change with no commit of this repository, so the scheduled run matters.
 
 | Job | Environment | What it proves |
 |---|---|---|
-| `unit` | Ubuntu runner | The whole workspace builds with Raven; all Rust tests pass; the CLI answers; the GUI self-test runs without a desktop |
+| `unit` | Ubuntu runner | The whole workspace builds with Raven; all Rust tests, including the three ignored host-integration tests, pass; the CLI answers; the GUI self-test runs without a desktop |
+| `msrv` | Ubuntu runner with Rust 1.70.0 | The declared minimum toolchain builds and tests every workspace target |
 | `alpine-gui` | `alpine:3.24` in Docker from the Ubuntu runner | The engine and the interface build against musl and the self-test passes |
 | `backends` | Fedora 44, openSUSE Leap 16.1, Arch, Ubuntu 26.04 | The real package manager lists, previews and removes a real package |
 | `appimage` | Ubuntu 26.04 | A file dropped in `~/Applications` is discovered and moved to the Trash |
@@ -100,6 +102,12 @@ change with no commit of this repository, so the scheduled run matters.
 The Alpine job builds in Docker because the JavaScript actions used by the
 workflow (checkout, upload) need the glibc Node of the runner, which a musl
 image cannot execute. The compiler still runs inside Alpine.
+
+The `unit` job runs the three `#[ignore]` host-integration tests after the
+default suite with `-- --ignored`. The `msrv` job installs Rust 1.70.0, the
+minimum declared in `Cargo.toml`, and runs `cargo check --workspace
+--all-targets --locked` and `cargo test --workspace --all-targets --locked`,
+so a feature from a newer Rust release cannot enter the workspace unnoticed.
 
 The `backends` job installs a small package (`sl`), then for each
 distribution:

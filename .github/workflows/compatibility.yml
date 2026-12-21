@@ -79,6 +79,9 @@ jobs:
         # --all-targets leaves out doctests on purpose: see the note above.
         run: cargo test --workspace --all-targets --locked
 
+      - name: Host integration tests
+        run: cargo test --workspace --all-targets --locked -- --ignored
+
       - name: Command line smoke test
         run: |
           ./target/release/vanish-buster --version
@@ -87,6 +90,41 @@ jobs:
 
       - name: Interface without a desktop
         run: timeout 180 ./target/release/vanish-buster-gui --headless --selftest
+
+  msrv:
+    name: Minimum Rust 1.70
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the tools of the Raven build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake gcc libx11-dev libvulkan-dev
+
+      - name: Install Rust 1.70
+        run: |
+          rustup toolchain install 1.70.0 --profile minimal
+          rustup default 1.70.0
+          rustc --version
+          cargo --version
+
+      - name: Cache the build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-msrv-${{ hashFiles('Cargo.lock', 'vendor/raven/CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-msrv-
+
+      - name: Build and test every target on Rust 1.70
+        run: |
+          cargo check --workspace --all-targets --locked
+          cargo test --workspace --all-targets --locked
 
   alpine-gui:
     name: Alpine (musl) GUI build
