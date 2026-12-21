@@ -39,6 +39,10 @@ All notable changes to VanishBuster are recorded here. The format follows
   program under sudo or pkexec; the removal capabilities follow the loaded
   package managers; and starting a new operation cancels a token that was
   still active instead of leaving the older operation running unnoticed.
+- The scripted-removal tests run their generated scripts through `/bin/sh`;
+  executing the script file directly raced with sibling tests that forked
+  while the file was still open for writing, which made the test fail
+  occasionally with "Text file busy".
 
 ## [1.0.0] — 2026-12-12
 
