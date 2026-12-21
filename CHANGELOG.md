@@ -47,11 +47,12 @@ All notable changes to VanishBuster are recorded here. The format follows
   name and the removal identifier), instead of also matching the hidden
   summary; a query such as `code` no longer brings up packages whose row
   shows nothing of the query.
-- The window tests write history, settings, trash and lock files under a
-  scratch home of the test process instead of the home of the user. Running
-  the tests no longer appends fake removals and cleanups to the real
+- The window tests run in a child process of the test binary under a
+  scratch home and XDG folders, removed when the checks finish. Running the
+  tests no longer writes history, settings, trash or lock files into the home
+  of the user, nor appends fake removals and cleanups to the real
   `history.log`, which made a history cleared in the window look restored on
-  the next open.
+  the next open, and no scratch folder is left behind.
 
 ## [1.0.0] — 2026-12-12
 

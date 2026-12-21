@@ -24,7 +24,6 @@ use raven::*;
 /// other. The test harness gives a thread of its own to every test, so the
 /// checks are gathered in one test that calls them in turn.
 fn with_library<F: FnOnce()>(work: F) {
-    env::isolate();
     let name = cstr("vanish-buster-test");
     let mut desc: RInitDesc = unsafe { std::mem::zeroed() };
     desc.backend = R_BACKEND_NULL;
@@ -64,9 +63,15 @@ fn wait_for_label(label: Rid, wanted: impl Fn(&str) -> bool) -> String {
 ///
 /// The library belongs to the thread that starts it, so the checks cannot be
 /// spread over the tests of the harness: they are called one after the
-/// other, in the same thread.
+/// other, in the same thread. The test starts the child that owns the
+/// scratch home; see [`env::run`].
 #[test]
 fn the_window_works_without_a_desktop() {
+    env::run();
+}
+
+/// Every check, one after the other, in the child process.
+fn window_checks() {
     the_search_box_takes_the_keys_and_loses_the_characters_it_should();
     the_search_box_can_be_fixed_in_the_middle_of_the_text();
     the_search_box_keeps_the_arabic_letters_whole();
