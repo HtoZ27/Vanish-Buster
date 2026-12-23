@@ -93,6 +93,7 @@ libdecor — are not bundled. Their licenses are listed in
 From a checkout:
 
 ```sh
+cargo build --workspace --release --locked
 cargo tree --workspace --all-targets
 cargo metadata --locked --format-version 1 --no-deps
 ldd target/release/vanish-buster
@@ -112,8 +113,9 @@ dpkg-deb -c dist/vanish-buster_1.0.1_amd64.deb |
     grep -E 'NOTICE|THIRD-PARTY|licenses/'
 ```
 
-The same files are installed by the RPM, Arch, Alpine, Snap and AppImage
-formats because every format starts from `packaging/stage.sh`.
+The same files are installed by the RPM, Snap and AppImage formats from
+`packaging/stage.sh`, and by the Arch and Alpine formats from the source
+tree through their `PKGBUILD` and `APKBUILD` recipes.
 
 ## Updating a dependency
 

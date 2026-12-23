@@ -14,7 +14,7 @@
   <developer id="io.github.vanishbuster">
     <name>VanishBuster</name>
   </developer>
-  <url type="homepage">https://github.com/HtoZ27/vanish-buster</url>
+  <url type="homepage">https://github.com/HtoZ27/Vanish-Buster</url>
 
   <description>
     <p>
@@ -60,6 +60,24 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.0.1" date="2026-12-23">
+      <description>
+        <p>
+          The window falls back to OpenGL when Vulkan cannot start,
+          package-manager queries are time-limited, and the website is
+          published in seven languages.
+        </p>
+      </description>
+    </release>
+    <release version="1.0.0" date="2026-12-12">
+      <description>
+        <p>
+          First stable release. One list covers ten backends, essential
+          packages are protected, leftovers move to the Trash, and every
+          package format installs the bundled fonts.
+        </p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-11-19">
       <description>
         <p>First release.</p>

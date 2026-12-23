@@ -247,9 +247,10 @@ the last 200 operations newest first, and can clear the log.
 - The release profile uses `opt-level = "z"`, LTO, one codegen unit and
   `strip = true`; the engine has no runtime assets.
 - `packaging/stage.sh` creates one tree with both binaries, the desktop entry,
-  the AppStream file, the documentation and six icon sizes.
-- Every package builder takes that tree, so a file installed by one format is
-  installed by all of them.
+  the AppStream file, the documentation, the bundled fonts and six icon sizes.
+- The tarball, deb, RPM, snap and AppImage builders take that tree; the Arch
+  and Alpine recipes install the same files from the source tree, so a file
+  installed by one format is installed by all of them.
 - The release workflow runs the tests, builds the distribution assets on a
   `v*` tag, publishes them, and writes `SHA256SUMS` in a final job after every
   asset exists.

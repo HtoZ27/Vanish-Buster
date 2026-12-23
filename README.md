@@ -37,11 +37,12 @@ and may stop working because their dependency is gone. The confirmation
 explains that decision; it is yours to accept or to cancel.
 
 **Status:** `1.0.1`, Linux x86_64. The release ships eight formats: deb,
-Fedora and openSUSE RPM, Arch, Alpine (musl), Snap, AppImage and tarball. They
-share one staged tree of binaries, desktop entry, icons and notices; the Alpine
-package rebuilds the two binaries against musl. X11 is the session behind the
-screenshots; the Wayland path is compiled and chosen at run time. There is no
-Windows or macOS build.
+Fedora and openSUSE RPM, Arch, Alpine (musl), Snap, AppImage and tarball. The
+tarball, deb, both RPMs, Snap and AppImage share one staged tree of binaries,
+desktop entry, icons and notices; Arch and Alpine rebuild the binaries from
+the source tree (Alpine against musl) and install the same files. X11 is the
+session behind the screenshots; the Wayland path is compiled and chosen at
+run time. There is no Windows or macOS build.
 
 ## Features
 
@@ -170,7 +171,7 @@ The engine is plain Rust. The graphical interface also needs the tools of the
 vendored Raven library and the Vulkan headers:
 
 ```sh
-sudo apt install cmake gcc libx11-dev libvulkan-dev   # Debian / Ubuntu
+sudo apt install build-essential cmake libx11-dev libvulkan-dev   # Debian / Ubuntu
 cargo build --release
 ```
 
@@ -238,8 +239,8 @@ exactly those files.
 
 ### From a package
 
-Every release uses the same staged tree, so the same files are installed by
-every format:
+Every format installs the same files (the tarball, deb, RPMs, snap and
+AppImage from the staged tree; Arch and Alpine from the source tree):
 
 ```sh
 # Debian / Ubuntu

@@ -28,7 +28,7 @@ the published site.
 | `styles.css` | The shared stylesheet. |
 | `rtl.css` | The right-to-left adjustments loaded by the Arabic pages. |
 | `app.js` | Navigation, copy buttons, the release list, the docs filter and the lightbox. |
-| `assets/shots/` | Screenshots of the current build, as WebP. |
+| `assets/shots/` | Theme-reference screenshots (0.5.0 build), as WebP. |
 | `assets/og.png` | The 1200×630 social card. |
 | `assets/brand-mark.webp` | The mark used in the header and the footer. |
 

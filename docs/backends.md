@@ -133,11 +133,11 @@ command is spawned directly with an argument vector; there is no shell.
 
 | Backend | Removal command | Purge option | Cleanup |
 |---|---|---|---|
-| APT | `dpkg --remove --force-depends -- <chosen names and the names they provide>` | `--purge` and home data | `apt-get autoremove` list, then the same `dpkg` command with the chosen subset added |
-| DNF | `rpm -e --nodeps -- <chosen names>` | no package-manager purge; home data with `--purge` | `dnf repoquery --unneeded`, then `rpm -e --nodeps` with the chosen subset added |
+| APT | `dpkg --remove --force-depends -- <chosen names and the names they provide>` | `--purge` and home data | `apt-get -s autoremove` list, then `apt-get remove` of the chosen subset |
+| DNF | `rpm -e --nodeps -- <chosen names>` | no package-manager purge; home data with `--purge` | `dnf repoquery --unneeded`, then `dnf remove` of the chosen subset |
 | YUM | same shape with `rpm -e --nodeps` | no package-manager purge; home data with `--purge` | refused: yum cannot show an autoremove list first |
-| Pacman | `pacman -Rdd --noconfirm -- <ids>` | `-Rddn` and home data | `pacman -Qdtq`, then `-Rdd` of the chosen subset |
-| Zypper | `rpm -e --nodeps -- <chosen names>` | no package-manager purge; home data with `--purge` | `zypper packages --unneeded`, then `remove` of the chosen subset |
+| Pacman | `pacman -Rdd --noconfirm -- <ids>` | `-Rddn` and home data | `pacman -Qdtq`, then `-R` of the chosen subset |
+| Zypper | `rpm -e --nodeps -- <chosen names>` | no package-manager purge; home data with `--purge` | `zypper packages --unneeded`, then `zypper remove` of the chosen subset |
 | APK | `apk del <names>` | `--purge` and home data | `apk del --simulate` list, then `apk del` of the chosen subset; `clean` finds unused packages by reachability |
 | Flatpak | `flatpak uninstall -y --noninteractive --system|--user <ids>` | application data moved to Trash | `flatpak uninstall --unused` per installation scope |
 | Snap | `snap remove <names>` | `--purge` only skips the automatic snapshot; revisions and data are removed by snap | none |

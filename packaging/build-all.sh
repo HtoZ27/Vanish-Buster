@@ -3,8 +3,10 @@
 #
 #   packaging/build-all.sh [version]
 #
-# The binaries are built once, staged once, and every format takes the same
-# tree. A format whose tool is missing is reported and skipped; the same
+# The binaries are built once and staged once. The tarball, deb, RPM, snap
+# and AppImage take the staged tree; Arch and Alpine rebuild from the source
+# tree and install the same files. A format whose tool is missing is reported
+# and skipped; the same
 # script runs on a workstation, in the release workflow and in the container
 # jobs of the distributions.
 

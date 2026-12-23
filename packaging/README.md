@@ -1,10 +1,12 @@
 # Packaging VanishBuster
 
-Every format installs the same tree: the two binaries, the desktop entry, the
-AppStream description, the documentation and the icons of six sizes. The tree
-is made once by [`stage.sh`](stage.sh) and every builder takes it as an
-argument, so a file that appears in the tarball appears in the deb, the rpm,
-the Arch package, the Alpine package, the snap and the AppImage too.
+Every format installs the same files: the two binaries, the desktop entry, the
+AppStream description, the documentation, the bundled fonts and the icons of
+six sizes. The tarball, deb, both RPMs, snap and AppImage take the tree made
+once by [`stage.sh`](stage.sh); the Arch and Alpine builders rebuild from the
+source tree through their `PKGBUILD` and `APKBUILD`. Either way, a file that
+appears in the tarball appears in the deb, the rpm, the Arch package, the
+Alpine package, the snap and the AppImage too.
 
 ## Build everything this machine can build
 
@@ -144,10 +146,10 @@ the input methods of the host.
 7. Tag `v<version>` and push the tag; the release workflow tests, builds,
    attaches every asset and writes `SHA256SUMS`.
 
-Every builder takes the tree from `stage.sh`. A legal file added there is
-therefore present in the tarball, the deb, both RPMs, the Arch package, the
-Alpine package, the snap and the AppImage without a second copy in each
-recipe.
+The builders other than Arch and Alpine take the tree from `stage.sh`; the
+Arch and Alpine recipes install the same files from the source tree. A legal
+file is therefore present in the tarball, the deb, both RPMs, the Arch
+package, the Alpine package, the snap and the AppImage.
 
 ## Known problems and their fixes
 

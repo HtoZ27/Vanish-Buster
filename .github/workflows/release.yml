@@ -7,8 +7,9 @@
 #   tarball, .deb, .rpm, .AppImage, Arch package, Alpine package, .snap,
 #   and one SHA256SUMS over every asset once all of them are published.
 #
-# Every format starts from the same staged tree, so the files that are
-# installed do not depend on the format that installed them.
+# The tarball, deb, RPM, snap and AppImage start from the staged tree; the
+# Arch and Alpine jobs rebuild from the source tree and install the same
+# files, so the result does not depend on the format that installed them.
 
 name: Release
 

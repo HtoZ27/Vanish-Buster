@@ -53,10 +53,10 @@ The GUI needs the vendored Raven library and Vulkan headers:
 
 ```sh
 # Debian / Ubuntu
-sudo apt install cmake gcc libx11-dev libvulkan-dev
+sudo apt install build-essential cmake libx11-dev libvulkan-dev
 
 # Fedora
-sudo dnf install cmake gcc libX11-devel vulkan-headers
+sudo dnf install gcc make cmake libX11-devel vulkan-headers
 
 # Arch
 sudo pacman -S --needed base-devel cmake libx11 vulkan-headers
@@ -310,10 +310,11 @@ The script builds the workspace, stages one tree with
 - `vanish-buster_1.0.1_amd64.snap`
 - `VanishBuster-1.0.1-x86_64.AppImage`
 
-The deb, AppImage and tarball are built on the host. The Fedora/RHEL RPM, the
-openSUSE RPM, the Arch package and the Alpine package are built inside their
-distributions, and the snap is packed with `snapcraft`; the same
-per-distribution commands are used by `.github/workflows/release.yml`. A
+The deb, AppImage and tarball are built on the host. The openSUSE RPM, the
+Arch package and the Alpine package are built inside their distributions,
+and the snap is packed with `snapcraft`. The release workflow builds the
+Fedora/RHEL-named RPM on its Ubuntu runner, where `%{?dist}` is empty, so
+the asset keeps the plain `1.x86_64` name — see `packaging/README.md`. A
 missing tool is skipped with a note on a workstation. `VANISH_STRICT=1` turns
 a packager that runs and fails into a hard error, so a release job cannot
 publish a broken asset; the release jobs build the missing formats in their
@@ -325,8 +326,9 @@ For every format, in the distribution it belongs to:
 2. check the two binaries, the desktop entry, the AppStream file, the bundled
    fonts under `share/fonts/vanish-buster` and all six icon sizes;
 3. check the legal files: `NOTICE.md`, `THIRD-PARTY-NOTICES.md` and
-   `licenses/` under the documentation directory, and the Debian `copyright`
-   file that `build-deb.sh` generates from the same sources;
+   `licenses/` under the documentation directory (Arch and Alpine put them
+   under `/usr/share/licenses/vanish-buster/` instead), and the Debian
+   `copyright` file that `build-deb.sh` generates from the same sources;
 4. run `vanish-buster --version` and
    `vanish-buster-gui --headless --selftest`;
 5. launch the desktop entry and close the window;
@@ -349,8 +351,9 @@ test ! -e "$HOME/.local/share/doc/vanish-buster"
 ```
 
 The same files must appear in the staged tree, the deb, the RPM, the Arch
-package, the Alpine package, the snap and the AppImage, because every builder
-starts from `packaging/stage.sh`.
+package, the Alpine package, the snap and the AppImage. The tarball, deb,
+RPM, snap and AppImage take the staged tree from `packaging/stage.sh`; the
+Arch and Alpine recipes install the same files from the source tree.
 
 ### Release workflow
 

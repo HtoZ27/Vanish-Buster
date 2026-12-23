@@ -166,7 +166,7 @@ The text form prints every backend id, its label and whether its tool exists.
 The JSON form is:
 
 ```json
-{"backends":[{"id":"apt","label":"APT / DPKG","available":true}]}
+{"backends":[{"id":"apt","label":"APT / DPKG (Debian, Ubuntu, Mint)","available":true}]}
 ```
 
 A backend can be present but not the native RPM frontend of the distribution.

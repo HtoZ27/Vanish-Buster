@@ -9,6 +9,7 @@
 #   abuild-keygen -a -i -n
 
 set -euo pipefail
+umask 022
 
 # abuild writes the `packager` field of .PKGINFO from this variable, not from
 # APKBUILD. A build started by the release workflow has no value in its

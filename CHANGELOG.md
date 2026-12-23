@@ -6,6 +6,21 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The README, packaging, architecture, dependencies and testing guides now say
+  exactly which builders consume the staged tree (tarball, deb, RPM, snap,
+  AppImage) and which build from the source tree (Arch, Alpine), and the
+  backend command table names the real cleanup tools (`apt-get remove`,
+  `dnf remove`, `pacman -R`).
+- The Debian/Ubuntu build commands in the README and the testing guide
+  match the dependencies page (`build-essential`, which provides `make`).
+- The AppStream metadata lists the 1.0.1 and 1.0.0 releases instead of
+  only 0.1.0.
+- The Arch and Alpine build scripts set `umask 022` like the other
+  builders, so the ownership and mode guarantee in the packaging guide
+  holds for every format.
+
 ## [1.0.1] — 2026-12-23
 
 ### Added
