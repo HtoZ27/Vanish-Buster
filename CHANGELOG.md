@@ -20,6 +20,8 @@ All notable changes to VanishBuster are recorded here. The format follows
 - The Arch and Alpine build scripts set `umask 022` like the other
   builders, so the ownership and mode guarantee in the packaging guide
   holds for every format.
+- The README, the testing guide and the roadmap name the 1.0.1 packages
+  in the live-ISO results, and the roadmap lists the 1.0.1 release.
 
 ## [1.0.1] — 2026-12-23
 

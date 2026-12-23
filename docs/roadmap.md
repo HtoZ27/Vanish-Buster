@@ -150,7 +150,7 @@ the evidence that closes it.
   `--yes`.
 - **The interface on real distributions.** Wayland and Vulkan on Fedora
   KDE, Arabic RTL, and the headless self-test on Ubuntu and Alpine are
-  recorded. In the final 1.0.0 live-ISO pass (2026-12-23) the Ubuntu
+  recorded. In the final 1.0.1 live-ISO pass (2026-12-23) the Ubuntu
   26.04.1 GNOME guest opens the default window through Vulkan; `--gl`
   still fails in the VM because EGL/Zink has no device, so the OpenGL
   fallback also fails there, while `--vulkan` with Vulkan disabled
@@ -161,11 +161,11 @@ the evidence that closes it.
   (GLX) backend segfaults inside libGLX on XWayland with a software
   renderer, and EGL cannot start on the virtual GPU (no GBM device is
   offered to it).
-- **Packaging smoke test.** All eight formats of 1.0.0 were built from
-  the same staged tree and checked. The tarball was installed with
-  `install.sh` and removed with `--uninstall`; the deb in Ubuntu 24.04,
-  both RPMs in Fedora 45 and openSUSE Leap 16.1, the Arch package and
-  the Alpine package were installed with the distribution's package
+- **Packaging smoke test.** All eight formats were built and checked. The
+  tarball was installed with `install.sh` and removed with `--uninstall`;
+  the deb in Ubuntu 24.04, both RPMs in Fedora 45 and openSUSE Leap 16.1,
+  the Arch package and the Alpine package were installed with the
+  distribution's package
   manager, started, passed the headless self-test and were removed
   without leftovers. The AppImage was extracted and run with the same
   self-test, and the Snap was packed with snapcraft and its tree passed
@@ -178,7 +178,7 @@ the evidence that closes it.
   Leap Micro 6.2; see `docs/testing.md`.
 - **Release gate.** The suite is green (284 tests run by default and 3
   host-integration tests pass with `-- --ignored`), the README, the
-  roadmap and this changelog name 1.0.0, and the tag matches the
+  roadmap and this changelog name the release, and the tag matches the
   version in `Cargo.toml`.
 
 ## Release order
@@ -192,6 +192,7 @@ the evidence that closes it.
 | 0.9.0 | Removal experience and interface | Delivered: result card, safe cancellation, keyboard access, 10,000-row benchmark |
 | 0.9.5 | Tests and bug fixes | Delivered: Fedora/Ubuntu/Alpine guests, failure injection, packaging smoke test |
 | 1.0.0 | Stable release | Delivered: the 0.9.5 gate is green and the documentation matches the build |
+| 1.0.1 | Patch release | Delivered: OpenGL fallback, bounded package queries, root-owned packages, bundled fonts and the seven-language website |
 
 ## Deliberate behaviour, not roadmap gaps
 

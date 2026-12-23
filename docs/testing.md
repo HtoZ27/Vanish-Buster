@@ -89,7 +89,7 @@ and exits instead of allowing two windows to remove at the same time.
 
 ### Live ISO and rootfs smoke tests
 
-On 2026-12-23 the final 1.0.0 packages were installed and removed in live
+On 2026-12-23 the final 1.0.1 packages were installed and removed in live
 environments; every environment verified `SHA256SUMS` first and ended with no
 leftover files. The desktop checks use a 6-second `timeout` around the
 window, so exit code 124 means the window stayed open until the timeout:

@@ -373,7 +373,7 @@ known packaging problems.
 | EndeavourOS | Pacman | Backend pass |
 | Alpine Linux 3.24 (musl) | APK | GUI 13/13, CLI 11/11 |
 
-The 1.0.0 packages were also smoke-tested on the live images of Ubuntu 26.04.1
+The 1.0.1 packages were also smoke-tested on the live images of Ubuntu 26.04.1
 (deb, snap, tarball, AppImage), Fedora 45 KDE and Sway (RPM), Arch 2026.12.01,
 Alpine 3.25 and the extracted openSUSE Leap Micro 6.2 rootfs; see
 [docs/testing.md](docs/testing.md) for what opened and what the virtual
