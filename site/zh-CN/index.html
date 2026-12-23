@@ -384,6 +384,10 @@ sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
             <p class="hint">构建要求列在依赖页面上。</p>
           </div>
         </div>
+        <div class="notice">
+          <h3>窗口优先使用 Vulkan，失败时回退到 OpenGL</h3>
+          <p>VanishBuster 默认使用 Vulkan 绘制。如果 Vulkan 无法启动，默认窗口会自动尝试 OpenGL，而不是无法显示；<code>--gl</code> 和 <code>--vulkan</code> 可为单次运行强制指定渲染器。命令行无需两者即可使用。</p>
+        </div>
         <div class="notice notice--warn">
           <h3>需要 root 的软件包通过 polkit 请求权限</h3>
           <p>VanishBuster 不捆绑权限辅助程序，也不在自己的窗口中询问密码。桌面的认证代理处理请求，命令行会在需要时说明要用 <code>sudo</code> 运行。</p>

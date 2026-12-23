@@ -10,6 +10,8 @@
 
 set -euo pipefail
 
+umask 022
+
 if [[ $# -lt 1 || $# -gt 2 ]]; then
     echo "usage: $0 <version> [output-directory]" >&2
     exit 2

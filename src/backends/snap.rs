@@ -2,7 +2,7 @@
 
 use crate::backends::RemovalPreview;
 use crate::pkg::{Package, RemoveOpts};
-use crate::proc::{capture, which, Cmd};
+use crate::proc::{capture_timeout, which, Cmd};
 use crate::safety;
 
 use super::Backend;
@@ -83,7 +83,14 @@ impl Backend for SnapBackend {
     }
 
     fn list(&self) -> Result<Vec<Package>, String> {
-        Ok(parse_list(&capture("snap", &["list"])?))
+        // `snap list` talks to snapd and waits for it when the socket is
+        // absent or the daemon is still starting; without a limit that
+        // wait is unbounded and the whole list never finishes loading.
+        Ok(parse_list(&capture_timeout(
+            "snap",
+            &["list"],
+            std::time::Duration::from_secs(30),
+        )?))
     }
 
     fn remove_cmds(&self, pkg: &Package, opts: RemoveOpts) -> Vec<Cmd> {

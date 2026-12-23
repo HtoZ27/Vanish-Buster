@@ -52,10 +52,10 @@ Packaging adds a few tools, all optional on a workstation:
 
 | Requirement | Needed for | Consequence when missing |
 |---|---|---|
-| glibc, or musl on Alpine | the binaries | the program cannot start |
+| glibc 2.39 or newer, or musl on Alpine | the binaries | the program cannot start; the deb declares the bound so the install refuses instead |
 | libX11 | the window | the window cannot open; the command line still works |
-| a Vulkan 1.1 loader and a driver | drawing the window by default | the window reports the missing driver; `--gl` can use GLX/EGL instead; the command line still works |
-| `libGL` on X11 or `libEGL` on Wayland | drawing with `--gl` | the flag reports the missing library and exits; without the flag the window still uses Vulkan |
+| a Vulkan 1.1 loader and a driver | drawing the window by default | the window falls back to OpenGL by itself; `--gl` forces GLX/EGL from the start; the command line still works |
+| `libGL` on X11 or `libEGL` on Wayland | drawing with OpenGL | a forced `--gl` reports the missing library and exits; without the flag the window tries Vulkan first and falls back to OpenGL, and it exits only when both renderers fail |
 | a polkit authentication agent | a graphical removal | the window cannot obtain the privilege; the command line can use `sudo` |
 | `sudo` | a terminal removal | `vanish-buster remove` explains that it needs root |
 | the package manager of the distribution | listing and removing its packages | that backend is absent; the others still work |
@@ -63,8 +63,10 @@ Packaging adds a few tools, all optional on a workstation:
 | a desktop session | the window | `--headless --selftest` and the command line still work |
 
 Vulkan is a recommendation rather than a dependency of the packages: a machine
-without a GPU driver can use Mesa's `lavapipe` / `vulkan-swrast`, and a machine
-without any Vulkan implementation still has the full command line.
+without a GPU driver can use Mesa's `lavapipe` / `vulkan-swrast`, a machine
+without any Vulkan implementation gets the OpenGL renderer automatically, and
+the full command line works either way. An explicit `--vulkan` keeps the old
+behaviour and reports the failure instead of falling back.
 
 System libraries that are linked or opened at run time — glibc, libgcc_s,
 libX11, the Vulkan loader and, on Wayland, libwayland-client, libxkbcommon and

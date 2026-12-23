@@ -6,6 +6,7 @@
 //! worker threads; the results come back to the thread that draws the
 //! window.
 
+mod backend;
 mod bidi;
 pub(crate) use confirm::purge_note;
 pub(crate) use details::{refresh_counts, show_disk_usage, texture_of};
@@ -58,11 +59,6 @@ use state::{Job, Pending, Ui};
 
 /// True when the packages are loaded; used by the test mode.
 static LOADED: AtomicBool = AtomicBool::new(false);
-
-/// The renderer this run was started with. A renderer cannot be changed in a
-/// running Raven library, so the settings popup only remembers the choice
-/// for the next start.
-pub(crate) static USE_GL: AtomicBool = AtomicBool::new(false);
 
 /// What the glass frosts: the wallpaper of the theme, or the desktop behind
 /// the window. The desktop is only available with Vulkan; OpenGL paints the
@@ -276,14 +272,8 @@ fn main() -> ExitCode {
     // Start Raven.
     let app_name = cstr("vanish-buster");
     let mut desc: RInitDesc = unsafe { std::mem::zeroed() };
-    let use_gl = if options.gl {
-        true
-    } else if options.vulkan {
-        false
-    } else {
-        saved.backend.as_deref() == Some("gl")
-    };
-    USE_GL.store(use_gl, Ordering::Relaxed);
+    let requested = backend::requested(options.gl, options.vulkan, saved.backend.as_deref());
+    backend::set_requested(requested);
     DESKTOP_BACKDROP.store(
         saved.backdrop.as_deref() == Some("desktop"),
         Ordering::Relaxed,
@@ -295,7 +285,7 @@ fn main() -> ExitCode {
     let mut vulkan_filter = None;
     desc.backend = if options.headless {
         R_BACKEND_NULL
-    } else if use_gl {
+    } else if requested.is_gl() {
         // The backend must be registered before Rinit_ex; it is selected by
         // name below, and Vulkan stays the default without a saved choice.
         if unsafe { vanish_gl_register() } == 0 {
@@ -327,9 +317,35 @@ fn main() -> ExitCode {
         // or to the browser that the program may start.
         vulkan::clear();
     }
+    let try_fallback = backend::may_fall_back(options.headless, requested, options.vulkan);
+    let mut fell_back = false;
+    if !started && try_fallback {
+        // No Vulkan driver (a fresh live session, a virtual machine without
+        // a software Vulkan driver, or libvulkan not installed) must not
+        // leave the desktop entry with a window that never appears: the
+        // OpenGL backend is compiled in and needs only libGL/libEGL, so
+        // try it once before giving up. An explicit --vulkan keeps the old
+        // behaviour and reports the failure instead.
+        if unsafe { vanish_gl_register() } != 0 {
+            desc.backend = R_BACKEND_CUSTOM;
+            started = unsafe { Rinit_ex(&desc) } != 0;
+            fell_back = started;
+        }
+    }
     if !started {
-        eprintln!("vanish-buster-gui: the graphical library could not start");
+        eprintln!(
+            "{}",
+            backend::failure_message(options.headless, requested, try_fallback)
+        );
         return ExitCode::from(1);
+    }
+    let outcome = backend::started(requested, fell_back);
+    backend::set_active(outcome.active);
+    if outcome.remember_gl {
+        // The renderer that actually started is remembered so the next run
+        // does not retry a Vulkan driver that cannot start here.
+        backend::set_requested(backend::Renderer::Gl);
+        settings::set_backend("gl");
     }
 
     // The look of the program, then the texts of the two languages.
@@ -611,7 +627,7 @@ unsafe extern "C" fn on_window_close(window: Rid, _user_data: *mut c_void) -> i3
 fn build_app_window() -> Rid {
     // A window that frosts the desktop must be see-through; one that paints
     // the wallpaper of the theme is opaque. OpenGL cannot read the desktop.
-    let transparent = !USE_GL.load(Ordering::Relaxed) && DESKTOP_BACKDROP.load(Ordering::Relaxed);
+    let transparent = !backend::active_gl() && DESKTOP_BACKDROP.load(Ordering::Relaxed);
     let xml = layout::window_xml(transparent);
     let window = window_from_xml(&xml);
     if window == R_INVALID_ID {
@@ -3715,7 +3731,7 @@ fn refresh_language_grid() {
         ));
         unsafe { Rbutton_set_text(*button, text.as_ptr()) };
     }
-    let gl = USE_GL.load(Ordering::Relaxed);
+    let gl = backend::requested_gl();
     for (button, mark) in [
         (ui.backend_vulkan, if gl { " " } else { "✓" }),
         (ui.backend_opengl, if gl { "✓" } else { " " }),
@@ -3749,9 +3765,15 @@ fn refresh_language_grid() {
     }
 }
 
-/// Remember the renderer for the next start and mark it in the popup.
+/// Remember the renderer for the next start and mark it in the popup without
+/// touching the renderer of the running window.
 fn choose_backend(gl: bool) {
-    USE_GL.store(gl, Ordering::Relaxed);
+    let renderer = if gl {
+        backend::Renderer::Gl
+    } else {
+        backend::Renderer::Vulkan
+    };
+    backend::set_requested(renderer);
     settings::set_backend(if gl { "gl" } else { "vulkan" });
     refresh_language_grid();
 }

@@ -385,6 +385,10 @@ sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
             <p class="hint">متطلبات البناء مذكورة في صفحة الاعتماديات.</p>
           </div>
         </div>
+        <div class="notice">
+          <h3>تفتح النافذة بـVulkan، أو ترجع إلى OpenGL</h3>
+          <p>يرسم VanishBuster بـVulkan افتراضيًا. إذا تعذّر بدء Vulkan، تحاول النافذة الافتراضية OpenGL تلقائيًا بدل ألا تظهر؛ ويفرض <code>--gl</code> و<code>--vulkan</code> محرّكًا واحدًا لتشغيل واحد. ويعمل سطر الأوامر دون أي منهما.</p>
+        </div>
         <div class="notice notice--warn">
           <h3>الحزم التي تحتاج الجذر تطلبه عبر polkit</h3>
           <p>لا يضمّ VanishBuster مساعد صلاحيات ولا يطلب كلمة المرور في نافذته. يتولى وكيل المصادقة في سطح المكتب الطلب، ويشرح سطر الأوامر متى يحتاج إلى <code>sudo</code>.</p>

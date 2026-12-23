@@ -384,6 +384,10 @@ sudo ./vanish-buster-1.0.0-x86_64-linux/install.sh</code></pre>
             <p class="hint">Die Build-Anforderungen stehen auf der Abhängigkeitsseite.</p>
           </div>
         </div>
+        <div class="notice">
+          <h3>Das Fenster öffnet mit Vulkan oder weicht auf OpenGL aus</h3>
+          <p>VanishBuster zeichnet standardmäßig mit Vulkan. Kann Vulkan nicht starten, versucht das Standardfenster automatisch OpenGL, statt nicht zu erscheinen; <code>--gl</code> und <code>--vulkan</code> erzwingen einen Renderer für einen Lauf. Die Kommandozeile funktioniert ohne beide.</p>
+        </div>
         <div class="notice notice--warn">
           <h3>Pakete, die root brauchen, fragen über polkit danach</h3>
           <p>VanishBuster bringt keinen Privilegienhelfer mit und fragt nicht in seinem eigenen Fenster nach dem Passwort. Der Authentifizierungsagent des Desktops bearbeitet die Anfrage, und die Kommandozeile erklärt, wann sie mit <code>sudo</code> laufen muss.</p>

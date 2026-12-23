@@ -16,7 +16,8 @@ BuildArch:      x86_64
 
 # The X11 library has a different package name on SUSE. The Vulkan loader is
 # opened at run time, so it is recommended rather than required: the window
-# reports what is missing instead of the package manager refusing to install.
+# falls back to OpenGL when Vulkan cannot start instead of the package manager
+# refusing to install.
 %if 0%{?suse_version}
 Requires:       libX11-6
 Recommends:     libvulkan1

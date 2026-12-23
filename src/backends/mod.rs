@@ -5,6 +5,7 @@ pub mod appimage;
 pub mod apt;
 pub mod execute;
 pub mod flatpak;
+mod flatpak_parse;
 pub mod manual;
 pub mod pacman;
 pub mod rpm;

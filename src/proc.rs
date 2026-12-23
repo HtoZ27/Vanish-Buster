@@ -1,12 +1,13 @@
 //! Process execution helpers: PATH lookup, privilege elevation, command running.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::proc_text::shell_quote;
 
+pub use crate::proc_capture::{capture, capture_env, capture_timeout, capture_timeout_env};
 pub use crate::proc_text::join_cmd;
 
 /// True when the graphical interface asked for `pkexec` instead of `sudo`.
@@ -479,116 +480,6 @@ fn append_tail(message: &mut String, tail: &std::collections::VecDeque<String>) 
     }
     message.push_str(": ");
     message.push_str(&lines.join(" | "));
-}
-
-/// Run a command and capture stdout as UTF-8 text.
-pub fn capture(program: &str, args: &[&str]) -> Result<String, String> {
-    capture_env(program, args, &[])
-}
-
-/// Run a command with extra environment variables and capture stdout.
-///
-/// The package-manager parsers ask for `LC_ALL=C`; the words of a translated
-/// table must never decide whether a row is a package.
-pub fn capture_env(program: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
-    let mut command = Command::new(program);
-    command.args(args).stdin(Stdio::null());
-    for (key, value) in env {
-        command.env(key, value);
-    }
-    let out: Output = command.output().map_err(|e| format!("{program}: {e}"))?;
-    if !out.status.success() {
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        let msg = stderr.trim();
-        if msg.is_empty() {
-            return Err(format!(
-                "{program} failed with status {}",
-                out.status.code().unwrap_or(-1)
-            ));
-        }
-        return Err(msg.to_string());
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).to_string())
-}
-
-/// Run a command with a time limit and capture stdout.
-///
-/// Used for queries that may hit the network (for example `dnf repoquery`),
-/// where an unbounded call would hang the whole program.
-pub fn capture_timeout(program: &str, args: &[&str], timeout: Duration) -> Result<String, String> {
-    capture_timeout_env(program, args, timeout, &[])
-}
-
-/// Run a command with a time limit, extra environment variables and capture
-/// stdout.
-pub fn capture_timeout_env(
-    program: &str,
-    args: &[&str],
-    timeout: Duration,
-    env: &[(&str, &str)],
-) -> Result<String, String> {
-    let mut command = Command::new(program);
-    command
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    for (key, value) in env {
-        command.env(key, value);
-    }
-    let mut child = command.spawn().map_err(|e| format!("{program}: {e}"))?;
-
-    let mut stdout_pipe = child.stdout.take();
-    let mut stderr_pipe = child.stderr.take();
-    let out_handle = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        if let Some(p) = stdout_pipe.as_mut() {
-            use std::io::Read;
-            let _ = p.read_to_end(&mut buf);
-        }
-        buf
-    });
-    let err_handle = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        if let Some(p) = stderr_pipe.as_mut() {
-            use std::io::Read;
-            let _ = p.read_to_end(&mut buf);
-        }
-        buf
-    });
-
-    let deadline = Instant::now() + timeout;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(s)) => break s,
-            Ok(None) => {
-                if Instant::now() >= deadline {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    let _ = out_handle.join();
-                    let _ = err_handle.join();
-                    return Err(format!("{program} timed out after {}s", timeout.as_secs()));
-                }
-                std::thread::sleep(Duration::from_millis(40));
-            }
-            Err(e) => return Err(format!("{program}: {e}")),
-        }
-    };
-
-    let out = out_handle.join().unwrap_or_default();
-    let err = err_handle.join().unwrap_or_default();
-    if !status.success() {
-        let msg = String::from_utf8_lossy(&err).trim().to_string();
-        return Err(if msg.is_empty() {
-            format!(
-                "{program} failed with status {}",
-                status.code().unwrap_or(-1)
-            )
-        } else {
-            msg
-        });
-    }
-    Ok(String::from_utf8_lossy(&out).to_string())
 }
 
 /// Read the lines of a pipe and send them, so that two pipes can be read at

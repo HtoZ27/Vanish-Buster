@@ -649,7 +649,7 @@ fn use_look_variant(look: RLook, variant: &ThemeVariant, window: Rid) {
         let glass = look_is_glass(look);
         let desktop = glass
             && crate::DESKTOP_BACKDROP.load(std::sync::atomic::Ordering::Relaxed)
-            && !crate::USE_GL.load(std::sync::atomic::Ordering::Relaxed);
+            && !crate::backend::active_gl();
         if desktop {
             // The real desktop stands behind the window, seen through every
             // part that carries no surface of its own. A veil of the color

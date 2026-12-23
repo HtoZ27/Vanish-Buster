@@ -15,11 +15,11 @@ cargo clippy --workspace --all-targets --locked
 cargo test --workspace --all-targets --locked
 ```
 
-At the time of writing the suite defines 281 tests: 214 in the engine, 1 in
-`tests/orphans_portable.rs`, 6 cross-module rules in `tests/rules.rs`, and 60
+At the time of writing the suite defines 287 tests: 216 in the engine, 1 in
+`tests/orphans_portable.rs`, 6 cross-module rules in `tests/rules.rs`, and 64
 in the graphical interface. Three of the engine tests are host-integration
 tests marked `#[ignore]` (they ask the real package managers of the machine),
-so 278 run by default; the ignored three run with
+so 284 run by default; the ignored three run with
 `cargo test --workspace --all-targets --locked -- --ignored`.
 
 `--all-targets` is deliberate. The vendored Raven binding has a doc comment
@@ -38,7 +38,10 @@ What the tests cover:
 - the Trash writer and the mount-point check;
 - settings parsing, language table shape, theme keys and the RAM-only state
   of the interface;
-- JSON escaping and the shape of the CLI documents.
+- JSON escaping and the shape of the CLI documents;
+- renderer selection and fallback rules (`gui/src/backend.rs`), and the time
+  limit and process-group cleanup of package-manager queries
+  (`src/proc_capture.rs`).
 
 The tests do not start a package manager and do not need root. A test that
 would remove a real package belongs in a container or a VM, not in
@@ -83,6 +86,27 @@ open a window, take the single-instance socket, or write the settings.
 guard. A normal launch takes
 `$XDG_RUNTIME_DIR/vanish-buster/window.sock`; a second launch prints a message
 and exits instead of allowing two windows to remove at the same time.
+
+### Live ISO and rootfs smoke tests
+
+On 2026-12-23 the final 1.0.0 packages were installed and removed in live
+environments; every environment verified `SHA256SUMS` first and ended with no
+leftover files. The desktop checks use a 6-second `timeout` around the
+window, so exit code 124 means the window stayed open until the timeout:
+
+| Environment | Package tested | Result |
+|---|---|---|
+| Ubuntu 26.04.1 | deb, snap, tarball, AppImage | All four installed and passed CLI and `--headless --selftest`; the deb window opened through Vulkan (`124`). |
+| Fedora 45 KDE | RPM | Installed via dnf; the default, `--gl`, `--vulkan` and OpenGL fallback windows all opened (`124`). |
+| Fedora 45 Sway | RPM | Installed via dnf; default and Vulkan opened (`124`); OpenGL/EGL was unavailable in the VM. |
+| Arch 2026.12.01 | `pkg.tar.zst` | Installed via `pacman -U`, CLI and self-test passed; no desktop session. |
+| Alpine 3.25 | APK | Installed after configuring live network/repositories, CLI and self-test passed; no desktop session. |
+| openSUSE Leap Micro 6.2 | openSUSE RPM | Rootfs extracted and run under `bwrap`; zypper installed the binaries, `rpm -ivh` installed the full payload including documentation; CLI and self-test passed; no desktop session. |
+
+The Ubuntu GNOME VM has no working EGL/Zink device, so `--gl` and the
+OpenGL fallback exit 1 there, while the default Vulkan window opens; the
+`--vulkan` flag with Vulkan disabled exits 1 with the Vulkan-only message
+instead of falling back. Fedora KDE's virtual GPU supports both renderers.
 
 ## 3. Compatibility containers
 
@@ -134,7 +158,8 @@ The workflow header says it explicitly:
 - the polkit authentication dialog: it needs a session, a polkit agent and the
   password of the user;
 - Snap and Flatpak: they need systemd, AppArmor and namespaces;
-- the Vulkan window, Arabic shaping and the right-to-left layout.
+- the Vulkan/OpenGL window (including the automatic fallback), Arabic shaping
+  and the right-to-left layout.
 
 Those stay on a real desktop. A green container run is not a claim that the
 window works.
@@ -149,7 +174,9 @@ remove a critical package to "see what happens".
 
 1. **Launch.** The window opens under X11, uses the default neon-violet
    wallpaper look,
-   and the first frame is drawn without a crash or a frozen surface.
+   and the first frame is drawn without a crash or a frozen surface. If
+   Vulkan is unavailable, the default run falls back to OpenGL; `--gl` and
+   `--vulkan` force one renderer.
 2. **Inventory.** Every detected backend appears; the counts match
    `vanish-buster list --all --json`; the source filter shows one backend at a
    time.

@@ -150,13 +150,17 @@ the evidence that closes it.
   `--yes`.
 - **The interface on real distributions.** Wayland and Vulkan on Fedora
   KDE, Arabic RTL, and the headless self-test on Ubuntu and Alpine are
-  recorded. Known limits of the test rigs, not of the default path: the
-  OpenGL (GLX) backend segfaults inside libGLX on XWayland with a
-  software renderer, EGL cannot start on the virtual GPU (no GBM device
-  is offered to it), and on the Ubuntu GNOME guest the window does not
-  start in any backend (`the graphical library could not start`), while
-  the CLI and the headless self-test pass there. The default Vulkan
-  path on Fedora is unaffected.
+  recorded. In the final 1.0.0 live-ISO pass (2026-12-23) the Ubuntu
+  26.04.1 GNOME guest opens the default window through Vulkan; `--gl`
+  still fails in the VM because EGL/Zink has no device, so the OpenGL
+  fallback also fails there, while `--vulkan` with Vulkan disabled
+  reports the Vulkan failure without falling back. On Fedora 45 KDE the
+  default, `--gl`, `--vulkan` and the OpenGL fallback all open a window;
+  on Fedora 45 Sway the default and Vulkan open while EGL is unavailable.
+  Known limits of the test rigs, not of the default path: the OpenGL
+  (GLX) backend segfaults inside libGLX on XWayland with a software
+  renderer, and EGL cannot start on the virtual GPU (no GBM device is
+  offered to it).
 - **Packaging smoke test.** All eight formats of 1.0.0 were built from
   the same staged tree and checked. The tarball was installed with
   `install.sh` and removed with `--uninstall`; the deb in Ubuntu 24.04,
@@ -168,8 +172,11 @@ the evidence that closes it.
   the snapshot skeleton check and self-test. Every format carries the
   two binaries, the desktop entry, the AppStream file, the bundled
   fonts, the six icon sizes and the notice and license files. The Snap
-  install and window checks in their guests are recorded above.
-- **Release gate.** The suite is green (278 tests run by default and 3
+  install and window checks in their guests are recorded above. A final
+  live pass on the root-owned packages (2026-12-23) covered Ubuntu
+  26.04.1, Fedora 45 KDE/Sway, Arch 2026.12.01, Alpine 3.25 and openSUSE
+  Leap Micro 6.2; see `docs/testing.md`.
+- **Release gate.** The suite is green (284 tests run by default and 3
   host-integration tests pass with `-- --ignored`), the README, the
   roadmap and this changelog name 1.0.0, and the tag matches the
   version in `Cargo.toml`.

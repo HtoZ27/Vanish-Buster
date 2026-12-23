@@ -8,6 +8,9 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ### Added
 
+- The default window falls back to OpenGL when Vulkan cannot start instead
+  of failing to appear. An explicit `--gl` or `--vulkan` still forces one
+  renderer, and a fallback that starts is remembered for the next run.
 - The website is published in seven languages — English, Arabic, Spanish,
   French, German, Russian and Simplified Chinese — with the same pages,
   download cards and language menu in each, and install commands for all
@@ -15,6 +18,14 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ### Fixed
 
+- Package-manager queries now have a time limit and are stopped as a process
+  group when they hang, so a starting or stuck snapd or flatpak daemon cannot
+  freeze loading the list; Flatpak shares a 15-second budget across its two
+  list attempts and Snap waits at most 30 seconds.
+- The packages and the tarball keep root ownership and 0755 directories
+  (`umask 022` in every builder and `0/0` in the tarball), and the deb
+  declares `libc6 (>= 2.39)` so apt refuses an older glibc instead of
+  installing binaries that cannot start.
 - The RPM, Arch and Alpine recipes install the bundled Noto fonts under
   `share/fonts/vanish-buster` like the deb, tarball, AppImage and snap
   already did.

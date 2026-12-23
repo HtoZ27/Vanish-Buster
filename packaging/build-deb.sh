@@ -5,6 +5,8 @@
 
 set -euo pipefail
 
+umask 022
+
 if [[ $# -lt 2 || $# -gt 3 ]]; then
     echo "usage: $0 <version> <stage-directory> [output-directory]" >&2
     exit 2
@@ -45,6 +47,11 @@ cp -a "$stage/share/." "$deb/usr/share/"
 } > "$deb/usr/share/doc/vanish-buster/copyright"
 
 installed_size=$(du -sk "$deb/usr" | cut -f1)
+# Both binaries require GLIBC_2.39 in their dynamic version needs (readelf -V
+# lists it without a weak flag), so the loader refuses to start them on an
+# older glibc. Without the bound apt would install the package on glibc 2.38
+# and both binaries would then fail to start instead of the install refusing.
+# Fedora and openSUSE RPMs derive the same bound from the ELF requirements.
 cat > "$deb/DEBIAN/control" <<EOF
 Package: vanish-buster
 Version: $version
@@ -52,7 +59,7 @@ Section: admin
 Priority: optional
 Architecture: amd64
 Installed-Size: $installed_size
-Depends: libc6, libgcc-s1, libx11-6
+Depends: libc6 (>= 2.39), libgcc-s1, libx11-6
 Recommends: libvulkan1, pkexec | policykit-1
 Suggests: sudo
 Maintainer: HtoZ27 <HtoZ27@users.noreply.github.com>

@@ -181,10 +181,12 @@ The two binaries are written to `target/release/`:
 ./target/release/vanish-buster-gui
 ```
 
-The graphical interface needs an X11 or Wayland session and a Vulkan driver. On a machine
-without a GPU driver, a software Vulkan implementation such as Mesa's
-`lavapipe` / `vulkan-swrast` is enough. If Vulkan is not available, the window
-can be drawn with OpenGL instead:
+The graphical interface needs an X11 or Wayland session. It draws with Vulkan by default; on a
+machine without a GPU driver, a software Vulkan implementation such as Mesa's
+`lavapipe` / `vulkan-swrast` is enough. If Vulkan cannot start (a fresh live
+session, a virtual machine without a driver, or no Vulkan loader), the window
+falls back to OpenGL by itself instead of failing to appear; `--gl` and
+`--vulkan` still force one renderer for a single run:
 
 ```sh
 ./target/release/vanish-buster-gui --gl
@@ -336,10 +338,10 @@ points to.
 cargo test --workspace --all-targets
 ```
 
-The suite defines 281 tests: 214 in the engine, 1 in
-`tests/orphans_portable.rs`, 6 cross-module rules in `tests/rules.rs`, and 60
+The suite defines 287 tests: 216 in the engine, 1 in
+`tests/orphans_portable.rs`, 6 cross-module rules in `tests/rules.rs`, and 64
 in the graphical interface. Three engine tests are host-integration checks
-marked `#[ignore]`, so 278 run by default.
+marked `#[ignore]`, so 284 run by default.
 `--all-targets` is deliberate: the vendored Raven binding has a doc comment
 that is not a compilable example, so doctests are left out. See
 [docs/testing.md](docs/testing.md) for the full test strategy and the manual
@@ -349,7 +351,7 @@ The compatibility workflow in `.github/workflows/compatibility.yml` checks the
 declared Rust 1.70 minimum, builds the workspace and runs all Rust tests
 (including the ignored host-integration checks), then runs the backend tests
 inside Fedora, openSUSE, Arch, Ubuntu and Alpine containers. The polkit dialog,
-Snap, Flatpak, the Vulkan window, Arabic shaping and the right-to-left layout
+Snap, Flatpak, the Vulkan/OpenGL window, Arabic shaping and the right-to-left layout
 are tested on real desktops. The release
 workflow in `.github/workflows/release.yml` runs the same tests on a `v*` tag
 before it packs the tarball, the `.deb`, the RPMs for Fedora and openSUSE, the
@@ -369,6 +371,12 @@ known packaging problems.
 | Fedora 45 | DNF5 | Backend pass |
 | EndeavourOS | Pacman | Backend pass |
 | Alpine Linux 3.24 (musl) | APK | GUI 13/13, CLI 11/11 |
+
+The 1.0.0 packages were also smoke-tested on the live images of Ubuntu 26.04.1
+(deb, snap, tarball, AppImage), Fedora 45 KDE and Sway (RPM), Arch 2026.12.01,
+Alpine 3.25 and the extracted openSUSE Leap Micro 6.2 rootfs; see
+[docs/testing.md](docs/testing.md) for what opened and what the virtual
+machines could not provide.
 
 ## License
 

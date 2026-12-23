@@ -34,10 +34,11 @@ packaging/build-deb.sh 1.0.0 dist/vanish-buster-1.0.0-x86_64-linux dist/
 sudo apt install ./dist/vanish-buster_1.0.0_amd64.deb
 ```
 
-The package recommends `libvulkan1` and `pkexec` (the system dialog) and
-suggests `sudo`. X11 is a hard dependency; the Vulkan loader is opened at run
-time, so a machine without it installs the program and the window reports
-what is missing instead of the package manager refusing the package.
+The package requires glibc 2.39 or newer and `libX11`; it recommends
+`libvulkan1` and `pkexec` (the system dialog) and suggests `sudo`. The Vulkan
+loader is opened at run time, so a machine without it still installs the
+program; the default window falls back to OpenGL automatically, and reports
+what is missing only when both renderers fail.
 
 ## Fedora, RHEL and openSUSE
 
@@ -172,7 +173,16 @@ recipe.
   warns that they are missing, but it still installs from the ISO's `libx11`.
 - **A local unsigned RPM needs trust on the command line.** openSUSE accepts
   the file with `zypper install --allow-unsigned-rpm <file>` (or
-  `--no-gpg-checks`); Fedora accepts it with `dnf install <file>`.
+  `--no-gpg-checks`) and may exit with code 106 even when the package was
+  installed; Fedora accepts it with `dnf install <file>`. Leap Micro also
+  sets `rpm.install.excludedocs = yes`, so zypper omits the documentation
+  directory while `rpm -ivh` installs the complete payload.
+- **Packages keep root ownership and 0755 directories.** Every builder sets
+  `umask 022`; the tarball records `0/0`, and the deb, RPMs, Arch, Alpine,
+  Snap and AppImage trees are owned by `root:root`.
+- **The deb declares the glibc bound.** Both binaries require GLIBC_2.39, so
+  `Depends: libc6 (>= 2.39)` makes apt refuse an older system instead of
+  installing binaries that cannot start.
 - **Arch and Alpine separate licences from documentation.** Those packages
   put `README.md` under `/usr/share/doc/vanish-buster/` and `LICENSE`,
   `NOTICE.md`, `THIRD-PARTY-NOTICES.md` and `licenses/` under
