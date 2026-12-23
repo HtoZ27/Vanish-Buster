@@ -25,7 +25,7 @@
 
 </div>
 
-**Current release:** `1.0.0`.
+**Current release:** `1.0.1`.
 
 VanishBuster lists the programs installed by the package managers of a Linux
 system, shows what each one is, and removes the ones you choose. The removal
@@ -36,7 +36,7 @@ provides. Programs that need it stay installed, are named before the removal,
 and may stop working because their dependency is gone. The confirmation
 explains that decision; it is yours to accept or to cancel.
 
-**Status:** `1.0.0`, Linux x86_64. The release ships eight formats: deb,
+**Status:** `1.0.1`, Linux x86_64. The release ships eight formats: deb,
 Fedora and openSUSE RPM, Arch, Alpine (musl), Snap, AppImage and tarball. They
 share one staged tree of binaries, desktop entry, icons and notices; the Alpine
 package rebuilds the two binaries against musl. X11 is the session behind the
@@ -77,7 +77,7 @@ Windows or macOS build.
 
 ## Languages and toolchain
 
-Version 1.0.0 is written in these languages. The versions are the ones the
+Version 1.0.1 is written in these languages. The versions are the ones the
 source declares, not the newest ones available.
 
 | Language | Used for | Notes |

@@ -274,7 +274,7 @@ process if the library has not let go.
 A screenshot presented as the current build must come from the current build.
 The images currently published in `docs/screenshots/` and `site/assets/shots/`
 were captured on 28 November 2026 from the 0.5.0 build and are labelled as
-the theme reference; recapturing them from 1.0.0 is part of this checklist.
+the theme reference; recapturing them from 1.0.1 is part of this checklist.
 
 - build the release binaries from the commit under test;
 - capture the window at 1280×760 from a real X11 session. Use a dedicated
@@ -293,22 +293,22 @@ commands in [`packaging/README.md`](../packaging/README.md). On a machine with
 all of those tools installed:
 
 ```sh
-packaging/build-all.sh 1.0.0
+packaging/build-all.sh 1.0.1
 ```
 
 The script builds the workspace, stages one tree with
 `packaging/stage.sh`, and then builds every format whose tool is present:
 
-- `vanish-buster-1.0.0-x86_64-linux.tar.gz`
-- `vanish-buster_1.0.0_amd64.deb`
-- `vanish-buster-1.0.0-1.*.x86_64.rpm` (Fedora/RHEL names, or the release
-  file `vanish-buster-1.0.0-1.x86_64.rpm`)
-- `vanish-buster-1.0.0-1.x86_64.opensuse.rpm` (openSUSE names, built on
+- `vanish-buster-1.0.1-x86_64-linux.tar.gz`
+- `vanish-buster_1.0.1_amd64.deb`
+- `vanish-buster-1.0.1-1.*.x86_64.rpm` (Fedora/RHEL names, or the release
+  file `vanish-buster-1.0.1-1.x86_64.rpm`)
+- `vanish-buster-1.0.1-1.x86_64.opensuse.rpm` (openSUSE names, built on
   openSUSE and named with the `.opensuse.rpm` suffix for the release)
-- `vanish-buster-1.0.0-1-x86_64.pkg.tar.zst` (Arch)
-- `vanish-buster-1.0.0-r0.apk` (Alpine)
-- `vanish-buster_1.0.0_amd64.snap`
-- `VanishBuster-1.0.0-x86_64.AppImage`
+- `vanish-buster-1.0.1-1-x86_64.pkg.tar.zst` (Arch)
+- `vanish-buster-1.0.1-r0.apk` (Alpine)
+- `vanish-buster_1.0.1_amd64.snap`
+- `VanishBuster-1.0.1-x86_64.AppImage`
 
 The deb, AppImage and tarball are built on the host. The Fedora/RHEL RPM, the
 openSUSE RPM, the Arch package and the Alpine package are built inside their
@@ -338,8 +338,8 @@ For every format, in the distribution it belongs to:
 The tarball is also tested without root:
 
 ```sh
-tar xzf vanish-buster-1.0.0-x86_64-linux.tar.gz
-cd vanish-buster-1.0.0-x86_64-linux
+tar xzf vanish-buster-1.0.1-x86_64-linux.tar.gz
+cd vanish-buster-1.0.1-x86_64-linux
 PREFIX="$HOME/.local" ./install.sh
 test -f "$HOME/.local/share/doc/vanish-buster/NOTICE.md"
 test -f "$HOME/.local/share/doc/vanish-buster/THIRD-PARTY-NOTICES.md"

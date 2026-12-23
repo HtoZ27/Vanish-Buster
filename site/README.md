@@ -43,7 +43,7 @@ the published site.
 - **Screenshots come from a release build.** Every image in `assets/shots/`
   is captured from a release binary and the caption names the version, date
   and theme. The images currently published are the 0.5.0 theme reference and
-  say so; recapturing them from 1.0.0 is on the desktop checklist. A mockup is
+  say so; recapturing them from 1.0.1 is on the desktop checklist. A mockup is
   never labelled as a screenshot.
 - **Every language moves together.** A change to `index.html` or `docs.html`
   is mirrored in every language folder. The `hreflang` links, the canonical

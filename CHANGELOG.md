@@ -6,6 +6,8 @@ All notable changes to VanishBuster are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] — 2026-12-23
+
 ### Added
 
 - The default window falls back to OpenGL when Vulkan cannot start instead

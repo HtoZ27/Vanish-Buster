@@ -106,9 +106,9 @@ libraries are opened with `dlopen` and may not appear there.
 To verify that a package carries the notices:
 
 ```sh
-tar tzf dist/vanish-buster-1.0.0-x86_64-linux.tar.gz |
+tar tzf dist/vanish-buster-1.0.1-x86_64-linux.tar.gz |
     grep -E 'NOTICE|THIRD-PARTY|licenses/'
-dpkg-deb -c dist/vanish-buster_1.0.0_amd64.deb |
+dpkg-deb -c dist/vanish-buster_1.0.1_amd64.deb |
     grep -E 'NOTICE|THIRD-PARTY|licenses/'
 ```
 
