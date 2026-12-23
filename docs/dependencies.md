@@ -52,7 +52,7 @@ Packaging adds a few tools, all optional on a workstation:
 
 | Requirement | Needed for | Consequence when missing |
 |---|---|---|
-| glibc 2.39 or newer, or musl on Alpine | the binaries | the program cannot start; the deb declares the bound so the install refuses instead |
+| glibc 2.39 or newer (the release build), or musl on Alpine | the binaries | the program cannot start; the deb declares the bound of its binaries so the install refuses instead |
 | libX11 | the window | the window cannot open; the command line still works |
 | a Vulkan 1.1 loader and a driver | drawing the window by default | the window falls back to OpenGL by itself; `--gl` forces GLX/EGL from the start; the command line still works |
 | `libGL` on X11 or `libEGL` on Wayland | drawing with OpenGL | a forced `--gl` reports the missing library and exits; without the flag the window tries Vulkan first and falls back to OpenGL, and it exits only when both renderers fail |

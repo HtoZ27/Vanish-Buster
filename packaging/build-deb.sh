@@ -15,6 +15,10 @@ if ! command -v dpkg-deb >/dev/null 2>&1; then
     echo "dpkg-deb is needed; install dpkg-dev" >&2
     exit 1
 fi
+if ! command -v objdump >/dev/null 2>&1; then
+    echo "objdump is needed; install binutils" >&2
+    exit 1
+fi
 
 version=$1
 stage=$2
@@ -47,11 +51,23 @@ cp -a "$stage/share/." "$deb/usr/share/"
 } > "$deb/usr/share/doc/vanish-buster/copyright"
 
 installed_size=$(du -sk "$deb/usr" | cut -f1)
-# Both binaries require GLIBC_2.39 in their dynamic version needs (readelf -V
-# lists it without a weak flag), so the loader refuses to start them on an
-# older glibc. Without the bound apt would install the package on glibc 2.38
-# and both binaries would then fail to start instead of the install refusing.
-# Fedora and openSUSE RPMs derive the same bound from the ELF requirements.
+# Read the glibc floor from the dynamic version needs of both binaries instead
+# of hardcoding it: a binary built on a newer glibc needs that newer symbol
+# version, and the loader refuses to start it on an older system. Without the
+# bound apt would install the package on an older glibc and both binaries
+# would then fail to start instead of the install refusing. The release
+# workflow builds on Ubuntu 24.04, so the published deb carries 2.39.
+glibc_required=$(
+    for binary in "$stage/bin/vanish-buster" "$stage/bin/vanish-buster-gui"; do
+        objdump -T "$binary" |
+            grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' |
+            sed 's/^GLIBC_//'
+    done | sort -Vu | tail -n 1
+)
+if [[ -z $glibc_required ]]; then
+    echo "could not read the glibc version requirements of the binaries" >&2
+    exit 1
+fi
 cat > "$deb/DEBIAN/control" <<EOF
 Package: vanish-buster
 Version: $version
@@ -59,7 +75,7 @@ Section: admin
 Priority: optional
 Architecture: amd64
 Installed-Size: $installed_size
-Depends: libc6 (>= 2.39), libgcc-s1, libx11-6
+Depends: libc6 (>= $glibc_required), libgcc-s1, libx11-6
 Recommends: libvulkan1, pkexec | policykit-1
 Suggests: sudo
 Maintainer: HtoZ27 <HtoZ27@users.noreply.github.com>

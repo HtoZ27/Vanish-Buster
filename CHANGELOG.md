@@ -22,6 +22,10 @@ All notable changes to VanishBuster are recorded here. The format follows
   holds for every format.
 - The README, the testing guide and the roadmap name the 1.0.1 packages
   in the live-ISO results, and the roadmap lists the 1.0.1 release.
+- The release job builds on Ubuntu 24.04 so the binaries keep the glibc
+  2.39 floor, and `build-deb.sh` derives the `libc6` lower bound from the
+  ELF version needs instead of hardcoding a value that a newer builder can
+  contradict.
 
 ## [1.0.1] — 2026-12-23
 

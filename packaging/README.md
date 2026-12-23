@@ -36,7 +36,8 @@ packaging/build-deb.sh 1.0.1 dist/vanish-buster-1.0.1-x86_64-linux dist/
 sudo apt install ./dist/vanish-buster_1.0.1_amd64.deb
 ```
 
-The package requires glibc 2.39 or newer and `libX11`; it recommends
+The package requires the glibc version its binaries need (2.39 for the
+release built on Ubuntu 24.04) and `libX11`; it recommends
 `libvulkan1` and `pkexec` (the system dialog) and suggests `sudo`. The Vulkan
 loader is opened at run time, so a machine without it still installs the
 program; the default window falls back to OpenGL automatically, and reports
@@ -144,7 +145,10 @@ the input methods of the host.
 6. Install each package in its distribution and start the window from the
    desktop session, not over SSH: `pkexec` needs the session bus.
 7. Tag `v<version>` and push the tag; the release workflow tests, builds,
-   attaches every asset and writes `SHA256SUMS`.
+   attaches every asset and writes `SHA256SUMS`. Its main job runs on
+   Ubuntu 24.04 so the published binaries keep the glibc 2.39 floor, and
+   its cache key names that image so a newer runner's binaries are never
+   reused.
 
 The builders other than Arch and Alpine take the tree from `stage.sh`; the
 Arch and Alpine recipes install the same files from the source tree. A legal
@@ -182,9 +186,11 @@ package, the Alpine package, the snap and the AppImage.
 - **Packages keep root ownership and 0755 directories.** Every builder sets
   `umask 022`; the tarball records `0/0`, and the deb, RPMs, Arch, Alpine,
   Snap and AppImage trees are owned by `root:root`.
-- **The deb declares the glibc bound.** Both binaries require GLIBC_2.39, so
-  `Depends: libc6 (>= 2.39)` makes apt refuse an older system instead of
-  installing binaries that cannot start.
+- **The deb declares the glibc bound.** `build-deb.sh` reads the highest
+  GLIBC symbol version required by the two binaries and writes it into
+  `Depends: libc6 (>= ...)`, so apt refuses an older system instead of
+  installing binaries that cannot start. The release workflow builds on
+  Ubuntu 24.04, giving the published deb a 2.39 floor.
 - **Arch and Alpine separate licences from documentation.** Those packages
   put `README.md` under `/usr/share/doc/vanish-buster/` and `LICENSE`,
   `NOTICE.md`, `THIRD-PARTY-NOTICES.md` and `licenses/` under

@@ -32,7 +32,11 @@ env:
 jobs:
   release:
     name: Build, test and publish
-    runs-on: ubuntu-latest
+    # The deb declares the glibc floor of the binaries inside it. Build on
+    # Ubuntu 24.04 (glibc 2.39) so the published deb, tarball, RPM and
+    # AppImage keep running on 24.04-based distributions; ubuntu-latest has
+    # moved to a newer glibc and produced binaries that cannot start there.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -52,9 +56,12 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-release-${{ hashFiles('Cargo.lock', 'vendor/raven/CMakeLists.txt') }}
+          # The key names the runner image: a cache made on a newer Ubuntu
+          # carries binaries that require its newer glibc, and Cargo would
+          # reuse them on the 24.04 job without rebuilding.
+          key: Linux-ubuntu-24.04-release-${{ hashFiles('Cargo.lock', 'vendor/raven/CMakeLists.txt') }}
           restore-keys: |
-            ${{ runner.os }}-release-
+            Linux-ubuntu-24.04-release-
 
       - name: Test before packaging
         run: |
